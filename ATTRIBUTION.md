@@ -28,7 +28,7 @@ Animations (`assets/mocap/`, retargeted by `tools/people/retarget.py`) come from
 Lab Motion Capture Database, http://mocap.cs.cmu.edu, in the Motionbuilder-friendly BVH
 conversion by Bruce Hahne. "The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217." CMU allows free use, including in
-commercial products. Clips: 82_08 (idle), 35_01 (walk), 02_03 (jog), 16_45 (run), 143_01 (sprint),
+commercial products. Clips: 77_02 (idle), 35_01 (walk), 02_03 (jog), 16_45 (run), 143_01 (sprint),
 136_09 (crouched walk), 13_11 (jump).
 
 ## Made in code for this game

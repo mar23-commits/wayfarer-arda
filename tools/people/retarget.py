@@ -10,7 +10,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 # name: (file, first frame, last frame or 0 for auto loop search, loop?)
 CLIPS = {
-    "idle":  ("82_08.bvh", 20, 260, True),
+    "idle":  ("77_02.bvh", 100, 0, True),    # standing, relaxed, shifting weight
     "walk":  ("35_01.bvh", 30, 0, True),
     "jog":   ("02_03.bvh", 20, 0, True),
     "run":   ("16_45.bvh", 4, 0, True),
@@ -20,7 +20,7 @@ CLIPS = {
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
 CYCLE = {
-    "walk": (110, 170), "jog": (75, 120), "run": (65, 110), "sneak": (110, 220), "sprint": (60, 95),
+    "walk": (110, 170), "jog": (75, 120), "run": (65, 110), "sneak": (110, 220), "sprint": (60, 95), "idle": (360, 820),
 }
 STEP = 4   # 120 fps capture -> 30 fps keys
 # Bones whose shape differs between the capture skeleton and MakeHuman (collar bones, hip joints,
@@ -29,6 +29,10 @@ STEP = 4   # 120 fps capture -> 30 fps keys
 # The capture's hands and fingers are only rough; MakeHuman's own relaxed hand, following the
 # forearm, looks better (the capture turned the palms up like a waiter's).
 FINGERS = {"LeftHand", "RightHand", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
+# A relaxed hand: fingers gently curled (MakeHuman's rest hand is flat and spread).
+CURL = {"LeftFingerBase": 18, "RightFingerBase": 18, "LeftHandFinger1": 30, "RightHandFinger1": 30,
+        "LThumb": 10, "RThumb": 10}
+CURL_AXIS = Vector((1, 0, 0))
 # Limbs take only the capture's direction; their twist stays MakeHuman's own, relative to the
 # parent bone, so elbows, wrists and knees never turn the wrong way round.
 SWING_ONLY = {"LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"}
@@ -195,6 +199,12 @@ def retarget(tgt, src, name, first, last, loop):
         prev = h
         end_hips = h
         key += 1
+    for n, deg in CURL.items():
+        if n in tb:
+            tb[n].rotation_mode = "QUATERNION"
+            tb[n].rotation_quaternion = Quaternion(CURL_AXIS, math.radians(deg))
+            for k in (1, key - 1):
+                tb[n].keyframe_insert("rotation_quaternion", frame=k)
     secs = (frames[-1] - frames[0]) / 120.0
     steps.sort()
     med = steps[len(steps) // 2] if steps else 0.0

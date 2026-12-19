@@ -273,6 +273,21 @@ func test_people_models_are_complete() -> void:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
 				check(m != null and PersonLook.kind_of(m.resource_name) != "", "%s: material %s has a look rule" % [f, m.resource_name if m else "none"])
+		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
+		if skel.size() == 1:
+			var sk: Skeleton3D = skel[0]
+			for hand in ["LeftHand", "RightHand"]:
+				var hp := sk.get_bone_global_rest(sk.find_bone(hand)).origin
+				var near := 0
+				for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+					for si in mi.mesh.get_surface_count():
+						var m := mi.mesh.surface_get_material(si)
+						if m == null or PersonLook.kind_of(m.resource_name) != "skin":
+							continue
+						for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+							if v.distance_to(hp) < 0.2:
+								near += 1
+				check(near > 1200, "%s: %s has its fingers (%d skin points)" % [f, hand, near])
 		# Standing height of a grown person (MakeHuman metres).
 		var hi := -INF
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

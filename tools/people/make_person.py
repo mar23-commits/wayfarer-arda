@@ -244,12 +244,12 @@ parts = [
     garment("Tunic", "helper-tights", tunic_keep, 0.010, 0.004, tunic_mat),
     garment("Breeches", "helper-tights", breeches_keep, 0.006, 0.003, breeches_mat),
     garment("Boots", "helper-tights", boots_keep, 0.012, 0.006, boots_mat, 0.2),
-    garment("Belt", "helper-tights", belt_keep, 0.026, 0.006, belt_mat, 0.15, (z_waist - 0.024, z_waist + 0.024)),
+    garment("Belt", "helper-tights", belt_keep, 0.034, 0.006, belt_mat, 0.15, (z_waist - 0.024, z_waist + 0.024)),
 ]
 hem = clothes.get("hem", "thigh")   # tunic skirt down to the thigh or the knee
 if hem != "none":
     hem_z = z_knee + (0.16 if hem == "thigh" else 0.02)
-    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: c.z > hem_z, 0.016, 0.004, tunic_mat))
+    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat))   # starts under the belt
 
 # ---------------------------------------------------------------- the body: helpers out, and the parts under the clothes
 for m in list(export_body.modifiers):
@@ -264,6 +264,10 @@ body_ids = verts_in(export_body, "body")
 bm = bmesh.new()
 bm.from_mesh(export_body.data)
 def covered(c):
+    # Hands and fingers always show (the fingers reach past the arm line, so test them first).
+    side = "l" if c.x > 0 else "r"
+    if arm_t(c, side) > 0.9 and (c - J[side + "-hand"]).length < 0.25:
+        return False
     arm, t = on_arm(c)
     if arm:
         return t < 0.88
