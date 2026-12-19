@@ -28,6 +28,7 @@ What was decided and why. Newest first.
 - Leaves come from a leaf atlas drawn once at start, not drawn per pixel.
 - Grass is thinner (about 390k blades in all) and its order shuffled so Low thins it evenly.
 - A test guards these budgets (`test_performance_budgets`).
+- On Marcus's PC, High runs well and Ultra lags a little (19 Dec). His saved setting is High.
 
 ## Stage 1 choices made by Claude (tell Marcus; change if he prefers)
 - The test land is 4 x 4 km of Bree-land with natural fells at the rim.
