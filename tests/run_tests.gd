@@ -35,6 +35,10 @@ func _init() -> void:
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
 		"test_townsfolk_of_bree",
+		"test_fight_blows_and_timing",
+		"test_fight_blocking",
+		"test_fight_rolls_and_breath",
+		"test_foes_take_turns",
 	]
 	for t in tests:
 		_current = t
@@ -378,3 +382,93 @@ func test_townsfolk_of_bree() -> void:
 				check(o.distance_to(p) > 0.8, "two people never share a spot")
 			spots.append(p)
 	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")
+
+func _run(f: Fighter, secs: float) -> void:
+	var k := 0.0
+	while k < secs:
+		f.update(0.01)
+		k += 0.01
+
+func test_fight_blows_and_timing() -> void:
+	var foe := Fighter.new()
+	check(foe.start_blow(Fighter.Blow.QUICK), "a foe can strike")
+	_run(foe, 0.4)
+	check(foe.act == Fighter.Act.WINDUP, "a foe's ordinary blow winds up for about half a second (visible, blockable)")
+	_run(foe, 0.15)
+	check(foe.act == Fighter.Act.STRIKE and foe.strike_ready(), "then strikes")
+	check(not foe.strike_ready(), "one hit per blow")
+	var great := Fighter.new()
+	great.start_blow(Fighter.Blow.GREAT)
+	_run(great, 0.9)
+	check(great.glinting(), "a great blow glints during its long wind-up")
+	check(Fighter.FOE_TIMING[Fighter.Blow.GREAT][0] >= 1.0, "great blows have a long, obvious wind-up")
+	var hero := Fighter.new()
+	hero.is_hero = true
+	check(hero.timing(Fighter.Blow.QUICK)[0] < 0.3, "the hero's quick blow comes quickly")
+	# Blows land where the blade goes: in front, within reach.
+	check(Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0.3, -1.2), 1.7), "a foe in front is hit")
+	check(not Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0, 1.2), 1.7), "a foe behind is not")
+	check(not Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0, -2.5), 1.7), "a foe out of reach is not")
+	var target := Fighter.new()
+	var r := target.receive(Fighter.Blow.QUICK, 10.0, true)
+	check(is_equal_approx(r.damage, 10.0 * Fighter.SNEAK_MULT), "sneak attacks hit harder")
+	var t2 := Fighter.new()
+	t2.health = 5.0
+	t2.receive(Fighter.Blow.POWER, 10.0)
+	check(t2.act == Fighter.Act.DOWN, "a fighter falls at no health")
+
+func test_fight_blocking() -> void:
+	# A well-timed block staggers the foe.
+	var hero := Fighter.new()
+	hero.is_hero = true
+	hero.start_block()
+	_run(hero, 0.1)
+	var r := hero.receive(Fighter.Blow.QUICK, 10.0)
+	check(r.timed and r.attacker_staggers and not r.hit, "a timed block staggers the foe and takes no harm")
+	# A guard held long blocks most of the blow and costs Breath.
+	var h2 := Fighter.new()
+	h2.start_block()
+	_run(h2, 1.0)
+	var b0 := h2.breath
+	var r2 := h2.receive(Fighter.Blow.QUICK, 10.0)
+	check(r2.blocked and not r2.timed and r2.damage < 2.0, "a held block stops most of a quick blow")
+	check(h2.breath < b0, "blocking costs Breath")
+	# Blocking a great blow costs a lot and breaks the guard.
+	var h3 := Fighter.new()
+	h3.start_block()
+	_run(h3, 1.0)
+	var r3 := h3.receive(Fighter.Blow.GREAT, 10.0)
+	check(r3.guard_broken and h3.act == Fighter.Act.STAGGER, "a great blow breaks a guard: dodge it instead")
+	check(r3.damage > 10.0, "and still does real harm")
+	check(h3.breath < 60.0, "blocking a great blow costs a lot of Breath")
+	# A well-armoured veteran still takes real harm (no blow does nothing unblocked).
+	var h4 := Fighter.new()
+	check(h4.receive(Fighter.Blow.QUICK, 10.0).damage >= 10.0, "an unblocked blow always harms")
+
+func test_fight_rolls_and_breath() -> void:
+	var hero := Fighter.new()
+	hero.is_hero = true
+	check(hero.start_roll(), "a roll starts")
+	check(hero.breath == Fighter.BREATH_MAX - Fighter.ROLL_COST, "rolling costs Breath")
+	_run(hero, 0.2)
+	check(not hero.receive(Fighter.Blow.GREAT, 20.0).hit, "blows miss during the roll")
+	_run(hero, 0.6)
+	check(hero.act == Fighter.Act.IDLE, "the roll ends")
+	var tired := Fighter.new()
+	tired.breath = 10.0
+	check(not tired.start_blow(Fighter.Blow.POWER), "no power attack without the Breath for it")
+	check(not tired.start_roll(), "no roll without the Breath for it")
+	check(tired.start_blow(Fighter.Blow.QUICK), "quick blows need no Breath")
+	_run(tired, 3.0)
+	check(tired.breath > 10.0, "Breath comes back after a rest")
+
+func test_foes_take_turns() -> void:
+	var turns := FightTurns.new()
+	check(turns.request(1) and turns.request(2), "two foes may press")
+	check(not turns.request(3), "a third waits its turn")
+	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "never more than two at once")
+	turns.release(1)
+	check(turns.request(3), "a freed turn goes to a waiting foe")
+	turns.update(FightTurns.TURN_LENGTH + 0.5)
+	check(turns.request(4), "a foe that pressed long gives way")
+	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
