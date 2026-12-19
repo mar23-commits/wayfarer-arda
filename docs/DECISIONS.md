@@ -61,3 +61,20 @@ What was decided and why. Newest first.
   of polygons, far too heavy for an open world.
 - The stage-1 walker is a simple explorer (WASD, mouse look, F to fly). The full hero controller
   comes in stage 2.
+
+## Stage 3 — fighting (19 Dec 2026)
+- Foes first: brigands, then wolves (Marcus said "go on" to the recommended option).
+- Sword moves are posed by hand: CMU's swordplay clips looked like crouched fencing drills.
+- Wolves: Grab3D's detailed CC0 wolf (AI-assisted origin, disclosed in ATTRIBUTION), rigged and
+  animated by us (Marcus's choice over a self-made or simpler game-ready wolf).
+- Wolves den west of the start, brigands east toward Bree, so each can be met on its own.
+
+## Joints must make anatomical sense (Marcus, 19 Dec 2026)
+- Rule: elbows and knees are hinges (bend one way, within a range, never sideways); a wolf's
+  elbow points back, its wrist folds back, its stifle points forward and its hock back, and
+  neither stifle nor hock ever locks straight. Wrists, ankles, necks turn only so far.
+- The rule lives in `core/anatomy.gd`; `test_joints_bend_anatomically` samples every move of
+  every model. People: `tools/people/limbs.py` makes every elbow and knee a true hinge (the upper
+  bone turns about its length, smoothly, so a bend is always a flexion), forearms turn
+  (pronation) before the wrist bends. Wolves: legs are solved by hand in `make_wolf.py`.
+- `tools/joint_report.gd` lists any joint out of range, clip by clip.

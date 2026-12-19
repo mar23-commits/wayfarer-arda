@@ -1,0 +1,185 @@
+## One fighter's state in real-time fighting (spec section 9): health, Breath, and what they are
+## doing now (a blow winding up, striking, recovering; blocking; rolling; staggered). Pure rules,
+## no nodes: the world asks it what happens and moves the body to match.
+class_name Fighter
+extends RefCounted
+
+enum Act { IDLE, WINDUP, STRIKE, RECOVER, BLOCK, ROLL, STAGGER, DOWN }
+enum Blow { QUICK, POWER, GREAT }
+
+## Timings in seconds: [wind-up, strike (the blade can hit), recover]. Foes wind up visibly
+## (about half a second for ordinary blows; a long, obvious wind-up with a glint for great ones).
+const HERO_TIMING := {Blow.QUICK: [0.22, 0.14, 0.32], Blow.POWER: [0.15, 0.2, 0.6]}
+const FOE_TIMING := {Blow.QUICK: [0.5, 0.15, 0.45], Blow.POWER: [0.7, 0.2, 0.6], Blow.GREAT: [1.25, 0.25, 0.9]}
+const DAMAGE := {Blow.QUICK: 1.0, Blow.POWER: 2.2, Blow.GREAT: 3.0}   # times the weapon's damage
+const BREATH_COST := {Blow.QUICK: 0.0, Blow.POWER: 25.0, Blow.GREAT: 30.0}
+const POWER_HOLD := 0.45        # hold the left button this long for a power attack
+const TIMED_BLOCK := 0.25       # raise the guard this soon before a blow lands: the foe staggers
+const BLOCK_KEEPS := 0.12       # share of a blocked blow's damage that still gets through
+const GREAT_BLOCK_KEEPS := 0.5  # great blows mostly break through a guard
+const STAGGER_TIME := 1.0
+const ROLL_TIME := 0.6
+const ROLL_SAFE := Vector2(0.08, 0.45)   # the part of a roll where blows miss
+const ROLL_COST := 20.0
+const BREATH_MAX := 100.0
+const BREATH_REGEN := 18.0      # per second, after a short rest
+const BREATH_REST := 0.8
+const SNEAK_MULT := 3.0
+
+var health := 100.0
+var health_max := 100.0
+var breath := BREATH_MAX
+var weapon_damage := 12.0
+var reach := 1.7
+var is_hero := false
+var act := Act.IDLE
+var blow := Blow.QUICK
+var t := 0.0                    # time in the current act
+var block_since := -1.0         # how long the guard has been up (-1: not blocking)
+var timing_table := {}          # a creature's own timings (e.g. a wolf's lunge); empty: man timings
+var _rest := 0.0
+var _hit_done := false          # one hit per strike
+
+func timing(b: int) -> Array:
+	if not timing_table.is_empty():
+		return timing_table.get(b, timing_table.values()[0])
+	return (HERO_TIMING if is_hero else FOE_TIMING).get(b, FOE_TIMING[Blow.QUICK])
+
+func can_act() -> bool:
+	return act in [Act.IDLE, Act.BLOCK]
+
+## Starts a blow. Returns false if busy or out of Breath for it.
+func start_blow(b: int) -> bool:
+	if not can_act() or act == Act.DOWN:
+		return false
+	var cost: float = BREATH_COST.get(b, 0.0)
+	if breath < cost:
+		return false
+	breath -= cost
+	_rest = 0.0
+	blow = b
+	act = Act.WINDUP
+	t = 0.0
+	block_since = -1.0
+	_hit_done = false
+	return true
+
+func start_block() -> void:
+	if act in [Act.IDLE]:
+		act = Act.BLOCK
+		t = 0.0
+		block_since = 0.0
+
+func end_block() -> void:
+	if act == Act.BLOCK:
+		act = Act.IDLE
+		t = 0.0
+	block_since = -1.0
+
+func start_roll() -> bool:
+	if not can_act() or breath < ROLL_COST:
+		return false
+	breath -= ROLL_COST
+	_rest = 0.0
+	act = Act.ROLL
+	t = 0.0
+	block_since = -1.0
+	return true
+
+func is_safe_in_roll() -> bool:
+	return act == Act.ROLL and t >= ROLL_SAFE.x and t <= ROLL_SAFE.y
+
+## True once per strike, in the moment the blade can hit.
+func strike_ready() -> bool:
+	if act == Act.STRIKE and not _hit_done:
+		_hit_done = true
+		return true
+	return false
+
+## Shows the glint (great blows only, during their wind-up).
+func glinting() -> bool:
+	return act == Act.WINDUP and blow == Blow.GREAT
+
+func update(dt: float) -> void:
+	t += dt
+	if block_since >= 0.0:
+		block_since += dt
+	match act:
+		Act.WINDUP:
+			if t >= timing(blow)[0]:
+				act = Act.STRIKE
+				t = 0.0
+		Act.STRIKE:
+			if t >= timing(blow)[1]:
+				act = Act.RECOVER
+				t = 0.0
+		Act.RECOVER:
+			if t >= timing(blow)[2]:
+				act = Act.IDLE
+				t = 0.0
+		Act.ROLL:
+			if t >= ROLL_TIME:
+				act = Act.IDLE
+				t = 0.0
+		Act.STAGGER:
+			if t >= STAGGER_TIME:
+				act = Act.IDLE
+				t = 0.0
+	# Breath comes back after a short rest, slower behind a raised guard.
+	if act in [Act.IDLE, Act.BLOCK, Act.RECOVER]:
+		_rest += dt
+		if _rest > BREATH_REST:
+			breath = minf(BREATH_MAX, breath + BREATH_REGEN * dt * (0.5 if act == Act.BLOCK else 1.0))
+	else:
+		_rest = 0.0
+
+## Result of a blow reaching this fighter. Returns a Dictionary:
+## {hit: bool, damage: float, blocked: bool, timed: bool, guard_broken: bool, attacker_staggers: bool}
+func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
+	var out := {"hit": false, "damage": 0.0, "blocked": false, "timed": false, "guard_broken": false, "attacker_staggers": false}
+	if act == Act.DOWN or is_safe_in_roll():
+		return out
+	var dmg: float = attacker_damage * DAMAGE[b] * (SNEAK_MULT if unaware else 1.0)
+	if act == Act.BLOCK:
+		out.blocked = true
+		if b != Blow.GREAT and block_since >= 0.0 and block_since <= TIMED_BLOCK:
+			out.timed = true
+			out.attacker_staggers = true
+			return out
+		var keep := GREAT_BLOCK_KEEPS if b == Blow.GREAT else BLOCK_KEEPS
+		var cost := dmg * (2.0 if b == Blow.GREAT else 1.0)
+		breath -= cost
+		if breath < 0.0 or b == Blow.GREAT:
+			out.guard_broken = true
+			breath = maxf(breath, 0.0)
+			act = Act.STAGGER
+			t = 0.0
+			block_since = -1.0
+		dmg *= keep
+	out.hit = true
+	out.damage = dmg
+	health = maxf(0.0, health - dmg)
+	if health <= 0.0:
+		act = Act.DOWN
+		t = 0.0
+	elif b != Blow.QUICK and act != Act.STAGGER:
+		# Heavy blows interrupt what the fighter was doing.
+		act = Act.STAGGER
+		t = 0.0
+	return out
+
+func stagger() -> void:
+	if act != Act.DOWN:
+		act = Act.STAGGER
+		t = 0.0
+		block_since = -1.0
+
+## Does a blow from `from` facing `facing` (unit, on the ground plane) reach a target at `to`?
+## Blows land where the blade goes: in front, within the weapon's reach and swing arc.
+static func in_arc(from: Vector2, facing: Vector2, to: Vector2, weapon_reach: float, half_angle_deg := 55.0) -> bool:
+	var d := to - from
+	if d.length() > weapon_reach:
+		return false
+	if d.length() < 0.3:
+		return true
+	return rad_to_deg(facing.angle_to(d.normalized())) <= half_angle_deg and rad_to_deg(facing.angle_to(d.normalized())) >= -half_angle_deg

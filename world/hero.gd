@@ -2,6 +2,8 @@
 ## Mouse looks (caught by a click on the view, freed by Esc or any page). WASD walks in any
 ## direction relative to the camera and slides along walls. Shift sprints forward. Space jumps.
 ## Ctrl or C toggles sneaking. The wheel zooms; all the way in is first person.
+## Fighting (section 9): left click a quick blow, hold left for a power attack, hold right to
+## block, Alt to dodge (sideways with A/D, else back), R to draw or sheathe the sword.
 class_name Hero
 extends CharacterBody3D
 
@@ -33,6 +35,13 @@ var _eye := EYE
 var _zoom_smooth := DEFAULT_ZOOM
 var _ground_speed := 0.0
 var _fp_eye := Vector3.ZERO
+var fighter := Fighter.new()
+var _lmb_down := false
+var _lmb_time := 0.0
+var _power_started := false
+var _roll_dir := Vector3.ZERO
+var _down_time := 0.0
+var spawn := Vector3.ZERO
 
 func _ready() -> void:
 	_col = CollisionShape3D.new()
@@ -44,6 +53,9 @@ func _ready() -> void:
 	add_child(_col)
 	_body = Person.new()
 	add_child(_body)
+	_body.give_sword()
+	fighter.is_hero = true
+	fighter.weapon_damage = 14.0
 	_pivot = Node3D.new()
 	_pivot.top_level = true
 	_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -71,12 +83,25 @@ func is_first_person() -> bool:
 	return _zoom_smooth < 0.35
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and not e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_release_attack()
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			fighter.end_block()
+			_body.stance = "guard" if _body.is_drawn() else ""
 	if e is InputEventMouseButton and e.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			if e.button_index == MOUSE_BUTTON_LEFT:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			_press_attack()
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE:
+				fighter.start_block()
+				_body.stance = "block"
+				body_yaw = yaw
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = maxf(0.0, zoom - (0.5 if zoom < 2.0 else 0.8))
 			if zoom < 0.6:
 				zoom = 0.0
@@ -101,6 +126,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F:
 				flying = not flying
 				velocity = Vector3.ZERO
+			KEY_R:
+				if fighter.can_act():
+					_body.set_drawn(not _body.is_drawn())
+			KEY_ALT:
+				_dodge()
 
 func _physics_process(dt: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -119,14 +149,18 @@ func _physics_process(dt: float) -> void:
 	var target_h := SNEAK_HEIGHT if sneaking else STAND_HEIGHT
 	_shape.height = move_toward(_shape.height, target_h, dt * 3.0)
 	_col.position.y = _shape.height * 0.5
+	_fight_step(dt)
 	var dir := HeroMotion.move_direction(input, yaw)
-	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint"), sneaking)
+	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
+	spd *= HeroMotion.fight_speed_factor(fighter.act)
 	var horiz := dir * spd
+	if fighter.act == Fighter.Act.ROLL:
+		horiz = _roll_dir * HeroMotion.DODGE_SPEED
 	var accel := 14.0 if is_on_floor() else 3.0
 	velocity.x = move_toward(velocity.x, horiz.x, accel * dt * maxf(spd, HeroMotion.WALK))
 	velocity.z = move_toward(velocity.z, horiz.z, accel * dt * maxf(spd, HeroMotion.WALK))
 	if is_on_floor():
-		if Input.is_action_just_pressed("jump") and not sneaking:
+		if Input.is_action_just_pressed("jump") and not sneaking and fighter.act == Fighter.Act.IDLE:
 			velocity.y = HeroMotion.JUMP_SPEED
 	else:
 		velocity.y -= HeroMotion.GRAVITY * dt
@@ -134,13 +168,93 @@ func _physics_process(dt: float) -> void:
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
 	_walked += ground_speed * dt
 	# The body turns toward where it walks; in first person it faces where you look.
-	if is_first_person():
-		body_yaw = yaw
+	if is_first_person() or (fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.BLOCK] or _lmb_down):
+		# Blows and the guard go where you look.
+		body_yaw = HeroMotion.turn_toward(body_yaw, yaw, 20.0, dt)
+	elif fighter.act == Fighter.Act.ROLL:
+		pass
 	elif ground_speed > 0.3:
 		body_yaw = HeroMotion.turn_toward(body_yaw, atan2(-velocity.x, -velocity.z), HeroMotion.TURN_RATE, dt)
 	_body.rotation.y = body_yaw
 	_body.animate(dt, ground_speed, sneaking, is_on_floor())
 	_ground_speed = ground_speed
+
+## Fighting -------------------------------------------------------------------------------
+func _press_attack() -> void:
+	if not _body.is_drawn():
+		if fighter.can_act():
+			_body.set_drawn(true)
+		return
+	if not fighter.can_act():
+		return
+	if fighter.act == Fighter.Act.BLOCK:
+		fighter.end_block()
+	_lmb_down = true
+	_lmb_time = 0.0
+	_power_started = false
+	# Begin raising the sword; a quick release turns it into a quick blow.
+	if fighter.breath >= Fighter.BREATH_COST[Fighter.Blow.POWER]:
+		_body.play_action("attack_power", 1.0, 0.1, true)
+
+func _release_attack() -> void:
+	if not _lmb_down:
+		return
+	_lmb_down = false
+	if _power_started:
+		return
+	if fighter.start_blow(Fighter.Blow.QUICK):
+		body_yaw = yaw
+		_body.play_action("attack_quick", 0.2 / fighter.timing(Fighter.Blow.QUICK)[0], 0.08)
+	else:
+		_body.action = ""
+
+func _dodge() -> void:
+	if not fighter.start_roll():
+		return
+	var side := Input.get_axis("move_left", "move_right")
+	var basis := Basis(Vector3.UP, yaw)
+	_roll_dir = (basis * (Vector3(signf(side), 0, 0) if absf(side) > 0.3 else Vector3(0, 0, 1))).normalized()
+	_body.play_action("dodge", 1.0, 0.06)
+
+func _fight_step(dt: float) -> void:
+	fighter.update(dt)
+	if _lmb_down:
+		_lmb_time += dt
+		if not _power_started and _lmb_time >= Fighter.POWER_HOLD:
+			_power_started = true
+			if fighter.start_blow(Fighter.Blow.POWER):
+				_body.play_action("attack_power", 1.0, 0.0)
+				_body._player.seek(Fighter.POWER_HOLD, true)
+			else:
+				_body.action = ""
+	if fighter.act == Fighter.Act.DOWN:
+		_down_time += dt
+		if _down_time > 5.0:
+			# Come to again on the Road (death and its cost come with the story stages).
+			global_position = spawn
+			velocity = Vector3.ZERO
+			fighter.health = fighter.health_max
+			fighter.breath = Fighter.BREATH_MAX
+			fighter.act = Fighter.Act.IDLE
+			_body.action = ""
+			_down_time = 0.0
+
+## A foe's blow reached the hero.
+func on_received(r: Dictionary) -> void:
+	if not r.hit:
+		return
+	if fighter.act == Fighter.Act.DOWN:
+		_body.play_action("fall", 1.0, 0.1, true)
+	elif fighter.act == Fighter.Act.STAGGER:
+		_body.stance = "guard" if _body.is_drawn() else ""
+		_body.play_action("stagger", 1.2)
+	else:
+		_body.play_action("hit", 1.0)
+
+## A foe's timed block threw the hero's blow back.
+func on_staggered() -> void:
+	fighter.stagger()
+	_body.play_action("stagger", 1.2)
 
 ## The camera follows every rendered frame, from the smoothed (interpolated) body position.
 func _process(dt: float) -> void:

@@ -30,6 +30,26 @@
 - Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
   sit too high on the wall).
 
+## Stage 3 (fighting), in progress on branch `stage-3-fighting`
+- Rules, tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power attacks,
+  timed blocks that stagger, guard breaks, rolls with safe frames, Breath, sneak attacks, blade
+  arc), `core/fight_turns.gd` (at most two foes press at once; one wolf at a time) and
+  `core/wolf_pack.gd` (crouch tell, spring, ring, fleeing, gait choice).
+- Sword moves are posed by hand (`tools/people/fight_moves.py`): guard, quick blow, power blow,
+  block, hit, dodge. Stagger and fall are CMU mocap (91_59, 90_16). The sword is made in code
+  (`world/weapon_factory.gd`).
+- Hero controls: left click (tap quick, hold power), right click block, Alt dodge, R draw/sheathe.
+  Health and Breath bars (`world/fight_hud.gd`).
+- Brigands: four by the Road between the start and Bree (`WorldLayout.brigand_camp()`). They
+  notice you, draw, circle and take turns (`world/foe.gd`, `world/fight_director.gd`).
+- Wolves: Marcus chose Grab3D's detailed CC0 wolf. `tools/creatures/make_wolf.py` fits a quadruped
+  skeleton to it, turns its head to the front, and makes the moves in code (idle, walk, stalk,
+  trot, gallop, crouch, lunge, hurt, fall). Fur shells on top. A pack of four dens west of the
+  start (`WorldLayout.wolf_den()`), rings the hero and springs one at a time (`world/wolf.gd`).
+  Rebuild: download https://grab3d.com/dl/wolf/wolf.glb to /tmp/wolfdl/ and run
+  `blender -b --factory-startup --python tools/creatures/make_wolf.py -- assets/creatures/wolf.glb /tmp/wolfdl/wolf.glb`.
+- Still to do: Windows build for Marcus to try.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

@@ -7,6 +7,9 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var townsfolk: Townsfolk
+var fights: FightDirector
+const WOLF_MODEL := "res://assets/creatures/wolf.glb"
+const WOLVES := 4
 var _overlay: Label
 var _help: Label
 var _loading: Label
@@ -50,6 +53,15 @@ func _ready() -> void:
 	townsfolk = Townsfolk.new()
 	add_child(townsfolk)
 	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	# Stage 3: a band of brigands lying in wait by the Road west of Bree.
+	fights = FightDirector.new()
+	add_child(fights)
+	fights.hero = walker
+	fights.add_band(self, Townsfolk.read_list("res://assets/people/brigands.json"), WorldLayout.brigand_camp(), heights)
+	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
+	var hud := FightHud.new()
+	hud.fighter = walker.fighter
+	add_child(hud)
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
 	if bool(SettingsStore.get_value("fullscreen", false)):
@@ -72,6 +84,7 @@ func _ready() -> void:
 	walker.pause_requested.connect(menu.toggle_pause)
 	var s := WorldLayout.start_position()
 	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
+	walker.spawn = walker.global_position
 	# Look east along the Road toward Bree and the hill.
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)
@@ -128,6 +141,9 @@ func _maybe_screenshot() -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(args.shot)
 	print("saved ", args.shot)
+	if fights:
+		for f in fights.foes:
+			print("foe %s at %s mind %d act %d health %.0f" % [f.get_class() if not f.get_script() else f.get_script().get_global_name(), f.position, f.mind, f.fighter.act, f.fighter.health])
 	get_tree().quit()
 
 func _process(_dt: float) -> void:

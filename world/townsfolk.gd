@@ -15,7 +15,11 @@ var people: Array[Person] = []
 
 ## Reads the list of townsfolk (model, scale, colours). Empty if missing.
 static func read_manifest() -> Array:
-	var f := FileAccess.open(MANIFEST, FileAccess.READ)
+	return read_list(MANIFEST)
+
+## Reads a list of people (model, scale, colours) from a JSON file.
+static func read_list(path: String) -> Array:
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return []
 	var d: Variant = JSON.parse_string(f.get_as_text())

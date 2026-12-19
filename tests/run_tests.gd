@@ -35,6 +35,14 @@ func _init() -> void:
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
 		"test_townsfolk_of_bree",
+		"test_fight_blows_and_timing",
+		"test_fight_blocking",
+		"test_fight_rolls_and_breath",
+		"test_foes_take_turns",
+		"test_brigands_wait_by_the_road",
+		"test_wolves_hunt_as_a_pack",
+		"test_wolves_den_in_the_wild",
+		"test_joints_bend_anatomically",
 	]
 	for t in tests:
 		_current = t
@@ -264,7 +272,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -378,3 +386,206 @@ func test_townsfolk_of_bree() -> void:
 				check(o.distance_to(p) > 0.8, "two people never share a spot")
 			spots.append(p)
 	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")
+
+func _run(f: Fighter, secs: float) -> void:
+	var k := 0.0
+	while k < secs:
+		f.update(0.01)
+		k += 0.01
+
+func test_fight_blows_and_timing() -> void:
+	var foe := Fighter.new()
+	check(foe.start_blow(Fighter.Blow.QUICK), "a foe can strike")
+	_run(foe, 0.4)
+	check(foe.act == Fighter.Act.WINDUP, "a foe's ordinary blow winds up for about half a second (visible, blockable)")
+	_run(foe, 0.15)
+	check(foe.act == Fighter.Act.STRIKE and foe.strike_ready(), "then strikes")
+	check(not foe.strike_ready(), "one hit per blow")
+	var great := Fighter.new()
+	great.start_blow(Fighter.Blow.GREAT)
+	_run(great, 0.9)
+	check(great.glinting(), "a great blow glints during its long wind-up")
+	check(Fighter.FOE_TIMING[Fighter.Blow.GREAT][0] >= 1.0, "great blows have a long, obvious wind-up")
+	var hero := Fighter.new()
+	hero.is_hero = true
+	check(hero.timing(Fighter.Blow.QUICK)[0] < 0.3, "the hero's quick blow comes quickly")
+	# Blows land where the blade goes: in front, within reach.
+	check(Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0.3, -1.2), 1.7), "a foe in front is hit")
+	check(not Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0, 1.2), 1.7), "a foe behind is not")
+	check(not Fighter.in_arc(Vector2.ZERO, Vector2(0, -1), Vector2(0, -2.5), 1.7), "a foe out of reach is not")
+	var target := Fighter.new()
+	var r := target.receive(Fighter.Blow.QUICK, 10.0, true)
+	check(is_equal_approx(r.damage, 10.0 * Fighter.SNEAK_MULT), "sneak attacks hit harder")
+	var t2 := Fighter.new()
+	t2.health = 5.0
+	t2.receive(Fighter.Blow.POWER, 10.0)
+	check(t2.act == Fighter.Act.DOWN, "a fighter falls at no health")
+
+func test_fight_blocking() -> void:
+	# A well-timed block staggers the foe.
+	var hero := Fighter.new()
+	hero.is_hero = true
+	hero.start_block()
+	_run(hero, 0.1)
+	var r := hero.receive(Fighter.Blow.QUICK, 10.0)
+	check(r.timed and r.attacker_staggers and not r.hit, "a timed block staggers the foe and takes no harm")
+	# A guard held long blocks most of the blow and costs Breath.
+	var h2 := Fighter.new()
+	h2.start_block()
+	_run(h2, 1.0)
+	var b0 := h2.breath
+	var r2 := h2.receive(Fighter.Blow.QUICK, 10.0)
+	check(r2.blocked and not r2.timed and r2.damage < 2.0, "a held block stops most of a quick blow")
+	check(h2.breath < b0, "blocking costs Breath")
+	# Blocking a great blow costs a lot and breaks the guard.
+	var h3 := Fighter.new()
+	h3.start_block()
+	_run(h3, 1.0)
+	var r3 := h3.receive(Fighter.Blow.GREAT, 10.0)
+	check(r3.guard_broken and h3.act == Fighter.Act.STAGGER, "a great blow breaks a guard: dodge it instead")
+	check(r3.damage > 10.0, "and still does real harm")
+	check(h3.breath < 60.0, "blocking a great blow costs a lot of Breath")
+	# A well-armoured veteran still takes real harm (no blow does nothing unblocked).
+	var h4 := Fighter.new()
+	check(h4.receive(Fighter.Blow.QUICK, 10.0).damage >= 10.0, "an unblocked blow always harms")
+
+func test_fight_rolls_and_breath() -> void:
+	var hero := Fighter.new()
+	hero.is_hero = true
+	check(hero.start_roll(), "a roll starts")
+	check(hero.breath == Fighter.BREATH_MAX - Fighter.ROLL_COST, "rolling costs Breath")
+	_run(hero, 0.2)
+	check(not hero.receive(Fighter.Blow.GREAT, 20.0).hit, "blows miss during the roll")
+	_run(hero, 0.6)
+	check(hero.act == Fighter.Act.IDLE, "the roll ends")
+	var tired := Fighter.new()
+	tired.breath = 10.0
+	check(not tired.start_blow(Fighter.Blow.POWER), "no power attack without the Breath for it")
+	check(not tired.start_roll(), "no roll without the Breath for it")
+	check(tired.start_blow(Fighter.Blow.QUICK), "quick blows need no Breath")
+	_run(tired, 3.0)
+	check(tired.breath > 10.0, "Breath comes back after a rest")
+
+func test_foes_take_turns() -> void:
+	var turns := FightTurns.new()
+	check(turns.request(1) and turns.request(2), "two foes may press")
+	check(not turns.request(3), "a third waits its turn")
+	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "never more than two at once")
+	turns.release(1)
+	check(turns.request(3), "a freed turn goes to a waiting foe")
+	turns.update(FightTurns.TURN_LENGTH + 0.5)
+	check(turns.request(4), "a foe that pressed long gives way")
+	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
+
+func test_brigands_wait_by_the_road() -> void:
+	var camp := WorldLayout.brigand_camp()
+	check(not WorldLayout.is_inside_town(camp), "brigands lie in wait outside Bree")
+	check(WorldLayout.road_distance(camp) < 30.0 and WorldLayout.road_distance(camp) > WorldLayout.ROAD_WIDTH, "beside the Road, not on it")
+	var start := WorldLayout.start_position()
+	check(camp.distance_to(start) < 300.0, "the hero meets them soon after setting out")
+	check(camp.distance_to(WorldLayout.west_gate()) > 120.0, "far enough from the gate that Bree does not see")
+	var list := Townsfolk.read_list("res://assets/people/brigands.json")
+	check(list.size() >= 3, "a band of at least three")
+	for e: Dictionary in list:
+		check(ResourceLoader.exists(e.model), "%s exists" % e.model)
+	# Fighting slows the hero: no sprinting through a blow, no moving while staggered.
+	check(HeroMotion.fight_speed_factor(Fighter.Act.STRIKE) < 0.5, "a blow slows the hero")
+	check(HeroMotion.fight_speed_factor(Fighter.Act.STAGGER) == 0.0, "a staggered hero cannot move")
+	check(HeroMotion.fight_speed_factor(Fighter.Act.IDLE) == 1.0, "free movement otherwise")
+	check(HeroMotion.DODGE_SPEED * Fighter.ROLL_TIME > 2.0, "a dodge carries the hero clear of a blow (over 2 m)")
+
+func test_wolves_hunt_as_a_pack() -> void:
+	var w := WolfPack.make_fighter()
+	var hero := Fighter.new()
+	hero.is_hero = true
+	# The crouch is the tell: long enough to see and react to, shorter than a great blow.
+	var tell: float = w.timing(Fighter.Blow.QUICK)[0]
+	check(tell >= 0.4 and tell < Fighter.FOE_TIMING[Fighter.Blow.GREAT][0], "a wolf's crouch can be read")
+	check(WolfPack.LUNGE_FROM - WolfPack.LEAP_SPEED * w.timing(Fighter.Blow.QUICK)[1] <= WolfPack.LUNGE_REACH, "a spring from crouch range reaches the prey")
+	# A timed block beats the lunge; a roll avoids it.
+	hero.start_block()
+	var r := hero.receive(Fighter.Blow.QUICK, w.weapon_damage)
+	check(r.timed and r.attacker_staggers, "a timed block knocks the wolf back")
+	hero.end_block()
+	hero.start_roll()
+	hero.update(0.2)
+	check(not hero.receive(Fighter.Blow.QUICK, w.weapon_damage).hit, "a roll avoids the bite")
+	# Only one wolf springs at a time.
+	var turns := FightTurns.new()
+	turns.max_pressing = 1
+	check(turns.request(1) and not turns.request(2), "one wolf lunges at a time")
+	# The pack spreads around its prey at the ring distance.
+	var prey := Vector2(10, 5)
+	var a := WolfPack.ring_point(prey, 0, 4, 3.0)
+	var b := WolfPack.ring_point(prey, 2, 4, 3.0)
+	check(absf(a.distance_to(prey) - WolfPack.RING) < 0.01, "on the ring")
+	check(a.distance_to(b) > WolfPack.RING * 1.9, "opposite wolves stand across the prey")
+	check(WolfPack.ring_point(prey, 0, 4, 4.0).distance_to(a) > 0.5, "the ring turns: wolves keep walking round")
+	# Two good hero blows send a wolf running; the pack breaks when half of it is beaten.
+	w.receive(Fighter.Blow.QUICK, 14.0)
+	w.receive(Fighter.Blow.QUICK, 14.0)
+	check(WolfPack.should_flee(w), "a hurt wolf gives up")
+	check(WolfPack.pack_breaks([w, WolfPack.make_fighter()]), "half the pack beaten: the rest run")
+	check(not WolfPack.pack_breaks([w, WolfPack.make_fighter(), WolfPack.make_fighter()]), "the rest fight on otherwise")
+	check(WolfPack.RUN_SPEED < HeroMotion.SPRINT and WolfPack.RUN_SPEED > HeroMotion.WALK, "a sprinting hero can outrun wolves, a walking one cannot")
+
+func test_wolves_den_in_the_wild() -> void:
+	var den := WorldLayout.wolf_den()
+	var start := WorldLayout.start_position()
+	check(not WorldLayout.is_inside_town(den), "wolves den outside Bree")
+	check(den.distance_to(start) > WolfPack.NOTICE * 4.0, "the pack does not see the hero at the start")
+	check(den.distance_to(start) < 400.0, "but it is near enough to find")
+	check(den.distance_to(WorldLayout.brigand_camp()) > 150.0, "wolves and brigands keep apart")
+	check(WorldLayout.road_distance(den) > WolfPack.NOTICE, "the pack lies off the Road: keep to it and pass")
+	check(ResourceLoader.exists("res://assets/creatures/wolf.glb"), "the wolf model exists")
+	var speeds := Person.read_speeds("res://assets/creatures/wolf.glb")
+	for clip in ["idle", "walk", "stalk", "trot", "gallop", "crouch", "lunge", "hurt", "fall"]:
+		check(speeds.has(clip), "the wolf has a %s move" % clip)
+	for clip: String in WolfPack.GAIT_SPEEDS:
+		check(is_equal_approx(float(speeds[clip]), WolfPack.GAIT_SPEEDS[clip]), "%s speed matches the rules" % clip)
+	# The right move for each speed, played so the feet do not slide.
+	check(WolfPack.gait_for(0.0, false)[0] == "idle", "standing still: idle")
+	check(WolfPack.gait_for(1.0, true)[0] == "stalk", "circling: stalks low")
+	check(WolfPack.gait_for(3.0, false)[0] == "trot", "trots at a jog")
+	check(WolfPack.gait_for(WolfPack.RUN_SPEED, false)[0] == "gallop", "gallops when running")
+	for v in [0.5, 1.3, 2.5, 3.2, 4.5, 6.5]:
+		var g := WolfPack.gait_for(v, false)
+		var foot_speed := float(WolfPack.GAIT_SPEEDS[g[0]]) * float(g[1])
+		check(absf(foot_speed - v) < 0.6 or g[1] == 0.5 or g[1] == 1.6, "feet keep pace with the ground at %.1f m/s" % v)
+
+## Marcus (19 Dec): joints bent in weird directions. Every move of every model is sampled and
+## every elbow, knee, wrist, ankle and neck (and a wolf's elbows, wrists, stifles and hocks) must
+## bend only the way a real joint can (core/anatomy.gd).
+func test_joints_bend_anatomically() -> void:
+	var models: Array = ["res://assets/creatures/wolf.glb"]
+	for f in DirAccess.get_files_at("res://assets/people"):
+		if f.ends_with(".glb"):
+			models.append("res://assets/people/" + f)
+	for path: String in models:
+		var model := (load(path) as PackedScene).instantiate()
+		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		var wolf := skel.find_bone("Hock.L") >= 0
+		var hinges: Array = Anatomy.WOLF_HINGES if wolf else Anatomy.HUMAN_HINGES
+		var balls: Array = Anatomy.WOLF_BALLS if wolf else Anatomy.HUMAN_BALLS
+		var s := PoseSampler.new(skel)
+		var bad := []
+		for name in ap.get_animation_list():
+			var anim := ap.get_animation(name)
+			var steps := maxi(4, int(anim.length * 10.0))
+			for k in steps + 1:
+				for r: Array in s.check(anim, anim.length * k / steps, hinges, balls):
+					if not r[2] and bad.size() < 3:
+						bad.append("%s %s at %.2fs: %s" % [name, r[0][1], anim.length * k / steps, r[1]])
+		check(bad.is_empty(), "%s joints bend anatomically %s" % [path.get_file(), bad])
+		model.free()
+	# The rules themselves: a knee bent back is fine, bent forward is not; a sideways bend is not.
+	var fwd := Vector3(0, 0, 1)
+	var down := Vector3(0, -1, 0)
+	var knee: Array = Anatomy.HUMAN_HINGES[2]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, -0.7).normalized(), down, fwd, knee[3]), knee), "a knee bends back")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, 0.7).normalized(), down, fwd, knee[3]), knee), "a knee never bends forward")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0.7, -0.7, 0).normalized(), down, fwd, knee[3]), knee), "a knee never bends sideways")
+	var elbow: Array = Anatomy.HUMAN_HINGES[0]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")

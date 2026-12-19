@@ -10,6 +10,7 @@ const SPRINT := 7.5        # a real sprint (CMU 143_01 runs at 6.8 m/s)
 const SNEAK := 1.3         # a crouched walk
 const JUMP_SPEED := 4.4    # clears fences, low rocks and streams (about 1 m)
 const GRAVITY := 9.8
+const DODGE_SPEED := 5.0      # m/s during a dodge
 const TURN_RATE := 10.0    # how quickly the body turns toward where it walks (third person)
 
 ## World-space direction (unit or zero) for stick/keys input relative to the camera's yaw.
@@ -48,3 +49,15 @@ static func bob(distance_walked: float, speed_now: float) -> Vector2:
 	var amount := clampf(speed_now / SPRINT, 0.0, 1.0)
 	var phase := distance_walked * 1.7
 	return Vector2(sin(phase) * 0.025, absf(cos(phase)) * 0.04) * amount
+
+## How fast the hero may move while fighting: slowed by a blow or a raised guard, stopped when
+## staggered or down.
+static func fight_speed_factor(act: int) -> float:
+	match act:
+		Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.RECOVER:
+			return 0.3
+		Fighter.Act.BLOCK:
+			return 0.5
+		Fighter.Act.STAGGER, Fighter.Act.DOWN:
+			return 0.0
+	return 1.0

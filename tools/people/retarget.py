@@ -5,7 +5,8 @@ MakeHuman bones are swung to point the same way), then every frame each target b
 source bone's world rotation change from that reference. The hips keep their height changes but
 not their travel, so the game moves the body and the clip plays in place.
 """
-import bpy, math, os
+import bpy
+import limbs, math, os
 from mathutils import Matrix, Quaternion, Vector
 
 # name: (file, first frame, last frame or 0 for auto loop search, loop?)
@@ -17,6 +18,9 @@ CLIPS = {
     "sneak": ("136_09.bvh", 480, 0, True),
     "sprint": ("143_01.bvh", 8, 0, True),
     "jump":  ("13_11.bvh", 228, 320, False),   # take-off to landing
+    # Fighting: stumble and fall from capture; sword moves are posed by hand (fight_moves.py)
+    "stagger": ("91_59.bvh", 90, 210, False),
+    "fall":    ("90_16.bvh", 400, 540, False),
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
 CYCLE = {
@@ -37,7 +41,7 @@ CURL_AXIS = Vector((1, 0, 0))
 # parent bone, so elbows, wrists and knees never turn the wrong way round.
 SWING_ONLY = {"LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"}
 # In these clips the game itself lifts the body, so the hips keep their height.
-NO_LIFT = {"jump"}
+NO_LIFT = {"jump", "stagger"}
 KEEP_REST = {"Hips", "LHipJoint", "RHipJoint", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "Head",
              "LeftShoulder", "RightShoulder", "LeftFingerBase", "RightFingerBase",
              "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
@@ -154,6 +158,8 @@ def retarget(tgt, src, name, first, last, loop):
     prev = None
     key = 1
     frames = list(range(first, last + 1, STEP))
+    hinge_axes = limbs.rest_axes(tgt, arm_inv @ Vector((0, -1, 0)))
+    hinge_memory = {}
     for f in frames:
         scene.frame_set(f)
         want = {}   # armature-space rotations
@@ -169,6 +175,7 @@ def retarget(tgt, src, name, first, last, loop):
                 want[n] = d_cur.rotation_difference(d_want) @ q
             else:
                 want[n] = arm_inv @ (_world_rot(src, sb[n]) @ src_ref[n].inverted() @ tgt_ref[n])
+        limbs.fix(tgt, want, arm_inv @ Vector((0, -1, 0)), hinge_axes, hinge_memory)
         for n in order:
             if n not in want:
                 continue
@@ -227,6 +234,9 @@ def add_all(tgt, mocap_dir):
         src = import_bvh(mocap_dir + "/" + fname)
         speeds[name] = retarget(tgt, src, name, first, last, loop)
         bpy.data.objects.remove(src)
+    import fight_moves
+    for name, (secs, loop) in fight_moves.add_all(tgt).items():
+        speeds[name] = 0.0
     for pb in tgt.pose.bones:
         pb.rotation_quaternion = Quaternion()
         pb.location = Vector()
