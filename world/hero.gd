@@ -370,6 +370,29 @@ func _dodge() -> void:
 	_roll_dir = (basis * (Vector3(signf(side), 0, 0) if absf(side) > 0.3 else Vector3(0, 0, 1))).normalized()
 	_body.play_action("dodge", 1.0, 0.06)
 
+## While talking, a still camera frames the person's face from beside the hero's shoulder.
+var _talk_cam: Camera3D
+
+func frame_talk(face: Vector3) -> void:
+	if _talk_cam == null:
+		_talk_cam = Camera3D.new()
+		_talk_cam.fov = 50.0
+		_talk_cam.near = 0.05
+		_talk_cam.far = 6000.0
+		_talk_cam.top_level = true
+		add_child(_talk_cam)
+	var head := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
+	var back := Vector3(head.x - face.x, 0, head.z - face.z).normalized()
+	var side := back.cross(Vector3.UP).normalized()
+	var at := face + back * 2.0 + side * 0.6 + Vector3.UP * 0.1
+	_talk_cam.global_position = at
+	# Aim below the face so it sits in the upper part of the view, above the talk page.
+	_talk_cam.look_at(face + side * 0.1 - Vector3.UP * 0.5, Vector3.UP)
+	_talk_cam.current = true
+
+func end_talk() -> void:
+	cam.current = true
+
 ## Finds what E would use: near the hero's eyes, where the view points.
 func _find_use() -> void:
 	var list: Array = []

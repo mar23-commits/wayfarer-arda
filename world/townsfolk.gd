@@ -47,7 +47,7 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D) -> void:
 		p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 		add_child(p)
 		people.append(p)
-		_make_talkable(p, TalkBook.for_person(entry.person, String(info.get("kind", "man"))))
+		_make_talkable(p, TalkBook.for_person(entry.person, String(info.get("kind", "man")), bool(info.get("female", false))))
 		if entry.mode == "stand":
 			var pos: Vector2 = entry.pos
 			p.position = Vector3(pos.x, hm.height(pos.x, pos.y), pos.y)
@@ -63,6 +63,8 @@ func _make_talkable(p: Person, talk_data: Dictionary) -> void:
 	u.on_use = func(by: Node3D) -> void:
 		var to := by.global_position - p.global_position
 		p.rotation.y = atan2(-to.x, -to.z)
+		if by.has_method("frame_talk"):
+			by.frame_talk(p.global_position + Vector3.UP * 1.6 * p.scale.y)
 		talk_requested.emit(Talk.new(talk_data))
 	p.add_child(u)
 

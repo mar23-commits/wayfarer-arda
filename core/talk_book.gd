@@ -1,19 +1,21 @@
 ## What the folk of Bree say when you talk to them (stage 5: the talk page and its rules; the
 ## story's own people and quests come in stage 6). Original writing, set in Bree-land; it speaks of
 ## what is really out there in the game now: the brigands on the Road and the wolves to the west.
-## Each townsperson gets one of these by their index (`for_person`).
+## Each townsperson gets one meant for their kind (a hobbit talks like a hobbit) by their index.
 class_name TalkBook
 extends RefCounted
 
 ## Given names and Bree family names for the townsfolk, by kind.
 const NAMES := {
 	"man": ["Hal Appledore", "Tobin Thistlewool", "Ned Heathertoes", "Oswin Ferny"],
-	"woman": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort"],
-	"hobbit": ["Milo Underhill", "Posy Tunnelly", "Dando Banks", "Lily Burrows"],
+	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort"],
+	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver"],
+	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse"],
 }
 
 const TALKS := [
 	{
+		"kinds": ["man"],
 		"hello": "Evening, stranger. You've the look of someone who walked the Road a long way.",
 		"goodbye": "Good night to you.",
 		"farewell": "Mind how you go. Keep to the lit side of the street.",
@@ -33,6 +35,7 @@ const TALKS := [
 		},
 	},
 	{
+		"kinds": ["man"],
 		"hello": "Oh! You gave me a start. Not many walk in off the Road with a bow on their back.",
 		"goodbye": "I'll let you be.",
 		"farewell": "Go carefully, then.",
@@ -53,6 +56,7 @@ const TALKS := [
 		},
 	},
 	{
+		"kinds": ["hobbit"],
 		"hello": "Well met! You're a tall one. Are you staying long, or only passing through?",
 		"goodbye": "I must be going.",
 		"farewell": "Come back when you've a story to tell!",
@@ -73,9 +77,13 @@ const TALKS := [
 	},
 ]
 
-## The talk for townsperson `i` of kind `kind`, with their name filled in as `who`.
-static func for_person(i: int, kind: String) -> Dictionary:
-	var names: Array = NAMES.get(kind, NAMES["man"])
-	var d: Dictionary = TALKS[i % TALKS.size()].duplicate(true)
+## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
+## name that fits them filled in as `who`.
+static func for_person(i: int, kind: String, female := false) -> Dictionary:
+	var names: Array = NAMES.get(kind + ("_f" if female else ""), NAMES["man"])
+	var fits: Array = TALKS.filter(func(t): return kind in t.get("kinds", []))
+	if fits.is_empty():
+		fits = TALKS
+	var d: Dictionary = fits[i % fits.size()].duplicate(true)
 	d["who"] = names[i % names.size()]
 	return d

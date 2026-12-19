@@ -50,6 +50,7 @@ func _init() -> void:
 		"test_talk_rules",
 		"test_compass_band",
 		"test_places_and_calendar",
+		"test_every_door_reaches_the_ground",
 	]
 	for t in tests:
 		_current = t
@@ -715,6 +716,11 @@ func test_talk_rules() -> void:
 	t3.choose("passing")
 	check(not t3.choices().any(func(x): return x.id == "staying"), "choosing rules out the other answer")
 	check(TalkBook.for_person(0, "man").who != "" and TalkBook.for_person(5, "hobbit").who != "", "townsfolk have names")
+	check(TalkBook.for_person(1, "man", true).who in TalkBook.NAMES["man_f"], "a woman gets a woman's name")
+	check(TalkBook.for_person(1, "hobbit", false).who in TalkBook.NAMES["hobbit"], "a hobbit gets a hobbit's name")
+	for kind in ["man", "hobbit"]:
+		for i in 12:
+			check(kind in TalkBook.for_person(i, kind).get("kinds", []), "a %s gets a talk meant for their kind" % kind)
 
 func test_compass_band() -> void:
 	check(is_equal_approx(Compass.facing(0.0), 0.0), "yaw 0 faces north")
@@ -742,3 +748,21 @@ func test_places_and_calendar() -> void:
 	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
 	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
 	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")
+
+func test_every_door_reaches_the_ground() -> void:
+	var hm := heights()
+	var worst := 0.0
+	for h: Dictionary in TownPlan.houses(hm):
+		var floor_y := TownPlan.floor_height(hm, h)
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var door := TownPlan.door_point(h)
+		var steps := TownPlan.door_steps(hm, h)
+		var last_top := floor_y
+		for st: Array in steps:
+			var t: float = floor_y + st[0].y + st[1].y * 0.5
+			check(last_top - t <= TownPlan.STEP_RISE + 0.001, "no step rises more than a stair")
+			last_top = t
+		var out_by := TownPlan.STEP_TREAD * (steps.size() + 0.5)
+		var ground := hm.height(door.x + fwd.x * out_by, door.y + fwd.y * out_by)
+		worst = maxf(worst, last_top - ground)
+	check(worst <= TownPlan.STEP_RISE * 0.6 + 0.05, "every door reaches the ground in front of it (worst gap %.2f m)" % worst)

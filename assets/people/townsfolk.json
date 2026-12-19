@@ -30,7 +30,8 @@
     0.6,
     0.48
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_01",
@@ -63,7 +64,8 @@
     0.27,
     0.25
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_02",
@@ -96,7 +98,8 @@
     1.0,
     0.8
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_03",
@@ -129,7 +132,8 @@
     1.2,
     1.2
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_04",
@@ -162,7 +166,8 @@
     0.27,
     0.25
    ]
-  }
+  },
+  "female": true
  },
  {
   "name": "townsfolk_05",
@@ -195,7 +200,8 @@
     1.2,
     1.2
    ]
-  }
+  },
+  "female": true
  },
  {
   "name": "townsfolk_06",
@@ -228,7 +234,8 @@
     0.36,
     0.3
    ]
-  }
+  },
+  "female": true
  },
  {
   "name": "townsfolk_07",
@@ -261,7 +268,8 @@
     1.2,
     1.2
    ]
-  }
+  },
+  "female": true
  },
  {
   "name": "townsfolk_08",
@@ -294,7 +302,8 @@
     0.5,
     0.36
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_09",
@@ -327,7 +336,8 @@
     0.6,
     0.48
    ]
-  }
+  },
+  "female": false
  },
  {
   "name": "townsfolk_10",
@@ -360,7 +370,8 @@
     1.2,
     1.2
    ]
-  }
+  },
+  "female": true
  },
  {
   "name": "townsfolk_11",
@@ -393,6 +404,7 @@
     1.2,
     1.2
    ]
-  }
+  },
+  "female": true
  }
 ]

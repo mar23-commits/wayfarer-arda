@@ -81,6 +81,7 @@ func _ready() -> void:
 		hud.visible = false     # a page hides the HUD
 		talk_page.open(t))
 	talk_page.closed.connect(func(farewell: String):
+		walker.end_talk()
 		hud.visible = true
 		hud.say(farewell))
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))

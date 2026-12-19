@@ -93,3 +93,42 @@ static func _slope_under(hm: HeightMap, h: Dictionary) -> float:
 		lo = minf(lo, y)
 		hi = maxf(hi, y)
 	return hi - lo
+
+## The floor of a house: just above the highest ground under it.
+static func floor_height(hm: HeightMap, h: Dictionary) -> float:
+	var top := -INF
+	for c in corners(h):
+		top = maxf(top, hm.height(c.x, c.y))
+	return top + 0.3
+
+const DOOR_X := -0.2          # the door sits this share of the width left of centre, on the front
+const STEP_RISE := 0.2        # most a step may rise
+const STEP_TREAD := 0.32
+
+## Where the front door is on the ground plan (just outside the front wall).
+static func door_point(h: Dictionary) -> Vector2:
+	var fwd := Vector2(sin(h.facing), cos(h.facing))
+	var right := Vector2(cos(h.facing), -sin(h.facing))
+	return h.pos + right * (float(h.size.x) * DOOR_X) + fwd * (float(h.size.y) * 0.5)
+
+## Stone steps from the door down to the ground in front of it, in the house's own space (+Z out of
+## the front): [[centre: Vector3, size: Vector3]], top step first. Each step rises at most STEP_RISE
+## and comes STEP_TREAD further out, until its top is near the ground below it, so no door hangs
+## in the air on sloping ground.
+static func door_steps(hm: HeightMap, h: Dictionary) -> Array:
+	var out: Array = []
+	var floor_y := floor_height(hm, h)
+	var fwd := Vector2(sin(h.facing), cos(h.facing))
+	var door := door_point(h)
+	var top := 0.0                       # top of the next step, relative to the floor
+	for i in 40:
+		var out_by := STEP_TREAD * (i + 1)
+		var g := hm.height(door.x + fwd.x * out_by, door.y + fwd.y * out_by) - floor_y
+		if top - g <= STEP_RISE * 0.6:
+			break
+		var rise := minf(STEP_RISE, (top - g) / ceilf((top - g) / STEP_RISE))
+		top -= rise
+		var z := float(h.size.y) * 0.5 + STEP_TREAD * (i + 0.5)
+		var bottom := g - 0.3
+		out.append([Vector3(float(h.size.x) * DOOR_X, (top + bottom) * 0.5, z), Vector3(1.5, top - bottom, STEP_TREAD)])
+	return out

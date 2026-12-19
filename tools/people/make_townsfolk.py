@@ -63,7 +63,7 @@ def person(name, gender, age, kind):
         breeches = tunic
         spec["clothes"]["breeches"] = spec["clothes"]["tunic"]
     entry = {
-        "name": name, "kind": kind, "model": f"res://assets/people/{name}.glb",
+        "name": name, "kind": kind, "female": not male, "model": f"res://assets/people/{name}.glb",
         "scale": 0.78 if hobbit else 1.0,   # MakeHuman's shortest adult is about 1.3 m; hobbits end up near 1.05 m
         "tints": {"tunic": DYES[tunic], "breeches": DYES[breeches], "boots": (0.9, 0.85, 0.8),
                   "belt": (0.75, 0.68, 0.6), "hair": HAIR[hair_tint]},
