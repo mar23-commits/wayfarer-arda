@@ -30,6 +30,16 @@
 - Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
   sit too high on the wall).
 
+## Stage 3 (fighting), in progress on branch `stage-3-fighting`
+- Rules done and tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power
+  attacks, timed blocks that stagger, guard breaks, rolls with safe frames, Breath, sneak attacks,
+  blade arc) and `core/fight_turns.gd` (at most two foes press at once).
+- Sword motion: CMU 02_07, 02_08, 02_09 (swordplay, one actor, right-handed; strong crouched
+  lunges). Fast cuts found at 02_09 frames ~463–560, ~709–823 (rising cuts) and ~313–445
+  (descending), 02_08 ~775–900 and ~1081–1230 (big swings). Still to cut into clips: guard idle,
+  quick blow, power attack, block (hand-made pose), roll, stagger, hit, fall.
+- Asked Marcus which foes come first (recommended: brigands, then wolves).
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.
