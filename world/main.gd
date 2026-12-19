@@ -4,8 +4,9 @@ extends Node3D
 var heights := HeightMap.new()
 var sky: SkyRig
 var terrain: TerrainWorld
-var walker: Walker
+var walker: Hero
 var bree: Bree
+var townsfolk: Townsfolk
 var _overlay: Label
 var _help: Label
 var _loading: Label
@@ -14,6 +15,7 @@ var _ready_done := false
 var grass: GrassField
 var flora: Flora
 var quality := 1
+var menu: GameMenu
 
 func _ready() -> void:
 	_build_ui()
@@ -43,13 +45,37 @@ func _ready() -> void:
 	bree.setup(heights)
 	quality = Quality.load_level()
 	apply_quality()
-	walker = Walker.new()
+	walker = Hero.new()
 	add_child(walker)
+	townsfolk = Townsfolk.new()
+	add_child(townsfolk)
+	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
+	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
+	if bool(SettingsStore.get_value("fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	menu = GameMenu.new()
+	add_child(menu)
+	menu.quality_changed.connect(func(l):
+		quality = l
+		Quality.save_level(l)
+		apply_quality())
+	menu.fov_changed.connect(func(f):
+		walker.cam.fov = f
+		SettingsStore.set_value("fov", f))
+	menu.sensitivity_changed.connect(func(s):
+		walker.mouse_sensitivity = s
+		SettingsStore.set_value("sensitivity", s))
+	walker.menu_requested.connect(func():
+		menu.sync(quality, walker.cam.fov, walker.mouse_sensitivity)
+		menu.open_settings())
+	walker.pause_requested.connect(menu.toggle_pause)
 	var s := WorldLayout.start_position()
 	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
 	# Look east along the Road toward Bree and the hill.
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)
+	walker.body_yaw = walker.yaw
 	terrain.focus = walker.global_position
 	print("[main] world built")
 	while not terrain.near_ready():
@@ -59,7 +85,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -80,7 +106,7 @@ func _maybe_screenshot() -> void:
 		var x := float(at[0])
 		var z := float(at[1])
 		var up := float(args.get("height", "1.7"))
-		walker.flying = true
+		walker.flying = args.has("fly")
 		walker.global_position = Vector3(x, heights.height(x, z) + up - 1.65, z)
 	if args.has("look"):
 		var lk := (args.look as String).split(",")
@@ -88,7 +114,13 @@ func _maybe_screenshot() -> void:
 		target.y = heights.height(target.x, target.z) + float(args.get("look_up", "2"))
 		var d := target - (walker.global_position + Vector3(0, 1.65, 0))
 		walker.yaw = atan2(-d.x, -d.z)
+		walker.body_yaw = walker.yaw
 		walker.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	if args.has("zoom"):   # 0 is first person
+		walker.zoom = float(args.zoom)
+		walker._zoom_smooth = walker.zoom
+	if args.has("pitch"):  # degrees, negative looks down
+		walker.pitch = deg_to_rad(float(args.pitch))
 	terrain.focus = walker.global_position
 	for i in range(int(args.get("wait", "90"))):
 		await get_tree().process_frame
@@ -141,6 +173,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F11:
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			SettingsStore.set_value("fullscreen", not full)
 		KEY_H:
 			_help.visible = not _help.visible
 
@@ -165,7 +198,7 @@ func _build_ui() -> void:
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
 	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Wheel zoom out/in   F fly\n[ ] change the hour   T stop/start the clock   F3 performance   F5 graphics quality   F11 full screen   H hide this   Esc free the mouse"
+	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   H hide this"
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.position = Vector2(12, -56)
 	_help.add_theme_color_override("font_shadow_color", Color.BLACK)

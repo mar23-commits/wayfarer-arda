@@ -1,0 +1,23 @@
+{
+ "gender": 0.0,
+ "age": 0.86,
+ "muscle": 0.5890315081921467,
+ "weight": 0.47963637307741913,
+ "height": 0.573809841645823,
+ "proportions": 0.3736876172263133,
+ "caucasian": 1.0,
+ "african": 0.0,
+ "asian": 0.0,
+ "skin": "old_caucasian_female",
+ "hair": "bob01",
+ "eyebrows": "eyebrow006",
+ "eye_color": "brown",
+ "texture_size": 1024,
+ "clothes": {
+  "tunic": "wool_boucle",
+  "breeches": "wool_boucle",
+  "boots": "brown_leather",
+  "belt": "fabric_leather_02",
+  "hem": "ankle"
+ }
+}

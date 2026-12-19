@@ -26,6 +26,15 @@ func _init() -> void:
 		"test_start_on_the_road",
 		"test_world_has_natural_edges",
 		"test_performance_budgets",
+		"test_hero_moves_relative_to_camera",
+		"test_sprint_forward_only",
+		"test_turning_takes_the_short_way",
+		"test_hero_walks_on_the_land",
+		"test_gait_picks_the_right_clip",
+		"test_gait_keeps_feet_in_pace",
+		"test_people_models_are_complete",
+		"test_first_person_sees_from_the_eyes",
+		"test_townsfolk_of_bree",
 	]
 	for t in tests:
 		_current = t
@@ -168,3 +177,204 @@ func test_performance_budgets() -> void:
 	check(total > 0 and total < 400000, "grass blades within budget (%d)" % total)
 	sun.free()
 	vp.free()
+
+func test_hero_moves_relative_to_camera() -> void:
+	# Camera looking north (yaw 0): W goes north (-Z), D goes east (+X).
+	check(HeroMotion.move_direction(Vector2(0, -1), 0.0).is_equal_approx(Vector3(0, 0, -1)), "W walks where the camera looks")
+	check(HeroMotion.move_direction(Vector2(1, 0), 0.0).is_equal_approx(Vector3(1, 0, 0)), "D walks to the camera's right")
+	# Camera turned to face east (yaw -90 degrees): W goes east.
+	check(HeroMotion.move_direction(Vector2(0, -1), -PI / 2).is_equal_approx(Vector3(1, 0, 0)), "W follows the camera when it turns")
+	check(HeroMotion.move_direction(Vector2(1, -1), 0.0).length() <= 1.0001, "diagonals are not faster")
+	check(HeroMotion.move_direction(Vector2.ZERO, 1.0) == Vector3.ZERO, "no keys, no movement")
+
+func test_sprint_forward_only() -> void:
+	check(HeroMotion.speed(Vector2(0, -1), true, false) == HeroMotion.SPRINT, "Shift sprints forward")
+	check(HeroMotion.speed(Vector2(0.7, -0.7), true, false) == HeroMotion.SPRINT, "Shift sprints forward at an angle")
+	check(HeroMotion.speed(Vector2(0, 1), true, false) < HeroMotion.SPRINT, "no sprinting backwards")
+	check(HeroMotion.speed(Vector2(1, 0), true, false) < HeroMotion.SPRINT, "no sprinting sideways")
+	check(HeroMotion.speed(Vector2(0, -1), true, true) == HeroMotion.SNEAK, "sneaking is slow even with Shift")
+	check(HeroMotion.JUMP_SPEED * HeroMotion.JUMP_SPEED / (2.0 * HeroMotion.GRAVITY) > 0.9, "a jump clears about a metre (fences, rocks, streams)")
+
+func test_turning_takes_the_short_way() -> void:
+	var a := HeroMotion.turn_toward(3.0, -3.0, 10.0, 0.01)
+	check(a > 3.0, "turning from 3.0 to -3.0 rad goes the short way round")
+	check(is_equal_approx(HeroMotion.turn_toward(0.0, 0.05, 10.0, 0.1), 0.05), "small turns finish")
+
+## The hero can walk the land: stand on the ground at the start, then walk along the Road.
+func test_hero_walks_on_the_land() -> void:
+	var hm := heights()
+	var s := WorldLayout.start_position()
+	var y := hm.height(s.x, s.y)
+	check(absf(y - TerrainHeight.new().height(s.x, s.y)) < 0.05, "ground at the start matches the rules")
+	var pts := WorldLayout.road_samples(2.0)
+	var max_step := 0.0
+	for k in range(pts.size() - 1):
+		if maxf(absf(pts[k].x), absf(pts[k].y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+			continue   # the Road leaves the test land over the rim
+		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
+	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)
+
+const SPEEDS := {"idle": 0.02, "walk": 1.2, "jog": 2.7, "run": 4.0, "sprint": 6.8, "sneak": 0.88, "jump": 1.1}
+
+func test_gait_picks_the_right_clip() -> void:
+	check(Gait.pick(0.0, false, 0.0, "idle", SPEEDS) == "idle", "standing still is idle")
+	check(Gait.pick(1.2, false, 0.0, "idle", SPEEDS) == "walk", "1.2 m/s walks")
+	check(Gait.pick(2.7, false, 0.0, "walk", SPEEDS) == "jog", "2.7 m/s jogs")
+	check(Gait.pick(HeroMotion.WALK, false, 0.0, "jog", SPEEDS) == "run", "the hero's normal pace runs")
+	check(Gait.pick(HeroMotion.SPRINT, false, 0.0, "run", SPEEDS) == "sprint", "sprinting plays the sprint")
+	check(Gait.pick(HeroMotion.SNEAK, true, 0.0, "idle", SPEEDS) == "sneak", "sneaking moves crouched")
+	check(Gait.pick(0.0, true, 0.0, "sneak", SPEEDS) == "sneak_still", "sneaking still stays crouched")
+	check(Gait.pick(4.0, false, 0.5, "run", SPEEDS) == "jump", "in the air shows the jump")
+	check(Gait.pick(4.0, false, 0.05, "run", SPEEDS) == "run", "a small bump is not a jump")
+	# No flicker at a boundary: just past it, the clip already playing keeps playing.
+	var b := Gait.boundary(1.2, 2.7)
+	check(Gait.pick(b + 0.05, false, 0.0, "walk", SPEEDS) == "walk", "walk holds just above the boundary")
+	check(Gait.pick(b - 0.05, false, 0.0, "jog", SPEEDS) == "jog", "jog holds just below the boundary")
+	check(Gait.pick(0.3, false, 0.0, "idle", SPEEDS) == "idle", "idle holds at a shuffle")
+	check(Gait.pick(0.3, false, 0.0, "walk", SPEEDS) == "walk", "walk holds while slowing")
+
+func test_gait_keeps_feet_in_pace() -> void:
+	# Every speed the hero can move at plays its clip within the allowed rate (no skating feet).
+	for spd: float in [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, HeroMotion.RUN_BACK, HeroMotion.WALK, HeroMotion.SPRINT]:
+		var c := Gait.pick(spd, false, 0.0, "idle" if spd < 1.0 else "walk", SPEEDS)
+		var r := Gait.rate(c, spd, SPEEDS)
+		check(r >= Gait.MIN_RATE and r <= Gait.MAX_RATE, "%s at %.1f m/s plays at %.2f" % [c, spd, r])
+		if c != "idle":
+			check(absf(r * float(SPEEDS[c]) - spd) < 0.05, "%s at %.1f m/s: feet keep pace" % [c, spd])
+	var sr := Gait.rate("sneak", HeroMotion.SNEAK, SPEEDS)
+	check(absf(sr * float(SPEEDS["sneak"]) - HeroMotion.SNEAK) < 0.05, "sneaking feet keep pace")
+
+## Every person model: all clips present and timed, and every material has a rule.
+func test_people_models_are_complete() -> void:
+	var dir := DirAccess.open("res://assets/people")
+	check(dir != null, "assets/people exists")
+	if dir == null:
+		return
+	var n := 0
+	for f in dir.get_files():
+		if not f.ends_with(".glb"):
+			continue
+		n += 1
+		var path := "res://assets/people/" + f
+		var speeds := Person.read_speeds(path)
+		for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
+			check(speeds.has(clip), "%s: speed known for %s" % [f, clip])
+		var model := (load(path) as PackedScene).instantiate()
+		var aps := model.find_children("*", "AnimationPlayer", true, false)
+		check(aps.size() == 1, "%s has an animation player" % f)
+		if aps.size() == 1:
+			var ap: AnimationPlayer = aps[0]
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
+				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
+				if ap.has_animation(clip):
+					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
+		var skel := model.find_children("*", "Skeleton3D", true, false)
+		check(skel.size() == 1 and (skel[0] as Skeleton3D).find_bone("Hips") >= 0, "%s has the capture skeleton" % f)
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(s)
+				check(m != null and PersonLook.kind_of(m.resource_name) != "", "%s: material %s has a look rule" % [f, m.resource_name if m else "none"])
+		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
+		if skel.size() == 1:
+			var sk: Skeleton3D = skel[0]
+			for hand in ["LeftHand", "RightHand"]:
+				var hp := sk.get_bone_global_rest(sk.find_bone(hand)).origin
+				var near := 0
+				for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+					for si in mi.mesh.get_surface_count():
+						var m := mi.mesh.surface_get_material(si)
+						if m == null or PersonLook.kind_of(m.resource_name) != "skin":
+							continue
+						for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+							if v.distance_to(hp) < 0.2:
+								near += 1
+				check(near > 1200, "%s: %s has its fingers (%d skin points)" % [f, hand, near])
+		# Skirts (and long hair) hang on springs so they swing and bounce.
+		if skel.size() == 1:
+			var chains := Person.spring_chains(skel[0])
+			var skirts := chains.filter(func(c): return c[0] == "Skirt")
+			check(skirts.size() >= 6, "%s: the skirt hangs on springs all round (%d chains)" % [f, skirts.size()])
+			for c: Array in chains:
+				check((skel[0] as Skeleton3D).find_bone(c[2]) > (skel[0] as Skeleton3D).find_bone(c[1]), "%s: spring chain %s runs down to its end" % [f, c[1]])
+		# Standing height of a grown person (MakeHuman metres).
+		var hi := -INF
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			hi = maxf(hi, mi.get_aabb().end.y)
+		check(hi > 1.2 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
+		model.free()
+	check(n >= 1, "at least the hero exists")
+
+## First person looks out of the hero's own eyes: at head height, in front of the head joint,
+## facing the way the body faces, with the head hidden (so the body below can be seen).
+func test_first_person_sees_from_the_eyes() -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var p := Person.new()
+	holder.add_child(p)
+	if not p.is_node_ready():
+		p._ready()   # the test tree does not run _ready during _init
+	var eye := p.eye_point_local()
+	check(eye.y > 1.45 and eye.y < 1.85, "eyes at head height (%.2f m)" % eye.y)
+	check(eye.z < -0.03 and eye.z > -0.3, "eyes are in front of the head joint, facing forward (z %.2f)" % eye.z)
+	check(absf(eye.x) < 0.05, "eyes on the body's centre line")
+	p.first_person = true
+	check(p._hider != null and p._hider.active, "first person hides the head")
+	p.first_person = false
+	check(not p._hider.active, "third person shows the head")
+	holder.free()
+
+## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
+## where there is room (never inside a house, never two on one spot).
+func test_townsfolk_of_bree() -> void:
+	var list := Townsfolk.read_manifest()
+	check(list.size() >= 12, "at least 12 townsfolk (%d)" % list.size())
+	var hobbits := 0
+	var models := {}
+	for e: Dictionary in list:
+		check(ResourceLoader.exists(e.model), "%s exists (run tools/people/build_townsfolk.sh)" % e.model)
+		models[e.model] = true
+		if e.kind == "hobbit":
+			hobbits += 1
+			check(float(e.scale) > 0.6 and float(e.scale) < 0.85, "hobbits are scaled down to hobbit height")
+		for k in ["tunic", "breeches", "hair"]:
+			check(e.tints.has(k), "%s has a %s colour" % [e.name, k])
+	check(models.size() == list.size(), "every townsperson is a different person")
+	check(hobbits >= 2 and hobbits < list.size() / 2, "some hobbits among the Men of Bree")
+	# Long hair swings: every long-haired townsperson has hair springs.
+	for e: Dictionary in list:
+		var spec := JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/%s.json" % e.name)) as Dictionary
+		if spec and spec.hair in ["long01", "ponytail01", "braid01"]:
+			var m := (load(e.model) as PackedScene).instantiate()
+			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+			var hair := Person.spring_chains(sk).filter(func(c): return c[0] == "Hair")
+			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
+			m.free()
+	var houses := TownPlan.houses(heights())
+	var plan := TownsfolkPlan.plan(list, houses)
+	check(plan.size() == list.size(), "everyone has a place")
+	var spots: Array[Vector2] = []
+	var walkers := 0
+	for e: Dictionary in plan:
+		if e.mode == "walk":
+			walkers += 1
+			var path: PackedVector2Array = e.path
+			check(TownsfolkPlan.path_length(path) > 40.0, "a walk is a real stretch of the Road")
+			for q in path:
+				check(WorldLayout.is_inside_town(q), "walkers stay inside the town")
+				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5, "walkers keep to the Road")
+			var a: Vector2 = TownsfolkPlan.walk_at(path, 0.3)[0]
+			var b: Vector2 = TownsfolkPlan.walk_at(path, 0.3 + 0.2 / TownsfolkPlan.path_length(path))[0]
+			check(a.distance_to(b) < 0.5, "walking moves smoothly")
+			var end_out: Vector2 = TownsfolkPlan.walk_at(path, 0.999)[0]
+			var end_back: Vector2 = TownsfolkPlan.walk_at(path, 1.001)[0]
+			check(end_out.distance_to(end_back) < 0.2, "walkers turn round at the end, no jump")
+		else:
+			var p: Vector2 = e.pos
+			check(WorldLayout.is_inside_town(p), "standers are in the town")
+			for h: Dictionary in houses:
+				var local := (p - (h.pos as Vector2)).rotated(float(h.facing))
+				check(absf(local.x) > h.size.x * 0.5 or absf(local.y) > h.size.y * 0.5, "nobody stands inside a house")
+			for o in spots:
+				check(o.distance_to(p) > 0.8, "two people never share a spot")
+			spots.append(p)
+	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")

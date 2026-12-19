@@ -1,0 +1,23 @@
+{
+ "gender": 0.0,
+ "age": 0.78,
+ "muscle": 0.5212683669464422,
+ "weight": 0.703372369431592,
+ "height": 0.5386598924510565,
+ "proportions": 0.39168454286472354,
+ "caucasian": 1.0,
+ "african": 0.0,
+ "asian": 0.0,
+ "skin": "middleage_caucasian_female",
+ "hair": "long01",
+ "eyebrows": "eyebrow004",
+ "eye_color": "grey",
+ "texture_size": 1024,
+ "clothes": {
+  "tunic": "rough_linen",
+  "breeches": "rough_linen",
+  "boots": "brown_leather",
+  "belt": "fabric_leather_02",
+  "hem": "ankle"
+ }
+}

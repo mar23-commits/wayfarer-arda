@@ -1,0 +1,49 @@
+## Renders a Person moving (to check springs on hair and skirts, and the animation in motion).
+## godot --path . --script res://tools/motion_shot.gd -- res://assets/people/x.glb out.png speed seconds [yaw]
+extends SceneTree
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.62, 0.7)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.65, 0.72)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	var we := WorldEnvironment.new()
+	we.environment = env
+	root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 30, 0)
+	sun.light_energy = 2.0
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var p := Person.new()
+	p.model_path = a[0]
+	holder.add_child(p)
+	var speed := float(a[2])
+	var secs := float(a[3])
+	var yaw := deg_to_rad(float(a[4])) if a.size() > 4 else PI * 0.5
+	p.rotation.y = yaw
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	root.add_child(cam)
+	cam.current = true
+	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
+	var t := 0.0
+	var dt := 1.0 / 60.0
+	while t < secs:
+		p.animate(dt, speed, false, true)
+		holder.position += dir * speed * dt
+		cam.position = holder.position + Vector3(0, 1.0, 4.6)
+		cam.look_at(holder.position + Vector3(0, 0.95, 0))
+		await process_frame
+		t += dt
+	get_root().get_texture().get_image().save_png(a[1])
+	print("saved ", a[1])
+	quit()
