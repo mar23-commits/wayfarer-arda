@@ -17,6 +17,7 @@ var mind := Mind.IDLE
 var home := Vector3.ZERO
 var facing := 0.0
 var alerted := false
+var awareness := 0.0            # 0..1, core/awareness.gd (wolves go by scent: no field of view)
 var rng := RandomNumberGenerator.new()
 var _player: AnimationPlayer
 var _clip := ""
@@ -86,8 +87,11 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
-	if not alerted and (dist < (WolfPack.NOTICE_SNEAK if sneaking else WolfPack.NOTICE) or fighter.health < fighter.health_max):
-		alerted = true
+	if not alerted:
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, true)
+		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
+			alerted = true
+			awareness = Awareness.SEEN
 	var fighters: Array = []
 	for w: Wolf in pack:
 		fighters.append(w.fighter)

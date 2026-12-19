@@ -61,6 +61,8 @@ func _ready() -> void:
 	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
 	var hud := FightHud.new()
 	hud.fighter = walker.fighter
+	hud.director = fights
+	hud.hero = walker
 	add_child(hud)
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))

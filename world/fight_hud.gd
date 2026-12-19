@@ -1,9 +1,12 @@
-## Health and Breath bars (a plain stand-in until the carved-wood HUD of stage 5). They show while
+## Health and Breath bars and the sneak eye (a plain stand-in until the carved-wood HUD of stage 5). They show while
 ## fighting or while either bar is not full.
 class_name FightHud
 extends CanvasLayer
 
 var fighter: Fighter
+var director: FightDirector
+var hero: Hero
+var _eye: SneakEye
 var _health: ProgressBar
 var _breath: ProgressBar
 var _box: VBoxContainer
@@ -21,6 +24,16 @@ func _ready() -> void:
 	add_child(_box)
 	_health = _bar(Color(0.62, 0.12, 0.1))
 	_breath = _bar(Color(0.25, 0.5, 0.22))
+	_eye = SneakEye.new()
+	_eye.anchor_left = 0.5
+	_eye.anchor_right = 0.5
+	_eye.anchor_top = 1.0
+	_eye.anchor_bottom = 1.0
+	_eye.offset_left = -36
+	_eye.offset_right = 36
+	_eye.offset_top = -112
+	_eye.offset_bottom = -76
+	add_child(_eye)
 
 func _bar(c: Color) -> ProgressBar:
 	var b := ProgressBar.new()
@@ -40,6 +53,12 @@ func _bar(c: Color) -> ProgressBar:
 	return b
 
 func _process(_dt: float) -> void:
+	if hero != null and director != null:
+		var levels: Array = []
+		for f in director.foes:
+			if f.visible and not f.is_down():
+				levels.append(f.awareness)
+		_eye.set_state(hero.sneaking, Awareness.eye_open(levels))
 	if fighter == null:
 		return
 	_health.max_value = fighter.health_max

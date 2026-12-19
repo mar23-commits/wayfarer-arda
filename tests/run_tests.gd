@@ -43,6 +43,7 @@ func _init() -> void:
 		"test_wolves_hunt_as_a_pack",
 		"test_wolves_den_in_the_wild",
 		"test_joints_bend_anatomically",
+		"test_sneaking_and_being_seen",
 	]
 	for t in tests:
 		_current = t
@@ -589,3 +590,27 @@ func test_joints_bend_anatomically() -> void:
 	var elbow: Array = Anatomy.HUMAN_HINGES[0]
 	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
 	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")
+
+func test_sneaking_and_being_seen() -> void:
+	var fwd := Vector2(0, -1)
+	# Walking up in front of a man: seen within a few seconds at 10 m.
+	var a := 0.0
+	var t := 0.0
+	while a < Awareness.SEEN and t < 30.0:
+		a = Awareness.step(a, 0.1, Vector2(0, -10), fwd, false)
+		t += 0.1
+	check(t < 4.0, "walking upright in front of a foe at 10 m, you are seen soon (%.1fs)" % t)
+	# Sneaking at the same distance is out of sight; sneaking behind at 6 m takes long.
+	check(Awareness.step(0.0, 1.0, Vector2(0, -10), fwd, true) == 0.0, "sneaking at 10 m: unseen")
+	a = 0.0
+	t = 0.0
+	while a < Awareness.SEEN and t < 60.0:
+		a = Awareness.step(a, 0.1, Vector2(0, 6), fwd, true)
+		t += 0.1
+	check(t > 8.0, "sneaking up behind a foe gives time for a sneak attack (%.1fs)" % t)
+	check(Awareness.step(0.0, 0.1, Vector2(0, 1.5), fwd, true) == Awareness.SEEN, "right beside a foe you are noticed")
+	# Wolves scent you all round and further.
+	check(Awareness.step(0.0, 1.0, Vector2(0, 20), fwd, false, true) > 0.0, "a wolf scents you behind it at 20 m")
+	# Out of sight, awareness fades.
+	check(Awareness.step(0.5, 1.0, Vector2(0, -40), fwd, false) < 0.5, "out of sight, a foe forgets")
+	check(Awareness.eye_open([0.2, 0.7, 0.1]) == 0.7, "the eye shows the most watchful foe")
