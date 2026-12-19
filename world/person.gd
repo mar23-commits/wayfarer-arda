@@ -18,6 +18,20 @@ var speeds := {}           # clip -> natural speed in m/s, from the .anim.json b
 var choice := "idle"
 var _player: AnimationPlayer
 var _air := 0.0
+var _skel: Skeleton3D
+var _hider: HeadHider
+var _head := -1
+## In first person the head is hidden and the camera goes to eye_point().
+var first_person := false:
+	set(v):
+		first_person = v
+		if _hider:
+			_hider.active = v
+
+## Eyes in front of and above the head joint (MakeHuman proportions, metres).
+const EYE_UP := 0.085
+const EYE_FORWARD := 0.11
+const NECK_BEND := 0.2
 
 func _ready() -> void:
 	var scene := load(model_path) as PackedScene
@@ -29,6 +43,13 @@ func _ready() -> void:
 	if not unknown.is_empty():
 		push_warning("Person %s: no material rule for %s" % [model_path, unknown])
 	speeds = read_speeds(model_path)
+	var sks := model.find_children("*", "Skeleton3D", true, false)
+	if not sks.is_empty():
+		_skel = sks[0]
+		_head = _skel.find_bone("Head")
+		_hider = HeadHider.new()
+		_hider.active = first_person
+		_skel.add_child(_hider)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
 		return
@@ -39,6 +60,26 @@ func _ready() -> void:
 			var a := _player.get_animation(key)
 			a.loop_mode = Animation.LOOP_NONE if clip == "jump" else Animation.LOOP_LINEAR
 	_play("idle", 0.0, 1.0)
+
+## Where the eyes are, relative to this person's parent (the hero body), after this frame's
+## animation. `pitch` is the look angle (radians, negative is down).
+## Falls back to a standing eye height before the model has loaded.
+func eye_point_local(pitch := 0.0) -> Vector3:
+	if _skel == null or _head < 0:
+		return Vector3(0, 1.66, 0)
+	# Skeleton to this node, through the model's own nodes (works before it is in the tree too).
+	var chain := Transform3D()
+	var n: Node = _skel
+	while n != null and n != self:
+		if n is Node3D:
+			chain = (n as Node3D).transform * chain
+		n = n.get_parent()
+	var local := transform * chain * _skel.get_bone_global_pose(_head).origin
+	var fwd := (transform.basis * Vector3(0, 0, -1)).normalized()
+	# Looking down bends the neck: the eyes move forward and a little down, past the chest,
+	# so you can see your own belly, legs and feet.
+	var down := maxf(0.0, -sin(pitch))
+	return local + Vector3(0, EYE_UP - 0.06 * down, 0) + fwd * (EYE_FORWARD + NECK_BEND * down)
 
 ## Clip speeds from "<model>.anim.json".
 static func read_speeds(path: String) -> Dictionary:

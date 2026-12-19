@@ -12,7 +12,12 @@ What was decided and why. Newest first.
 - Animations are real motion capture (CMU), retargeted in Blender. Collar bones, spine, neck and
   fingers keep MakeHuman's own shape and take only the capture's movement (otherwise shoulders shrug).
 - Each clip is played at the speed that keeps the feet in pace with the ground (core/gait.gd).
-  To fit the captured motion, sprint is 5.5 m/s (was 7.5) and sneaking 1.3 m/s (was 1.9).
+  Sneaking is 1.3 m/s (was 1.9) to fit the crouched walk. Sprint stays 7.5 m/s (Marcus found 5.5
+  too slow) and plays a real sprint capture (CMU 143_01); the run is CMU 16_45 (arms swing fore and aft).
+- Limbs take only the capture's direction, keeping MakeHuman's own twist; hands keep MakeHuman's
+  relaxed pose (the capture turned the palms up).
+- First person is true first person (Marcus): the camera is at the hero's eyes, the head is hidden,
+  and looking down shows the body, arms and legs.
 - Clothes are cut from MakeHuman's helper meshes in code (tunic, breeches, boots, belt), with
   Poly Haven fabrics tinted per person in the game (world/person_look.gd).
 

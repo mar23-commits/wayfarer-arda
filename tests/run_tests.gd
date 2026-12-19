@@ -33,6 +33,7 @@ func _init() -> void:
 		"test_gait_picks_the_right_clip",
 		"test_gait_keeps_feet_in_pace",
 		"test_people_models_are_complete",
+		"test_first_person_sees_from_the_eyes",
 	]
 	for t in tests:
 		_current = t
@@ -212,14 +213,14 @@ func test_hero_walks_on_the_land() -> void:
 		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
 	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)
 
-const SPEEDS := {"idle": 0.02, "walk": 1.2, "jog": 2.7, "run": 3.6, "sneak": 0.88, "jump": 1.1}
+const SPEEDS := {"idle": 0.02, "walk": 1.2, "jog": 2.7, "run": 4.0, "sprint": 6.8, "sneak": 0.88, "jump": 1.1}
 
 func test_gait_picks_the_right_clip() -> void:
 	check(Gait.pick(0.0, false, 0.0, "idle", SPEEDS) == "idle", "standing still is idle")
 	check(Gait.pick(1.2, false, 0.0, "idle", SPEEDS) == "walk", "1.2 m/s walks")
 	check(Gait.pick(2.7, false, 0.0, "walk", SPEEDS) == "jog", "2.7 m/s jogs")
 	check(Gait.pick(HeroMotion.WALK, false, 0.0, "jog", SPEEDS) == "run", "the hero's normal pace runs")
-	check(Gait.pick(HeroMotion.SPRINT, false, 0.0, "run", SPEEDS) == "run", "sprinting runs")
+	check(Gait.pick(HeroMotion.SPRINT, false, 0.0, "run", SPEEDS) == "sprint", "sprinting plays the sprint")
 	check(Gait.pick(HeroMotion.SNEAK, true, 0.0, "idle", SPEEDS) == "sneak", "sneaking moves crouched")
 	check(Gait.pick(0.0, true, 0.0, "sneak", SPEEDS) == "sneak_still", "sneaking still stays crouched")
 	check(Gait.pick(4.0, false, 0.5, "run", SPEEDS) == "jump", "in the air shows the jump")
@@ -255,14 +256,14 @@ func test_people_models_are_complete() -> void:
 		n += 1
 		var path := "res://assets/people/" + f
 		var speeds := Person.read_speeds(path)
-		for clip in ["idle", "walk", "jog", "run", "sneak", "jump"]:
+		for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
 			check(speeds.has(clip), "%s: speed known for %s" % [f, clip])
 		var model := (load(path) as PackedScene).instantiate()
 		var aps := model.find_children("*", "AnimationPlayer", true, false)
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sneak", "jump"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -279,3 +280,22 @@ func test_people_models_are_complete() -> void:
 		check(hi > 1.4 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
 		model.free()
 	check(n >= 1, "at least the hero exists")
+
+## First person looks out of the hero's own eyes: at head height, in front of the head joint,
+## facing the way the body faces, with the head hidden (so the body below can be seen).
+func test_first_person_sees_from_the_eyes() -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var p := Person.new()
+	holder.add_child(p)
+	if not p.is_node_ready():
+		p._ready()   # the test tree does not run _ready during _init
+	var eye := p.eye_point_local()
+	check(eye.y > 1.45 and eye.y < 1.85, "eyes at head height (%.2f m)" % eye.y)
+	check(eye.z < -0.03 and eye.z > -0.3, "eyes are in front of the head joint, facing forward (z %.2f)" % eye.z)
+	check(absf(eye.x) < 0.05, "eyes on the body's centre line")
+	p.first_person = true
+	check(p._hider != null and p._hider.active, "first person hides the head")
+	p.first_person = false
+	check(not p._hider.active, "third person shows the head")
+	holder.free()

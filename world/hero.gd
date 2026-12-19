@@ -32,6 +32,7 @@ var _walked := 0.0
 var _eye := EYE
 var _zoom_smooth := DEFAULT_ZOOM
 var _ground_speed := 0.0
+var _fp_eye := Vector3.ZERO
 
 func _ready() -> void:
 	_col = CollisionShape3D.new()
@@ -162,10 +163,21 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
 	var fp := is_first_person()
 	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
-	var b := HeroMotion.bob(_walked, ground_speed) * (0.35 if fp else 1.0)
-	_pivot.global_position = get_global_transform_interpolated().origin + Vector3(0, _eye + b.y, 0)
+	var b := HeroMotion.bob(_walked, ground_speed)
+	var xf := get_global_transform_interpolated()
+	_body.first_person = fp and not flying
+	if fp and not flying:
+		# True first person: the camera is at the hero's own eyes (the head is hidden), so looking
+		# down shows the body, arms and legs. The head's own movement is the bob; smoothed a little.
+		var want := _body.eye_point_local(pitch)
+		_fp_eye = want if _fp_eye == Vector3.ZERO else _fp_eye.lerp(want, 1.0 - exp(-dt * 14.0))
+		_pivot.global_position = xf * _fp_eye
+		b = Vector2.ZERO
+	else:
+		_fp_eye = Vector3.ZERO
+		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y, 0)
 	_pivot.rotation = Vector3(pitch, yaw, 0)
 	# Over the right shoulder in third person.
 	_arm.position = Vector3(0.5 * shoulder + b.x, 0.12 * shoulder, 0)
 	_arm.spring_length = _zoom_smooth
-	_body.visible = not fp or flying
+	_body.visible = true

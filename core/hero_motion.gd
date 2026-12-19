@@ -6,7 +6,7 @@ extends RefCounted
 
 const WALK := 4.0          # m/s, a brisk walk
 const RUN_BACK := 3.0      # moving backwards is slower
-const SPRINT := 5.5        # top speed of the run clip played a little faster (realistic people)
+const SPRINT := 7.5        # a real sprint (CMU 143_01 runs at 6.8 m/s)
 const SNEAK := 1.3         # a crouched walk
 const JUMP_SPEED := 4.4    # clears fences, low rocks and streams (about 1 m)
 const GRAVITY := 9.8

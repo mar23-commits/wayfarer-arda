@@ -13,20 +13,25 @@ CLIPS = {
     "idle":  ("82_08.bvh", 20, 260, True),
     "walk":  ("35_01.bvh", 30, 0, True),
     "jog":   ("02_03.bvh", 20, 0, True),
-    "run":   ("09_01.bvh", 20, 0, True),
+    "run":   ("16_45.bvh", 4, 0, True),
     "sneak": ("136_09.bvh", 480, 0, True),
+    "sprint": ("143_01.bvh", 8, 0, True),
     "jump":  ("13_11.bvh", 228, 320, False),   # take-off to landing
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
 CYCLE = {
-    "walk": (110, 170), "jog": (75, 120), "run": (65, 110), "sneak": (110, 220),
+    "walk": (110, 170), "jog": (75, 120), "run": (65, 110), "sneak": (110, 220), "sprint": (60, 95),
 }
 STEP = 4   # 120 fps capture -> 30 fps keys
 # Bones whose shape differs between the capture skeleton and MakeHuman (collar bones, hip joints,
 # spine, neck, fingers). Pointing them the capture's way would shrug the shoulders and bend the
 # back, so these keep MakeHuman's own rest pose and take only the capture's change from its T-pose.
-# The capture's fingers are only rough; MakeHuman's own relaxed hand looks better.
-FINGERS = {"LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
+# The capture's hands and fingers are only rough; MakeHuman's own relaxed hand, following the
+# forearm, looks better (the capture turned the palms up like a waiter's).
+FINGERS = {"LeftHand", "RightHand", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
+# Limbs take only the capture's direction; their twist stays MakeHuman's own, relative to the
+# parent bone, so elbows, wrists and knees never turn the wrong way round.
+SWING_ONLY = {"LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"}
 # In these clips the game itself lifts the body, so the hips keep their height.
 NO_LIFT = {"jump"}
 KEEP_REST = {"Hips", "LHipJoint", "RHipJoint", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "Head",
@@ -149,9 +154,17 @@ def retarget(tgt, src, name, first, last, loop):
         scene.frame_set(f)
         want = {}   # armature-space rotations
         for n in order:
-            if n in common:
-                r = _world_rot(src, sb[n]) @ src_ref[n].inverted() @ tgt_ref[n]
-                want[n] = arm_inv @ r
+            if n not in common:
+                continue
+            bone = tgt.data.bones[n]
+            if n in SWING_ONLY and bone.parent and bone.parent.name in want:
+                rel = bone.parent.matrix_local.to_quaternion().inverted() @ bone.matrix_local.to_quaternion()
+                q = want[bone.parent.name] @ rel
+                d_cur = q @ Vector((0, 1, 0))
+                d_want = arm_inv @ _bone_dir_world(src, sb[n])
+                want[n] = d_cur.rotation_difference(d_want) @ q
+            else:
+                want[n] = arm_inv @ (_world_rot(src, sb[n]) @ src_ref[n].inverted() @ tgt_ref[n])
         for n in order:
             if n not in want:
                 continue

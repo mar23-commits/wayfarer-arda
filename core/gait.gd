@@ -26,7 +26,7 @@ static func pick(speed: float, sneaking: bool, air_time: float, current: String,
 		return "sneak_still" if still else "sneak"
 	if still:
 		return "idle"
-	var order := ["walk", "jog", "run"]
+	var order := ["walk", "jog", "run", "sprint"]
 	var have: Array[String] = []
 	for c: String in order:
 		if speeds.has(c):
