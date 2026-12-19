@@ -40,6 +40,7 @@ func _init() -> void:
 		"test_fight_rolls_and_breath",
 		"test_foes_take_turns",
 		"test_brigands_wait_by_the_road",
+		"test_wolves_hunt_as_a_pack",
 	]
 	for t in tests:
 		_current = t
@@ -490,3 +491,38 @@ func test_brigands_wait_by_the_road() -> void:
 	check(HeroMotion.fight_speed_factor(Fighter.Act.STAGGER) == 0.0, "a staggered hero cannot move")
 	check(HeroMotion.fight_speed_factor(Fighter.Act.IDLE) == 1.0, "free movement otherwise")
 	check(HeroMotion.DODGE_SPEED * Fighter.ROLL_TIME > 2.0, "a dodge carries the hero clear of a blow (over 2 m)")
+
+func test_wolves_hunt_as_a_pack() -> void:
+	var w := WolfPack.make_fighter()
+	var hero := Fighter.new()
+	hero.is_hero = true
+	# The crouch is the tell: long enough to see and react to, shorter than a great blow.
+	var tell: float = w.timing(Fighter.Blow.QUICK)[0]
+	check(tell >= 0.4 and tell < Fighter.FOE_TIMING[Fighter.Blow.GREAT][0], "a wolf's crouch can be read")
+	check(WolfPack.LUNGE_FROM - WolfPack.LEAP_SPEED * w.timing(Fighter.Blow.QUICK)[1] <= WolfPack.LUNGE_REACH, "a spring from crouch range reaches the prey")
+	# A timed block beats the lunge; a roll avoids it.
+	hero.start_block()
+	var r := hero.receive(Fighter.Blow.QUICK, w.weapon_damage)
+	check(r.timed and r.attacker_staggers, "a timed block knocks the wolf back")
+	hero.end_block()
+	hero.start_roll()
+	hero.update(0.2)
+	check(not hero.receive(Fighter.Blow.QUICK, w.weapon_damage).hit, "a roll avoids the bite")
+	# Only one wolf springs at a time.
+	var turns := FightTurns.new()
+	turns.max_pressing = 1
+	check(turns.request(1) and not turns.request(2), "one wolf lunges at a time")
+	# The pack spreads around its prey at the ring distance.
+	var prey := Vector2(10, 5)
+	var a := WolfPack.ring_point(prey, 0, 4, 3.0)
+	var b := WolfPack.ring_point(prey, 2, 4, 3.0)
+	check(absf(a.distance_to(prey) - WolfPack.RING) < 0.01, "on the ring")
+	check(a.distance_to(b) > WolfPack.RING * 1.9, "opposite wolves stand across the prey")
+	check(WolfPack.ring_point(prey, 0, 4, 4.0).distance_to(a) > 0.5, "the ring turns: wolves keep walking round")
+	# Two good hero blows send a wolf running; the pack breaks when half of it is beaten.
+	w.receive(Fighter.Blow.QUICK, 14.0)
+	w.receive(Fighter.Blow.QUICK, 14.0)
+	check(WolfPack.should_flee(w), "a hurt wolf gives up")
+	check(WolfPack.pack_breaks([w, WolfPack.make_fighter()]), "half the pack beaten: the rest run")
+	check(not WolfPack.pack_breaks([w, WolfPack.make_fighter(), WolfPack.make_fighter()]), "the rest fight on otherwise")
+	check(WolfPack.RUN_SPEED < HeroMotion.SPRINT and WolfPack.RUN_SPEED > HeroMotion.WALK, "a sprinting hero can outrun wolves, a walking one cannot")

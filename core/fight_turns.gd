@@ -5,6 +5,7 @@ extends RefCounted
 
 const MAX_PRESSING := 2
 const TURN_LENGTH := 7.0      # seconds a foe may press before it gives way to another
+var max_pressing := MAX_PRESSING   # wolves: one lunges at a time
 
 var _holders := {}            # foe id -> time it began pressing
 var now := 0.0
@@ -17,7 +18,7 @@ func request(id: int) -> bool:
 	if _holders.has(id):
 		return true
 	_expire()
-	if _holders.size() < MAX_PRESSING:
+	if _holders.size() < max_pressing:
 		_holders[id] = now
 		return true
 	return false

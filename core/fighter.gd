@@ -36,10 +36,13 @@ var act := Act.IDLE
 var blow := Blow.QUICK
 var t := 0.0                    # time in the current act
 var block_since := -1.0         # how long the guard has been up (-1: not blocking)
+var timing_table := {}          # a creature's own timings (e.g. a wolf's lunge); empty: man timings
 var _rest := 0.0
 var _hit_done := false          # one hit per strike
 
 func timing(b: int) -> Array:
+	if not timing_table.is_empty():
+		return timing_table.get(b, timing_table.values()[0])
 	return (HERO_TIMING if is_hero else FOE_TIMING).get(b, FOE_TIMING[Blow.QUICK])
 
 func can_act() -> bool:
