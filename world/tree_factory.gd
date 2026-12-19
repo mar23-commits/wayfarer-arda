@@ -33,6 +33,7 @@ static func leaf_material(kind: int) -> ShaderMaterial:
 		return _leaf_mats[kind]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/leaves.gdshader")
+	m.set_shader_parameter("atlas", LeafAtlas.needles() if kind == Kind.PINE else LeafAtlas.broad())
 	match kind:
 		Kind.PINE:
 			m.set_shader_parameter("needles", 1.0)

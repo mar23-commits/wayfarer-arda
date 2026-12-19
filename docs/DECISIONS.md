@@ -22,6 +22,13 @@ What was decided and why. Newest first.
 - **Ripped game meshes:** not used (e.g. SkyMeshGLTF converts Skyrim's own copyrighted models).
   Realistic CC0 sources instead: Poly Haven, MakeHuman, Sketchfab CC0/CC-BY.
 
+## 19 Dec 2026 — performance (after Marcus saw 6 fps)
+- Graphics quality levels Low / Medium / High / Ultra, cycled with F5 and saved. Medium is the
+  default: no SDFGI, smaller volumetric fog, 4096 shadows, FSR 2 upscaling from 77%.
+- Leaves come from a leaf atlas drawn once at start, not drawn per pixel.
+- Grass is thinner (about 390k blades in all) and its order shuffled so Low thins it evenly.
+- A test guards these budgets (`test_performance_budgets`).
+
 ## Stage 1 choices made by Claude (tell Marcus; change if he prefers)
 - The test land is 4 x 4 km of Bree-land with natural fells at the rim.
 - Trees are made in code (oak, ash, Scots pine) because Poly Haven's scanned trees have millions

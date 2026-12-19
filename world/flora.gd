@@ -75,6 +75,16 @@ func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 		else:
 			_add_mm(_props[key[0]][key[1]], list, 0.0, PROP_END, key[0] == Scatter.Item.BOULDER or key[0] == Scatter.Item.MOSSY_ROCKS)
 
+## Quality: how far trees are drawn and whether near trees cast shadows.
+func set_quality(level: int) -> void:
+	var far_end: float = [900.0, 1300.0, 1700.0, 2200.0][level]
+	for c in get_children():
+		var mmi := c as MultiMeshInstance3D
+		if mmi == null:
+			continue
+		if mmi.visibility_range_begin > 0.0:
+			mmi.visibility_range_end = far_end
+
 func _add_mm(mesh: Mesh, list: Array, begin: float, end: float, shadows: bool) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

@@ -11,6 +11,9 @@ var _help: Label
 var _loading: Label
 var _show_stats := false
 var _ready_done := false
+var grass: GrassField
+var flora: Flora
+var quality := 1
 
 func _ready() -> void:
 	_build_ui()
@@ -29,15 +32,17 @@ func _ready() -> void:
 	terrain = TerrainWorld.new()
 	add_child(terrain)
 	terrain.setup(heights)
-	var grass := GrassField.new()
+	grass = GrassField.new()
 	add_child(grass)
 	grass.setup(heights, mask_tex)
-	var flora := Flora.new()
+	flora = Flora.new()
 	add_child(flora)
 	flora.setup(heights, mask_img)
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)
+	quality = Quality.load_level()
+	apply_quality()
 	walker = Walker.new()
 	add_child(walker)
 	var s := WorldLayout.start_position()
@@ -64,9 +69,9 @@ func _maybe_screenshot() -> void:
 		return
 	_help.visible = false
 	if args.has("lite"):
-		# Software rendering in the build workspace is slow: drop the heaviest effects.
-		sky.env.sdfgi_enabled = false
-		sky.env.volumetric_fog_enabled = false
+		# Software rendering in the build workspace is slow: use the lowest effects.
+		quality = 0
+		apply_quality()
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false
@@ -100,15 +105,21 @@ func _process(_dt: float) -> void:
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
 	if _show_stats:
-		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s\n%s   time %s%s" % [
+		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),
 			1000.0 / maxf(1.0, Engine.get_frames_per_second()),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 			RenderingServer.get_video_adapter_name(),
+			Quality.NAMES[quality],
 			"pos %.0f, %.0f, %.0f" % [walker.global_position.x, walker.global_position.y, walker.global_position.z],
 			sky.clock.time_label(),
 			"" if sky.clock.running else " (paused)"]
+
+func apply_quality() -> void:
+	Quality.apply(quality, sky.env, sky.sun, get_viewport())
+	grass.set_quality(quality)
+	flora.set_quality(quality)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed):
@@ -120,6 +131,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			sky.clock.hour = fmod(sky.clock.hour + 0.5, 24.0)
 		KEY_T:
 			sky.clock.running = not sky.clock.running
+		KEY_F5:
+			quality = (quality + 1) % Quality.NAMES.size()
+			Quality.save_level(quality)
+			apply_quality()
 		KEY_F3:
 			_show_stats = not _show_stats
 			_overlay.visible = _show_stats
@@ -150,7 +165,7 @@ func _build_ui() -> void:
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
 	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Wheel zoom out/in   F fly\n[ ] change the hour   T stop/start the clock   F3 performance   F11 full screen   H hide this   Esc free the mouse"
+	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Wheel zoom out/in   F fly\n[ ] change the hour   T stop/start the clock   F3 performance   F5 graphics quality   F11 full screen   H hide this   Esc free the mouse"
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.position = Vector2(12, -56)
 	_help.add_theme_color_override("font_shadow_color", Color.BLACK)

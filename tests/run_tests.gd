@@ -25,6 +25,7 @@ func _init() -> void:
 		"test_sun_and_clock",
 		"test_start_on_the_road",
 		"test_world_has_natural_edges",
+		"test_performance_budgets",
 	]
 	for t in tests:
 		_current = t
@@ -142,3 +143,28 @@ func test_world_has_natural_edges() -> void:
 	var mid := hm.height(0, 0)
 	for p in [Vector2(-2000, 0), Vector2(2000, 0), Vector2(0, -2000), Vector2(0, 2000)]:
 		check(hm.height(p.x, p.y) > mid + 120.0, "the land rises into fells at the rim near %s" % p)
+
+## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
+func test_performance_budgets() -> void:
+	var env := Environment.new()
+	var sun := DirectionalLight3D.new()
+	var vp := SubViewport.new()
+	check(Quality.load_level() >= 0, "quality level loads")
+	Quality.apply(1, env, sun, vp)
+	check(not env.sdfgi_enabled, "Medium (the default) has no SDFGI")
+	check(vp.scaling_3d_scale < 1.0, "Medium renders below screen size and upscales")
+	Quality.apply(0, env, sun, vp)
+	check(not env.volumetric_fog_enabled, "Low has no volumetric fog")
+	var leaf := FileAccess.get_file_as_string("res://shaders/leaves.gdshader")
+	check(leaf.find("for (") < 0, "the leaf shader draws no leaves per pixel (it reads the atlas)")
+	var grass := FileAccess.get_file_as_string("res://world/grass_field.gd")
+	var rx := RegEx.create_from_string("_add_field\\(htex, mask, wind, ([0-9.]+), ([0-9.]+), ([0-9]+)")
+	var total := 0
+	for m in rx.search_all(grass):
+		var size := float(m.get_string(1))
+		var spacing := float(m.get_string(2))
+		var blades := int(m.get_string(3))
+		total += int(pow(size / spacing, 2)) * blades
+	check(total > 0 and total < 400000, "grass blades within budget (%d)" % total)
+	sun.free()
+	vp.free()

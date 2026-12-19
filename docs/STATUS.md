@@ -11,6 +11,9 @@
   chimney smoke, windows lit at night.
 - Headless tests (`tests/run_tests.gd`).
 
+- Graphics quality levels (F5), Medium by default.
+
 ## Next
+- Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.
 - Stage 2: the hero controller and camera from the spec (section 8).

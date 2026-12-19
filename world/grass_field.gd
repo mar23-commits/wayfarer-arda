@@ -3,6 +3,14 @@ class_name GrassField
 extends Node3D
 
 var _mats: Array[ShaderMaterial] = []
+var _fields: Array[MultiMeshInstance3D] = []
+
+## Quality: 0 low (near field only, thinner), 1 medium, 2 high and above.
+func set_quality(level: int) -> void:
+	if _fields.size() < 2:
+		return
+	_fields[1].visible = level >= 1
+	_fields[0].multimesh.visible_instance_count = int(_fields[0].multimesh.instance_count * (0.6 if level == 0 else 1.0))
 
 func setup(hm: HeightMap, mask: Texture2D) -> void:
 	var img := Image.create_from_data(HeightMap.RES, HeightMap.RES, false, Image.FORMAT_RF, hm.data.to_byte_array())
@@ -14,8 +22,8 @@ func setup(hm: HeightMap, mask: Texture2D) -> void:
 	fn.frequency = 0.02
 	wind.noise = fn
 	# Near: dense, fine blades. Far: sparser, taller clumps so distant meadows still read as grass.
-	_add_field(htex, mask, wind, 90.0, 0.3, 7, 0.42)
-	_add_field(htex, mask, wind, 240.0, 1.2, 9, 0.5)
+	_add_field(htex, mask, wind, 90.0, 0.4, 5, 0.42)
+	_add_field(htex, mask, wind, 240.0, 1.7, 7, 0.5)
 
 func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float) -> void:
 	var mat := ShaderMaterial.new()
@@ -35,17 +43,26 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mm.instance_count = n * n
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(size * 100)
+	# Shuffled order, so drawing only the first part of the list (lower quality) thins the
+	# field evenly instead of cutting a band out of it.
+	var order := range(n * n)
+	for k in range(order.size() - 1, 0, -1):
+		var r := rng.randi_range(0, k)
+		var tmp: int = order[k]
+		order[k] = order[r]
+		order[r] = tmp
 	for j in range(n):
 		for i in range(n):
 			var x := (i + rng.randf()) * spacing - size * 0.5
 			var z := (j + rng.randf()) * spacing - size * 0.5
-			mm.set_instance_transform(j * n + i, Transform3D(Basis(), Vector3(x, 0, z)))
+			mm.set_instance_transform(order[j * n + i], Transform3D(Basis(), Vector3(x, 0, z)))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-WorldLayout.HALF, -100, -WorldLayout.HALF), Vector3(WorldLayout.SIZE, 1200, WorldLayout.SIZE))
 	add_child(mmi)
+	_fields.append(mmi)
 
 ## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip.
 func _clump_mesh(blades: int) -> ArrayMesh:
