@@ -17,6 +17,9 @@ CLIPS = {
     "sneak": ("136_09.bvh", 480, 0, True),
     "sprint": ("143_01.bvh", 8, 0, True),
     "jump":  ("13_11.bvh", 228, 320, False),   # take-off to landing
+    # Fighting: stumble and fall from capture; sword moves are posed by hand (fight_moves.py)
+    "stagger": ("91_59.bvh", 90, 210, False),
+    "fall":    ("90_16.bvh", 400, 540, False),
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
 CYCLE = {
@@ -37,7 +40,7 @@ CURL_AXIS = Vector((1, 0, 0))
 # parent bone, so elbows, wrists and knees never turn the wrong way round.
 SWING_ONLY = {"LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"}
 # In these clips the game itself lifts the body, so the hips keep their height.
-NO_LIFT = {"jump"}
+NO_LIFT = {"jump", "stagger"}
 KEEP_REST = {"Hips", "LHipJoint", "RHipJoint", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "Head",
              "LeftShoulder", "RightShoulder", "LeftFingerBase", "RightFingerBase",
              "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
@@ -227,6 +230,9 @@ def add_all(tgt, mocap_dir):
         src = import_bvh(mocap_dir + "/" + fname)
         speeds[name] = retarget(tgt, src, name, first, last, loop)
         bpy.data.objects.remove(src)
+    import fight_moves
+    for name, (secs, loop) in fight_moves.add_all(tgt).items():
+        speeds[name] = 0.0
     for pb in tgt.pose.bones:
         pb.rotation_quaternion = Quaternion()
         pb.location = Vector()

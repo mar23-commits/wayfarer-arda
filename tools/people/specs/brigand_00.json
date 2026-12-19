@@ -1,0 +1,23 @@
+{
+ "gender": 1.0,
+ "age": 0.76,
+ "muscle": 0.7807407700945035,
+ "weight": 0.4585072678766937,
+ "height": 0.4207299600522757,
+ "proportions": 0.32267095765361564,
+ "caucasian": 1.0,
+ "african": 0.0,
+ "asian": 0.0,
+ "skin": "middleage_caucasian_male",
+ "hair": "short04",
+ "eyebrows": "eyebrow007",
+ "eye_color": "bluegreen",
+ "texture_size": 1024,
+ "clothes": {
+  "tunic": "wool_boucle",
+  "breeches": "wool_boucle",
+  "boots": "brown_leather",
+  "belt": "fabric_leather_02",
+  "hem": "thigh"
+ }
+}

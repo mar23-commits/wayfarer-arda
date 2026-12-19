@@ -171,9 +171,83 @@ func _play(c: String, blend: float, rate: float) -> void:
 	_player.speed_scale = rate
 	choice = c
 
+## Fighting: a one-off move (a blow, a flinch, a fall) plays over the walking clips until it ends.
+## `stance` "guard" replaces standing idle; "block" holds the guard up even while moving.
+var stance := ""
+var action := ""
+var _action_left := 0.0
+var _hold_last := false
+
+func play_action(n: String, rate := 1.0, blend := 0.1, hold_last := false) -> float:
+	var key := _anim_key(n)
+	if key == "":
+		return 0.0
+	_player.play(key, blend)
+	_player.seek(0.0, true)
+	_player.speed_scale = rate
+	action = n
+	_hold_last = hold_last
+	_action_left = _player.get_animation(key).length / maxf(rate, 0.01)
+	choice = ""
+	return _action_left
+
+func is_acting() -> bool:
+	return action != ""
+
 func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if _player == null:
 		return
 	_air = 0.0 if grounded else _air + dt
+	if action != "":
+		_action_left -= dt
+		if _action_left > 0.0 or _hold_last:
+			return
+		action = ""
+	if stance == "block":
+		_play("block", 0.12, 1.0)
+		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
+	if stance == "guard" and c == "idle":
+		_play("guard", BLEND, 1.0)
+		return
 	_play(c, BLEND, Gait.rate(c, speed, speeds))
+
+## The sword: in the hand when drawn, at the left hip when sheathed.
+var sword: Node3D
+var _hand: BoneAttachment3D
+var _hip: BoneAttachment3D
+static func hip_xform() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(160), 0, deg_to_rad(-10))), Vector3(0.17, 0.05, 0.06))
+
+
+func give_sword() -> void:
+	if _skel == null or sword != null:
+		return
+	sword = WeaponFactory.sword()
+	_hand = WeaponFactory.put_in_hand(_skel, Node3D.new())
+	_hip = BoneAttachment3D.new()
+	_hip.bone_name = "Hips"
+	_skel.add_child(_hip)
+	_hip.add_child(sword)
+	sword.transform = hip_xform()
+
+func set_drawn(drawn: bool) -> void:
+	if sword == null:
+		return
+	sword.get_parent().remove_child(sword)
+	if drawn:
+		_hand.add_child(sword)
+		sword.transform = WeaponFactory.GRIP_XFORM()
+	else:
+		_hip.add_child(sword)
+		sword.transform = hip_xform()
+	stance = "guard" if drawn else ""
+
+func is_drawn() -> bool:
+	return sword != null and sword.get_parent() == _hand
+
+## World position of the sword's tip (for the glint), or the hand if no sword.
+func blade_tip() -> Vector3:
+	if sword == null:
+		return global_position + Vector3(0, 1.4, 0)
+	return sword.global_transform * Vector3(0, WeaponFactory.GRIP * 0.5 + WeaponFactory.BLADE_LENGTH * 0.85, 0)

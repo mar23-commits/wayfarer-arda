@@ -1,0 +1,193 @@
+## A foe who fights with a blade (spec section 9): notices the hero, closes in, waits for a turn
+## when others are already pressing (no more than two at once), winds up visibly before ordinary
+## blows, glints before great ones, sometimes raises a guard, staggers, and falls.
+class_name Foe
+extends Node3D
+
+enum Mind { IDLE, CLOSE, CIRCLE, PRESS, DOWN }
+
+const NOTICE := 18.0            # metres; a sneaking hero is noticed much closer
+const NOTICE_SNEAK := 7.0
+const STRIKE_RANGE := 1.55
+const CIRCLE_RANGE := 4.5
+const WALK := 1.6
+const RUN := 3.6
+const GREAT_CHANCE := 0.22
+const GUARD_CHANCE := 0.35
+
+var person: Person
+var fighter := Fighter.new()
+var hm: HeightMap
+var id := 0
+var mind := Mind.IDLE
+var home := Vector3.ZERO
+var facing := 0.0
+var alerted := false
+var rng := RandomNumberGenerator.new()
+var _think := 0.0
+var _circle_dir := 1.0
+var _guard_left := 0.0
+var _speed := 0.0
+var _glint: MeshInstance3D
+
+func setup(model: String, tints: Dictionary, heights: HeightMap, at: Vector3, foe_id: int) -> void:
+	hm = heights
+	id = foe_id
+	rng.seed = 7700 + foe_id
+	home = at
+	position = at
+	person = Person.new()
+	person.model_path = model
+	person.tints = tints
+	add_child(person)
+	person.give_sword()
+	person.set_drawn(false)
+	fighter.weapon_damage = 9.0
+	fighter.health = 70.0
+	fighter.health_max = 70.0
+	_glint = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.05
+	sm.height = 0.1
+	_glint.mesh = sm
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(1.0, 0.97, 0.85)
+	gm.emission_enabled = true
+	gm.emission = Color(1.0, 0.95, 0.8)
+	gm.emission_energy_multiplier = 8.0
+	_glint.material_override = gm
+	_glint.top_level = true
+	_glint.visible = false
+	add_child(_glint)
+
+func is_down() -> bool:
+	return fighter.act == Fighter.Act.DOWN
+
+func ground_pos() -> Vector2:
+	return Vector2(position.x, position.z)
+
+func forward() -> Vector2:
+	return Vector2(-sin(facing), -cos(facing))
+
+## One step of thinking and moving. `others` are the other foes (to keep apart).
+func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns: FightTurns, others: Array) -> void:
+	fighter.update(dt)
+	if is_down():
+		if mind != Mind.DOWN:
+			mind = Mind.DOWN
+			turns.release(id)
+			person.play_action("fall", 1.0, 0.1, true)
+		person.animate(dt, 0.0, false, true)
+		return
+	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	var to_hero := hp - ground_pos()
+	var dist := to_hero.length()
+	if not alerted:
+		if dist < (NOTICE_SNEAK if sneaking else NOTICE) or fighter.health < fighter.health_max:
+			alerted = true
+			person.set_drawn(true)
+	var move := Vector2.ZERO
+	var want_speed := 0.0
+	var busy := fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.RECOVER, Fighter.Act.STAGGER]
+	if alerted and hero_fighter.act != Fighter.Act.DOWN:
+		var pressing := turns.request(id) if dist < CIRCLE_RANGE + 3.0 else false
+		mind = Mind.PRESS if pressing else (Mind.CIRCLE if dist < CIRCLE_RANGE + 3.0 else Mind.CLOSE)
+		facing = HeroMotion.turn_toward(facing, atan2(-to_hero.x, -to_hero.y), 8.0, dt)
+		if not busy:
+			match mind:
+				Mind.CLOSE:
+					move = to_hero.normalized()
+					want_speed = RUN
+				Mind.CIRCLE:
+					# Keep a wary distance and step round the hero, waiting for a turn.
+					var side := Vector2(-to_hero.y, to_hero.x).normalized() * _circle_dir
+					var radial := to_hero.normalized() * clampf(dist - CIRCLE_RANGE, -1.0, 1.0)
+					move = (side * 0.6 + radial).normalized()
+					want_speed = WALK * 0.7
+					_think -= dt
+					if _think < 0.0:
+						_think = rng.randf_range(1.5, 3.5)
+						_circle_dir = -_circle_dir if rng.randf() < 0.4 else _circle_dir
+				Mind.PRESS:
+					if dist > STRIKE_RANGE:
+						move = to_hero.normalized()
+						want_speed = WALK if dist < 3.0 else RUN
+					else:
+						_fight(dt, hero_fighter, dist)
+	else:
+		mind = Mind.IDLE
+		turns.release(id)
+		if alerted and hero_fighter.act == Fighter.Act.DOWN:
+			alerted = false
+			person.set_drawn(false)
+	# Keep apart from the other foes.
+	for o: Foe in others:
+		if o == self or o.is_down():
+			continue
+		var away := ground_pos() - o.ground_pos()
+		if away.length() < 1.2 and away.length() > 0.01:
+			move += away.normalized() * (1.2 - away.length()) * 2.0
+	if fighter.act == Fighter.Act.BLOCK:
+		want_speed *= 0.4
+	_speed = move_toward(_speed, want_speed if move.length() > 0.05 else 0.0, dt * 8.0)
+	var step := move.normalized() * _speed * dt if move.length() > 0.05 else Vector2.ZERO
+	# Never walk into the hero.
+	if (ground_pos() + step).distance_to(hp) < 1.0:
+		step = Vector2.ZERO
+	position.x += step.x
+	position.z += step.y
+	position.y = hm.height(position.x, position.z)
+	person.rotation.y = facing
+	_glint.visible = fighter.glinting() and fmod(fighter.t, 0.5) < 0.3
+	if _glint.visible:
+		_glint.global_position = person.blade_tip()
+		var k := 1.0 + 1.5 * sin(fighter.t * 12.0)
+		_glint.scale = Vector3.ONE * k
+	person.animate(dt, step.length() / maxf(dt, 0.001), false, true)
+
+func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
+	# Raise the guard against a blow that is coming, sometimes.
+	if fighter.act == Fighter.Act.BLOCK:
+		_guard_left -= dt
+		if _guard_left <= 0.0:
+			fighter.end_block()
+			person.stance = "guard"
+		return
+	if hero_fighter.act == Fighter.Act.WINDUP and rng.randf() < GUARD_CHANCE * dt * 6.0:
+		fighter.start_block()
+		person.stance = "block"
+		_guard_left = 0.9
+		return
+	_think -= dt
+	if _think > 0.0 or not fighter.can_act():
+		return
+	_think = rng.randf_range(0.6, 1.6)
+	var great := rng.randf() < GREAT_CHANCE
+	var b := Fighter.Blow.GREAT if great else Fighter.Blow.QUICK
+	if fighter.start_blow(b):
+		person.stance = "guard"
+		# Play the posed move so its strike lands when the rules say the blade hits.
+		var clip_wind := 0.42 if great else 0.2
+		var rate := clip_wind / float(fighter.timing(b)[0])
+		person.play_action("attack_power" if great else "attack_quick", rate)
+
+## What happens when the hero's blow reaches this foe.
+func react(r: Dictionary) -> void:
+	alerted = true
+	if not person.is_drawn():
+		person.set_drawn(true)
+	if is_down():
+		return
+	if r.timed or (r.blocked and not r.hit):
+		return
+	if fighter.act == Fighter.Act.STAGGER:
+		fighter.end_block()
+		person.stance = "guard"
+		person.play_action("stagger", 1.2)
+	elif r.hit:
+		person.play_action("hit", 1.0)
+
+func stagger() -> void:
+	fighter.stagger()
+	person.play_action("stagger", 1.2)

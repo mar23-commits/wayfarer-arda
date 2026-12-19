@@ -53,6 +53,13 @@ static func south_gate() -> Vector2:
 static func start_position() -> Vector2:
 	return Vector2(-620.0, 58.0)
 
+## Where brigands lie in wait: beside the Road between the start and the West-gate, off its
+## north side, so the hero meets them within a minute of setting out.
+static func brigand_camp() -> Vector2:
+	var p := Vector2(-450.0, 0.0)
+	var c: Vector2 = road_closest(p)[1]
+	return c + Vector2(0, -16.0)
+
 ## Signed distance-like value for the town's dike ellipse: < 1 inside, 1 on the dike, > 1 outside.
 static func town_ellipse(p: Vector2) -> float:
 	var d := (p - TOWN_CENTRE) / TOWN_RADII

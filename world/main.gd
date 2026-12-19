@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var townsfolk: Townsfolk
+var fights: FightDirector
 var _overlay: Label
 var _help: Label
 var _loading: Label
@@ -50,6 +51,14 @@ func _ready() -> void:
 	townsfolk = Townsfolk.new()
 	add_child(townsfolk)
 	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	# Stage 3: a band of brigands lying in wait by the Road west of Bree.
+	fights = FightDirector.new()
+	add_child(fights)
+	fights.hero = walker
+	fights.add_band(self, Townsfolk.read_list("res://assets/people/brigands.json"), WorldLayout.brigand_camp(), heights)
+	var hud := FightHud.new()
+	hud.fighter = walker.fighter
+	add_child(hud)
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
 	if bool(SettingsStore.get_value("fullscreen", false)):
@@ -72,6 +81,7 @@ func _ready() -> void:
 	walker.pause_requested.connect(menu.toggle_pause)
 	var s := WorldLayout.start_position()
 	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
+	walker.spawn = walker.global_position
 	# Look east along the Road toward Bree and the hill.
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)

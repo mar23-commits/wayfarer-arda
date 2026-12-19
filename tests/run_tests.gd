@@ -39,6 +39,7 @@ func _init() -> void:
 		"test_fight_blocking",
 		"test_fight_rolls_and_breath",
 		"test_foes_take_turns",
+		"test_brigands_wait_by_the_road",
 	]
 	for t in tests:
 		_current = t
@@ -268,7 +269,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -472,3 +473,20 @@ func test_foes_take_turns() -> void:
 	turns.update(FightTurns.TURN_LENGTH + 0.5)
 	check(turns.request(4), "a foe that pressed long gives way")
 	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
+
+func test_brigands_wait_by_the_road() -> void:
+	var camp := WorldLayout.brigand_camp()
+	check(not WorldLayout.is_inside_town(camp), "brigands lie in wait outside Bree")
+	check(WorldLayout.road_distance(camp) < 30.0 and WorldLayout.road_distance(camp) > WorldLayout.ROAD_WIDTH, "beside the Road, not on it")
+	var start := WorldLayout.start_position()
+	check(camp.distance_to(start) < 300.0, "the hero meets them soon after setting out")
+	check(camp.distance_to(WorldLayout.west_gate()) > 120.0, "far enough from the gate that Bree does not see")
+	var list := Townsfolk.read_list("res://assets/people/brigands.json")
+	check(list.size() >= 3, "a band of at least three")
+	for e: Dictionary in list:
+		check(ResourceLoader.exists(e.model), "%s exists" % e.model)
+	# Fighting slows the hero: no sprinting through a blow, no moving while staggered.
+	check(HeroMotion.fight_speed_factor(Fighter.Act.STRIKE) < 0.5, "a blow slows the hero")
+	check(HeroMotion.fight_speed_factor(Fighter.Act.STAGGER) == 0.0, "a staggered hero cannot move")
+	check(HeroMotion.fight_speed_factor(Fighter.Act.IDLE) == 1.0, "free movement otherwise")
+	check(HeroMotion.DODGE_SPEED * Fighter.ROLL_TIME > 2.0, "a dodge carries the hero clear of a blow (over 2 m)")

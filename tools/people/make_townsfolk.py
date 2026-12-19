@@ -82,3 +82,22 @@ for i, (kind, g) in enumerate(plan):
 with open(os.path.join(ROOT, "assets", "people", "townsfolk.json"), "w") as f:
     json.dump(people, f, indent=1)
 print("wrote", len(people), "townsfolk specs")
+
+# Brigands who lie in wait by the Road: hard, weathered Men in drab, dirty clothes.
+brigands = []
+for i in range(4):
+    age = rng.choice([0.55, 0.62, 0.7, 0.76])
+    spec, entry = person("brigand_%02d" % i, 1.0, age, "man")
+    spec["muscle"] = rng.uniform(0.6, 0.85)
+    spec["clothes"]["hem"] = "thigh"
+    spec["clothes"]["tunic"] = rng.choice(["wool_boucle", "poly_wool_herringbone", "rough_linen"])
+    entry["kind"] = "brigand"
+    entry["tints"]["tunic"] = DYES[rng.choice(["brown", "grey", "darkgreen"])]
+    entry["tints"]["tunic"] = tuple(c * 0.7 for c in entry["tints"]["tunic"])
+    entry["tints"]["breeches"] = tuple(c * 0.7 for c in DYES[rng.choice(["brown", "grey"])])
+    with open(os.path.join(SPECS, entry["name"] + ".json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    brigands.append(entry)
+with open(os.path.join(ROOT, "assets", "people", "brigands.json"), "w") as f:
+    json.dump(brigands, f, indent=1)
+print("wrote", len(brigands), "brigand specs")
