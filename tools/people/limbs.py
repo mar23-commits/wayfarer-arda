@@ -12,13 +12,13 @@ from mathutils import Vector, Quaternion
 
 Y = Vector((0, 1, 0))
 # upper, lower, flex direction (+1 forward, -1 back), most extension, most flexion (degrees)
-HINGES = [("LeftArm", "LeftForeArm", 1, 7, 145), ("RightArm", "RightForeArm", 1, 7, 145),
-          ("LeftUpLeg", "LeftLeg", -1, 5, 150), ("RightUpLeg", "RightLeg", -1, 5, 150)]
+HINGES = [("LeftArm", "LeftForeArm", 1, 3, 145), ("RightArm", "RightForeArm", 1, 3, 145),
+          ("LeftUpLeg", "LeftLeg", -1, 3, 150), ("RightUpLeg", "RightLeg", -1, 3, 150)]
 # lower bone, end bone, most bend at the wrist or ankle, most turn of the forearm about its length
 # (pronation and supination; the shin hardly turns)
 WRISTS = [("LeftForeArm", "LeftHand", 80, 85), ("RightForeArm", "RightHand", 80, 85),
           ("LeftLeg", "LeftFoot", 55, 0), ("RightLeg", "RightFoot", 55, 0)]
-MAX_TWIST = math.radians(110)   # how far an upper arm or thigh may turn about its length to make a bend a true flexion
+MAX_TWIST = math.radians(180)   # a bend is always made a flexion (turning the upper bone as needed, smoothly by MAX_STEP); an elbow or knee never bends backward
 
 def _rest(tgt, n):
     return tgt.data.bones[n].matrix_local.to_quaternion()
@@ -46,9 +46,15 @@ def rest_axes(tgt, fwd):
         out[up] = qu.inverted() @ a
     return out
 
-def fix(tgt, want, fwd, axes=None):
-    """Makes every elbow and knee in `want` a true hinge within its range; clamps wrists and ankles."""
+STRAIGHT = math.radians(20)
+MAX_STEP = math.radians(20)   # most an upper arm or thigh turns about its length in one frame (1/30 s)   # below this bend the bend's plane is unreliable: keep the last one
+
+def fix(tgt, want, fwd, axes=None, memory=None):
+    """Makes every elbow and knee in `want` a true hinge within its range; clamps wrists and ankles.
+    `memory` (a dict kept between frames of one move) holds each hinge's last axis, so a limb
+    passing through straight keeps turning the same way instead of flipping round."""
     axes = axes or rest_axes(tgt, fwd)
+    memory = {} if memory is None else memory
     for up, lo, fd, ext, fl in HINGES:
         if up not in want or lo not in want:
             continue
@@ -59,7 +65,17 @@ def fix(tgt, want, fwd, axes=None):
         a_cur = (qu @ axes[up]).normalized()
         n = u.cross(v)
         bend = math.atan2(n.length, u.dot(v))
-        if n.length > 1e-3:
+        last = memory.get(up)
+        if bend < STRAIGHT and last is not None:
+            # Nearly straight: keep the hinge where it was and measure the bend about it.
+            keep = (last - u * last.dot(u))
+            if keep.length > 1e-3:
+                keep.normalize()
+                tw = _signed(a_cur, keep, u)
+                flex = _signed(u, v, keep)
+            else:
+                tw, flex = 0.0, 0.0
+        elif n.length > 1e-3:
             nh = n.normalized()
             tw_flex = _signed(a_cur, nh, u)      # twist that makes the bend a flexion
             tw_ext = _signed(a_cur, -nh, u)      # twist that makes it an extension
@@ -69,10 +85,22 @@ def fix(tgt, want, fwd, axes=None):
                 tw, flex = tw_ext, -bend
         else:
             tw, flex = 0.0, 0.0
+        if last is not None:
+            # The upper bone turns about its length only so fast from one frame to the next; the
+            # bend is then measured about wherever the hinge got to.
+            keep = (last - u * last.dot(u))
+            if keep.length > 1e-3:
+                keep.normalize()
+                target = Quaternion(u, tw) @ a_cur
+                step = _signed(keep, target, u)
+                if abs(step) > MAX_STEP:
+                    tw = _signed(a_cur, Quaternion(u, math.copysign(MAX_STEP, step)) @ keep, u)
+                    flex = _signed(u, v, (Quaternion(u, tw) @ a_cur).normalized())
         flex = max(-math.radians(ext), min(math.radians(fl), flex))
         qu = Quaternion(u, tw) @ qu
         want[up] = qu
         a = (qu @ axes[up]).normalized()
+        memory[up] = a
         v_t = Quaternion(a, flex) @ u
         lower_rest = qu @ rel
         want[lo] = Quaternion(a, _signed(lower_rest @ Y, v_t, a)) @ lower_rest

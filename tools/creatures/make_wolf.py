@@ -341,26 +341,107 @@ if marks:
 pose = rig.pose
 for pb in pose.bones:
     pb.rotation_mode = "QUATERNION"
-targets = {}
-for foot, (paw, top, n) in FEET.items():
-    e = bpy.data.objects.new("T_" + foot, None)
-    scene.collection.objects.link(e)
-    e.location = rig.data.bones[paw].head_local.copy()
-    targets[foot] = e
-    pole = bpy.data.objects.new("P_" + foot, None)
-    scene.collection.objects.link(pole)
-    front = foot.endswith("F")
-    # Front elbows point back, hind knees point forward.
-    h = rig.data.bones[top].head_local
-    pole.location = Vector((h.x, h.y + (0.8 if front else -0.8), 0.4))
-    c = pose.bones[top].constraints.new("IK")
-    c.target = e
-    c.pole_target = pole
-    c.pole_angle = math.radians(-90)
-    c.chain_count = n
-    targets[foot + "_pole"] = pole
+class Target:
+    def __init__(self, loc):
+        self.location = loc.copy()
+
+# Where each paw should be (the top of the paw bone) and how far it is folded in the air (0..1).
+targets = {f: Target(rig.data.bones[paw].head_local) for f, (paw, _, _) in FEET.items()}
 HOME = {f: targets[f].location.copy() for f in FEET}
-POLE_HOME = {f: targets[f + "_pole"].location.copy() for f in FEET}
+FOLD = {f: 0.0 for f in FEET}
+BODY_FRAME = [False]   # True: targets are given in the body's own frame (it rolls over as it falls)
+
+# ---- legs, solved by hand so every joint bends the way a wolf's does (core/anatomy.gd):
+# front: the elbow points back, the wrist folds back when the paw lifts; hind: the knee (stifle)
+# points forward, and the hock keeps its angle to the thigh (a dog's hind leg works like a
+# pantograph), so neither ever locks straight.
+LEGS = {
+    "LF": ("Scapula.L", ["UpperArm.L", "ForeArm.L", "Wrist.L", "FrontPaw.L"]),
+    "RF": ("Scapula.R", ["UpperArm.R", "ForeArm.R", "Wrist.R", "FrontPaw.R"]),
+    "LH": ("Hips", ["Thigh.L", "Shin.L", "Hock.L", "HindPaw.L"]),
+    "RH": ("Hips", ["Thigh.R", "Shin.R", "Hock.R", "HindPaw.R"]),
+}
+REACH = 0.96        # a leg never stretches past this share of its full length
+CARPUS_SAG = math.radians(22)   # the wrist sags this far past straight at most, under weight
+FOLD_FRONT = math.radians(78)   # wrist fold at the top of a swing
+FOLD_HIND = math.radians(40)    # toes curl a little at the top of a swing
+
+def _c(v):   # rest 3D direction -> 2D (forward, up) complex number
+    return complex(-v.y, v.z)
+
+import cmath
+REST2D = {}
+for f, (parent, chain) in LEGS.items():
+    REST2D[f] = [_c(rig.data.bones[n].tail_local - rig.data.bones[n].head_local) for n in chain]
+
+def _two_bone(D, l1, l2, prefer_forward):
+    """Angle of the first segment for a two-segment reach to D (complex), picking the bend whose
+    middle joint lies forward (or back) of the line to D."""
+    d = min(max(abs(D), abs(l1 - l2) + 1e-4), REACH * (l1 + l2))
+    D = D / abs(D) * d if abs(D) > 1e-6 else complex(0, -d)
+    cos_a = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)
+    al = math.acos(max(-1.0, min(1.0, cos_a)))
+    base = cmath.phase(D)
+    perp = D / abs(D) * 1j * (1 if D.imag <= 0 else -1)   # the forward side of a downward line
+    best = None
+    for q in (base + al, base - al):
+        mid = l1 * cmath.exp(1j * q)
+        score = (mid.real * perp.real + mid.imag * perp.imag) * (1 if prefer_forward else -1)
+        if best is None or score > best[0]:
+            best = (score, q)
+    return best[1], D
+
+def solve_legs(mats):
+    """Overwrites the leg bones in `mats` (armature-space matrices) so each paw reaches its target."""
+    for f, (parent, chain) in LEGS.items():
+        pr = rig.data.bones[parent]
+        pm = mats[parent]
+        turn = pm.to_3x3() @ pr.matrix_local.to_3x3().inverted()
+        fwd = (turn @ Vector((0, -1, 0))).normalized()
+        up = (turn @ Vector((0, 0, 1))).normalized()
+        b0 = rig.data.bones[chain[0]]
+        if b0.use_connect:
+            base = pm @ Vector((0, pr.length, 0))
+        else:
+            base = pm @ (pr.matrix_local.inverted() @ b0.head_local)
+        if BODY_FRAME[0]:
+            rel = turn @ (targets[f].location - b0.head_local)
+        else:
+            rel = targets[f].location - base
+        D = complex(rel.dot(fwd), rel.dot(up))
+        L = [rig.data.bones[n].length for n in chain]
+        R = REST2D[f]
+        fold = FOLD[f]
+        if f.endswith("H"):
+            delta = R[2] / R[0] / abs(R[2] / R[0])     # the hock's angle to the thigh, kept
+            comp = L[0] + L[2] * delta
+            q, Dc = _two_bone(D, abs(comp), L[1], True)
+            u = cmath.exp(1j * (q - cmath.phase(comp)))
+            v = (Dc - abs(comp) * cmath.exp(1j * q)) / L[1]
+            dirs = [u, v / abs(v), u * delta, R[3] / abs(R[3]) * cmath.exp(-1j * FOLD_HIND * fold)]
+        else:
+            m = R[2] / abs(R[2]) * cmath.exp(-1j * FOLD_FRONT * fold)
+            for _ in range(2):
+                q, Dw = _two_bone(D - L[2] * m, L[0], L[1], False)
+                u = cmath.exp(1j * q)
+                fore = Dw - L[0] * u
+                fore /= abs(fore)
+                sag = cmath.phase(m / fore)        # positive: wrist bent forward past straight
+                if sag <= CARPUS_SAG:
+                    break
+                m = fore * cmath.exp(1j * CARPUS_SAG)
+            paw = R[3] / abs(R[3]) * cmath.exp(-1j * 0.4 * FOLD_FRONT * fold)
+            dirs = [u, fore, m, paw]
+        pos = base.copy()
+        for n, d2 in zip(chain, dirs):
+            bone = rig.data.bones[n]
+            want = (fwd * d2.real + up * d2.imag).normalized()
+            start = turn @ bone.matrix_local.to_3x3()
+            rot = (start @ Vector((0, 1, 0))).rotation_difference(want).to_matrix() @ start
+            m4 = rot.to_4x4()
+            m4.translation = pos
+            mats[n] = m4
+            pos = pos + want * bone.length
 
 def rest_rel(bone):
     return (bone.parent.matrix_local.inverted() @ bone.matrix_local) if bone.parent else bone.matrix_local
@@ -374,9 +455,10 @@ def clear():
     for pb in pose.bones:
         pb.rotation_quaternion = (1, 0, 0, 0)
         pb.location = (0, 0, 0)
-    for f in FEET if targets else []:
+    for f in FEET:
         targets[f].location = HOME[f].copy()
-        targets[f + "_pole"].location = POLE_HOME[f].copy()
+        FOLD[f] = 0.0
+    BODY_FRAME[0] = False
 
 def foot_path(p, duty, stride, lift):
     """Foot offset (dy, dz) at cycle phase p: on the ground it slides back under the moving body;
@@ -386,6 +468,15 @@ def foot_path(p, duty, stride, lift):
         return stride * (p / duty - 0.5), 0.0
     s = (p - duty) / (1 - duty)
     return stride * (0.5 - smooth(s)), lift * math.sin(math.pi * s)
+
+def swing_fold(p, duty):
+    """How far a paw is folded: none on the ground, most early in the swing (the paw is picked
+    up and tucked), opening again to reach forward before it lands."""
+    p %= 1.0
+    if p < duty:
+        return 0.0
+    s = (p - duty) / (1 - duty)
+    return math.sin(math.pi * min(1.0, s * 1.25)) ** 0.8
 
 GAITS = {
     # name: speed, cycle seconds, duty, lift, phase per foot, body drop, head pitch (+ lowers), spine flex
@@ -404,7 +495,9 @@ def record(n_frames, pose_at):
         clear()
         pose_at(i / FPS)
         bpy.context.view_layer.update()
-        frames.append({pb.name: pb.matrix.copy() for pb in pose.bones})
+        mats = {pb.name: pb.matrix.copy() for pb in pose.bones}
+        solve_legs(mats)
+        frames.append(mats)
     return frames
 
 def gait_pose(name):
@@ -429,6 +522,7 @@ def gait_pose(name):
         for f in FEET:
             dy, dz = foot_path(p + 1 - ph[f], duty, stride, lift)
             targets[f].location = HOME[f] + Vector((0, dy, dz))
+            FOLD[f] = swing_fold(p + 1 - ph[f], duty)
     return at
 
 def rig_shift(z):
@@ -502,6 +596,7 @@ def lunge_at(t):
         reach = math.sin(math.pi * s)
         for f in ("LF", "RF"):
             targets[f].location = HOME[f] + Vector((0, -0.35 * reach, 0.35 * reach))
+            FOLD[f] = 0.35 * reach
         for f in ("LH", "RH"):
             targets[f].location = HOME[f] + Vector((0, 0.30 * reach, 0.12 * reach))
     else:
@@ -529,7 +624,7 @@ body_move("hurt", record(round(0.5 * FPS) + 1, hurt_at))
 speeds["hurt"] = 0.0
 
 def fall_at(t):
-    """Folds down onto its side and lies still."""
+    """Folds down onto its side and lies still, legs going slack."""
     s = smooth(t / 0.9)
     rig_shift(-0.52 * s)
     rb = pose.bones["Root"]
@@ -537,22 +632,18 @@ def fall_at(t):
     rb.rotation_quaternion = Euler((0, math.radians(-78) * smooth((t - 0.25) / 0.7), 0), "XYZ").to_quaternion()
     set_rot("Neck", (-10 * s, 0, 25 * s))
     set_rot("Tail1", (-20 * s, 0, 10 * s))
+    BODY_FRAME[0] = True
     for f in FEET:
-        side = 1 if f.startswith("L") else -1
-        targets[f].location = HOME[f] + Vector((0.25 * s * (1 - side) * 0.5, -0.04 * s, 0.22 * s))
+        # Slack legs: paws drawn a little up toward the body, front ones a little back.
+        back = 0.06 if f.endswith("F") else -0.02
+        targets[f].location = HOME[f] + Vector((0, back * s, 0.14 * s))
+        FOLD[f] = 0.35 * s
 body_move("fall", record(round(1.4 * FPS) + 1, fall_at))
 speeds["fall"] = 0.0
 
 LOOP = {"idle", "walk", "stalk", "trot", "gallop", "crouch"}
 
 # ---------------------------------------------------------------- bake to plain keys
-for pb in pose.bones:
-    for c in list(pb.constraints):
-        pb.constraints.remove(c)
-for o in list(scene.objects):
-    if o.type == "EMPTY":
-        bpy.data.objects.remove(o)
-targets.clear()
 bones = rig.data.bones
 rig.animation_data_create()
 for name, frames in clips:

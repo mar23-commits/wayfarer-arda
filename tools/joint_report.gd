@@ -13,7 +13,7 @@ func _init() -> void:
 		for name in ap.get_animation_list():
 			var anim := ap.get_animation(name)
 			var worst := {}
-			var steps := maxi(4, int(anim.length * 15.0))
+			var steps := maxi(4, int(anim.length * 60.0))
 			for k in steps + 1:
 				var t := anim.length * k / steps
 				for r: Array in s.check(anim, t, Anatomy.WOLF_HINGES if wolf else Anatomy.HUMAN_HINGES, Anatomy.WOLF_BALLS if wolf else Anatomy.HUMAN_BALLS):

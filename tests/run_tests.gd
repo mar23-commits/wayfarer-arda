@@ -42,6 +42,7 @@ func _init() -> void:
 		"test_brigands_wait_by_the_road",
 		"test_wolves_hunt_as_a_pack",
 		"test_wolves_den_in_the_wild",
+		"test_joints_bend_anatomically",
 	]
 	for t in tests:
 		_current = t
@@ -551,3 +552,40 @@ func test_wolves_den_in_the_wild() -> void:
 		var g := WolfPack.gait_for(v, false)
 		var foot_speed := float(WolfPack.GAIT_SPEEDS[g[0]]) * float(g[1])
 		check(absf(foot_speed - v) < 0.6 or g[1] == 0.5 or g[1] == 1.6, "feet keep pace with the ground at %.1f m/s" % v)
+
+## Marcus (19 Dec): joints bent in weird directions. Every move of every model is sampled and
+## every elbow, knee, wrist, ankle and neck (and a wolf's elbows, wrists, stifles and hocks) must
+## bend only the way a real joint can (core/anatomy.gd).
+func test_joints_bend_anatomically() -> void:
+	var models: Array = ["res://assets/creatures/wolf.glb"]
+	for f in DirAccess.get_files_at("res://assets/people"):
+		if f.ends_with(".glb"):
+			models.append("res://assets/people/" + f)
+	for path: String in models:
+		var model := (load(path) as PackedScene).instantiate()
+		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		var wolf := skel.find_bone("Hock.L") >= 0
+		var hinges: Array = Anatomy.WOLF_HINGES if wolf else Anatomy.HUMAN_HINGES
+		var balls: Array = Anatomy.WOLF_BALLS if wolf else Anatomy.HUMAN_BALLS
+		var s := PoseSampler.new(skel)
+		var bad := []
+		for name in ap.get_animation_list():
+			var anim := ap.get_animation(name)
+			var steps := maxi(4, int(anim.length * 10.0))
+			for k in steps + 1:
+				for r: Array in s.check(anim, anim.length * k / steps, hinges, balls):
+					if not r[2] and bad.size() < 3:
+						bad.append("%s %s at %.2fs: %s" % [name, r[0][1], anim.length * k / steps, r[1]])
+		check(bad.is_empty(), "%s joints bend anatomically %s" % [path.get_file(), bad])
+		model.free()
+	# The rules themselves: a knee bent back is fine, bent forward is not; a sideways bend is not.
+	var fwd := Vector3(0, 0, 1)
+	var down := Vector3(0, -1, 0)
+	var knee: Array = Anatomy.HUMAN_HINGES[2]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, -0.7).normalized(), down, fwd, knee[3]), knee), "a knee bends back")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, 0.7).normalized(), down, fwd, knee[3]), knee), "a knee never bends forward")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0.7, -0.7, 0).normalized(), down, fwd, knee[3]), knee), "a knee never bends sideways")
+	var elbow: Array = Anatomy.HUMAN_HINGES[0]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")

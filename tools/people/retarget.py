@@ -159,6 +159,7 @@ def retarget(tgt, src, name, first, last, loop):
     key = 1
     frames = list(range(first, last + 1, STEP))
     hinge_axes = limbs.rest_axes(tgt, arm_inv @ Vector((0, -1, 0)))
+    hinge_memory = {}
     for f in frames:
         scene.frame_set(f)
         want = {}   # armature-space rotations
@@ -174,7 +175,7 @@ def retarget(tgt, src, name, first, last, loop):
                 want[n] = d_cur.rotation_difference(d_want) @ q
             else:
                 want[n] = arm_inv @ (_world_rot(src, sb[n]) @ src_ref[n].inverted() @ tgt_ref[n])
-        limbs.fix(tgt, want, arm_inv @ Vector((0, -1, 0)), hinge_axes)
+        limbs.fix(tgt, want, arm_inv @ Vector((0, -1, 0)), hinge_axes, hinge_memory)
         for n in order:
             if n not in want:
                 continue

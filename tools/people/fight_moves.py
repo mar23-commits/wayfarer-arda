@@ -37,12 +37,17 @@ GUARD = pose(twist=15, bend=6, blade=n((0.7, F), (0.6, U), (0.2, L)),
 WIND_QUICK = pose(twist=38, bend=2, blade=n((0.7, B), (0.5, U), (0.3, R)),
                   RightArm=n((0.55, U), (0.6, R), (0.35, B)), RightForeArm=n((0.75, U), (0.35, L), (0.2, B)))
 STRIKE_QUICK = pose(twist=-8, bend=10, blade=n((0.7, F), (0.7, L)),
-                    RightArm=n((0.95, F), (0.15, R), (0.05, U)), RightForeArm=n((0.7, F), (0.55, L), (0.25, D)))
+                    RightArm=n((0.95, F), (0.15, R), (0.12, D)), RightForeArm=n((0.75, F), (0.6, L)))
 FOLLOW_QUICK = pose(twist=-35, bend=14, blade=n((0.6, L), (0.5, D), (0.4, B)),
                     RightArm=n((0.55, F), (0.5, L), (0.5, D)), RightForeArm=n((0.6, L), (0.6, D), (0.25, B)))
 WIND_POWER = pose(twist=22, bend=-10, blade=n((0.8, B), (0.3, D)),
                   RightArm=n((0.9, U), (0.25, R), (0.25, B)), RightForeArm=n((0.6, B), (0.5, U), (0.25, L)),
                   LeftArm=n((0.6, U), (0.5, F), (0.2, R)), LeftForeArm=n((0.6, U), (0.5, R)))
+# Between wind-up and strike the sword comes over the head with the elbow still bent (a straight
+# blend of the two would push the elbow past straight).
+LIFT_POWER = pose(twist=8, bend=4, hips_drop=0.06, blade=n((0.3, B), (0.9, U)),
+                  RightArm=n((0.75, U), (0.65, F)), RightForeArm=n((0.9, U), (0.35, B)),
+                  LeftArm=n((0.7, U), (0.7, F), (0.1, R)), LeftForeArm=n((0.8, U), (0.4, R)))
 STRIKE_POWER = pose(twist=-4, bend=24, hips_drop=0.09, blade=n((0.9, F), (0.2, U)),
                     RightArm=n((0.8, F), (0.35, D)), RightForeArm=n((0.6, F), (0.65, D)),
                     LeftArm=n((0.7, F), (0.5, D), (0.15, R)), LeftForeArm=n((0.6, F), (0.6, D), (0.3, R)))
@@ -64,7 +69,7 @@ CROUCH = pose(twist=0, bend=28, hips_drop=0.28, blade=n((0.6, F), (0.6, U)),
 MOVES = {
     "guard": ([(0.0, GUARD), (1.0, pose(GUARD, twist=13, bend=7, hips_drop=0.05)), (2.0, GUARD)], True),
     "attack_quick": ([(0.0, GUARD), (0.2, WIND_QUICK), (0.3, STRIKE_QUICK), (0.42, FOLLOW_QUICK), (0.8, GUARD)], False),
-    "attack_power": ([(0.0, GUARD), (0.42, WIND_POWER), (0.6, STRIKE_POWER), (0.78, FOLLOW_POWER), (1.4, GUARD)], False),
+    "attack_power": ([(0.0, GUARD), (0.42, WIND_POWER), (0.52, LIFT_POWER), (0.6, STRIKE_POWER), (0.78, FOLLOW_POWER), (1.4, GUARD)], False),
     "block": ([(0.0, BLOCK), (1.0, pose(BLOCK, twist=7)), (2.0, BLOCK)], True),
     "hit": ([(0.0, GUARD), (0.12, FLINCH), (0.5, GUARD)], False),
     "dodge": ([(0.0, GUARD), (0.1, CROUCH), (0.42, CROUCH), (0.6, GUARD)], False),
@@ -73,7 +78,7 @@ BLADE_AXIS = Vector((1, 0, 0))   # the sword lies along the hand's X axis (see W
 SPINE_SHARE = {"LowerBack": 0.25, "Spine": 0.35, "Spine1": 0.4}
 FPS = 30
 
-def _solve(tgt, p):
+def _solve(tgt, p, memory=None):
     """Armature-space rotations for every bone for pose p."""
     arm_inv = tgt.matrix_world.to_quaternion().inverted()
     want = {}
@@ -103,7 +108,7 @@ def _solve(tgt, p):
             d_cur = q @ Vector((0, 1, 0))
             q = d_cur.rotation_difference(arm_inv @ p[nm]) @ q
         want[nm] = q
-    return limbs.fix(tgt, want, arm_inv @ F)
+    return limbs.fix(tgt, want, arm_inv @ F, memory=memory)
 
 def _blend(a, b, k):
     out = {}
@@ -125,8 +130,8 @@ def _blend_at(keys, t):
             return _blend(p0, p1, k)
     return keys[-1][1]
 
-def _key(tgt, p, frame, fist):
-    want = _solve(tgt, p)
+def _key(tgt, p, frame, fist, memory=None):
+    want = _solve(tgt, p, memory)
     for bone in tgt.data.bones:
         pb = tgt.pose.bones[bone.name]
         pb.rotation_mode = "QUATERNION"
@@ -157,8 +162,9 @@ def add_all(tgt):
         # Key every frame from blended pose directions, so every in-between frame is solved
         # (and checked by the joint rules) too, not left to blending of bone rotations.
         last = round(keys[-1][0] * FPS)
+        memory = {}
         for fr in range(last + 1):
-            _key(tgt, _blend_at(keys, fr / FPS), 1 + fr, FIST)
+            _key(tgt, _blend_at(keys, fr / FPS), 1 + fr, FIST, memory)
         action["speed"] = 0.0
         action["loop"] = loop
         track = tgt.animation_data.nla_tracks.new()
