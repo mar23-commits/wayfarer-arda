@@ -71,6 +71,7 @@ func _ready() -> void:
 	# Look east along the Road toward Bree and the hill.
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)
+	walker.body_yaw = walker.yaw
 	terrain.focus = walker.global_position
 	print("[main] world built")
 	while not terrain.near_ready():
@@ -109,6 +110,7 @@ func _maybe_screenshot() -> void:
 		target.y = heights.height(target.x, target.z) + float(args.get("look_up", "2"))
 		var d := target - (walker.global_position + Vector3(0, 1.65, 0))
 		walker.yaw = atan2(-d.x, -d.z)
+		walker.body_yaw = walker.yaw
 		walker.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	terrain.focus = walker.global_position
 	for i in range(int(args.get("wait", "90"))):

@@ -26,6 +26,10 @@ func _init() -> void:
 		"test_start_on_the_road",
 		"test_world_has_natural_edges",
 		"test_performance_budgets",
+		"test_hero_moves_relative_to_camera",
+		"test_sprint_forward_only",
+		"test_turning_takes_the_short_way",
+		"test_hero_walks_on_the_land",
 	]
 	for t in tests:
 		_current = t
@@ -168,3 +172,39 @@ func test_performance_budgets() -> void:
 	check(total > 0 and total < 400000, "grass blades within budget (%d)" % total)
 	sun.free()
 	vp.free()
+
+func test_hero_moves_relative_to_camera() -> void:
+	# Camera looking north (yaw 0): W goes north (-Z), D goes east (+X).
+	check(HeroMotion.move_direction(Vector2(0, -1), 0.0).is_equal_approx(Vector3(0, 0, -1)), "W walks where the camera looks")
+	check(HeroMotion.move_direction(Vector2(1, 0), 0.0).is_equal_approx(Vector3(1, 0, 0)), "D walks to the camera's right")
+	# Camera turned to face east (yaw -90 degrees): W goes east.
+	check(HeroMotion.move_direction(Vector2(0, -1), -PI / 2).is_equal_approx(Vector3(1, 0, 0)), "W follows the camera when it turns")
+	check(HeroMotion.move_direction(Vector2(1, -1), 0.0).length() <= 1.0001, "diagonals are not faster")
+	check(HeroMotion.move_direction(Vector2.ZERO, 1.0) == Vector3.ZERO, "no keys, no movement")
+
+func test_sprint_forward_only() -> void:
+	check(HeroMotion.speed(Vector2(0, -1), true, false) == HeroMotion.SPRINT, "Shift sprints forward")
+	check(HeroMotion.speed(Vector2(0.7, -0.7), true, false) == HeroMotion.SPRINT, "Shift sprints forward at an angle")
+	check(HeroMotion.speed(Vector2(0, 1), true, false) < HeroMotion.SPRINT, "no sprinting backwards")
+	check(HeroMotion.speed(Vector2(1, 0), true, false) < HeroMotion.SPRINT, "no sprinting sideways")
+	check(HeroMotion.speed(Vector2(0, -1), true, true) == HeroMotion.SNEAK, "sneaking is slow even with Shift")
+	check(HeroMotion.JUMP_SPEED * HeroMotion.JUMP_SPEED / (2.0 * HeroMotion.GRAVITY) > 0.9, "a jump clears about a metre (fences, rocks, streams)")
+
+func test_turning_takes_the_short_way() -> void:
+	var a := HeroMotion.turn_toward(3.0, -3.0, 10.0, 0.01)
+	check(a > 3.0, "turning from 3.0 to -3.0 rad goes the short way round")
+	check(is_equal_approx(HeroMotion.turn_toward(0.0, 0.05, 10.0, 0.1), 0.05), "small turns finish")
+
+## The hero can walk the land: stand on the ground at the start, then walk along the Road.
+func test_hero_walks_on_the_land() -> void:
+	var hm := heights()
+	var s := WorldLayout.start_position()
+	var y := hm.height(s.x, s.y)
+	check(absf(y - TerrainHeight.new().height(s.x, s.y)) < 0.05, "ground at the start matches the rules")
+	var pts := WorldLayout.road_samples(2.0)
+	var max_step := 0.0
+	for k in range(pts.size() - 1):
+		if maxf(absf(pts[k].x), absf(pts[k].y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+			continue   # the Road leaves the test land over the rim
+		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
+	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)

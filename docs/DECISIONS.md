@@ -2,6 +2,14 @@
 
 What was decided and why. Newest first.
 
+## 19 Dec 2026 — realistic people (Marcus)
+- Marcus wants the hero and all people and creatures much more realistic, never cartoonish.
+- People are made with **MakeHuman (CC0)** by Claude: bodies, faces and skins generated in code
+  (MPFB2 data + MakeHuman system assets, both CC0), every person different, light enough for crowds.
+  MetaHuman was offered (near film-grade, made by hand in Unreal) and not chosen for now.
+- Creatures: realistic CC0/CC-BY models chosen one by one, checked against the books, shown to Marcus.
+- Stage 2 is built first with a stand-in figure; the realistic hero replaces it.
+
 ## 19 Dec 2026 — the new game's foundations (Marcus)
 - **Name:** Wayfarer: Arda. Repo `mar23-commits/wayfarer-arda`, private.
 - **Engine:** Godot (Marcus). Claude explained that Godot's web export only allows its simplest
