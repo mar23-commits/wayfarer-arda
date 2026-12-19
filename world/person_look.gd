@@ -45,6 +45,16 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 0.62
 			out.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			# Strands: a highlight stretched along the hair, light shining through thin edges,
+			# and a soft sheen at grazing angles.
+			out.anisotropy_enabled = true
+			out.anisotropy = 0.55
+			out.backlight_enabled = true
+			out.backlight = Color(0.22, 0.17, 0.12)
+			out.rim_enabled = true
+			out.rim = 0.2
+			out.rim_tint = 0.7
+			out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if tints.has("hair"):
 				out.albedo_color = tints["hair"]
 		"lashes":

@@ -19,6 +19,9 @@ What was decided and why. Newest first.
 - Idle is a relaxed standing capture (CMU 77_02); fingers rest gently curled (Marcus).
 - Townsfolk of Bree are Men and hobbits, as in the books; hobbits about 1.05 m, barefoot, curly
   brown hair. Crowd models use smaller textures (1k skin and hair) to keep the game small.
+- Long hair and skirts hang on spring bones (Godot SpringBoneSimulator3D): they bounce, sway and
+  trail behind; legs, chest and head push them. Skirts keep part of their leg weights and flare
+  toward the hem so legs stay inside. Hair keeps full-size textures with strand highlights (Marcus).
 - First person is true first person (Marcus): the camera is at the hero's eyes, the head is hidden,
   and looking down shows the body, arms and legs.
 - Clothes are cut from MakeHuman's helper meshes in code (tunic, breeches, boots, belt), with

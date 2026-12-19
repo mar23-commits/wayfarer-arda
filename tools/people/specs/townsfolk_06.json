@@ -15,7 +15,7 @@
  "texture_size": 1024,
  "clothes": {
   "tunic": "poly_wool_herringbone",
-  "breeches": "wool_boucle",
+  "breeches": "poly_wool_herringbone",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
   "hem": "ankle"

@@ -171,7 +171,7 @@ def smooth_edges(bm, rounds=6):
         for v, co in new.items():
             v.co = co
 
-def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None):
+def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None, flare=0.0):
     """Cut a garment out of a helper group: `keep(co)` decides which faces stay."""
     g = frozen_copy(basemesh, name)
     ids = verts_in(g, group)
@@ -183,6 +183,16 @@ def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None)
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
     smooth_edges(bm)
+    if flare > 0 and bm.verts:   # skirts widen toward the hem, so legs stay inside when walking
+        zt = max(v.co.z for v in bm.verts)
+        zl = min(v.co.z for v in bm.verts)
+        cen = J["pelvis"]
+        for v in bm.verts:
+            k = (zt - v.co.z) / max(0.01, zt - zl)
+            d = Vector((v.co.x - cen.x, v.co.y - cen.y))
+            d *= 1.0 + flare * k * k
+            v.co.x = cen.x + d.x
+            v.co.y = cen.y + d.y
     if rim_z:   # a straight band (belt): put its top and bottom edges level
         mid = (rim_z[0] + rim_z[1]) / 2
         for v in bm.verts:
@@ -253,7 +263,7 @@ if not barefoot:
 hem = clothes.get("hem", "thigh")   # tunic skirt to the thigh or knee, or a dress to the ankle
 if hem != "none":
     hem_z = {"thigh": z_knee + 0.16, "knee": z_knee + 0.02, "ankle": z_ankle + 0.06}.get(hem, z_knee + 0.16)
-    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat))   # starts under the belt
+    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat, flare=0.45 if hem == "ankle" else 0.2))   # starts under the belt
 
 # ---------------------------------------------------------------- the body: helpers out, and the parts under the clothes
 for m in list(export_body.modifiers):
@@ -283,6 +293,114 @@ bmesh.ops.delete(bm, geom=dead, context="FACES")
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.to_mesh(export_body.data)
 bm.free()
+
+# ---------------------------------------------------------------- bones for hair and skirts to swing
+# Long hair and skirts get chains of extra bones; the game hangs them on springs (they bounce,
+# sway and trail behind when running). Vertices blend from their own bones onto the chains,
+# more so the further down they hang.
+def smooth01(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+def add_chains(prefix, parent, chains):
+    """chains: list of point lists (world). Makes bones <prefix><letter><n>. Returns bone names per chain."""
+    inv = export_root.matrix_world.inverted()
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = export_root
+    export_root.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = export_root.data.edit_bones
+    names = []
+    for ci, pts in enumerate(chains):
+        prev = eb[parent]
+        row = []
+        for k in range(len(pts) - 1):
+            b = eb.new("%s%s%d" % (prefix, "ABCDEFGHIJ"[ci], k + 1))
+            b.head = inv @ pts[k]
+            b.tail = inv @ pts[k + 1]
+            b.parent = prev
+            b.use_connect = k > 0
+            b.use_deform = True
+            prev = b
+            row.append(b.name)
+        names.append(row)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return names
+
+def weight_to_chains(obj, chains, names, z_top, z_bottom, centre_xy, start=0.0, full=0.35, most=1.0):
+    """Blend each vertex below z_top onto the chain(s) nearest round the centre, by height."""
+    groups = {n: (obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)) for row in names for n in row}
+    angles = [math.atan2(c[-1].y - centre_xy.y, c[-1].x - centre_xy.x) for c in chains]
+    mw = obj.matrix_world
+    for v in obj.data.vertices:
+        w = mw @ v.co
+        s = (z_top - w.z) / max(0.01, z_top - z_bottom)
+        amount = smooth01((s - start) / max(0.01, full - start)) * most
+        if amount <= 0.0:
+            continue
+        a = math.atan2(w.y - centre_xy.y, w.x - centre_xy.x)
+        near = []
+        for ci, ca in enumerate(angles):
+            d = abs((a - ca + math.pi) % (2 * math.pi) - math.pi)
+            near.append((d, ci))
+        near.sort()
+        if len(near) > 1:
+            d0, c0 = near[0]
+            d1, c1 = near[1]
+            f = d0 / max(1e-4, d0 + d1)
+            picks = [(c0, 1.0 - f), (c1, f)]
+        else:
+            picks = [(near[0][1], 1.0)]
+        # Scale the vertex's own weights down, then add the chain weights.
+        for g in v.groups:
+            g.weight *= (1.0 - amount)
+        n = len(names[0])
+        pos = max(0.0, min(n - 1e-3, s * n))
+        k = int(pos)
+        frac = pos - k
+        for ci, cw in picks:
+            row = names[ci]
+            groups[row[k]].add([v.index], amount * cw * (1.0 - frac), "ADD")
+            if k + 1 < n:
+                groups[row[k + 1]].add([v.index], amount * cw * frac, "ADD")
+
+swing = {"hair": 0, "skirt": 0}
+head_c = J["head"]
+hair_objs = [o for o in ObjectService.get_list_of_children(export_root) if o.type == "MESH" and spec.get("hair", "short02") in o.name]
+for hair in hair_objs:
+    zs = [(hair.matrix_world @ v.co).z for v in hair.data.vertices]
+    z_low = min(zs)
+    if z_low > head_c.z - 0.06:
+        continue   # short hair: it moves with the head
+    z_top = head_c.z + 0.02
+    dirs = [Vector((0, 1, 0))] if spec.get("hair") in ("ponytail01", "braid01") else [Vector((0.8, 0.6, 0)).normalized(), Vector((0, 1, 0)), Vector((-0.8, 0.6, 0)).normalized()]
+    chains = []
+    for d in dirs:
+        top = head_c + d * 0.07 + Vector((0, 0, 0.02))
+        bottom = Vector((head_c.x + d.x * 0.09, head_c.y + d.y * 0.11, z_low))
+        chains.append([top.lerp(bottom, k / 3) for k in range(4)])
+    names = add_chains("Hair", "Head", chains)
+    weight_to_chains(hair, chains, names, z_top, z_low, head_c.xy, start=0.15, full=0.5)
+    swing["hair"] = len(chains)
+
+skirts = [p for p in parts if p.name == "TunicSkirt"]
+if skirts:
+    sk = skirts[0]
+    zs = [(sk.matrix_world @ v.co).z for v in sk.data.vertices]
+    z_top, z_low = max(zs), min(zs)
+    pel = J["pelvis"]
+    chains = []
+    for i in range(8):
+        a = i * math.tau / 8
+        d = Vector((math.cos(a), math.sin(a), 0))
+        top = Vector((pel.x, pel.y, z_top)) + d * 0.16
+        bottom = Vector((pel.x, pel.y, z_low)) + d * (0.2 + 0.1 * (z_top - z_low))
+        chains.append([top.lerp(bottom, k / 3) for k in range(4)])
+    names = add_chains("Skirt", "Hips", chains)
+    # Skirts keep part of their own leg weights, so the legs carry them and the springs add sway.
+    weight_to_chains(sk, chains, names, z_top, z_low, pel.xy, start=0.1, full=0.7, most=0.6)
+    swing["skirt"] = len(chains)
+print("SWING", swing)
 
 # ---------------------------------------------------------------- animations (CMU motion capture)
 speeds = {}
@@ -337,7 +455,7 @@ if tex_max:
     for im in bpy.data.images:
         w, h = im.size[:]
         n = im.name.lower()
-        small = tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
+        small = tex_max * 2 if spec.get("hair", "short02") in n else tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
         if w > 0 and max(w, h) > small:
             k = small / max(w, h)
             im.scale(max(1, int(w * k)), max(1, int(h * k)))
@@ -354,5 +472,5 @@ for p in parts:
     p.select_set(True)
 bpy.context.view_layer.objects.active = export_root
 bpy.ops.export_scene.gltf(filepath=out_path, use_selection=True, export_format="GLB", export_skins=True,
-                          export_apply=True, export_animations=bool(speeds), export_animation_mode="NLA_TRACKS", export_image_format="JPEG", export_jpeg_quality=85)
+                          export_apply=True, export_animations=bool(speeds), export_animation_mode="NLA_TRACKS", export_tangents=True, export_image_format="JPEG", export_jpeg_quality=85)
 print("WROTE", out_path)

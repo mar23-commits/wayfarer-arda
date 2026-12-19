@@ -25,6 +25,8 @@
   made by `tools/people/build_townsfolk.sh` from `tools/people/make_townsfolk.py`. Half walk up and
   down the Road through the town (they wait if the hero is in the way); the rest stand by the inn,
   the gate lodge and house doors. Placed by `core/townsfolk_plan.gd`.
+- Long hair and skirts swing on springs (bones added by make_person.py, springs set up in world/person.gd).
+- Check a moving person: `godot --path . --script res://tools/motion_shot.gd -- res://assets/people/x.glb out.png speed seconds`.
 - Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
   sit too high on the wall).
 

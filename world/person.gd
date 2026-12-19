@@ -47,6 +47,7 @@ func _ready() -> void:
 	if not sks.is_empty():
 		_skel = sks[0]
 		_head = _skel.find_bone("Head")
+		_add_springs(_skel)
 		_hider = HeadHider.new()
 		_hider.active = first_person
 		_skel.add_child(_hider)
@@ -60,6 +61,65 @@ func _ready() -> void:
 			var a := _player.get_animation(key)
 			a.loop_mode = Animation.LOOP_NONE if clip == "jump" else Animation.LOOP_LINEAR
 	_play("idle", 0.0, 1.0)
+
+## Long hair and skirts hang on springs: they bounce, sway and trail behind (bones made by
+## tools/people/make_person.py, named Hair<chain><n> and Skirt<chain><n>).
+const SPRING := {
+	"Hair": {"stiffness": 0.9, "drag": 0.35, "gravity": 0.6, "radius": 0.03},
+	"Skirt": {"stiffness": 4.0, "drag": 0.7, "gravity": 0.8, "radius": 0.05},
+}
+
+static func spring_chains(sk: Skeleton3D) -> Array:
+	var out: Array = []   # [prefix, root bone, end bone]
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i)
+		for prefix: String in SPRING:
+			if n.begins_with(prefix) and n.length() == prefix.length() + 2 and n.ends_with("1"):
+				var last := n
+				var k := 2
+				while sk.find_bone(n.left(n.length() - 1) + str(k)) >= 0:
+					last = n.left(n.length() - 1) + str(k)
+					k += 1
+				out.append([prefix, n, last])
+	return out
+
+func _add_springs(sk: Skeleton3D) -> void:
+	var chains := spring_chains(sk)
+	if chains.is_empty():
+		return
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "Springs"
+	sk.add_child(sim)
+	sim.setting_count = chains.size()
+	var has_skirt := false
+	for i in chains.size():
+		var c: Array = chains[i]
+		var cfg: Dictionary = SPRING[c[0]]
+		sim.set_root_bone_name(i, c[1])
+		sim.set_end_bone_name(i, c[2])
+		sim.set_extend_end_bone(i, true)
+		sim.set_end_bone_length(i, 0.08)
+		sim.set_stiffness(i, cfg.stiffness)
+		sim.set_drag(i, cfg.drag)
+		sim.set_gravity(i, cfg.gravity)
+		sim.set_radius(i, cfg.radius)
+		if c[0] == "Skirt":
+			has_skirt = true
+	# The legs push the skirt; the head and shoulders keep hair outside the body.
+	var colliders := [["LeftUpLeg", 0.085, 0.42], ["RightUpLeg", 0.085, 0.42], ["LeftLeg", 0.065, 0.42], ["RightLeg", 0.065, 0.42]] if has_skirt else []
+	colliders += [["Spine1", 0.13, 0.32], ["Head", 0.1, 0.12]]
+	for c: Array in colliders:
+		if sk.find_bone(c[0]) < 0:
+			continue
+		var cap := SpringBoneCollisionCapsule3D.new()
+		cap.bone_name = c[0]
+		cap.radius = c[1]
+		cap.height = c[2]
+		# Capsules lie along the bone (bones point along +Y).
+		cap.position_offset = Vector3(0, c[2] * 0.5, 0)
+		sim.add_child(cap)
+	for i in chains.size():
+		sim.set_enable_all_child_collisions(i, true)
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's
 ## animation. `pitch` is the look angle (radians, negative is down).

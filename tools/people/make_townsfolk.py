@@ -59,6 +59,9 @@ def person(name, gender, age, kind):
     else:
         tunic = rng.choice(["undyed", "russet", "ochre", "green", "woad", "brown", "grey", "madder", "darkgreen"])
     breeches = rng.choice(["brown", "grey", "undyed", "darkgreen", "brown"])
+    if not male and not hobbit:   # under a long dress: a shift of the same cloth
+        breeches = tunic
+        spec["clothes"]["breeches"] = spec["clothes"]["tunic"]
     entry = {
         "name": name, "kind": kind, "model": f"res://assets/people/{name}.glb",
         "scale": 0.78 if hobbit else 1.0,   # MakeHuman's shortest adult is about 1.3 m; hobbits end up near 1.05 m

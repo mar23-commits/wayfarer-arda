@@ -289,6 +289,13 @@ func test_people_models_are_complete() -> void:
 							if v.distance_to(hp) < 0.2:
 								near += 1
 				check(near > 1200, "%s: %s has its fingers (%d skin points)" % [f, hand, near])
+		# Skirts (and long hair) hang on springs so they swing and bounce.
+		if skel.size() == 1:
+			var chains := Person.spring_chains(skel[0])
+			var skirts := chains.filter(func(c): return c[0] == "Skirt")
+			check(skirts.size() >= 6, "%s: the skirt hangs on springs all round (%d chains)" % [f, skirts.size()])
+			for c: Array in chains:
+				check((skel[0] as Skeleton3D).find_bone(c[2]) > (skel[0] as Skeleton3D).find_bone(c[1]), "%s: spring chain %s runs down to its end" % [f, c[1]])
 		# Standing height of a grown person (MakeHuman metres).
 		var hi := -INF
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -333,6 +340,15 @@ func test_townsfolk_of_bree() -> void:
 			check(e.tints.has(k), "%s has a %s colour" % [e.name, k])
 	check(models.size() == list.size(), "every townsperson is a different person")
 	check(hobbits >= 2 and hobbits < list.size() / 2, "some hobbits among the Men of Bree")
+	# Long hair swings: every long-haired townsperson has hair springs.
+	for e: Dictionary in list:
+		var spec := JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/%s.json" % e.name)) as Dictionary
+		if spec and spec.hair in ["long01", "ponytail01", "braid01"]:
+			var m := (load(e.model) as PackedScene).instantiate()
+			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+			var hair := Person.spring_chains(sk).filter(func(c): return c[0] == "Hair")
+			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
+			m.free()
 	var houses := TownPlan.houses(heights())
 	var plan := TownsfolkPlan.plan(list, houses)
 	check(plan.size() == list.size(), "everyone has a place")
