@@ -34,6 +34,7 @@ func _init() -> void:
 		"test_gait_keeps_feet_in_pace",
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
+		"test_townsfolk_of_bree",
 	]
 	for t in tests:
 		_current = t
@@ -292,7 +293,7 @@ func test_people_models_are_complete() -> void:
 		var hi := -INF
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			hi = maxf(hi, mi.get_aabb().end.y)
-		check(hi > 1.4 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
+		check(hi > 1.2 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
 		model.free()
 	check(n >= 1, "at least the hero exists")
 
@@ -314,3 +315,50 @@ func test_first_person_sees_from_the_eyes() -> void:
 	p.first_person = false
 	check(not p._hider.active, "third person shows the head")
 	holder.free()
+
+## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
+## where there is room (never inside a house, never two on one spot).
+func test_townsfolk_of_bree() -> void:
+	var list := Townsfolk.read_manifest()
+	check(list.size() >= 12, "at least 12 townsfolk (%d)" % list.size())
+	var hobbits := 0
+	var models := {}
+	for e: Dictionary in list:
+		check(ResourceLoader.exists(e.model), "%s exists (run tools/people/build_townsfolk.sh)" % e.model)
+		models[e.model] = true
+		if e.kind == "hobbit":
+			hobbits += 1
+			check(float(e.scale) > 0.6 and float(e.scale) < 0.85, "hobbits are scaled down to hobbit height")
+		for k in ["tunic", "breeches", "hair"]:
+			check(e.tints.has(k), "%s has a %s colour" % [e.name, k])
+	check(models.size() == list.size(), "every townsperson is a different person")
+	check(hobbits >= 2 and hobbits < list.size() / 2, "some hobbits among the Men of Bree")
+	var houses := TownPlan.houses(heights())
+	var plan := TownsfolkPlan.plan(list, houses)
+	check(plan.size() == list.size(), "everyone has a place")
+	var spots: Array[Vector2] = []
+	var walkers := 0
+	for e: Dictionary in plan:
+		if e.mode == "walk":
+			walkers += 1
+			var path: PackedVector2Array = e.path
+			check(TownsfolkPlan.path_length(path) > 40.0, "a walk is a real stretch of the Road")
+			for q in path:
+				check(WorldLayout.is_inside_town(q), "walkers stay inside the town")
+				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5, "walkers keep to the Road")
+			var a: Vector2 = TownsfolkPlan.walk_at(path, 0.3)[0]
+			var b: Vector2 = TownsfolkPlan.walk_at(path, 0.3 + 0.2 / TownsfolkPlan.path_length(path))[0]
+			check(a.distance_to(b) < 0.5, "walking moves smoothly")
+			var end_out: Vector2 = TownsfolkPlan.walk_at(path, 0.999)[0]
+			var end_back: Vector2 = TownsfolkPlan.walk_at(path, 1.001)[0]
+			check(end_out.distance_to(end_back) < 0.2, "walkers turn round at the end, no jump")
+		else:
+			var p: Vector2 = e.pos
+			check(WorldLayout.is_inside_town(p), "standers are in the town")
+			for h: Dictionary in houses:
+				var local := (p - (h.pos as Vector2)).rotated(float(h.facing))
+				check(absf(local.x) > h.size.x * 0.5 or absf(local.y) > h.size.y * 0.5, "nobody stands inside a house")
+			for o in spots:
+				check(o.distance_to(p) > 0.8, "two people never share a spot")
+			spots.append(p)
+	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")

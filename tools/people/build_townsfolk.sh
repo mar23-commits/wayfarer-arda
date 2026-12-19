@@ -1,0 +1,11 @@
+#!/bin/bash
+# Builds every townsfolk model. Usage: tools/people/build_townsfolk.sh [blender]
+set -e
+cd "$(dirname "$0")/../.."
+B=${1:-blender}
+python3 tools/people/make_townsfolk.py
+for s in tools/people/specs/townsfolk_*.json; do
+  n=$(basename "$s" .json)
+  "$B" -b --factory-startup --python tools/people/make_person.py -- "$s" "assets/people/$n.glb" > "/tmp/$n.log" 2>&1 || { echo "FAILED $n (see /tmp/$n.log)"; exit 1; }
+  echo "built $n"
+done

@@ -1,0 +1,23 @@
+{
+ "gender": 0.0,
+ "age": 0.92,
+ "muscle": 0.4978557019186848,
+ "weight": 0.7428645777208479,
+ "height": 0.0,
+ "proportions": 0.4868349896346717,
+ "caucasian": 1.0,
+ "african": 0.0,
+ "asian": 0.0,
+ "skin": "old_caucasian_female",
+ "hair": "bob02",
+ "eyebrows": "eyebrow008",
+ "eye_color": "blue",
+ "texture_size": 1024,
+ "clothes": {
+  "tunic": "rough_linen",
+  "breeches": "poly_wool_herringbone",
+  "boots": "none",
+  "belt": "fabric_leather_02",
+  "hem": "ankle"
+ }
+}

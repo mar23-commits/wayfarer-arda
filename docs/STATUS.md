@@ -21,7 +21,12 @@
   idle, walk, jog, run, crouched walk, jump.
 - To rebuild a person: `blender -b --factory-startup --python tools/people/make_person.py -- spec.json out.glb`
   (needs MPFB2 and the MakeHuman system assets installed in Blender).
-- Open: townsfolk of Bree (many different people from specs), a cloak, better Bree houses.
+- Townsfolk of Bree: 12 different people (4 Men, 4 women in long dresses, 4 barefoot hobbits),
+  made by `tools/people/build_townsfolk.sh` from `tools/people/make_townsfolk.py`. Half walk up and
+  down the Road through the town (they wait if the hero is in the way); the rest stand by the inn,
+  the gate lodge and house doors. Placed by `core/townsfolk_plan.gd`.
+- Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
+  sit too high on the wall).
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

@@ -1,0 +1,81 @@
+"""Writes the specs for the townsfolk of Bree (Men and hobbits, as in the books) and the manifest
+the game reads. Run with plain Python; then build each spec with make_person.py
+(tools/people/build_townsfolk.sh does both).
+
+Every person differs in body, face, age, skin, hair, eyes and clothes; colours are plain natural
+dyes. The Men of Bree are brown-haired, broad and rather short; hobbits are about three and a half feet, two thirds of a
+Man's height, barefoot, with curly brown hair.
+"""
+import json, os, random
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SPECS = os.path.join(ROOT, "tools", "people", "specs")
+rng = random.Random(1419)   # fixed: the same people every build
+
+DYES = {   # natural dyes on wool and linen
+    "undyed": (0.86, 0.8, 0.68), "russet": (0.62, 0.36, 0.26), "ochre": (0.74, 0.6, 0.34),
+    "green": (0.46, 0.52, 0.34), "woad": (0.4, 0.47, 0.58), "brown": (0.47, 0.37, 0.28),
+    "grey": (0.58, 0.57, 0.53), "madder": (0.66, 0.3, 0.27), "yellow": (0.85, 0.74, 0.36),
+    "darkgreen": (0.3, 0.38, 0.26),
+}
+HAIR = {   # multiplied over the hair picture
+    "brown": (0.75, 0.6, 0.48), "darkbrown": (0.45, 0.36, 0.3), "chestnut": (0.72, 0.5, 0.36),
+    "fair": (1.15, 1.0, 0.8), "grey": (1.2, 1.2, 1.2), "black": (0.3, 0.27, 0.25),
+}
+EYES = ["brown", "brownlight", "grey", "green", "blue", "bluegreen"]
+
+def person(name, gender, age, kind):
+    old = age > 0.8
+    mid = 0.62 < age <= 0.8
+    stage = "old" if old else "middleage" if mid else "young"
+    skin = f"{stage}_caucasian_{'male' if gender > 0.5 else 'female'}"
+    male = gender > 0.5
+    hobbit = kind == "hobbit"
+    if hobbit:
+        hair = rng.choice(["afro01", "short04", "short03"] if male else ["afro01", "bob02", "braid01"])
+    else:
+        hair = rng.choice(["short01", "short02", "short03", "short04"] if male else ["long01", "bob01", "braid01", "ponytail01", "bob02"])
+    hair_tint = "grey" if old else rng.choice(["brown", "brown", "darkbrown", "chestnut"] if hobbit else ["brown", "brown", "darkbrown", "chestnut", "fair", "black"])
+    spec = {
+        "gender": gender, "age": age,
+        "muscle": rng.uniform(0.4, 0.55) if hobbit else rng.uniform(0.45, 0.75),
+        "weight": rng.uniform(0.65, 0.9) if hobbit else rng.uniform(0.4, 0.8),
+        "height": 0.0 if hobbit else rng.uniform(0.3, 0.6),
+        "proportions": rng.uniform(0.3, 0.6),
+        "caucasian": 1.0, "african": 0.0, "asian": 0.0,
+        "skin": skin, "hair": hair, "eyebrows": "eyebrow%03d" % rng.randint(1, 12),
+        "eye_color": rng.choice(EYES),
+        "texture_size": 1024,
+        "clothes": {
+            "tunic": rng.choice(["rough_linen", "wool_boucle", "poly_wool_herringbone"]),
+            "breeches": rng.choice(["poly_wool_herringbone", "wool_boucle"]),
+            "boots": "none" if hobbit else "brown_leather",
+            "belt": "fabric_leather_02",
+            "hem": ("knee" if hobbit else rng.choice(["thigh", "knee"])) if male else "ankle",
+        },
+    }
+    if hobbit:
+        tunic = rng.choice(["yellow", "green", "madder", "ochre", "woad"])
+    else:
+        tunic = rng.choice(["undyed", "russet", "ochre", "green", "woad", "brown", "grey", "madder", "darkgreen"])
+    breeches = rng.choice(["brown", "grey", "undyed", "darkgreen", "brown"])
+    entry = {
+        "name": name, "kind": kind, "model": f"res://assets/people/{name}.glb",
+        "scale": 0.78 if hobbit else 1.0,   # MakeHuman's shortest adult is about 1.3 m; hobbits end up near 1.05 m
+        "tints": {"tunic": DYES[tunic], "breeches": DYES[breeches], "boots": (0.9, 0.85, 0.8),
+                  "belt": (0.75, 0.68, 0.6), "hair": HAIR[hair_tint]},
+    }
+    return spec, entry
+
+people = []
+plan = [("man", 1.0)] * 4 + [("woman", 0.0)] * 4 + [("hobbit", 1.0)] * 2 + [("hobbit", 0.0)] * 2
+for i, (kind, g) in enumerate(plan):
+    age = rng.choice([0.52, 0.58, 0.66, 0.72, 0.78, 0.86, 0.92])
+    gender = g if kind != "woman" else 0.0
+    spec, entry = person("townsfolk_%02d" % i, gender, age, "hobbit" if kind == "hobbit" else "man")
+    with open(os.path.join(SPECS, entry["name"] + ".json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    people.append(entry)
+with open(os.path.join(ROOT, "assets", "people", "townsfolk.json"), "w") as f:
+    json.dump(people, f, indent=1)
+print("wrote", len(people), "townsfolk specs")

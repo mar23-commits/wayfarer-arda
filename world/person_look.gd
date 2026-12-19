@@ -45,10 +45,14 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 0.62
 			out.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			if tints.has("hair"):
+				out.albedo_color = tints["hair"]
 		"lashes":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 0.7
+			if tints.has("hair") and m.resource_name.to_lower().contains("eyebrow"):
+				out.albedo_color = tints["hair"]
 		"eyes":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.12

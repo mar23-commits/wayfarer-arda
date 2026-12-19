@@ -16,6 +16,9 @@ What was decided and why. Newest first.
   too slow) and plays a real sprint capture (CMU 143_01); the run is CMU 16_45 (arms swing fore and aft).
 - Limbs take only the capture's direction, keeping MakeHuman's own twist; hands keep MakeHuman's
   relaxed pose (the capture turned the palms up).
+- Idle is a relaxed standing capture (CMU 77_02); fingers rest gently curled (Marcus).
+- Townsfolk of Bree are Men and hobbits, as in the books; hobbits about 1.05 m, barefoot, curly
+  brown hair. Crowd models use smaller textures (1k skin and hair) to keep the game small.
 - First person is true first person (Marcus): the camera is at the hero's eyes, the head is hidden,
   and looking down shows the body, arms and legs.
 - Clothes are cut from MakeHuman's helper meshes in code (tunic, breeches, boots, belt), with

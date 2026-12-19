@@ -1,0 +1,88 @@
+## Where the townsfolk of Bree are and what they do: some walk up and down the Road through the
+## town (keeping to one side), the rest stand about by the inn, the gate and house doors.
+## Deterministic and node-free, so the tests can check it.
+class_name TownsfolkPlan
+extends RefCounted
+
+const WALK_SPEED := 1.25       # m/s, an easy stroll (a hobbit's legs make it a little less)
+const HOBBIT_WALK := 1.0
+const KEEP_SIDE := 2.0         # metres from the Road's middle: walkers keep to one side
+
+## The Road inside the town, as points every 3 m from the West-gate to the South-gate.
+static func town_road() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in WorldLayout.road_samples(3.0):
+		if WorldLayout.is_inside_town(p) and WorldLayout.town_ellipse(p) < 0.97:
+			out.append(p)
+	return out
+
+## Shifts a path sideways (to its right) by `by` metres.
+static func offset_path(path: PackedVector2Array, by: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in path.size():
+		var a := path[maxi(0, i - 1)]
+		var b := path[mini(path.size() - 1, i + 1)]
+		var d := (b - a).normalized()
+		out.append(path[i] + Vector2(-d.y, d.x) * by)
+	return out
+
+## One entry per person (index into the townsfolk list):
+## {person: int, mode: "walk"|"stand", path: PackedVector2Array (walkers), phase: float (0..1 along
+##  the path and back), speed: float, pos: Vector2 and facing: float (standers)}
+static func plan(people: Array, houses: Array) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2941
+	var road := town_road()
+	var out: Array = []
+	# Spots to stand: before the inn, inside the West-gate, and at house doors near the Road.
+	var spots: Array = []
+	for h: Dictionary in houses:
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var door: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.6)
+		if h.kind == "inn":
+			spots.push_front([door + Vector2(-fwd.y, fwd.x) * 3.0, h.facing])
+			spots.push_front([door - Vector2(-fwd.y, fwd.x) * 2.0, h.facing])
+		elif h.kind == "lodge":
+			spots.push_front([door, h.facing])
+		elif WorldLayout.road_distance(h.pos) < 40.0:
+			spots.append([door, h.facing])
+	for i in people.size():
+		var hobbit: bool = people[i].get("kind", "") == "hobbit"
+		if i % 2 == 0 and road.size() > 20:
+			# Walk a stretch of the Road and back.
+			var n := road.size()
+			var length := mini(n - 1, rng.randi_range(20, 50))
+			var start := rng.randi_range(0, n - 1 - length)
+			var side := KEEP_SIDE * (1.0 if rng.randf() < 0.5 else -1.0)
+			var path := offset_path(road.slice(start, start + length + 1), side)
+			out.append({"person": i, "mode": "walk", "path": path, "phase": rng.randf(),
+				"speed": (HOBBIT_WALK if hobbit else WALK_SPEED) * rng.randf_range(0.9, 1.1)})
+		else:
+			var s: Array = spots[(i / 2) % spots.size()] if not spots.is_empty() else [WorldLayout.TOWN_CENTRE, 0.0]
+			out.append({"person": i, "mode": "stand", "pos": s[0] + Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6)),
+				"facing": float(s[1]) + rng.randf_range(-0.6, 0.6)})
+	return out
+
+## Length of a path in metres.
+static func path_length(path: PackedVector2Array) -> float:
+	var l := 0.0
+	for i in range(1, path.size()):
+		l += path[i - 1].distance_to(path[i])
+	return l
+
+## Position and heading on a ping-pong walk: `phase` 0..1 goes along the path, 1..2 comes back.
+## Returns [position: Vector2, direction: Vector2].
+static func walk_at(path: PackedVector2Array, phase: float) -> Array:
+	var p := fposmod(phase, 2.0)
+	var back := p > 1.0
+	var t := (2.0 - p) if back else p
+	var total := path_length(path)
+	var want := t * total
+	for i in range(1, path.size()):
+		var seg := path[i - 1].distance_to(path[i])
+		if want <= seg or i == path.size() - 1:
+			var k := clampf(want / maxf(seg, 0.001), 0.0, 1.0)
+			var d := (path[i] - path[i - 1]).normalized()
+			return [path[i - 1].lerp(path[i], k), -d if back else d]
+		want -= seg
+	return [path[0], Vector2.RIGHT]

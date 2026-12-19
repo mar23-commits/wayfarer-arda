@@ -229,9 +229,12 @@ def tunic_keep(c):
         return t < 0.93
     return z_pelvis - 0.02 < c.z < z_neck - 0.035
 
+barefoot = clothes.get("boots", "brown_leather") == "none"   # hobbits go barefoot
+z_breech_end = z_ankle + (z_knee - z_ankle) * 0.45 if barefoot else z_boot - 0.04
+
 def breeches_keep(c):
     arm, _ = on_arm(c)
-    return (not arm) and z_boot - 0.04 < c.z < z_waist + 0.02
+    return (not arm) and z_breech_end < c.z < z_waist + 0.02
 
 def boots_keep(c):
     return c.z < z_boot
@@ -243,12 +246,13 @@ def belt_keep(c):
 parts = [
     garment("Tunic", "helper-tights", tunic_keep, 0.010, 0.004, tunic_mat),
     garment("Breeches", "helper-tights", breeches_keep, 0.006, 0.003, breeches_mat),
-    garment("Boots", "helper-tights", boots_keep, 0.012, 0.006, boots_mat, 0.2),
     garment("Belt", "helper-tights", belt_keep, 0.034, 0.006, belt_mat, 0.15, (z_waist - 0.024, z_waist + 0.024)),
 ]
-hem = clothes.get("hem", "thigh")   # tunic skirt down to the thigh or the knee
+if not barefoot:
+    parts.append(garment("Boots", "helper-tights", boots_keep, 0.012, 0.006, boots_mat, 0.2))
+hem = clothes.get("hem", "thigh")   # tunic skirt to the thigh or knee, or a dress to the ankle
 if hem != "none":
-    hem_z = z_knee + (0.16 if hem == "thigh" else 0.02)
+    hem_z = {"thigh": z_knee + 0.16, "knee": z_knee + 0.02, "ankle": z_ankle + 0.06}.get(hem, z_knee + 0.16)
     parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat))   # starts under the belt
 
 # ---------------------------------------------------------------- the body: helpers out, and the parts under the clothes
@@ -271,6 +275,8 @@ def covered(c):
     arm, t = on_arm(c)
     if arm:
         return t < 0.88
+    if barefoot and c.z < z_breech_end + 0.02:
+        return False
     return c.z < z_neck - 0.07
 dead = [f for f in bm.faces if not all(v.index in body_ids for v in f.verts) or covered(sum((v.co for v in f.verts), Vector()) / len(f.verts))]
 bmesh.ops.delete(bm, geom=dead, context="FACES")
@@ -324,6 +330,17 @@ if os.environ.get("DEBUG_RENDER"):
     export_root.animation_data.action = None
     for tr in export_root.animation_data.nla_tracks:
         tr.mute = False
+
+# ---------------------------------------------------------------- texture size (crowds use smaller pictures)
+tex_max = int(spec.get("texture_size", 0))
+if tex_max:
+    for im in bpy.data.images:
+        w, h = im.size[:]
+        n = im.name.lower()
+        small = tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
+        if w > 0 and max(w, h) > small:
+            k = small / max(w, h)
+            im.scale(max(1, int(w * k)), max(1, int(h * k)))
 
 # ---------------------------------------------------------------- export
 for o in list(bpy.data.objects):

@@ -6,6 +6,7 @@ var sky: SkyRig
 var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
+var townsfolk: Townsfolk
 var _overlay: Label
 var _help: Label
 var _loading: Label
@@ -46,6 +47,9 @@ func _ready() -> void:
 	apply_quality()
 	walker = Hero.new()
 	add_child(walker)
+	townsfolk = Townsfolk.new()
+	add_child(townsfolk)
+	townsfolk.setup(heights, TownPlan.houses(heights), walker)
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
 	if bool(SettingsStore.get_value("fullscreen", false)):
@@ -102,7 +106,7 @@ func _maybe_screenshot() -> void:
 		var x := float(at[0])
 		var z := float(at[1])
 		var up := float(args.get("height", "1.7"))
-		walker.flying = true
+		walker.flying = args.has("fly")
 		walker.global_position = Vector3(x, heights.height(x, z) + up - 1.65, z)
 	if args.has("look"):
 		var lk := (args.look as String).split(",")
