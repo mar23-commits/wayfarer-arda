@@ -12,16 +12,17 @@ const MAX_RAISE := 100.0
 const BONES := ["LeftArm", "RightArm"]
 
 var pitch := 0.0               # the look angle in radians (negative is down)
+var base_raise := BASE_RAISE   # the bow's aim already holds the arms up: no extra lift then
 
-static func raise_for(look_pitch: float) -> float:
-	return clampf(BASE_RAISE + rad_to_deg(look_pitch) * FOLLOW, 0.0, MAX_RAISE)
+static func raise_for(look_pitch: float, base := BASE_RAISE) -> float:
+	return clampf(base + rad_to_deg(look_pitch) * FOLLOW, -60.0, MAX_RAISE)
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
 	# The model faces +Z in skeleton space; turning about -X lifts a hanging arm forward.
-	var turn := Basis(Vector3(-1, 0, 0), deg_to_rad(raise_for(pitch)))
+	var turn := Basis(Vector3(-1, 0, 0), deg_to_rad(raise_for(pitch, base_raise)))
 	for n: String in BONES:
 		var i := sk.find_bone(n)
 		if i < 0:

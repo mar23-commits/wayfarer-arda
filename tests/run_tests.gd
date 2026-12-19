@@ -44,6 +44,7 @@ func _init() -> void:
 		"test_wolves_den_in_the_wild",
 		"test_joints_bend_anatomically",
 		"test_sneaking_and_being_seen",
+		"test_bow_and_arrows",
 	]
 	for t in tests:
 		_current = t
@@ -273,7 +274,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -614,3 +615,19 @@ func test_sneaking_and_being_seen() -> void:
 	# Out of sight, awareness fades.
 	check(Awareness.step(0.5, 1.0, Vector2(0, -40), fwd, false) < 0.5, "out of sight, a foe forgets")
 	check(Awareness.eye_open([0.2, 0.7, 0.1]) == 0.7, "the eye shows the most watchful foe")
+
+func test_bow_and_arrows() -> void:
+	check(not Archery.can_loose(0.1), "a tap does not loose an arrow")
+	check(Archery.draw_amount(Archery.FULL_DRAW) == 1.0 and Archery.draw_amount(Archery.FULL_DRAW * 0.5) > 0.5, "drawing eases in to full")
+	check(Archery.damage(1.0) > Archery.damage(0.5) * 2.0, "a full draw hits much harder")
+	# Arrows arc under gravity: shot level, they come down; aimed higher, they go further.
+	var level := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, 0, -Archery.speed(1.0)))
+	var up15 := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, sin(deg_to_rad(15)), -cos(deg_to_rad(15))) * Archery.speed(1.0))
+	check(level[0] > 15.0 and level[0] < 60.0, "a level shot drops to the ground within some tens of metres (%.0f m)" % level[0])
+	check(up15[0] > level[0] * 2.5, "aiming higher reaches much further (%.0f m)" % up15[0])
+	check(up15[1] > 1.0, "a long shot takes time to arrive (%.1f s)" % up15[1])
+	var up45 := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, 0.7071, -0.7071) * Archery.speed(1.0))
+	check(up45[0] > 150.0 and up45[0] < 330.0, "a longbow's best shot carries a couple of hundred metres (%.0f m)" % up45[0])
+	# A flight segment through a standing man hits; one over his head misses.
+	check(Archery.hits_body(Vector3(-1, 1.2, 0), Vector3(1, 1.2, 0), Vector3.ZERO, 1.8, 0.3), "an arrow through the chest hits")
+	check(not Archery.hits_body(Vector3(-1, 2.3, 0), Vector3(1, 2.3, 0), Vector3.ZERO, 1.8, 0.3), "an arrow over the head misses")

@@ -168,6 +168,26 @@ func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
 		t = 0.0
 	return out
 
+## An arrow (or other missile): a guard does not stop it; a roll's safe moment does. Strong hits
+## stagger. Returns the same kind of result as receive().
+const MISSILE_STAGGER := 18.0
+func receive_missile(dmg: float, unaware := false) -> Dictionary:
+	var out := {"hit": false, "damage": 0.0, "blocked": false, "timed": false, "guard_broken": false, "attacker_staggers": false}
+	if act == Act.DOWN or is_safe_in_roll():
+		return out
+	dmg *= SNEAK_MULT if unaware else 1.0
+	out.hit = true
+	out.damage = dmg
+	health = maxf(0.0, health - dmg)
+	if health <= 0.0:
+		act = Act.DOWN
+		t = 0.0
+	elif dmg >= MISSILE_STAGGER and act != Act.STAGGER:
+		act = Act.STAGGER
+		t = 0.0
+		block_since = -1.0
+	return out
+
 func stagger() -> void:
 	if act != Act.DOWN:
 		act = Act.STAGGER

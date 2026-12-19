@@ -4,6 +4,8 @@ class_name Person
 extends Node3D
 
 const BLEND := 0.22   # seconds to cross-fade between clips
+## Clips that play once and stop on their last frame (all others loop).
+const ONE_SHOT := ["jump", "attack_quick", "attack_power", "hit", "dodge", "stagger", "fall", "bow_draw"]
 
 @export var model_path := "res://assets/people/hero.glb"
 ## Garment colours, multiplied over the fabric textures.
@@ -30,10 +32,11 @@ var first_person := false:
 			_hider.active = v
 
 ## In first person with a weapon drawn, the arms are raised into view and follow the look.
-func set_view(first_person_with_weapon: bool, look_pitch: float) -> void:
+func set_view(first_person_with_weapon: bool, look_pitch: float, base_raise := FirstPersonArms.BASE_RAISE) -> void:
 	if _fp_arms:
 		_fp_arms.active = first_person_with_weapon
 		_fp_arms.pitch = look_pitch
+		_fp_arms.base_raise = base_raise
 
 ## Eyes in front of and above the head joint (MakeHuman proportions, metres).
 const EYE_UP := 0.085
@@ -69,7 +72,7 @@ func _ready() -> void:
 		var key := _anim_key(clip)
 		if key != "":
 			var a := _player.get_animation(key)
-			a.loop_mode = Animation.LOOP_NONE if clip == "jump" else Animation.LOOP_LINEAR
+			a.loop_mode = Animation.LOOP_NONE if clip in ONE_SHOT else Animation.LOOP_LINEAR
 	_play("idle", 0.0, 1.0)
 
 ## Long hair and skirts hang on springs: they bounce, sway and trail behind (bones made by
@@ -220,6 +223,9 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if stance == "guard" and c == "idle":
 		_play("guard", BLEND, 1.0)
 		return
+	if stance == "bow" and c == "idle":
+		_play("bow_hold", BLEND, 1.0)
+		return
 	_play(c, BLEND, Gait.rate(c, speed, speeds))
 
 ## The sword: in the hand when drawn, at the left hip when sheathed.
@@ -261,3 +267,83 @@ func blade_tip() -> Vector3:
 	if sword == null:
 		return global_position + Vector3(0, 1.4, 0)
 	return sword.global_transform * Vector3(0, WeaponFactory.GRIP * 0.5 + WeaponFactory.BLADE_LENGTH * 0.85, 0)
+
+## The bow: on the back when not in use, in the left hand when out. Its string runs tip to tip,
+## and back to the right hand while drawing, with an arrow on the string.
+var bow: Node3D
+var _left_hand: BoneAttachment3D
+var _back: BoneAttachment3D
+var _string: MeshInstance3D
+var _string_mesh: ImmediateMesh
+var nocked: Node3D
+const BACK_XFORM := Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(-30)) * Basis(Vector3(0, 1, 0), PI), Vector3(0.0, 0.1, -0.16))
+
+func give_bow() -> void:
+	if _skel == null or bow != null:
+		return
+	bow = WeaponFactory.bow()
+	_left_hand = WeaponFactory.put_in_left_hand(_skel, Node3D.new())
+	_back = BoneAttachment3D.new()
+	_back.bone_name = "Spine1"
+	_skel.add_child(_back)
+	_back.add_child(bow)
+	bow.transform = BACK_XFORM
+	_string_mesh = ImmediateMesh.new()
+	_string = MeshInstance3D.new()
+	_string.mesh = _string_mesh
+	_string.top_level = true
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.85, 0.82, 0.72)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_string.material_override = m
+	add_child(_string)
+	nocked = WeaponFactory.arrow()
+	nocked.top_level = true
+	nocked.visible = false
+	add_child(nocked)
+
+func set_bow_out(out: bool) -> void:
+	if bow == null:
+		return
+	bow.get_parent().remove_child(bow)
+	if out:
+		_left_hand.add_child(bow)
+		bow.transform = WeaponFactory.BOW_XFORM()
+		if is_drawn():
+			set_drawn(false)
+	else:
+		_back.add_child(bow)
+		bow.transform = BACK_XFORM
+	stance = "bow" if out else ("guard" if is_drawn() else "")
+
+func is_bow_out() -> bool:
+	return bow != null and bow.get_parent() == _left_hand
+
+## Where the string hand is (the fingers on the string), in world space.
+func string_hand() -> Vector3:
+	var i := _skel.find_bone("RightHand") if _skel else -1
+	if i < 0:
+		return global_position + Vector3(0, 1.5, 0)
+	return _skel.global_transform * (_skel.get_bone_global_pose(i) * Vector3(0, 0.07, 0))
+
+func bow_grip() -> Vector3:
+	return bow.global_position if bow else global_position + Vector3(0, 1.4, 0)
+
+func _process(_dt: float) -> void:
+	if bow == null:
+		return
+	var up := bow.global_transform * WeaponFactory.bow_tip(true)
+	var down := bow.global_transform * WeaponFactory.bow_tip(false)
+	var drawing := action == "bow_draw" and is_bow_out()
+	var nock := string_hand() if drawing else (up + down) * 0.5
+	_string_mesh.clear_surfaces()
+	_string_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for p in [up, nock, nock, down]:
+		_string_mesh.surface_add_vertex(p)
+	_string_mesh.surface_end()
+	nocked.visible = drawing
+	if drawing:
+		var grip := bow_grip()
+		if nock.distance_to(grip) > 0.05:
+			nocked.global_position = nock
+			nocked.look_at(grip, Vector3.UP)

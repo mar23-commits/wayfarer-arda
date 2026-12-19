@@ -7,6 +7,7 @@ var fighter: Fighter
 var director: FightDirector
 var hero: Hero
 var _eye: SneakEye
+var _cross: Crosshair
 var _health: ProgressBar
 var _breath: ProgressBar
 var _box: VBoxContainer
@@ -34,6 +35,9 @@ func _ready() -> void:
 	_eye.offset_top = -112
 	_eye.offset_bottom = -76
 	add_child(_eye)
+	_cross = Crosshair.new()
+	_cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_cross)
 
 func _bar(c: Color) -> ProgressBar:
 	var b := ProgressBar.new()
@@ -59,6 +63,8 @@ func _process(_dt: float) -> void:
 			if f.visible and not f.is_down():
 				levels.append(f.awareness)
 		_eye.set_state(hero.sneaking, Awareness.eye_open(levels))
+	if hero != null:
+		_cross.set_state(hero._body.is_bow_out(), hero.draw_amount, hero.quiver)
 	if fighter == null:
 		return
 	_health.max_value = fighter.health_max

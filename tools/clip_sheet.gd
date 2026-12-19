@@ -42,7 +42,12 @@ func _init() -> void:
 	if a.size() > 5:   # x,y,z degrees then x,y,z metres
 		var g := (a[5] as String).split(",")
 		grip = Transform3D(Basis.from_euler(Vector3(deg_to_rad(float(g[0])), deg_to_rad(float(g[1])), deg_to_rad(float(g[2])))), Vector3(float(g[3]), float(g[4]), float(g[5])))
-	if sk.find_bone("RightHand") >= 0:
+	if a[2].begins_with("bow"):
+		var bxf := WeaponFactory.BOW_XFORM()
+		if a.size() > 5:
+			bxf = grip
+		WeaponFactory.put_in_left_hand(sk, WeaponFactory.bow(), bxf)
+	elif sk.find_bone("RightHand") >= 0:
 		WeaponFactory.put_in_hand(sk, WeaponFactory.sword(), grip)
 	var times := (a[4] as String).split(",")
 	var sheet: Image = null

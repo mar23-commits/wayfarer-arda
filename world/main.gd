@@ -59,6 +59,12 @@ func _ready() -> void:
 	fights.hero = walker
 	fights.add_band(self, Townsfolk.read_list("res://assets/people/brigands.json"), WorldLayout.brigand_camp(), heights)
 	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
+	var arrows := Arrows.new()
+	arrows.hm = heights
+	arrows.director = fights
+	add_child(arrows)
+	walker.arrows = arrows
+	walker.hm = heights
 	var hud := FightHud.new()
 	hud.fighter = walker.fighter
 	hud.director = fights
@@ -100,7 +106,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -140,13 +146,26 @@ func _maybe_screenshot() -> void:
 		walker.sneaking = true
 	if args.has("pitch"):  # degrees, negative looks down
 		walker.pitch = deg_to_rad(float(args.pitch))
+	if args.has("bow"):    # the bow out; --shoot looses a full-drawn arrow; --draw holds a draw
+		walker._body.set_bow_out(true)
 	terrain.focus = walker.global_position
+	var shoot_at := int(args.get("shoot", "-1"))
 	for i in range(int(args.get("wait", "90"))):
 		await get_tree().process_frame
 		terrain.focus = walker.cam.global_position
+		if i == shoot_at:
+			walker._press_bow()
+			walker._draw_time = Archery.FULL_DRAW
+			walker.draw_amount = 1.0
+			walker._release_bow()
+			print("loosed; quiver ", walker.quiver, " flying ", walker.arrows.flying_count())
+		if i == 3:
+			walker.sneaking = args.has("sneak")   # (the window may report a Ctrl press as it opens)
+		if args.has("draw") and i == 4:
+			walker._press_bow()
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(args.shot)
-	print("saved ", args.shot)
+	print("saved ", args.shot, " sneaking ", walker.sneaking, " act ", walker.fighter.act, " bow out ", walker._body.is_bow_out(), " action ", walker._body.action, " bow parent ", walker._body.bow.get_parent().name if walker._body.bow else "none", " drawing ", walker._drawing)
 	if fights:
 		for f in fights.foes:
 			print("foe %s at %s mind %d act %d health %.0f" % [f.get_class() if not f.get_script() else f.get_script().get_global_name(), f.position, f.mind, f.fighter.act, f.fighter.health])
