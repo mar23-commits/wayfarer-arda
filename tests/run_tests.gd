@@ -51,6 +51,7 @@ func _init() -> void:
 		"test_compass_band",
 		"test_places_and_calendar",
 		"test_every_door_reaches_the_ground",
+		"test_trees_and_rocks_are_solid",
 	]
 	for t in tests:
 		_current = t
@@ -766,3 +767,10 @@ func test_every_door_reaches_the_ground() -> void:
 		var ground := hm.height(door.x + fwd.x * out_by, door.y + fwd.y * out_by)
 		worst = maxf(worst, last_top - ground)
 	check(worst <= TownPlan.STEP_RISE * 0.6 + 0.05, "every door reaches the ground in front of it (worst gap %.2f m)" % worst)
+
+func test_trees_and_rocks_are_solid() -> void:
+	for k in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE, Scatter.Item.BOULDER]:
+		check(Scatter.solid_radius(k, 1.0) > 0.25, "trunks and rocks block the way: %d" % k)
+	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
+		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
+	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")

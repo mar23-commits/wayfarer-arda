@@ -10,6 +10,8 @@ const PROP_END := 260.0
 var _tree_near := {}   # [kind, variant] -> Mesh
 var _tree_far := {}
 var _props := {}       # kind -> Mesh
+## Solid trunks and rocks per scatter cell, for world/solids.gd: Vector2i -> [[pos: Vector3, radius]]
+var solids := {}
 
 const PROP_MODELS := {
 	Scatter.Item.SHRUB: ["shrub_02", "shrub_03", "shrub_04"],
@@ -55,7 +57,11 @@ func setup(hm: HeightMap, mask: Image) -> void:
 
 func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 	var groups := {}
+	var solid: Array = []
 	for pl in Scatter.cell(hm, mask, c):
+		var r := Scatter.solid_radius(pl.kind, pl.scale)
+		if r > 0.0:
+			solid.append([pl.pos, r])
 		var key: Array
 		if Scatter.is_tree(pl.kind):
 			key = [pl.kind, pl.variant]
@@ -67,6 +73,7 @@ func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(pl)
+	solids[c] = solid
 	for key in groups:
 		var list: Array = groups[key]
 		if Scatter.is_tree(key[0]):

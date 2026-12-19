@@ -68,7 +68,8 @@ func setup(heights: HeightMap) -> void:
 					continue
 				_box(glass, xf, Vector3(x, y, d * 0.5 + 0.02), Vector3(0.8, 1.0, 0.06), 1.0)
 				_box(wood, xf, Vector3(x, y - 0.56, d * 0.5 + 0.08), Vector3(1.0, 0.1, 0.16), 1.0)
-				if k % 2 == 0:
+				var back := xf * Vector3(x, y - 0.5, -d * 0.5 - 0.3)
+				if k % 2 == 0 and hm.height(back.x, back.z) < back.y:   # no windows under the hill
 					_box(glass, xf, Vector3(x, y, -d * 0.5 - 0.02), Vector3(0.8, 1.0, 0.06), 1.0)
 	_hedge_and_gates(wood, walls)
 	var mesh := ArrayMesh.new()
@@ -80,6 +81,7 @@ func setup(heights: HeightMap) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
+	mi.create_trimesh_collision()   # walls and roofs are solid
 	_add_smoke(smoke_points)
 
 func _make_materials() -> void:

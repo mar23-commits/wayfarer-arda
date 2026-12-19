@@ -77,3 +77,21 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 
 static func is_tree(kind: int) -> bool:
 	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE
+
+## How wide the solid part of a placement is at the ground (a trunk, a rock), for collisions; 0 for
+## things you walk through (ferns, shrubs). Matches the trunks TreeFactory builds (base radius x 1.25).
+static func solid_radius(kind: int, scale: float) -> float:
+	match kind:
+		Item.OAK:
+			return 0.62 * scale
+		Item.ASH:
+			return 0.38 * scale
+		Item.PINE:
+			return 0.34 * scale
+		Item.BOULDER:
+			return 0.7 * scale
+		Item.MOSSY_ROCKS:
+			return 0.6 * scale
+		Item.STUMP:
+			return 0.3 * scale
+	return 0.0

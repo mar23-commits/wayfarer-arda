@@ -94,12 +94,20 @@ static func _slope_under(hm: HeightMap, h: Dictionary) -> float:
 		hi = maxf(hi, y)
 	return hi - lo
 
-## The floor of a house: just above the highest ground under it.
+## The floor of a house. Bree is built on a hillside, so a house is set into the slope: its floor
+## is level with the ground at its front door, and its back wall runs into the rising ground (at
+## most BURY of its height, so the back still shows). Where even that leaves the door above the
+## ground, door_steps() makes steps down.
+const BURY := 0.65
 static func floor_height(hm: HeightMap, h: Dictionary) -> float:
 	var top := -INF
 	for c in corners(h):
 		top = maxf(top, hm.height(c.x, c.y))
-	return top + 0.3
+	var fwd := Vector2(sin(h.facing), cos(h.facing))
+	var door := door_point(h) + fwd * 0.4
+	var front := hm.height(door.x, door.y)
+	var wall_h := 3.0 * float(h.storeys)
+	return clampf(front + 0.15, top - wall_h * BURY, top + 0.3)
 
 const DOOR_X := -0.2          # the door sits this share of the width left of centre, on the front
 const STEP_RISE := 0.2        # most a step may rise

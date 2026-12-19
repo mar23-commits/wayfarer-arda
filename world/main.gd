@@ -52,6 +52,10 @@ func _ready() -> void:
 	apply_quality()
 	walker = Hero.new()
 	add_child(walker)
+	var solids := Solids.new()
+	solids.flora = flora
+	solids.focus = walker
+	add_child(solids)
 	townsfolk = Townsfolk.new()
 	add_child(townsfolk)
 	townsfolk.setup(heights, TownPlan.houses(heights), walker)

@@ -27,8 +27,7 @@
   the gate lodge and house doors. Placed by `core/townsfolk_plan.gd`.
 - Long hair and skirts swing on springs (bones added by make_person.py, springs set up in world/person.gd).
 - Check a moving person: `godot --path . --script res://tools/motion_shot.gd -- res://assets/people/x.glb out.png speed seconds`.
-- Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
-  sit too high on the wall).
+- Open: more townsfolk and things for them to do, a cloak.
 
 ## Stage 3 (fighting), done (PR 3)
 - Rules, tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power attacks,
@@ -78,6 +77,10 @@
   faint until found; foes near in red); "New place found" under it; Breath, Health and Spirit as
   carved bars (they fade away when full and calm); the twelve hotkey slots in a carved frame.
   Fonts are the player's own serif system fonts, so no font files are shipped.
+- Bree's houses are set into the hillside: the floor is level with the ground at the front door
+  (steps where needed), the back runs into the slope (`TownPlan.floor_height`, `door_steps`).
+- Collisions: Bree's houses are solid, and so are tree trunks and rocks in the 3 x 3 cells around
+  the hero (`world/solids.gd`, `Scatter.solid_radius`). Before this you could walk through them.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
