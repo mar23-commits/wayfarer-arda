@@ -43,6 +43,9 @@ func _init() -> void:
 		"test_wolves_hunt_as_a_pack",
 		"test_wolves_den_in_the_wild",
 		"test_joints_bend_anatomically",
+		"test_sneaking_and_being_seen",
+		"test_bow_and_arrows",
+		"test_arts_on_hotkeys",
 	]
 	for t in tests:
 		_current = t
@@ -272,7 +275,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -589,3 +592,64 @@ func test_joints_bend_anatomically() -> void:
 	var elbow: Array = Anatomy.HUMAN_HINGES[0]
 	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
 	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")
+
+func test_sneaking_and_being_seen() -> void:
+	var fwd := Vector2(0, -1)
+	# Walking up in front of a man: seen within a few seconds at 10 m.
+	var a := 0.0
+	var t := 0.0
+	while a < Awareness.SEEN and t < 30.0:
+		a = Awareness.step(a, 0.1, Vector2(0, -10), fwd, false)
+		t += 0.1
+	check(t < 4.0, "walking upright in front of a foe at 10 m, you are seen soon (%.1fs)" % t)
+	# Sneaking at the same distance is out of sight; sneaking behind at 6 m takes long.
+	check(Awareness.step(0.0, 1.0, Vector2(0, -10), fwd, true) == 0.0, "sneaking at 10 m: unseen")
+	a = 0.0
+	t = 0.0
+	while a < Awareness.SEEN and t < 60.0:
+		a = Awareness.step(a, 0.1, Vector2(0, 6), fwd, true)
+		t += 0.1
+	check(t > 8.0, "sneaking up behind a foe gives time for a sneak attack (%.1fs)" % t)
+	check(Awareness.step(0.0, 0.1, Vector2(0, 1.5), fwd, true) == Awareness.SEEN, "right beside a foe you are noticed")
+	# Wolves scent you all round and further.
+	check(Awareness.step(0.0, 1.0, Vector2(0, 20), fwd, false, true) > 0.0, "a wolf scents you behind it at 20 m")
+	# Out of sight, awareness fades.
+	check(Awareness.step(0.5, 1.0, Vector2(0, -40), fwd, false) < 0.5, "out of sight, a foe forgets")
+	check(Awareness.eye_open([0.2, 0.7, 0.1]) == 0.7, "the eye shows the most watchful foe")
+
+func test_bow_and_arrows() -> void:
+	check(not Archery.can_loose(0.1), "a tap does not loose an arrow")
+	check(Archery.draw_amount(Archery.FULL_DRAW) == 1.0 and Archery.draw_amount(Archery.FULL_DRAW * 0.5) > 0.5, "drawing eases in to full")
+	check(Archery.damage(1.0) > Archery.damage(0.5) * 2.0, "a full draw hits much harder")
+	# Arrows arc under gravity: shot level, they come down; aimed higher, they go further.
+	var level := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, 0, -Archery.speed(1.0)))
+	var up15 := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, sin(deg_to_rad(15)), -cos(deg_to_rad(15))) * Archery.speed(1.0))
+	check(level[0] > 15.0 and level[0] < 60.0, "a level shot drops to the ground within some tens of metres (%.0f m)" % level[0])
+	check(up15[0] > level[0] * 2.5, "aiming higher reaches much further (%.0f m)" % up15[0])
+	check(up15[1] > 1.0, "a long shot takes time to arrive (%.1f s)" % up15[1])
+	var up45 := Archery.range_on_flat(Vector3(0, 1.5, 0), Vector3(0, 0.7071, -0.7071) * Archery.speed(1.0))
+	check(up45[0] > 150.0 and up45[0] < 330.0, "a longbow's best shot carries a couple of hundred metres (%.0f m)" % up45[0])
+	# A flight segment through a standing man hits; one over his head misses.
+	check(Archery.hits_body(Vector3(-1, 1.2, 0), Vector3(1, 1.2, 0), Vector3.ZERO, 1.8, 0.3), "an arrow through the chest hits")
+	check(not Archery.hits_body(Vector3(-1, 2.3, 0), Vector3(1, 2.3, 0), Vector3.ZERO, 1.8, 0.3), "an arrow over the head misses")
+
+func test_arts_on_hotkeys() -> void:
+	var a := Arts.new()
+	check(Arts.KEYS.size() == 12 and a.slots.size() == 12, "twelve hotkeys: 1-0, - and =")
+	check(Arts.slot_for_key("=") == 11 and Arts.slot_for_key("1") == 0, "keys map to slots in order")
+	for id: String in a.slots:
+		check(id == "" or Arts.ARTS.has(id), "slot holds a known art: %s" % id)
+	for id: String in Arts.ARTS:
+		var d: Dictionary = Arts.ARTS[id]
+		check(d.cost > 0.0 and d.cost <= Arts.SPIRIT_MAX * 0.5, "%s costs Spirit, but not all of it" % id)
+		check(d.cooldown >= 5.0, "%s has a cooldown" % id)
+		check(d.kind in ["heal", "fire", "scare", "hush"], "%s does something the game knows" % id)
+	var id := a.use(0)
+	check(id == "heal_song" and a.spirit < Arts.SPIRIT_MAX, "using an art pays its Spirit")
+	check(a.use(0) == "" and a.blocked(0) == "cooling", "it cannot be used again while it cools")
+	a.update(float(Arts.ARTS["heal_song"].cooldown) + 0.1)
+	check(a.blocked(0) == "", "after the cooldown it can")
+	a.spirit = 5.0
+	check(a.blocked(1) == "spirit" and a.use(1) == "", "not enough Spirit: nothing happens")
+	check(a.blocked(6) == "empty", "an empty slot does nothing")
+	check(Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false, false, 0.4) < Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false), "a hush makes you harder to notice")

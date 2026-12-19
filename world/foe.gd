@@ -6,8 +6,6 @@ extends Node3D
 
 enum Mind { IDLE, CLOSE, CIRCLE, PRESS, DOWN }
 
-const NOTICE := 18.0            # metres; a sneaking hero is noticed much closer
-const NOTICE_SNEAK := 7.0
 const STRIKE_RANGE := 1.55
 const CIRCLE_RANGE := 4.5
 const WALK := 1.6
@@ -23,6 +21,7 @@ var mind := Mind.IDLE
 var home := Vector3.ZERO
 var facing := 0.0
 var alerted := false
+var awareness := 0.0            # 0..1, core/awareness.gd
 var rng := RandomNumberGenerator.new()
 var _think := 0.0
 var _circle_dir := 1.0
@@ -84,8 +83,10 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
 	if not alerted:
-		if dist < (NOTICE_SNEAK if sneaking else NOTICE) or fighter.health < fighter.health_max:
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, false, hero.quiet() if hero.has_method("quiet") else 1.0)
+		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
 			alerted = true
+			awareness = Awareness.SEEN
 			person.set_drawn(true)
 	var move := Vector2.ZERO
 	var want_speed := 0.0
@@ -120,6 +121,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		turns.release(id)
 		if alerted and hero_fighter.act == Fighter.Act.DOWN:
 			alerted = false
+			awareness = 0.0
 			person.set_drawn(false)
 	# Keep apart from the other foes.
 	for o: Foe in others:

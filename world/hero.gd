@@ -24,6 +24,7 @@ var zoom := DEFAULT_ZOOM
 var sneaking := false
 var flying := false     # test tool: F flies over the land (not part of the game)
 var cam: Camera3D
+var hm: HeightMap
 var body_yaw := 0.0
 var _pivot: Node3D
 var _arm: SpringArm3D
@@ -42,6 +43,77 @@ var _power_started := false
 var _roll_dir := Vector3.ZERO
 var _down_time := 0.0
 var spawn := Vector3.ZERO
+## The bow (B switches between sword and bow). Hold the left button to draw, release to loose.
+var arrows: Arrows
+var quiver := Archery.QUIVER
+var _drawing := false
+var _draw_time := 0.0
+var draw_amount := 0.0
+## Arts on the hotkeys (core/arts.gd): Spirit, cooldowns, and what each does.
+var arts := Arts.new()
+var director: FightDirector
+var world_root: Node3D
+var hush_left := 0.0
+var _heal_left := 0.0
+var _heal_rate := 0.0
+var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
+var _note_time := 0.0
+const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
+
+## How easily foes notice you now (a hush makes it harder).
+func quiet() -> float:
+	return float(Arts.ARTS["hush"].mult) if hush_left > 0.0 else 1.0
+
+func _use_art(slot: int) -> void:
+	var why := arts.blocked(slot)
+	if why == "":
+		var id: String = arts.slots[slot]
+		var d: Dictionary = Arts.ARTS[id]
+		if d.kind == "fire":
+			var p := _fire_point(float(d.reach))
+			if not Fire.allowed_at(p):
+				_note("No fires in town")
+				return
+			arts.use(slot)
+			var f := Fire.new()
+			f.radius = d.radius
+			f.burn = d.burn
+			f.dps = d.dps
+			f.director = director
+			(world_root if world_root else get_parent()).add_child(f)
+			f.global_position = p
+		else:
+			arts.use(slot)
+			match d.kind:
+				"heal":
+					_heal_left = d.over
+					_heal_rate = float(d.amount) / float(d.over)
+				"scare":
+					if director:
+						for w in director.pack:
+							if not w.is_down() and w.global_position.distance_to(global_position) < float(d["range"]):
+								w.scare(global_position, float(d["for"]))
+				"hush":
+					hush_left = float(d["for"])
+		_note(d.name)
+	elif why == "cooling":
+		_note("%s: not yet" % Arts.ARTS[arts.slots[slot]].name)
+	elif why == "spirit":
+		_note("Not enough Spirit")
+
+func _note(text: String) -> void:
+	last_art_note = text
+	_note_time = 2.0
+
+## Where a fire-art lands: where you look, no further than its reach, on the ground.
+func _fire_point(reach: float) -> Vector3:
+	var p := aim_point()
+	var from := global_position
+	if p.distance_to(from) > reach:
+		p = from + (p - from).normalized() * reach
+	if hm:
+		p.y = hm.height(p.x, p.z)
+	return p
 
 func _ready() -> void:
 	_col = CollisionShape3D.new()
@@ -54,6 +126,7 @@ func _ready() -> void:
 	_body = Person.new()
 	add_child(_body)
 	_body.give_sword()
+	_body.give_bow()
 	fighter.is_hero = true
 	fighter.weapon_damage = 14.0
 	_pivot = Node3D.new()
@@ -85,8 +158,13 @@ func is_first_person() -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and not e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			_release_attack()
+			if _body.is_bow_out():
+				_release_bow()
+			else:
+				_release_attack()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			if _drawing:
+				_cancel_draw()
 			fighter.end_block()
 			_body.stance = "guard" if _body.is_drawn() else ""
 	if e is InputEventMouseButton and e.pressed:
@@ -95,7 +173,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			_press_attack()
+			if _body.is_bow_out():
+				_press_bow()
+			else:
+				_press_attack()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE:
 				fighter.start_block()
@@ -127,10 +208,24 @@ func _unhandled_input(e: InputEvent) -> void:
 				flying = not flying
 				velocity = Vector3.ZERO
 			KEY_R:
-				if fighter.can_act():
-					_body.set_drawn(not _body.is_drawn())
+				if fighter.can_act() and not _drawing:
+					if _body.is_bow_out():
+						_body.set_bow_out(false)
+					else:
+						_body.set_drawn(not _body.is_drawn())
+			KEY_B:
+				# Switch weapon: the bow from the back, or the sword from the hip.
+				if fighter.can_act() and not _drawing:
+					if _body.is_bow_out():
+						_body.set_bow_out(false)
+						_body.set_drawn(true)
+					else:
+						_body.set_bow_out(true)
 			KEY_ALT:
 				_dodge()
+			_:
+				if ART_KEYS.has(e.physical_keycode):
+					_use_art(ART_KEYS[e.physical_keycode])
 
 func _physics_process(dt: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -153,6 +248,8 @@ func _physics_process(dt: float) -> void:
 	var dir := HeroMotion.move_direction(input, yaw)
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
+	if _drawing:
+		spd = minf(spd, HeroMotion.WALK * 0.45)
 	var horiz := dir * spd
 	if fighter.act == Fighter.Act.ROLL:
 		horiz = _roll_dir * HeroMotion.DODGE_SPEED
@@ -168,7 +265,7 @@ func _physics_process(dt: float) -> void:
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
 	_walked += ground_speed * dt
 	# The body turns toward where it walks; in first person it faces where you look.
-	if is_first_person() or (fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.BLOCK] or _lmb_down):
+	if is_first_person() or _drawing or (fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.BLOCK] or _lmb_down):
 		# Blows and the guard go where you look.
 		body_yaw = HeroMotion.turn_toward(body_yaw, yaw, 20.0, dt)
 	elif fighter.act == Fighter.Act.ROLL:
@@ -208,6 +305,57 @@ func _release_attack() -> void:
 	else:
 		_body.action = ""
 
+func _press_bow() -> void:
+	if not fighter.can_act() or quiver <= 0:
+		return
+	if fighter.act == Fighter.Act.BLOCK:
+		fighter.end_block()
+	_drawing = true
+	_draw_time = 0.0
+	draw_amount = 0.0
+	body_yaw = yaw
+	_body.play_action("bow_draw", 1.0, 0.12, true)
+
+func _release_bow() -> void:
+	if not _drawing:
+		return
+	_drawing = false
+	_body.action = ""
+	if not Archery.can_loose(_draw_time) or arrows == null:
+		draw_amount = 0.0
+		return
+	quiver -= 1
+	var from := _body.bow_grip() + Vector3(0, 0.02, 0)
+	var dir := (aim_point() - from).normalized()
+	arrows.loose(from, dir * Archery.speed(draw_amount), Archery.damage(draw_amount), sneaking)
+	draw_amount = 0.0
+
+func _cancel_draw() -> void:
+	_drawing = false
+	draw_amount = 0.0
+	_body.action = ""
+
+## The point under the crosshair: the first thing the view's centre line meets, or far away.
+func aim_point() -> Vector3:
+	var o := cam.global_position
+	var d := -cam.global_transform.basis.z
+	var far := o + d * 400.0
+	var q := PhysicsRayQueryParameters3D.create(o, far)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		far = hit.position
+	# The land itself, marched in steps along the line.
+	if hm:
+		var step := 2.0
+		var t := 2.0
+		while t < o.distance_to(far):
+			var p := o + d * t
+			if p.y < hm.height(p.x, p.z):
+				return p
+			t += step
+	return far
+
 func _dodge() -> void:
 	if not fighter.start_roll():
 		return
@@ -218,6 +366,23 @@ func _dodge() -> void:
 
 func _fight_step(dt: float) -> void:
 	fighter.update(dt)
+	arts.update(dt)
+	hush_left = maxf(0.0, hush_left - dt)
+	_note_time -= dt
+	if _note_time <= 0.0:
+		last_art_note = ""
+	if _heal_left > 0.0 and fighter.act != Fighter.Act.DOWN:
+		_heal_left -= dt
+		fighter.health = minf(fighter.health_max, fighter.health + _heal_rate * dt)
+	if _drawing:
+		_draw_time += dt
+		draw_amount = Archery.draw_amount(_draw_time)
+		if _draw_time > Archery.FULL_DRAW + Archery.HOLD_BREATH_AFTER:
+			fighter.breath = maxf(0.0, fighter.breath - Archery.HOLD_COST * dt)
+			if fighter.breath <= 0.0:
+				_cancel_draw()
+		if fighter.act in [Fighter.Act.STAGGER, Fighter.Act.DOWN, Fighter.Act.ROLL]:
+			_cancel_draw()
 	if _lmb_down:
 		_lmb_time += dt
 		if not _power_started and _lmb_time >= Fighter.POWER_HOLD:
@@ -262,11 +427,13 @@ func _process(dt: float) -> void:
 
 func _room_to_stand() -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
+	# Only the space between a crouching head and a standing one matters: a capsule that reached
+	# down to the feet would touch the ground on any slope, and you could never stand up again.
 	var s := CapsuleShape3D.new()
 	s.radius = _shape.radius * 0.9
-	s.height = STAND_HEIGHT
+	s.height = STAND_HEIGHT - SNEAK_HEIGHT + 2.0 * s.radius
 	q.shape = s
-	q.transform = Transform3D(Basis(), global_position + Vector3(0, STAND_HEIGHT * 0.5 + 0.05, 0))
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, (SNEAK_HEIGHT + STAND_HEIGHT) * 0.5, 0))
 	q.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
@@ -280,6 +447,8 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	var b := HeroMotion.bob(_walked, ground_speed)
 	var xf := get_global_transform_interpolated()
 	_body.first_person = fp and not flying
+	var bow_out := _body.is_bow_out()
+	_body.set_view(fp and not flying and (_body.is_drawn() or bow_out), pitch, 0.0 if bow_out else FirstPersonArms.BASE_RAISE)
 	if fp and not flying:
 		# True first person: the camera is at the hero's own eyes (the head is hidden), so looking
 		# down shows the body, arms and legs. The head's own movement is the bob; smoothed a little.

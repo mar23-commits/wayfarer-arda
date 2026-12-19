@@ -15,8 +15,8 @@ const LEAP_SPEED := 7.0         # metres a second during the leap
 const RING := 6.0               # wolves circle the prey at about this distance
 const CIRCLE_SPEED := 2.2
 const RUN_SPEED := 6.5          # a wolf outruns a walking man but not a sprinting one (7.5)
-const NOTICE := 25.0
-const NOTICE_SNEAK := 9.0
+const NOTICE := Awareness.NOSE
+const NOTICE_SNEAK := Awareness.NOSE_SNEAK
 const FLEE_HEALTH := 0.3        # share of health left when a wolf gives up
 const FLEE_PACK := 0.5          # the whole pack runs once half of it is down or fleeing
 

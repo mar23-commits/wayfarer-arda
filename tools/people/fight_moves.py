@@ -65,6 +65,15 @@ CROUCH = pose(twist=0, bend=28, hips_drop=0.28, blade=n((0.6, F), (0.6, U)),
               RightUpLeg=n((0.7, D), (0.6, F)), RightLeg=n((1, D), (0.6, B)),
               RightArm=n((0.7, D), (0.5, F), (0.3, R)), RightForeArm=n((0.7, F), (0.5, U)))
 
+# The bow, held in the left hand. Hold: bow low and forward, ready. Aim: side-on to the mark, the
+# bow arm straight out at shoulder height, the string hand drawn back to the cheek, elbow high.
+BOW_HOLD = pose(twist=12, bend=2,
+                LeftArm=n((0.9, D), (0.4, F), (0.12, L)), LeftForeArm=n((0.5, D), (0.85, F), (0.1, R)),
+                RightArm=n((1, D), (0.12, F), (0.15, R)), RightForeArm=n((0.8, D), (0.55, F), (0.1, L)))
+BOW_AIM = pose(twist=48, bend=-2,
+               LeftArm=n((1, F), (0.1, U), (0.18, L)), LeftForeArm=n((1, F), (0.08, U), (0.05, R)),
+               RightArm=n((0.75, R), (0.5, B), (0.12, U)), RightForeArm=n((0.75, L), (0.6, F), (0.12, U)))
+
 # name: ([(seconds, pose)], loop)
 MOVES = {
     "guard": ([(0.0, GUARD), (1.0, pose(GUARD, twist=13, bend=7, hips_drop=0.05)), (2.0, GUARD)], True),
@@ -73,6 +82,9 @@ MOVES = {
     "block": ([(0.0, BLOCK), (1.0, pose(BLOCK, twist=7)), (2.0, BLOCK)], True),
     "hit": ([(0.0, GUARD), (0.12, FLINCH), (0.5, GUARD)], False),
     "dodge": ([(0.0, GUARD), (0.1, CROUCH), (0.42, CROUCH), (0.6, GUARD)], False),
+    "bow_hold": ([(0.0, BOW_HOLD), (1.5, pose(BOW_HOLD, twist=16, bend=3)), (3.0, BOW_HOLD)], True),
+    "bow_draw": ([(0.0, BOW_HOLD), (0.35, pose(BOW_AIM, RightForeArm=n((0.3, L), (0.9, F), (0.2, U)), RightArm=n((0.6, R), (0.6, F), (0.3, D)))), (0.9, BOW_AIM)], False),
+    "bow_aim": ([(0.0, BOW_AIM), (1.5, pose(BOW_AIM, twist=47, bend=-1)), (3.0, BOW_AIM)], True),
 }
 BLADE_AXIS = Vector((1, 0, 0))   # the sword lies along the hand's X axis (see WeaponFactory)
 SPINE_SHARE = {"LowerBack": 0.25, "Spine": 0.35, "Spine1": 0.4}
@@ -153,6 +165,9 @@ def _key(tgt, p, frame, fist, memory=None):
 # The sword hand closes round the grip; the left hand relaxes.
 FIST = {"RightFingerBase": 55, "RightHandFinger1": 80, "RThumb": 30,
         "LeftFingerBase": 18, "LeftHandFinger1": 30, "LThumb": 10}
+# With the bow the left hand closes round the grip and the right fingers hook the string.
+BOW_FIST = {"LeftFingerBase": 55, "LeftHandFinger1": 80, "LThumb": 30,
+            "RightFingerBase": 30, "RightHandFinger1": 50, "RThumb": 15}
 
 def add_all(tgt):
     out = {}
@@ -164,7 +179,7 @@ def add_all(tgt):
         last = round(keys[-1][0] * FPS)
         memory = {}
         for fr in range(last + 1):
-            _key(tgt, _blend_at(keys, fr / FPS), 1 + fr, FIST, memory)
+            _key(tgt, _blend_at(keys, fr / FPS), 1 + fr, BOW_FIST if name.startswith("bow") else FIST, memory)
         action["speed"] = 0.0
         action["loop"] = loop
         track = tgt.animation_data.nla_tracks.new()

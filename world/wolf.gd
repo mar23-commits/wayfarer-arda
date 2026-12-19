@@ -17,6 +17,7 @@ var mind := Mind.IDLE
 var home := Vector3.ZERO
 var facing := 0.0
 var alerted := false
+var awareness := 0.0            # 0..1, core/awareness.gd (wolves go by scent: no field of view)
 var rng := RandomNumberGenerator.new()
 var _player: AnimationPlayer
 var _clip := ""
@@ -27,6 +28,13 @@ var _wander := Vector2.ZERO
 var _wander_t := 0.0
 var _leap_dir := Vector2.ZERO
 var _was := Fighter.Act.IDLE
+var _fear_left := 0.0
+var _fear_from := Vector3.ZERO
+
+## Fire or a cry: the wolf runs from `from` for a while, then comes back to the hunt.
+func scare(from: Vector3, secs: float) -> void:
+	_fear_left = maxf(_fear_left, secs)
+	_fear_from = from
 
 func setup(model: String, heights: HeightMap, at: Vector3, wolf_id: int, ring_index: int, fur: Color) -> void:
 	hm = heights
@@ -86,8 +94,11 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
-	if not alerted and (dist < (WolfPack.NOTICE_SNEAK if sneaking else WolfPack.NOTICE) or fighter.health < fighter.health_max):
-		alerted = true
+	if not alerted:
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, true, hero.quiet() if hero.has_method("quiet") else 1.0)
+		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
+			alerted = true
+			awareness = Awareness.SEEN
 	var fighters: Array = []
 	for w: Wolf in pack:
 		fighters.append(w.fighter)
@@ -122,7 +133,15 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 			if _action in ["crouch", "lunge"]:
 				_action = ""
 	var busy := fighter.act != Fighter.Act.IDLE
-	if not busy:
+	_fear_left -= dt
+	if not busy and _fear_left > 0.0:
+		var away := ground_pos() - Vector2(_fear_from.x, _fear_from.z)
+		move = away.normalized() if away.length() > 0.01 else -to_hero.normalized()
+		want = WolfPack.RUN_SPEED
+		turns.release(id)
+		mind = Mind.BACK
+		_back_left = 0.5
+	elif not busy:
 		if mind == Mind.FLEE:
 			move = -to_hero.normalized() if dist < 80.0 else Vector2.ZERO
 			want = WolfPack.RUN_SPEED
