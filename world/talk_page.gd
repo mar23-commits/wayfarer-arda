@@ -8,6 +8,7 @@ extends CanvasLayer
 signal closed(farewell: String)
 
 var talk: Talk
+var dlg: Dialogue              # a story conversation (core/dialogue.gd), when not a plain Talk
 var _panel: PanelContainer
 var _who: Label
 var _said: Label
@@ -54,6 +55,16 @@ func _ready() -> void:
 ## Opens the page for a talk. The world stops until goodbye.
 func open(t: Talk) -> void:
 	talk = t
+	dlg = null
+	_show()
+
+## Opens the page for a story conversation (quests, choices with effects).
+func open_dialogue(d: Dialogue) -> void:
+	dlg = d
+	talk = null
+	_show()
+
+func _show() -> void:
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -62,13 +73,19 @@ func open(t: Talk) -> void:
 func is_open() -> bool:
 	return visible
 
+## The lines to pick from now, the same shape for both kinds of talk: [{id, text, asked}].
+func _choices() -> Array:
+	if dlg:
+		return dlg.options().map(func(o): return {"id": o.index, "text": o.text, "asked": o.asked})
+	return talk.choices()
+
 func _refresh() -> void:
-	_who.text = String(talk.data.get("who", ""))
-	_said.text = talk.said
+	_who.text = dlg.speaker() if dlg else String(talk.data.get("who", ""))
+	_said.text = dlg.said() if dlg else talk.said
 	for c in _list.get_children():
 		c.queue_free()
 	var n := 1
-	for ch: Dictionary in talk.choices():
+	for ch: Dictionary in _choices():
 		var b := Button.new()
 		b.text = "%d.  %s" % [n, ch.text]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -80,28 +97,41 @@ func _refresh() -> void:
 		b.add_theme_color_override("font_color", col)
 		b.add_theme_color_override("font_hover_color", Color(0.6, 0.18, 0.06))
 		b.add_theme_color_override("font_pressed_color", Color(0.6, 0.18, 0.06))
-		var id: String = ch.id
+		var id: Variant = ch.id
 		b.pressed.connect(func(): _choose(id))
 		_list.add_child(b)
 		n += 1
 
-func _choose(id: String) -> void:
-	talk.choose(id)
-	if talk.ended:
+func _choose(id: Variant) -> void:
+	var done := false
+	var last := ""
+	if dlg:
+		dlg.choose(int(id))
+		done = dlg.ended
+	else:
+		talk.choose(String(id))
+		done = talk.ended
+		last = talk.said
+	if done:
 		visible = false
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		closed.emit(talk.said)
+		closed.emit(last)
 		return
 	_refresh()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	var ch := talk.choices()
+	var ch := _choices()
 	var k: int = e.physical_keycode
 	if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < ch.size():
 		_choose(ch[k - KEY_1].id)
-	elif k == KEY_ESCAPE or k == KEY_E:
-		_choose(Talk.GOODBYE)   # the one way out is goodbye, also from the keys
+	elif (k == KEY_ESCAPE or k == KEY_E) and ch.size() > 0 and _is_goodbye(ch[-1]):
+		_choose(ch[-1].id)   # the one way out is goodbye, also from the keys
+
+func _is_goodbye(c: Dictionary) -> bool:
+	if dlg:
+		return Dialogue.is_goodbye(dlg.data.nodes[dlg.node_id].options[int(c.id)])
+	return c.id == Talk.GOODBYE
 	get_viewport().set_input_as_handled()

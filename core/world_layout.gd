@@ -53,12 +53,11 @@ static func south_gate() -> Vector2:
 static func start_position() -> Vector2:
 	return Vector2(-620.0, 58.0)
 
-## Where brigands lie in wait: beside the Road between the start and the West-gate, off its
-## north side, so the hero meets them within a minute of setting out.
+## Where the ruffians camp (chapter 1, Trouble on the Archet Road): an old woodcutters' clearing
+## inside the Chetwood, east of Bree, about a kilometre from the town and away from the Road.
+const CAMP_CLEARING := 16.0      # metres kept free of trees round the camp
 static func brigand_camp() -> Vector2:
-	var p := Vector2(-450.0, 0.0)
-	var c: Vector2 = road_closest(p)[1]
-	return c + Vector2(0, -16.0)
+	return Vector2(900.0, -560.0)
 
 ## A wolf pack's den in the wild west of the start, away from Bree (the brigands lie east, toward
 ## the town): a traveller who goes the other way, or strays off the Road there, meets the pack.

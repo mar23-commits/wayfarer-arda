@@ -101,3 +101,33 @@ for i in range(4):
 with open(os.path.join(ROOT, "assets", "people", "brigands.json"), "w") as f:
     json.dump(brigands, f, indent=1)
 print("wrote", len(brigands), "brigand specs")
+
+# The people of the story (chapter 1), each made to the books' and the old game's description.
+# Written after the others so their random picks do not change anyone else.
+STORY = {
+    # The landlord of the Pony: short, fat, bald and red-faced, in an apron.
+    "barliman": dict(gender=1.0, age=0.86, kind="man", muscle=0.4, weight=1.0, height=0.25, hair="short02", hair_tint="grey",
+                     tunic="undyed", breeches="brown", hem="knee"),
+    # Wat Thistlewool, a carter from Archet, a bandage round his head.
+    "wat": dict(gender=1.0, age=0.62, kind="man", muscle=0.65, weight=0.65, height=0.45, hair="short04", hair_tint="chestnut",
+                tunic="russet", breeches="brown", hem="thigh"),
+    # Ulbert: a big, scarred southerner who leads the ruffians in the Chetwood.
+    "ulbert": dict(gender=1.0, age=0.66, kind="man", muscle=0.9, weight=0.7, height=0.62, hair="short01", hair_tint="black",
+                   tunic="brown", breeches="grey", hem="thigh", dark=True),
+}
+story = {}
+for name, p in STORY.items():
+    spec, entry = person(name, p["gender"], p["age"], p["kind"])
+    spec.update({"muscle": p["muscle"], "weight": p["weight"], "height": p["height"], "hair": p["hair"]})
+    spec["clothes"]["hem"] = p["hem"]
+    shade = 0.7 if p.get("dark") else 1.0
+    entry["tints"]["tunic"] = tuple(c * shade for c in DYES[p["tunic"]])
+    entry["tints"]["breeches"] = tuple(c * shade for c in DYES[p["breeches"]])
+    entry["tints"]["hair"] = HAIR[p["hair_tint"]]
+    entry["kind"] = "story"
+    with open(os.path.join(SPECS, name + ".json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    story[name] = entry
+with open(os.path.join(ROOT, "assets", "people", "story.json"), "w") as f:
+    json.dump(story, f, indent=1)
+print("wrote", len(story), "story people")

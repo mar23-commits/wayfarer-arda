@@ -489,13 +489,22 @@ func test_foes_take_turns() -> void:
 	check(turns.request(4), "a foe that pressed long gives way")
 	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
 
-func test_brigands_wait_by_the_road() -> void:
+func test_brigands_wait_by_the_road() -> void:  # now: the ruffians camp in the Chetwood
 	var camp := WorldLayout.brigand_camp()
-	check(not WorldLayout.is_inside_town(camp), "brigands lie in wait outside Bree")
-	check(WorldLayout.road_distance(camp) < 30.0 and WorldLayout.road_distance(camp) > WorldLayout.ROAD_WIDTH, "beside the Road, not on it")
-	var start := WorldLayout.start_position()
-	check(camp.distance_to(start) < 300.0, "the hero meets them soon after setting out")
-	check(camp.distance_to(WorldLayout.west_gate()) > 120.0, "far enough from the gate that Bree does not see")
+	check(not WorldLayout.is_inside_town(camp), "the ruffians camp outside Bree")
+	check(WorldLayout.forest_density(camp, 0.5) > 0.0, "their camp is in the Chetwood")
+	check(WorldLayout.road_distance(camp) > 60.0, "away from the Road")
+	var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
+	check(d > 600.0 and d < 1500.0, "about a kilometre from Bree (%.0f m)" % d)
+	check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "a clearing with no trees in it")
+	var hm := heights()
+	var lo := INF
+	var hi := -INF
+	for k in 8:
+		var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
+		lo = minf(lo, hm.height(q.x, q.y))
+		hi = maxf(hi, hm.height(q.x, q.y))
+	check(hi - lo < 4.0, "the clearing is fairly level (%.1f m)" % (hi - lo))
 	var list := Townsfolk.read_list("res://assets/people/brigands.json")
 	check(list.size() >= 3, "a band of at least three")
 	for e: Dictionary in list:
