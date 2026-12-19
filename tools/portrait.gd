@@ -47,6 +47,11 @@ func _init() -> void:
 		ap.pause()
 	for i in range(8):
 		await process_frame
+	if OS.get_environment("BONE_DUMP") != "":
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		for n in ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftArm", "LeftForeArm", "LeftHand", "Head"]:
+			var i := sk.find_bone(n)
+			print("BONE ", n, " ", sk.get_bone_global_pose(i).origin, " rest ", sk.get_bone_global_rest(i).origin)
 	get_root().get_texture().get_image().save_png(a[1])
 	print("saved ", a[1])
 	quit()

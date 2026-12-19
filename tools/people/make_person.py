@@ -254,12 +254,27 @@ if spec.get("animations", True):
 # ---------------------------------------------------------------- optional check render (DEBUG_RENDER=action:key)
 if os.environ.get("DEBUG_RENDER"):
     act, k = os.environ["DEBUG_RENDER"].split(":")
-    export_root.animation_data.action = bpy.data.actions[act]
+    for tr in export_root.animation_data.nla_tracks:
+        tr.mute = True
+    export_root.animation_data.action = bpy.data.actions[act] if act != "rest" else None
     bpy.context.scene.frame_set(int(k))
+    import json as _j
+    _j.dump({k: [[list(export_root.matrix_world @ pb.head), list(export_root.matrix_world @ pb.tail), pb.name] for pb in export_root.pose.bones]}, open("/tmp/dbg/stick.json", "w"))
+    _bn = set(b.name for b in export_root.data.bones)
+    for o in {*ObjectService.get_list_of_children(export_root), *parts}:
+        if o.type == "MESH":
+            vg = [g.name for g in o.vertex_groups]
+            print("MESHDBG", o.name, "parent", o.parent and o.parent.name, [(m.type, getattr(m, "object", None) and m.object.name) for m in o.modifiers], "groups", len(vg), "in-rig", sum(1 for g in vg if g in _bn), "nverts", len(o.data.vertices), "shapekeys", bool(o.data.shape_keys))
+    keep = {export_root, *ObjectService.get_list_of_children(export_root), *parts}
+    for o in bpy.data.objects:
+        if o not in keep or o.name.startswith("Reference"):
+            o.hide_render = True
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     bpy.context.collection.objects.link(cam)
-    cam.location = (3.2, -3.2, 1.0)
-    cam.rotation_euler = (math.radians(88), 0, math.radians(45))
+    cy = math.radians(float(os.environ.get("DEBUG_YAW", "45")))
+    cam.location = (4.0 * math.sin(cy), -4.0 * math.cos(cy), 0.95)
+    cam.rotation_euler = (math.radians(90), 0, cy)
+    cam.data.lens = 70
     bpy.context.scene.camera = cam
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
     bpy.context.collection.objects.link(sun)
@@ -272,6 +287,8 @@ if os.environ.get("DEBUG_RENDER"):
     sc.render.filepath = "/tmp/blender_check.png"
     bpy.ops.render.render(write_still=True)
     export_root.animation_data.action = None
+    for tr in export_root.animation_data.nla_tracks:
+        tr.mute = False
 
 # ---------------------------------------------------------------- export
 for o in list(bpy.data.objects):

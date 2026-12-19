@@ -14,7 +14,7 @@ CLIPS = {
     "walk":  ("35_01.bvh", 30, 0, True),
     "jog":   ("02_03.bvh", 20, 0, True),
     "run":   ("09_01.bvh", 20, 0, True),
-    "sneak": ("136_09.bvh", 200, 0, True),
+    "sneak": ("136_09.bvh", 480, 0, True),
     "jump":  ("13_11.bvh", 120, 300, False),
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
@@ -22,6 +22,12 @@ CYCLE = {
     "walk": (110, 170), "jog": (75, 120), "run": (65, 110), "sneak": (110, 220),
 }
 STEP = 4   # 120 fps capture -> 30 fps keys
+# Bones whose shape differs between the capture skeleton and MakeHuman (collar bones, hip joints,
+# spine, neck, fingers). Pointing them the capture's way would shrug the shoulders and bend the
+# back, so these keep MakeHuman's own rest pose and take only the capture's change from its T-pose.
+KEEP_REST = {"Hips", "LHipJoint", "RHipJoint", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "Head",
+             "LeftShoulder", "RightShoulder", "LeftFingerBase", "RightFingerBase",
+             "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
 
 def _world_rot(arm, pb):
     return (arm.matrix_world @ pb.matrix).to_quaternion()
@@ -87,13 +93,25 @@ def retarget(tgt, src, name, first, last, loop):
     for n in common:
         rest = _world_rot(tgt, tb[n])
         d_t = _bone_dir_world(tgt, tb[n])
-        tgt_ref[n] = d_t.rotation_difference(src_dir[n]) @ rest
+        tgt_ref[n] = rest if n in KEEP_REST else d_t.rotation_difference(src_dir[n]) @ rest
     # Hips height scale.
     hips_src0 = (src.matrix_world @ sb["Hips"].head)
     hips_tgt0 = (tgt.matrix_world @ tb["Hips"].head)
     scale = hips_tgt0.z / max(0.01, hips_src0.z)
     if last <= 0:
         last = find_loop(src, first, CYCLE.get(name, (80, 200)))
+    # The actor may face a new way during the clip (in idle he turns round). Turn the whole
+    # capture so that, on average over the clip, the hips face the way the target faces.
+    sx = sy = 0.0
+    for f in range(first, last + 1, STEP):
+        scene.frame_set(f)
+        v = side_axis(src, sb)
+        sx += v.x
+        sy += v.y
+    yaw2 = math.atan2(a_t.y, a_t.x) - math.atan2(sy, sx)
+    src.rotation_euler.z += yaw2
+    bpy.context.view_layer.update()
+    print(f"  turned clip by a further {math.degrees(yaw2):.0f} degrees")
     action = bpy.data.actions.new(name)
     if not tgt.animation_data:
         tgt.animation_data_create()
@@ -159,6 +177,8 @@ def retarget(tgt, src, name, first, last, loop):
     return speed
 
 def add_all(tgt, mocap_dir):
+    bpy.context.scene.render.fps = 120 // STEP   # keys are one per frame at this rate
+    bpy.context.scene.render.fps_base = 1.0
     speeds = {}
     for name, (fname, first, last, loop) in CLIPS.items():
         src = import_bvh(mocap_dir + "/" + fname)
