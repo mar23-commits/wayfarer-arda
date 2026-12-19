@@ -12,6 +12,8 @@ var hm: HeightMap
 var hero: Node3D
 var plan: Array = []
 var people: Array[Person] = []
+## E on a townsperson: main opens the talk page.
+signal talk_requested(talk: Talk)
 
 ## Reads the list of townsfolk (model, scale, colours). Empty if missing.
 static func read_manifest() -> Array:
@@ -45,11 +47,26 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D) -> void:
 		p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 		add_child(p)
 		people.append(p)
+		_make_talkable(p, TalkBook.for_person(entry.person, String(info.get("kind", "man")), bool(info.get("female", false))))
 		if entry.mode == "stand":
 			var pos: Vector2 = entry.pos
 			p.position = Vector3(pos.x, hm.height(pos.x, pos.y), pos.y)
 			p.rotation.y = float(entry.facing) + PI
 	_place_walkers(0.0)
+
+## Lets E talk to a person: they turn to face the hero, and the talk page opens.
+func _make_talkable(p: Person, talk_data: Dictionary) -> void:
+	var u := Usable.new()
+	u.verb = "Talk to"
+	u.label = String(talk_data.who)
+	u.position.y = 1.45
+	u.on_use = func(by: Node3D) -> void:
+		var to := by.global_position - p.global_position
+		p.rotation.y = atan2(-to.x, -to.z)
+		if by.has_method("frame_talk"):
+			by.frame_talk(p.global_position + Vector3.UP * 1.6 * p.scale.y)
+		talk_requested.emit(Talk.new(talk_data))
+	p.add_child(u)
 
 func _place_walkers(dt: float) -> void:
 	var hp := hero.global_position if hero else Vector3(INF, 0, INF)

@@ -85,3 +85,11 @@ What was decided and why. Newest first.
 - Arts are data (`Arts.ARTS`, `Arts.DEFAULT_SLOTS`), so new ones go in without new code paths.
 - B switches between sword and bow; R puts the weapon away.
 - Fires cannot be lit in town (Bree).
+
+## Stage 5 — E to use, talk and the HUD (20 Dec 2026, Claude's choices while Marcus slept)
+- The HUD follows option B from the design canvas. Breath and Health fade out when full and
+  calm (spec: nothing on screen the player does not need); the hotkey row stays.
+- No font files: the HUD asks the system for Garamond, Georgia or Palatino (Windows has them),
+  so no font licence is needed.
+- A page (talk, menu) hides the HUD and stops time. Esc or E on the talk page says goodbye.
+- Townsfolk talk is original writing about what is really in the game (brigands, wolves).

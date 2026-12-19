@@ -41,6 +41,13 @@ func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightM
 		f.facing = a + PI
 		foes.append(f)
 
+## True while any foe has noticed the hero and is not down (the HUD shows the bars then).
+func any_fighting() -> bool:
+	for f in foes:
+		if f.alerted and not f.is_down() and f.visible:
+			return true
+	return false
+
 func _physics_process(dt: float) -> void:
 	if hero == null:
 		return

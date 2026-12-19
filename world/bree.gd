@@ -27,7 +27,7 @@ func setup(heights: HeightMap) -> void:
 			var y := hm.height(c.x, c.y)
 			base = minf(base, y)
 			top = maxf(top, y)
-		var floor_y := top + 0.3
+		var floor_y := TownPlan.floor_height(hm, h)
 		var storey_h := 3.0
 		var wall_h: float = storey_h * h.storeys
 		var xf := Transform3D(Basis(Vector3.UP, h.facing), Vector3(h.pos.x, floor_y, h.pos.y))
@@ -55,7 +55,10 @@ func setup(heights: HeightMap) -> void:
 		if rng.randf() < 0.6 or h.kind != "house":
 			smoke_points.append(xf * Vector3(cx, wall_h + pitch * 1.25 + 0.6, -d * 0.15))
 		# Door and windows on the front (+Z), windows on the back too.
-		_box(wood, xf, Vector3(-w * 0.2, 1.05, d * 0.5 + 0.03), Vector3(1.1, 2.1, 0.08), 1.0)
+		_box(wood, xf, Vector3(w * TownPlan.DOOR_X, 1.05, d * 0.5 + 0.03), Vector3(1.1, 2.1, 0.08), 1.0)
+		# Steps down from the door where the ground falls away in front of it.
+		for st: Array in TownPlan.door_steps(hm, h):
+			_box(walls, xf, st[0], st[1], 0.5)
 		for s in range(h.storeys):
 			var y := 1.6 + s * storey_h
 			var n := maxi(2, int(w / 3.2))
@@ -65,7 +68,8 @@ func setup(heights: HeightMap) -> void:
 					continue
 				_box(glass, xf, Vector3(x, y, d * 0.5 + 0.02), Vector3(0.8, 1.0, 0.06), 1.0)
 				_box(wood, xf, Vector3(x, y - 0.56, d * 0.5 + 0.08), Vector3(1.0, 0.1, 0.16), 1.0)
-				if k % 2 == 0:
+				var back := xf * Vector3(x, y - 0.5, -d * 0.5 - 0.3)
+				if k % 2 == 0 and hm.height(back.x, back.z) < back.y:   # no windows under the hill
 					_box(glass, xf, Vector3(x, y, -d * 0.5 - 0.02), Vector3(0.8, 1.0, 0.06), 1.0)
 	_hedge_and_gates(wood, walls)
 	var mesh := ArrayMesh.new()
@@ -77,6 +81,7 @@ func setup(heights: HeightMap) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
+	mi.create_trimesh_collision()   # walls and roofs are solid
 	_add_smoke(smoke_points)
 
 func _make_materials() -> void:

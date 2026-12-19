@@ -58,6 +58,9 @@ var _heal_left := 0.0
 var _heal_rate := 0.0
 var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
 var _note_time := 0.0
+## What E would use now (spec section 8), and the prompt for it ("" when nothing).
+var current_use: Usable
+var use_prompt := ""
 const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
 
 ## How easily foes notice you now (a hush makes it harder).
@@ -223,6 +226,9 @@ func _unhandled_input(e: InputEvent) -> void:
 						_body.set_bow_out(true)
 			KEY_ALT:
 				_dodge()
+			KEY_E:
+				if current_use and fighter.can_act():
+					current_use.use(self)
 			_:
 				if ART_KEYS.has(e.physical_keycode):
 					_use_art(ART_KEYS[e.physical_keycode])
@@ -364,7 +370,48 @@ func _dodge() -> void:
 	_roll_dir = (basis * (Vector3(signf(side), 0, 0) if absf(side) > 0.3 else Vector3(0, 0, 1))).normalized()
 	_body.play_action("dodge", 1.0, 0.06)
 
+## While talking, a still camera frames the person's face from beside the hero's shoulder.
+var _talk_cam: Camera3D
+
+func frame_talk(face: Vector3) -> void:
+	if _talk_cam == null:
+		_talk_cam = Camera3D.new()
+		_talk_cam.fov = 50.0
+		_talk_cam.near = 0.05
+		_talk_cam.far = 6000.0
+		_talk_cam.top_level = true
+		add_child(_talk_cam)
+	var head := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
+	var back := Vector3(head.x - face.x, 0, head.z - face.z).normalized()
+	var side := back.cross(Vector3.UP).normalized()
+	var at := face + back * 2.0 + side * 0.6 + Vector3.UP * 0.1
+	_talk_cam.global_position = at
+	# Aim below the face so it sits in the upper part of the view, above the talk page.
+	_talk_cam.look_at(face + side * 0.1 - Vector3.UP * 0.5, Vector3.UP)
+	_talk_cam.current = true
+
+func end_talk() -> void:
+	cam.current = true
+
+## Finds what E would use: near the hero's eyes, where the view points.
+func _find_use() -> void:
+	var list: Array = []
+	var nodes: Array = []
+	var eye := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
+	for n in get_tree().get_nodes_in_group("usable"):
+		var u := n as Usable
+		if u == null or not u.is_visible_in_tree():
+			continue
+		if u.global_position.distance_squared_to(eye) > 64.0:
+			continue
+		list.append(u.candidate())
+		nodes.append(u)
+	var i := UsePick.pick(eye, -cam.global_transform.basis.z, list)
+	current_use = nodes[i] if i >= 0 else null
+	use_prompt = UsePick.prompt(list[i]) if i >= 0 else ""
+
 func _fight_step(dt: float) -> void:
+	_find_use()
 	fighter.update(dt)
 	arts.update(dt)
 	hush_left = maxf(0.0, hush_left - dt)

@@ -46,6 +46,12 @@ func _init() -> void:
 		"test_sneaking_and_being_seen",
 		"test_bow_and_arrows",
 		"test_arts_on_hotkeys",
+		"test_e_to_use",
+		"test_talk_rules",
+		"test_compass_band",
+		"test_places_and_calendar",
+		"test_every_door_reaches_the_ground",
+		"test_trees_and_rocks_are_solid",
 	]
 	for t in tests:
 		_current = t
@@ -653,3 +659,118 @@ func test_arts_on_hotkeys() -> void:
 	check(a.blocked(1) == "spirit" and a.use(1) == "", "not enough Spirit: nothing happens")
 	check(a.blocked(6) == "empty", "an empty slot does nothing")
 	check(Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false, false, 0.4) < Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false), "a hush makes you harder to notice")
+
+func test_e_to_use() -> void:
+	var eye := Vector3(0, 1.7, 0)
+	var look := Vector3(0, 0, -1)
+	var c := [
+		{"pos": Vector3(0.3, 1.6, -2.0), "verb": "Talk to", "name": "Hal"},
+		{"pos": Vector3(0, 1.0, -5.0), "verb": "Open", "name": "the door"},
+		{"pos": Vector3(0, 1.6, 2.0), "verb": "Talk to", "name": "Wenna"},
+	]
+	check(UsePick.pick(eye, look, c) == 0, "E means the person in front, within reach")
+	check(UsePick.pick(eye, -look, c) == 2, "turning round, E means the one behind you now")
+	check(UsePick.pick(eye, Vector3(1, 0, 0), c) == -1, "nothing in view, nothing to use")
+	check(UsePick.pick(eye, Vector3(0, -1, 0), [{"pos": Vector3(0.9, 1.0, -0.5), "verb": "Talk to"}]) == 0,
+		"someone right beside you can be talked to without walking into them")
+	check(UsePick.pick(eye, look, [{"pos": Vector3(0, 1.0, -5.0), "verb": "Pick up", "reach": 6.0}]) == 0, "a thing may reach further")
+	check(UsePick.prompt(c[0]) == "E  Talk to Hal", "the prompt says what E will do")
+
+func test_talk_rules() -> void:
+	var book: Array = TalkBook.TALKS
+	check(book.size() >= 3, "the townsfolk have different things to say")
+	for d: Dictionary in book:
+		var topics: Dictionary = d.topics
+		for id: String in topics:
+			var t: Dictionary = topics[id]
+			check(String(t.get("say", "")) != "", "every question gets an answer: %s" % id)
+			for n in t.get("then", []) + t.get("rules_out", []) + t.get("needs", []):
+				check(topics.has(n), "%s points at a real question: %s" % [id, n])
+		# An automatic player asks everything it can, then says goodbye: nothing offered twice,
+		# asked ones greyed and last, goodbye always last and only once.
+		var talk := Talk.new(d)
+		var steps := 0
+		while not talk.heard_all() and steps < 50:
+			var ch := talk.choices()
+			var ids: Array = ch.map(func(x): return x.id)
+			var unique := {}
+			for i in ids:
+				unique[i] = true
+			check(unique.size() == ids.size(), "nothing offered twice")
+			check(ids[-1] == Talk.GOODBYE and ids.count(Talk.GOODBYE) == 1, "one goodbye, always last")
+			var seen_old := false
+			for x in ch:
+				if x.asked:
+					seen_old = true
+					check(String(x.text).ends_with("(asked)"), "asked questions are marked")
+				elif x.id != Talk.GOODBYE:
+					check(not seen_old, "new questions come before asked ones")
+			var pick: Dictionary = ch.filter(func(x): return not x.asked and x.id != Talk.GOODBYE)[0]
+			check(talk.choose(pick.id) != "", "an answer comes")
+			steps += 1
+		check(talk.heard_all(), "every thread can be heard out")
+		talk.choose(Talk.GOODBYE)
+		check(talk.ended, "goodbye ends the talk")
+	# A choice rules out its alternatives.
+	var t3 := Talk.new(book[2])
+	t3.opened["staying"] = true
+	t3.choose("passing")
+	check(not t3.choices().any(func(x): return x.id == "staying"), "choosing rules out the other answer")
+	check(TalkBook.for_person(0, "man").who != "" and TalkBook.for_person(5, "hobbit").who != "", "townsfolk have names")
+	check(TalkBook.for_person(1, "man", true).who in TalkBook.NAMES["man_f"], "a woman gets a woman's name")
+	check(TalkBook.for_person(1, "hobbit", false).who in TalkBook.NAMES["hobbit"], "a hobbit gets a hobbit's name")
+	for kind in ["man", "hobbit"]:
+		for i in 12:
+			check(kind in TalkBook.for_person(i, kind).get("kinds", []), "a %s gets a talk meant for their kind" % kind)
+
+func test_compass_band() -> void:
+	check(is_equal_approx(Compass.facing(0.0), 0.0), "yaw 0 faces north")
+	check(is_equal_approx(Compass.bearing(Vector2(1, 0)), 90.0), "east is 90")
+	check(is_equal_approx(Compass.bearing(Vector2(0, 1)), 180.0), "south (+Z) is 180")
+	var fwd := Vector2(-sin(0.7), -cos(0.7))
+	check(absf(Compass.place(Compass.facing(0.7), Compass.bearing(fwd))) < 0.001, "what you face is in the middle of the band")
+	check(Compass.place(0.0, 45.0) > 0.0 and Compass.place(0.0, 315.0) < 0.0, "east of you is to the right, west to the left")
+	check(is_nan(Compass.place(0.0, 170.0)), "things behind you are off the band")
+	var l := Compass.letters(0.0)
+	check(l.any(func(x): return x[0] == "N" and absf(x[1]) < 0.01), "N sits in the middle facing north")
+	check(Compass.foe_shade(60.0, true) == 0.0 and Compass.foe_shade(20.0, false) > 0.0 and Compass.foe_shade(20.0, true) > Compass.foe_shade(20.0, false),
+		"foes show only when close, brighter once they have seen you")
+
+func test_places_and_calendar() -> void:
+	var found := {}
+	var start := WorldLayout.start_position()
+	for id in Places.newly_found(start, found):
+		found[id] = true
+	check(not found.has("wolf_den"), "the wolves' den is not found from the start")
+	check(Places.newly_found(WorldLayout.wolf_den() + Vector2(10, 0), found).has("wolf_den"), "walking up to the den finds it")
+	check(Places.newly_found(WorldLayout.TOWN_CENTRE, {"bree": true}).has("bree") == false, "a place is found only once")
+	for pl: Dictionary in Places.all():
+		check(pl.kind in ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin"], "%s has a marker kind" % pl.id)
+	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
+	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
+	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")
+
+func test_every_door_reaches_the_ground() -> void:
+	var hm := heights()
+	var worst := 0.0
+	for h: Dictionary in TownPlan.houses(hm):
+		var floor_y := TownPlan.floor_height(hm, h)
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var door := TownPlan.door_point(h)
+		var steps := TownPlan.door_steps(hm, h)
+		var last_top := floor_y
+		for st: Array in steps:
+			var t: float = floor_y + st[0].y + st[1].y * 0.5
+			check(last_top - t <= TownPlan.STEP_RISE + 0.001, "no step rises more than a stair")
+			last_top = t
+		var out_by := TownPlan.STEP_TREAD * (steps.size() + 0.5)
+		var ground := hm.height(door.x + fwd.x * out_by, door.y + fwd.y * out_by)
+		worst = maxf(worst, last_top - ground)
+	check(worst <= TownPlan.STEP_RISE * 0.6 + 0.05, "every door reaches the ground in front of it (worst gap %.2f m)" % worst)
+
+func test_trees_and_rocks_are_solid() -> void:
+	for k in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE, Scatter.Item.BOULDER]:
+		check(Scatter.solid_radius(k, 1.0) > 0.25, "trunks and rocks block the way: %d" % k)
+	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
+		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
+	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")

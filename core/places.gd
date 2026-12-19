@@ -1,0 +1,46 @@
+## The places the compass band knows in the test land (spec section 10: towns, inns, dangerous
+## places...). A place shows faint until found (walked near), as in Skyrim, then bright; finding it
+## writes "New place found: ..." under the compass. Pure data from core/world_layout.gd.
+class_name Places
+extends RefCounted
+
+const FIND_WITHIN := 70.0       # metres: walking this near a place finds it
+const SHOW_WITHIN := 1500.0     # places further than this are left off the band
+
+## [{id, name, kind (a compass marker kind), pos: Vector2, found_within}]
+static func all() -> Array:
+	return [
+		{"id": "bree", "name": "Bree", "kind": "town", "pos": WorldLayout.TOWN_CENTRE, "found_within": 260.0},
+		{"id": "west_gate", "name": "the West-gate of Bree", "kind": "gate", "pos": WorldLayout.west_gate(), "found_within": 40.0},
+		{"id": "wolf_den", "name": "the wolves' den", "kind": "danger", "pos": WorldLayout.wolf_den(), "found_within": 45.0},
+		{"id": "chetwood", "name": "the Chetwood", "kind": "wood", "pos": WorldLayout.CHETWOOD_CENTRE, "found_within": 700.0},
+	]
+
+## The ids newly found from position p, given those found already.
+static func newly_found(p: Vector2, found: Dictionary) -> Array:
+	var out: Array = []
+	for pl: Dictionary in all():
+		if not found.has(pl.id) and p.distance_to(pl.pos) < float(pl.found_within):
+			out.append(pl.id)
+	return out
+
+## Month and day for a day of the year (a plain calendar, no leap year): [day, "September"].
+static func date(day_of_year: int) -> Array:
+	var months := [["January", 31], ["February", 28], ["March", 31], ["April", 30], ["May", 31], ["June", 30],
+		["July", 31], ["August", 31], ["September", 30], ["October", 31], ["November", 30], ["December", 31]]
+	var d := clampi(day_of_year, 1, 365)
+	for m in months:
+		if d <= int(m[1]):
+			return [d, m[0]]
+		d -= int(m[1])
+	return [31, "December"]
+
+## The season for a day of the year (northern, by the old quarter days).
+static func season(day_of_year: int) -> String:
+	if day_of_year < 80 or day_of_year >= 355:
+		return "winter"
+	if day_of_year < 172:
+		return "spring"
+	if day_of_year < 266:
+		return "summer"
+	return "autumn"
