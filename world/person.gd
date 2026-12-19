@@ -5,7 +5,7 @@ extends Node3D
 
 const BLEND := 0.22   # seconds to cross-fade between clips
 ## Clips that play once and stop on their last frame (all others loop).
-const ONE_SHOT := ["jump", "attack_quick", "attack_power", "hit", "dodge", "stagger", "fall", "bow_draw"]
+const ONE_SHOT := ["jump", "attack_quick", "attack_power", "hit", "dodge", "stagger", "fall", "bow_draw", "kick"]
 
 @export var model_path := "res://assets/people/hero.glb"
 ## Garment colours, multiplied over the fabric textures.

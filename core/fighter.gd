@@ -5,13 +5,16 @@ class_name Fighter
 extends RefCounted
 
 enum Act { IDLE, WINDUP, STRIKE, RECOVER, BLOCK, ROLL, STAGGER, DOWN }
-enum Blow { QUICK, POWER, GREAT }
+enum Blow { QUICK, POWER, GREAT, KICK }
 
 ## Timings in seconds: [wind-up, strike (the blade can hit), recover]. Foes wind up visibly
 ## (about half a second for ordinary blows; a long, obvious wind-up with a glint for great ones).
 const HERO_TIMING := {Blow.QUICK: [0.22, 0.14, 0.32], Blow.POWER: [0.15, 0.2, 0.6]}
-const FOE_TIMING := {Blow.QUICK: [0.5, 0.15, 0.45], Blow.POWER: [0.7, 0.2, 0.6], Blow.GREAT: [1.25, 0.25, 0.9]}
-const DAMAGE := {Blow.QUICK: 1.0, Blow.POWER: 2.2, Blow.GREAT: 3.0}   # times the weapon's damage
+const FOE_TIMING := {Blow.QUICK: [0.5, 0.15, 0.45], Blow.POWER: [0.7, 0.2, 0.6], Blow.GREAT: [1.25, 0.25, 0.9], Blow.KICK: [0.42, 0.12, 0.5]}
+const DAMAGE := {Blow.QUICK: 1.0, Blow.POWER: 2.2, Blow.GREAT: 3.0, Blow.KICK: 0.4}   # times the weapon's damage
+## A brigand's own move (spec section 9, foes' own moves): a front kick that a guard cannot stop.
+## It breaks the guard and staggers you; step or roll away from it instead. Short reach.
+const KICK_REACH := 1.3
 const BREATH_COST := {Blow.QUICK: 0.0, Blow.POWER: 25.0, Blow.GREAT: 30.0}
 const POWER_HOLD := 0.45        # hold the left button this long for a power attack
 const TIMED_BLOCK := 0.25       # raise the guard this soon before a blow lands: the foe staggers
@@ -140,6 +143,18 @@ func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
 	if act == Act.DOWN or is_safe_in_roll():
 		return out
 	var dmg: float = attacker_damage * DAMAGE[b] * (SNEAK_MULT if unaware else 1.0)
+	if act == Act.BLOCK and b == Blow.KICK:
+		out.blocked = true
+		out.guard_broken = true
+		act = Act.STAGGER
+		t = 0.0
+		block_since = -1.0
+		out.hit = true
+		out.damage = dmg
+		health = maxf(0.0, health - dmg)
+		if health <= 0.0:
+			act = Act.DOWN
+		return out
 	if act == Act.BLOCK:
 		out.blocked = true
 		if b != Blow.GREAT and block_since >= 0.0 and block_since <= TIMED_BLOCK:
@@ -193,6 +208,10 @@ func stagger() -> void:
 		act = Act.STAGGER
 		t = 0.0
 		block_since = -1.0
+
+## How far a blow reaches: the weapon's reach, or a leg's for a kick.
+func reach_for(b: int) -> float:
+	return KICK_REACH if b == Blow.KICK else reach
 
 ## Does a blow from `from` facing `facing` (unit, on the ground plane) reach a target at `to`?
 ## Blows land where the blade goes: in front, within the weapon's reach and swing arc.

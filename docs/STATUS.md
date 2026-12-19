@@ -82,6 +82,10 @@
 - Collisions: Bree's houses are solid, and so are tree trunks and rocks in the 3 x 3 cells around
   the hero (`world/solids.gd`, `Scatter.solid_radius`). Before this you could walk through them.
 
+## After stage 5
+- Brigands' own move: a front kick (posed by hand, `kick` clip) that a guard cannot stop. They
+  use it on a hero who keeps the guard up; roll away from it (`Fighter.Blow.KICK`).
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

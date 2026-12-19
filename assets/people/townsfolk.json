@@ -2,6 +2,7 @@
  {
   "name": "townsfolk_00",
   "kind": "man",
+  "female": false,
   "model": "res://assets/people/townsfolk_00.glb",
   "scale": 1.0,
   "tints": {
@@ -30,12 +31,12 @@
     0.6,
     0.48
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_01",
   "kind": "man",
+  "female": false,
   "model": "res://assets/people/townsfolk_01.glb",
   "scale": 1.0,
   "tints": {
@@ -64,12 +65,12 @@
     0.27,
     0.25
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_02",
   "kind": "man",
+  "female": false,
   "model": "res://assets/people/townsfolk_02.glb",
   "scale": 1.0,
   "tints": {
@@ -98,12 +99,12 @@
     1.0,
     0.8
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_03",
   "kind": "man",
+  "female": false,
   "model": "res://assets/people/townsfolk_03.glb",
   "scale": 1.0,
   "tints": {
@@ -132,12 +133,12 @@
     1.2,
     1.2
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_04",
   "kind": "man",
+  "female": true,
   "model": "res://assets/people/townsfolk_04.glb",
   "scale": 1.0,
   "tints": {
@@ -166,12 +167,12 @@
     0.27,
     0.25
    ]
-  },
-  "female": true
+  }
  },
  {
   "name": "townsfolk_05",
   "kind": "man",
+  "female": true,
   "model": "res://assets/people/townsfolk_05.glb",
   "scale": 1.0,
   "tints": {
@@ -200,12 +201,12 @@
     1.2,
     1.2
    ]
-  },
-  "female": true
+  }
  },
  {
   "name": "townsfolk_06",
   "kind": "man",
+  "female": true,
   "model": "res://assets/people/townsfolk_06.glb",
   "scale": 1.0,
   "tints": {
@@ -234,12 +235,12 @@
     0.36,
     0.3
    ]
-  },
-  "female": true
+  }
  },
  {
   "name": "townsfolk_07",
   "kind": "man",
+  "female": true,
   "model": "res://assets/people/townsfolk_07.glb",
   "scale": 1.0,
   "tints": {
@@ -268,12 +269,12 @@
     1.2,
     1.2
    ]
-  },
-  "female": true
+  }
  },
  {
   "name": "townsfolk_08",
   "kind": "hobbit",
+  "female": false,
   "model": "res://assets/people/townsfolk_08.glb",
   "scale": 0.78,
   "tints": {
@@ -302,12 +303,12 @@
     0.5,
     0.36
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_09",
   "kind": "hobbit",
+  "female": false,
   "model": "res://assets/people/townsfolk_09.glb",
   "scale": 0.78,
   "tints": {
@@ -336,12 +337,12 @@
     0.6,
     0.48
    ]
-  },
-  "female": false
+  }
  },
  {
   "name": "townsfolk_10",
   "kind": "hobbit",
+  "female": true,
   "model": "res://assets/people/townsfolk_10.glb",
   "scale": 0.78,
   "tints": {
@@ -370,12 +371,12 @@
     1.2,
     1.2
    ]
-  },
-  "female": true
+  }
  },
  {
   "name": "townsfolk_11",
   "kind": "hobbit",
+  "female": true,
   "model": "res://assets/people/townsfolk_11.glb",
   "scale": 0.78,
   "tints": {
@@ -404,7 +405,6 @@
     1.2,
     1.2
    ]
-  },
-  "female": true
+  }
  }
 ]

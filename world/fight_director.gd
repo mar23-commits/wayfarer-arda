@@ -83,7 +83,7 @@ func _physics_process(dt: float) -> void:
 					f.stagger()
 				hero.on_received(b)
 			continue
-		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach):
+		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
 			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()

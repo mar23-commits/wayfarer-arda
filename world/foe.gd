@@ -12,6 +12,7 @@ const WALK := 1.6
 const RUN := 3.6
 const GREAT_CHANCE := 0.22
 const GUARD_CHANCE := 0.35
+const KICK_CHANCE := 0.6      # a kick against a hero who keeps their guard up
 
 var person: Person
 var fighter := Fighter.new()
@@ -165,6 +166,12 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 	if _think > 0.0 or not fighter.can_act():
 		return
 	_think = rng.randf_range(0.6, 1.6)
+	# Their own move: against a hero who hides behind the guard, close in and kick it open.
+	if hero_fighter.act == Fighter.Act.BLOCK and dist < Fighter.KICK_REACH + 0.2 and rng.randf() < KICK_CHANCE:
+		if fighter.start_blow(Fighter.Blow.KICK):
+			person.stance = "guard"
+			person.play_action("kick", 0.42 / float(fighter.timing(Fighter.Blow.KICK)[0]))
+			return
 	var great := rng.randf() < GREAT_CHANCE
 	var b := Fighter.Blow.GREAT if great else Fighter.Blow.QUICK
 	if fighter.start_blow(b):

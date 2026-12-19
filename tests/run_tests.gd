@@ -52,6 +52,7 @@ func _init() -> void:
 		"test_places_and_calendar",
 		"test_every_door_reaches_the_ground",
 		"test_trees_and_rocks_are_solid",
+		"test_brigands_kick_a_guard_open",
 	]
 	for t in tests:
 		_current = t
@@ -281,7 +282,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim", "kick"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -774,3 +775,20 @@ func test_trees_and_rocks_are_solid() -> void:
 	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
 		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
 	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")
+
+func test_brigands_kick_a_guard_open() -> void:
+	var hero := Fighter.new()
+	hero.is_hero = true
+	hero.start_block()
+	var r := hero.receive(Fighter.Blow.KICK, 12.0)
+	check(r.guard_broken and hero.act == Fighter.Act.STAGGER, "a kick breaks the guard and staggers you, timed or not")
+	check(r.damage > 0.0 and r.damage < 12.0, "a kick hurts, but less than a blade")
+	var rolling := Fighter.new()
+	rolling.is_hero = true
+	rolling.breath = Fighter.BREATH_MAX
+	rolling.start_roll()
+	rolling.update(0.2)
+	check(not rolling.receive(Fighter.Blow.KICK, 12.0).hit, "rolling away beats a kick")
+	var f := Fighter.new()
+	check(f.reach_for(Fighter.Blow.KICK) < f.reach_for(Fighter.Blow.QUICK), "a leg reaches less far than a sword")
+	check(Fighter.FOE_TIMING.has(Fighter.Blow.KICK), "the kick has a wind-up you can see")

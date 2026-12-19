@@ -2,6 +2,7 @@
  {
   "name": "brigand_00",
   "kind": "brigand",
+  "female": false,
   "model": "res://assets/people/brigand_00.glb",
   "scale": 1.0,
   "tints": {
@@ -35,6 +36,7 @@
  {
   "name": "brigand_01",
   "kind": "brigand",
+  "female": false,
   "model": "res://assets/people/brigand_01.glb",
   "scale": 1.0,
   "tints": {
@@ -68,6 +70,7 @@
  {
   "name": "brigand_02",
   "kind": "brigand",
+  "female": false,
   "model": "res://assets/people/brigand_02.glb",
   "scale": 1.0,
   "tints": {
@@ -101,6 +104,7 @@
  {
   "name": "brigand_03",
   "kind": "brigand",
+  "female": false,
   "model": "res://assets/people/brigand_03.glb",
   "scale": 1.0,
   "tints": {
