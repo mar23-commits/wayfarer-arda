@@ -1,0 +1,171 @@
+## The hero: moving and camera as agreed in the spec (section 8).
+## Mouse looks (caught by a click on the view, freed by Esc or any page). WASD walks in any
+## direction relative to the camera and slides along walls. Shift sprints forward. Space jumps.
+## Ctrl or C toggles sneaking. The wheel zooms; all the way in is first person.
+class_name Hero
+extends CharacterBody3D
+
+signal pause_requested
+signal menu_requested
+
+const STAND_HEIGHT := 1.8
+const SNEAK_HEIGHT := 1.2
+const EYE := 1.66
+const EYE_SNEAK := 1.12
+const MAX_ZOOM := 7.0
+const DEFAULT_ZOOM := 3.2
+
+var mouse_sensitivity := 1.0
+var yaw := 0.0          # camera yaw
+var pitch := -0.1
+var zoom := DEFAULT_ZOOM
+var sneaking := false
+var flying := false     # test tool: F flies over the land (not part of the game)
+var cam: Camera3D
+var body_yaw := 0.0
+var _pivot: Node3D
+var _arm: SpringArm3D
+var _body: StandInBody
+var _shape: CapsuleShape3D
+var _col: CollisionShape3D
+var _walked := 0.0
+var _eye := EYE
+var _zoom_smooth := DEFAULT_ZOOM
+var _ground_speed := 0.0
+
+func _ready() -> void:
+	_col = CollisionShape3D.new()
+	_shape = CapsuleShape3D.new()
+	_shape.radius = 0.32
+	_shape.height = STAND_HEIGHT
+	_col.shape = _shape
+	_col.position.y = STAND_HEIGHT * 0.5
+	add_child(_col)
+	_body = StandInBody.new()
+	add_child(_body)
+	_pivot = Node3D.new()
+	_pivot.top_level = true
+	_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_pivot)
+	_arm = SpringArm3D.new()
+	_arm.margin = 0.15
+	var probe := SphereShape3D.new()
+	probe.radius = 0.18
+	_arm.shape = probe
+	_arm.add_excluded_object(get_rid())
+	_pivot.add_child(_arm)
+	cam = Camera3D.new()
+	cam.fov = 70.0
+	cam.near = 0.06
+	cam.far = 6000.0
+	_arm.add_child(cam)
+	cam.current = true
+	floor_snap_length = 0.45
+	floor_max_angle = deg_to_rad(46.0)
+	floor_stop_on_slope = true
+	wall_min_slide_angle = deg_to_rad(5.0)
+	body_yaw = yaw
+
+func is_first_person() -> bool:
+	return _zoom_smooth < 0.35
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			if e.button_index == MOUSE_BUTTON_LEFT:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = maxf(0.0, zoom - (0.5 if zoom < 2.0 else 0.8))
+			if zoom < 0.6:
+				zoom = 0.0
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = minf(MAX_ZOOM, maxf(0.9, zoom + 0.8))
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var s := 0.0022 * mouse_sensitivity
+		yaw -= e.relative.x * s
+		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.35)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_ESCAPE:
+				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				else:
+					menu_requested.emit()
+			KEY_P:
+				pause_requested.emit()
+			KEY_C, KEY_CTRL:
+				# Ctrl+W closes a browser tab in the old game; here both keys work.
+				sneaking = not sneaking
+			KEY_F:
+				flying = not flying
+				velocity = Vector3.ZERO
+
+func _physics_process(dt: float) -> void:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if flying:
+		var fb := Basis.from_euler(Vector3(pitch, yaw, 0))
+		var v := fb * Vector3(input.x, 0, input.y)
+		if Input.is_action_pressed("jump"):
+			v.y += 1.0
+		global_position += v * 40.0 * (4.0 if Input.is_action_pressed("sprint") else 1.0) * dt
+		velocity = Vector3.ZERO
+		_ground_speed = 0.0
+		return
+	# Stand up only if there is room above.
+	if not sneaking and _shape.height < STAND_HEIGHT and not _room_to_stand():
+		sneaking = true
+	var target_h := SNEAK_HEIGHT if sneaking else STAND_HEIGHT
+	_shape.height = move_toward(_shape.height, target_h, dt * 3.0)
+	_col.position.y = _shape.height * 0.5
+	var dir := HeroMotion.move_direction(input, yaw)
+	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint"), sneaking)
+	var horiz := dir * spd
+	var accel := 14.0 if is_on_floor() else 3.0
+	velocity.x = move_toward(velocity.x, horiz.x, accel * dt * maxf(spd, HeroMotion.WALK))
+	velocity.z = move_toward(velocity.z, horiz.z, accel * dt * maxf(spd, HeroMotion.WALK))
+	if is_on_floor():
+		if Input.is_action_just_pressed("jump") and not sneaking:
+			velocity.y = HeroMotion.JUMP_SPEED
+	else:
+		velocity.y -= HeroMotion.GRAVITY * dt
+	move_and_slide()
+	var ground_speed := Vector2(velocity.x, velocity.z).length()
+	_walked += ground_speed * dt
+	# The body turns toward where it walks; in first person it faces where you look.
+	if is_first_person():
+		body_yaw = yaw
+	elif ground_speed > 0.3:
+		body_yaw = HeroMotion.turn_toward(body_yaw, atan2(-velocity.x, -velocity.z), HeroMotion.TURN_RATE, dt)
+	_body.rotation.y = body_yaw
+	_body.animate(dt, ground_speed, sneaking, is_on_floor())
+	_ground_speed = ground_speed
+
+## The camera follows every rendered frame, from the smoothed (interpolated) body position.
+func _process(dt: float) -> void:
+	_update_camera(dt, _ground_speed)
+
+func _room_to_stand() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := CapsuleShape3D.new()
+	s.radius = _shape.radius * 0.9
+	s.height = STAND_HEIGHT
+	q.shape = s
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, STAND_HEIGHT * 0.5 + 0.05, 0))
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+func _update_camera(dt: float, ground_speed: float) -> void:
+	_zoom_smooth = lerpf(_zoom_smooth, zoom, 1.0 - exp(-dt * 12.0))
+	if absf(_zoom_smooth - zoom) < 0.01:
+		_zoom_smooth = zoom
+	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
+	var fp := is_first_person()
+	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
+	var b := HeroMotion.bob(_walked, ground_speed) * (0.35 if fp else 1.0)
+	_pivot.global_position = get_global_transform_interpolated().origin + Vector3(0, _eye + b.y, 0)
+	_pivot.rotation = Vector3(pitch, yaw, 0)
+	# Over the right shoulder in third person.
+	_arm.position = Vector3(0.5 * shoulder + b.x, 0.12 * shoulder, 0)
+	_arm.spring_length = _zoom_smooth
+	_body.visible = not fp or flying

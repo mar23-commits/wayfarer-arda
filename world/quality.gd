@@ -9,14 +9,13 @@ const PATH := "user://settings.cfg"
 static func load_level() -> int:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
-		return clampi(int(cfg.get_value("graphics", "quality", 1)), 0, 3)
+		# Older builds saved it under [graphics].
+		var old: int = int(cfg.get_value("graphics", "quality", 1))
+		return clampi(int(cfg.get_value("settings", "quality", old)), 0, 3)
 	return 1
 
 static func save_level(level: int) -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(PATH)
-	cfg.set_value("graphics", "quality", level)
-	cfg.save(PATH)
+	SettingsStore.set_value("quality", level)
 
 static func apply(level: int, env: Environment, sun: DirectionalLight3D, vp: Viewport) -> void:
 	# Global light bouncing (SDFGI) is the most expensive effect: High and Ultra only.
