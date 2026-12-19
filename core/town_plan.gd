@@ -1,0 +1,95 @@
+## The plan of Bree: where its houses, the inn, the gates and the lodge stand.
+## Bree has about a hundred houses of stone for the Big Folk, most of them up the hill from
+## the Road with windows looking west, and hobbit-holes higher up the slope.
+## Deterministic and node-free, so the tests can check it.
+class_name TownPlan
+extends RefCounted
+
+## Each house: {pos: Vector2 (centre), size: Vector2 (width along facing, depth), facing: float
+## (radians, the way the front looks), storeys: int, roof: "thatch"|"slate", kind: "house"|"inn"|"lodge"}
+static func houses(hm: HeightMap) -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3018
+	# The inn: on the Road where it begins to bend, its front on the Road, wings running back
+	# into the rising ground.
+	out.append(inn())
+	# The gatekeeper's lodge, just inside the West-gate.
+	var wg := WorldLayout.west_gate()
+	out.append({"pos": wg + Vector2(16.0, -14.0), "size": Vector2(8.0, 6.0), "facing": PI * 0.5, "storeys": 1, "roof": "thatch", "kind": "lodge"})
+	var tries := 0
+	while out.size() < 95 and tries < 6000:
+		tries += 1
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 0.9
+		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII * r
+		# Most houses up the hill from the Road (north and east of it).
+		var rc := WorldLayout.road_closest(p)
+		var rd: float = rc[0]
+		var cp: Vector2 = rc[1]
+		var uphill := (p - cp).dot((WorldLayout.HILL_TOP - cp).normalized()) > 0.0
+		if not uphill and rng.randf() < 0.8:
+			continue
+		if rd < 9.0:
+			continue
+		var size := Vector2(rng.randf_range(8.0, 13.0), rng.randf_range(6.0, 8.5))
+		# Face the Road when close to it, otherwise face west down the slope.
+		var facing := _facing_to(p, cp) if rd < 30.0 else PI * 0.5 + rng.randf_range(-0.35, 0.35)
+		var h := {"pos": p, "size": size, "facing": facing, "storeys": 2 if rng.randf() < 0.55 else 1, "roof": "slate" if rng.randf() < 0.45 else "thatch", "kind": "house"}
+		if _overlaps(h, out) or not _fits_inside(h):
+			continue
+		if hm and _slope_under(hm, h) > 7.0:
+			continue
+		out.append(h)
+	return out
+
+static func inn() -> Dictionary:
+	var a: Vector2 = WorldLayout.ROAD[5]
+	var b: Vector2 = WorldLayout.ROAD[6]
+	var cp := a.lerp(b, 0.45)
+	var along := (b - a).normalized()
+	var n := Vector2(along.y, -along.x)          # left of the Road's direction
+	if n.dot(WorldLayout.HILL_TOP - cp) < 0.0:
+		n = -n                                   # the uphill side
+	var size := Vector2(30.0, 14.0)
+	var pos := cp + n * (WorldLayout.ROAD_WIDTH * 0.5 + 3.0 + size.y * 0.5)
+	return {"pos": pos, "size": size, "facing": _facing_to(pos, cp), "storeys": 3, "roof": "slate", "kind": "inn"}
+
+## Facing angle (rotation about +Y) so the front (local +Z) looks from p toward target.
+static func _facing_to(p: Vector2, target: Vector2) -> float:
+	var d := target - p
+	return atan2(d.x, d.y)
+
+static func corners(h: Dictionary) -> PackedVector2Array:
+	var s: Vector2 = h.size * 0.5
+	var f: float = h.facing
+	var out := PackedVector2Array()
+	for c in [Vector2(-s.x, -s.y), Vector2(s.x, -s.y), Vector2(s.x, s.y), Vector2(-s.x, s.y)]:
+		out.append((h.pos as Vector2) + c.rotated(-f))
+	return out
+
+static func _overlaps(h: Dictionary, others: Array) -> bool:
+	for o in others:
+		var gap := 4.0
+		var r1: float = (h.size as Vector2).length() * 0.5 + gap
+		var r2: float = (o.size as Vector2).length() * 0.5
+		if (h.pos as Vector2).distance_to(o.pos) < r1 + r2 - 3.0:
+			return true
+	return false
+
+static func _fits_inside(h: Dictionary) -> bool:
+	for c in corners(h):
+		if WorldLayout.town_ellipse(c) > 0.93:
+			return false
+		if WorldLayout.road_distance(c) < WorldLayout.ROAD_WIDTH * 0.5 + 1.5:
+			return false
+	return true
+
+static func _slope_under(hm: HeightMap, h: Dictionary) -> float:
+	var lo := INF
+	var hi := -INF
+	for c in corners(h):
+		var y := hm.height(c.x, c.y)
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return hi - lo

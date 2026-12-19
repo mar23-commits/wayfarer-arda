@@ -1,0 +1,30 @@
+# Decisions
+
+What was decided and why. Newest first.
+
+## 19 Dec 2026 — the new game's foundations (Marcus)
+- **Name:** Wayfarer: Arda. Repo `mar23-commits/wayfarer-arda`, private.
+- **Engine:** Godot (Marcus). Claude explained that Godot's web export only allows its simplest
+  renderer; Marcus chose a **Windows desktop game with the Forward+ renderer** for the best look.
+- **Phones:** PC only for now; phones keep the old browser game, which stays live.
+- **Releases:** Claude merges each release PR itself once the tests pass.
+- **First region:** about Skyrim's size, the Shire to Rivendell; the Road from Hobbiton to
+  Rivendell takes about 45–60 minutes to walk.
+- **Borders:** the Skyrim way — one continuous land framed by natural edges (mountains, sea, deep
+  rivers), a soft "no further" only at the very rim.
+- **Interiors:** houses, inns and halls are entered by a door into a separate inside (Skyrim's way).
+  Caves and dungeons the same.
+- **Day length:** about 30 minutes of real time for a day and night.
+- **Sound effects:** yes, a small set for fighting and movement.
+- **Old content:** carry over the old game's stories, people, lore and canon checks; rework
+  anything that depends on squares, turns or the old mechanics.
+- **Carried-over ideas (spec section 13):** no order yet; Claude proposes one before stage 7.
+- **Ripped game meshes:** not used (e.g. SkyMeshGLTF converts Skyrim's own copyrighted models).
+  Realistic CC0 sources instead: Poly Haven, MakeHuman, Sketchfab CC0/CC-BY.
+
+## Stage 1 choices made by Claude (tell Marcus; change if he prefers)
+- The test land is 4 x 4 km of Bree-land with natural fells at the rim.
+- Trees are made in code (oak, ash, Scots pine) because Poly Haven's scanned trees have millions
+  of polygons, far too heavy for an open world.
+- The stage-1 walker is a simple explorer (WASD, mouse look, F to fly). The full hero controller
+  comes in stage 2.

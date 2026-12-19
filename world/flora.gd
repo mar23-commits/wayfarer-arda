@@ -1,0 +1,99 @@
+## Trees, bushes and stones placed by Scatter, drawn with one MultiMesh per kind per cell,
+## with a near and a far version of each tree.
+class_name Flora
+extends Node3D
+
+const TREE_NEAR_END := 300.0
+const TREE_FAR_END := 1700.0
+const PROP_END := 260.0
+
+var _tree_near := {}   # [kind, variant] -> Mesh
+var _tree_far := {}
+var _props := {}       # kind -> Mesh
+
+const PROP_MODELS := {
+	Scatter.Item.SHRUB: ["shrub_02", "shrub_03", "shrub_04"],
+	Scatter.Item.FERN: ["fern_02"],
+	Scatter.Item.BOULDER: ["boulder_01"],
+	Scatter.Item.MOSSY_ROCKS: ["rock_moss_set_01", "rock_moss_set_02"],
+	Scatter.Item.STUMP: ["tree_stump_01"],
+	Scatter.Item.DEAD_TRUNK: ["dead_tree_trunk"],
+}
+
+static func model_mesh(name: String) -> Mesh:
+	var scene: PackedScene = load("res://assets/models/%s/%s.gltf" % [name, name])
+	if scene == null:
+		return null
+	var root := scene.instantiate()
+	var mesh: Mesh = null
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and mesh == null:
+			mesh = (n as MeshInstance3D).mesh
+		stack.append_array(n.get_children())
+	root.free()
+	return mesh
+
+func setup(hm: HeightMap, mask: Image) -> void:
+	var kinds := {Scatter.Item.OAK: TreeFactory.Kind.OAK, Scatter.Item.ASH: TreeFactory.Kind.ASH, Scatter.Item.PINE: TreeFactory.Kind.PINE}
+	for item in kinds:
+		for v in range(3):
+			_tree_near[[item, v]] = TreeFactory.build(kinds[item], 100 * item + v, 1)
+			_tree_far[[item, v]] = TreeFactory.build(kinds[item], 100 * item + v, 0)
+	for item in PROP_MODELS:
+		var meshes: Array = []
+		for n in PROP_MODELS[item]:
+			var m := model_mesh(n)
+			if m:
+				meshes.append(m)
+		_props[item] = meshes
+	var cc := Scatter.cell_count()
+	for cz in range(cc):
+		for cx in range(cc):
+			_build_cell(hm, mask, Vector2i(cx, cz))
+
+func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
+	var groups := {}
+	for pl in Scatter.cell(hm, mask, c):
+		var key: Array
+		if Scatter.is_tree(pl.kind):
+			key = [pl.kind, pl.variant]
+		else:
+			var meshes: Array = _props.get(pl.kind, [])
+			if meshes.is_empty():
+				continue
+			key = [pl.kind, pl.variant % meshes.size()]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(pl)
+	for key in groups:
+		var list: Array = groups[key]
+		if Scatter.is_tree(key[0]):
+			_add_mm(_tree_near[key], list, 0.0, TREE_NEAR_END, true)
+			_add_mm(_tree_far[key], list, TREE_NEAR_END, TREE_FAR_END, false)
+		else:
+			_add_mm(_props[key[0]][key[1]], list, 0.0, PROP_END, key[0] == Scatter.Item.BOULDER or key[0] == Scatter.Item.MOSSY_ROCKS)
+
+func _add_mm(mesh: Mesh, list: Array, begin: float, end: float, shadows: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	var centre := Vector3.ZERO
+	for pl in list:
+		centre += pl.pos
+	centre /= list.size()
+	for i in range(list.size()):
+		var pl: Dictionary = list[i]
+		var b := Basis(Vector3.UP, pl.rot).scaled(Vector3.ONE * pl.scale)
+		mm.set_instance_transform(i, Transform3D(b, pl.pos - centre + Vector3(0, -0.15, 0)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.position = centre
+	mmi.visibility_range_begin = begin
+	mmi.visibility_range_end = end
+	mmi.visibility_range_begin_margin = 15.0
+	mmi.visibility_range_end_margin = 15.0
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)

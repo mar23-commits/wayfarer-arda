@@ -1,0 +1,88 @@
+## Fields of grass that wrap round the camera (one draw call each).
+class_name GrassField
+extends Node3D
+
+var _mats: Array[ShaderMaterial] = []
+
+func setup(hm: HeightMap, mask: Texture2D) -> void:
+	var img := Image.create_from_data(HeightMap.RES, HeightMap.RES, false, Image.FORMAT_RF, hm.data.to_byte_array())
+	var htex := ImageTexture.create_from_image(img)
+	var wind := NoiseTexture2D.new()
+	wind.seamless = true
+	wind.generate_mipmaps = true
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.02
+	wind.noise = fn
+	# Near: dense, fine blades. Far: sparser, taller clumps so distant meadows still read as grass.
+	_add_field(htex, mask, wind, 90.0, 0.3, 7, 0.42)
+	_add_field(htex, mask, wind, 240.0, 1.2, 9, 0.5)
+
+func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/grass.gdshader")
+	mat.set_shader_parameter("height_map", htex)
+	mat.set_shader_parameter("ground_mask", mask)
+	mat.set_shader_parameter("wind_noise", wind)
+	mat.set_shader_parameter("world_size", WorldLayout.SIZE)
+	mat.set_shader_parameter("hm_res", float(HeightMap.RES))
+	mat.set_shader_parameter("field_size", size)
+	mat.set_shader_parameter("blade_height", height)
+	_mats.append(mat)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _clump_mesh(blades)
+	var n := int(size / spacing)
+	mm.instance_count = n * n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(size * 100)
+	for j in range(n):
+		for i in range(n):
+			var x := (i + rng.randf()) * spacing - size * 0.5
+			var z := (j + rng.randf()) * spacing - size * 0.5
+			mm.set_instance_transform(j * n + i, Transform3D(Basis(), Vector3(x, 0, z)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.custom_aabb = AABB(Vector3(-WorldLayout.HALF, -100, -WorldLayout.HALF), Vector3(WorldLayout.SIZE, 1200, WorldLayout.SIZE))
+	add_child(mmi)
+
+## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip.
+func _clump_mesh(blades: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var segs := 4
+	for b in range(blades):
+		var ang := rng.randf() * TAU
+		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+		var dir := Vector3(cos(ang), 0, sin(ang))
+		var side := Vector3(-dir.z, 0, dir.x)
+		var lean := rng.randf_range(0.1, 0.35)
+		var hgt := rng.randf_range(0.7, 1.15)
+		var w := rng.randf_range(0.01, 0.018)
+		var prev_l := Vector3.ZERO
+		var prev_r := Vector3.ZERO
+		for s in range(segs + 1):
+			var t := float(s) / segs
+			var centre := off + dir * lean * t * t + Vector3(0, hgt * t, 0)
+			var half := w * (1.0 - t * 0.92)
+			var l := centre - side * half
+			var r := centre + side * half
+			if s > 0:
+				var nrm := (r - l).cross(prev_l - l).normalized()
+				for v in [[prev_l, t - 1.0 / segs], [prev_r, t - 1.0 / segs], [l, t], [prev_r, t - 1.0 / segs], [r, t], [l, t]]:
+					st.set_normal(nrm)
+					st.set_uv(Vector2(0.5, v[1]))
+					st.add_vertex(v[0])
+			prev_l = l
+			prev_r = r
+	return st.commit()
+
+func _process(_dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for m in _mats:
+		m.set_shader_parameter("centre", cam.global_position)

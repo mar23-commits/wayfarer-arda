@@ -1,0 +1,77 @@
+// Grass that follows the camera: each clump wraps round a square field centred on the view,
+// stands on the land read from the height map, bends in the wind and thins out where the
+// ground mask says Road, town or wood.
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
+
+uniform sampler2D height_map : filter_linear;
+uniform sampler2D ground_mask : filter_linear;
+uniform sampler2D wind_noise : filter_linear_mipmap, repeat_enable;
+uniform float world_size = 4096.0;
+uniform float hm_res = 2049.0;
+uniform float field_size = 80.0;
+uniform vec3 centre = vec3(0.0);
+uniform float blade_height = 0.55;
+uniform float wind_strength = 0.35;
+uniform vec3 base_col : source_color = vec3(0.05, 0.10, 0.03);
+uniform vec3 tip_col : source_color = vec3(0.26, 0.40, 0.12);
+uniform vec3 dry_col : source_color = vec3(0.52, 0.48, 0.28);
+uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
+
+varying float v_h;
+varying float v_var;
+
+float height_at(vec2 p) {
+	vec2 uv = (p + world_size * 0.5) / world_size * ((hm_res - 1.0) / hm_res) + 0.5 / hm_res;
+	return texture(height_map, uv).r;
+}
+
+void vertex() {
+	vec3 inst = MODEL_MATRIX[3].xyz;
+	// Wrap the clump into the field round the camera; stable in the world as the camera moves.
+	vec2 p = inst.xz + field_size * round((centre.xz - inst.xz) / field_size);
+	float h = height_at(p);
+	float e = 2.0;
+	float hx = height_at(p + vec2(e, 0.0)) - height_at(p - vec2(e, 0.0));
+	float hz = height_at(p + vec2(0.0, e)) - height_at(p - vec2(0.0, e));
+	float slope = length(vec2(hx, hz)) / (2.0 * e);
+	vec4 m = texture(ground_mask, (p + world_size * 0.5) / world_size);
+	float r = fract(sin(dot(inst.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	v_var = r;
+	float keep = 1.0;
+	keep *= 1.0 - smoothstep(0.2, 0.5, m.r);          // none on the Road
+	keep *= 1.0 - smoothstep(0.55, 0.9, slope);       // none on rock faces
+	keep *= mix(1.0, step(0.55, r) * 0.6, m.g);       // trodden town ground: patchy and short
+	keep *= mix(1.0, step(0.7, r) * 0.7, m.b);        // woodland floor: sparse
+	float d = distance(p, centre.xz);
+	keep *= 1.0 - smoothstep(field_size * 0.32, field_size * 0.5, d);
+	float s = keep * (0.7 + r * 0.6);
+	// Local blade vertex, scaled and rotated per clump.
+	vec3 v = VERTEX;
+	float ang = r * 6.2831;
+	mat2 rot = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang)));
+	v.xz = rot * v.xz;
+	v_h = UV.y;
+	v.y *= blade_height * s;
+	v.xz *= max(s, 0.001);
+	// Wind.
+	vec2 wuv = p * 0.02 + vec2(TIME * 0.05, TIME * 0.03);
+	float w = texture(wind_noise, wuv).r - 0.5;
+	float gust = sin(TIME * 1.7 + p.x * 0.15 + p.y * 0.1) * 0.15;
+	v.x += (w + gust) * wind_strength * v_h * v_h;
+	v.z += (w * 0.6) * wind_strength * v_h * v_h;
+	vec3 world = vec3(p.x, h - 0.04, p.y) + v;
+	VERTEX = world - inst;   // the clump instances have no rotation or scale
+	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
+}
+
+void fragment() {
+	vec3 tip = mix(tip_col, dry_col, step(1.0 - dryness, v_var) * 0.8);
+	vec3 c = mix(base_col, tip, pow(v_h, 0.8));
+	c *= 0.85 + v_var * 0.3;
+	ALBEDO = c;
+	ROUGHNESS = 0.85;
+	BACKLIGHT = vec3(0.25, 0.3, 0.1);
+	AO = mix(0.35, 1.0, v_h);
+	AO_LIGHT_AFFECT = 0.6;
+}
