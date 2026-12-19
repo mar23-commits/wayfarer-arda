@@ -1,0 +1,172 @@
+## Stage 1: a test landscape of Bree-land, to judge the look before anything else is built.
+extends Node3D
+
+var heights := HeightMap.new()
+var sky: SkyRig
+var terrain: TerrainWorld
+var walker: Walker
+var bree: Bree
+var _overlay: Label
+var _help: Label
+var _loading: Label
+var _show_stats := false
+var _ready_done := false
+var grass: GrassField
+var flora: Flora
+var quality := 1
+
+func _ready() -> void:
+	_build_ui()
+	print("[main] start")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not heights.load_baked():
+		_loading.text = "World data missing: run tools/bake_world.gd"
+		return
+	var mask_tex: Texture2D = load(GroundMask.PATH)
+	var mask_img := mask_tex.get_image()
+	if mask_img.is_compressed():
+		mask_img.decompress()
+	sky = SkyRig.new()
+	add_child(sky)
+	terrain = TerrainWorld.new()
+	add_child(terrain)
+	terrain.setup(heights)
+	grass = GrassField.new()
+	add_child(grass)
+	grass.setup(heights, mask_tex)
+	flora = Flora.new()
+	add_child(flora)
+	flora.setup(heights, mask_img)
+	bree = Bree.new()
+	add_child(bree)
+	bree.setup(heights)
+	quality = Quality.load_level()
+	apply_quality()
+	walker = Walker.new()
+	add_child(walker)
+	var s := WorldLayout.start_position()
+	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
+	# Look east along the Road toward Bree and the hill.
+	var to := WorldLayout.TOWN_CENTRE - s
+	walker.yaw = atan2(-to.x, -to.y)
+	terrain.focus = walker.global_position
+	print("[main] world built")
+	while not terrain.near_ready():
+		await get_tree().process_frame
+	_loading.visible = false
+	_ready_done = true
+	_maybe_screenshot()
+
+## For checking the look without a person at the keys:
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly]
+func _maybe_screenshot() -> void:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if not args.has("shot"):
+		return
+	_help.visible = false
+	if args.has("lite"):
+		# Software rendering in the build workspace is slow: use the lowest effects.
+		quality = 0
+		apply_quality()
+	if args.has("hour"):
+		sky.clock.hour = float(args.hour)
+	sky.clock.running = false
+	if args.has("at"):
+		var at := (args.at as String).split(",")
+		var x := float(at[0])
+		var z := float(at[1])
+		var up := float(args.get("height", "1.7"))
+		walker.flying = true
+		walker.global_position = Vector3(x, heights.height(x, z) + up - 1.65, z)
+	if args.has("look"):
+		var lk := (args.look as String).split(",")
+		var target := Vector3(float(lk[0]), 0, float(lk[1]))
+		target.y = heights.height(target.x, target.z) + float(args.get("look_up", "2"))
+		var d := target - (walker.global_position + Vector3(0, 1.65, 0))
+		walker.yaw = atan2(-d.x, -d.z)
+		walker.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	terrain.focus = walker.global_position
+	for i in range(int(args.get("wait", "90"))):
+		await get_tree().process_frame
+		terrain.focus = walker.cam.global_position
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(args.shot)
+	print("saved ", args.shot)
+	get_tree().quit()
+
+func _process(_dt: float) -> void:
+	if not _ready_done:
+		return
+	terrain.focus = walker.cam.global_position
+	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
+	bree.set_night(night)
+	if _show_stats:
+		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
+			Engine.get_frames_per_second(),
+			1000.0 / maxf(1.0, Engine.get_frames_per_second()),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			RenderingServer.get_video_adapter_name(),
+			Quality.NAMES[quality],
+			"pos %.0f, %.0f, %.0f" % [walker.global_position.x, walker.global_position.y, walker.global_position.z],
+			sky.clock.time_label(),
+			"" if sky.clock.running else " (paused)"]
+
+func apply_quality() -> void:
+	Quality.apply(quality, sky.env, sky.sun, get_viewport())
+	grass.set_quality(quality)
+	flora.set_quality(quality)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed):
+		return
+	match e.physical_keycode:
+		KEY_BRACKETLEFT:
+			sky.clock.hour = fmod(sky.clock.hour + 23.5, 24.0)
+		KEY_BRACKETRIGHT:
+			sky.clock.hour = fmod(sky.clock.hour + 0.5, 24.0)
+		KEY_T:
+			sky.clock.running = not sky.clock.running
+		KEY_F5:
+			quality = (quality + 1) % Quality.NAMES.size()
+			Quality.save_level(quality)
+			apply_quality()
+		KEY_F3:
+			_show_stats = not _show_stats
+			_overlay.visible = _show_stats
+		KEY_F11:
+			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		KEY_H:
+			_help.visible = not _help.visible
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_loading = Label.new()
+	_loading.text = "Wayfarer: Arda\nLoading Bree-land…"
+	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.add_theme_font_size_override("font_size", 32)
+	var bg := ColorRect.new()
+	bg.color = Color(0.06, 0.05, 0.04)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.add_child(bg)
+	bg.show_behind_parent = true
+	layer.add_child(_loading)
+	_overlay = Label.new()
+	_overlay.position = Vector2(12, 10)
+	_overlay.visible = false
+	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
+	layer.add_child(_overlay)
+	_help = Label.new()
+	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Wheel zoom out/in   F fly\n[ ] change the hour   T stop/start the clock   F3 performance   F5 graphics quality   F11 full screen   H hide this   Esc free the mouse"
+	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_help.position = Vector2(12, -56)
+	_help.add_theme_color_override("font_shadow_color", Color.BLACK)
+	layer.add_child(_help)

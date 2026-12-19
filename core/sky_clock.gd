@@ -1,0 +1,50 @@
+## The world's clock and where the sun and moon stand. No nodes: testable headless.
+## A full day and night lasts DAY_SECONDS of real play (Marcus chose about 30 minutes).
+class_name SkyClock
+extends RefCounted
+
+const DAY_SECONDS := 1800.0
+const LATITUDE_DEG := 50.0     # Bree-land lies about as far north as southern England
+
+var hour := 10.0               # 0..24
+var day_of_year := 272         # late September 3018, when the hobbits come to Bree
+var running := true
+
+func advance(real_seconds: float) -> void:
+	if not running:
+		return
+	hour += real_seconds * 24.0 / DAY_SECONDS
+	while hour >= 24.0:
+		hour -= 24.0
+		day_of_year = (day_of_year + 1) % 365
+
+## The sun's declination for the day of the year (degrees).
+func declination_deg() -> float:
+	return -23.44 * cos(TAU * (day_of_year + 10) / 365.0)
+
+## Unit vector pointing at the sun (+X east, -Z north, +Y up).
+func sun_direction() -> Vector3:
+	return _body_direction(hour, declination_deg())
+
+## The moon opposite-ish to the sun, offset by its phase.
+func moon_direction(phase: float) -> Vector3:
+	var h := fmod(hour + 12.0 - (phase - 0.5) * 24.0 + 24.0, 24.0)
+	return _body_direction(h, -declination_deg())
+
+func _body_direction(h: float, decl_deg: float) -> Vector3:
+	var lat := deg_to_rad(LATITUDE_DEG)
+	var dec := deg_to_rad(decl_deg)
+	var ha := deg_to_rad((h - 12.0) * 15.0)
+	var alt := asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha))
+	var az := atan2(sin(ha), cos(ha) * sin(lat) - tan(dec) * cos(lat))   # from south, westward positive
+	# South is +Z, west is -X.
+	var horiz := cos(alt)
+	return Vector3(-sin(az) * horiz, sin(alt), cos(az) * horiz).normalized()
+
+func is_night() -> bool:
+	return sun_direction().y < -0.05
+
+func time_label() -> String:
+	var h := int(hour)
+	var m := int((hour - h) * 60.0)
+	return "%02d:%02d" % [h, m]

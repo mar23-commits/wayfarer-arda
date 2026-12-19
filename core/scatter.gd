@@ -1,0 +1,79 @@
+## Where trees, bushes and stones stand. Deterministic per cell, no nodes.
+## Each placement is {kind, variant, pos: Vector3, rot: float, scale: float}.
+class_name Scatter
+extends RefCounted
+
+const CELL := 256.0
+
+enum Item { OAK, ASH, PINE, SHRUB, FERN, BOULDER, MOSSY_ROCKS, STUMP, DEAD_TRUNK }
+
+static func cell_count() -> int:
+	return int(WorldLayout.SIZE / CELL)
+
+static func _mask_at(mask: Image, p: Vector2) -> Color:
+	var px := GroundMask.world_to_px(p)
+	var i := clampi(int(px.x), 0, GroundMask.RES - 1)
+	var j := clampi(int(px.y), 0, GroundMask.RES - 1)
+	return mask.get_pixel(i, j)
+
+## True where nothing may grow or lie: the Road and its verges, inside the town and its dike.
+static func is_kept_clear(p: Vector2) -> bool:
+	if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 4.0:
+		return true
+	if WorldLayout.town_ellipse(p) < 1.12:
+		return true
+	return false
+
+static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(c.x * 7919, c.y * 104729))
+	var ox := c.x * CELL - WorldLayout.HALF
+	var oz := c.y * CELL - WorldLayout.HALF
+	var step := 7.0
+	var n := int(CELL / step)
+	for j in range(n):
+		for i in range(n):
+			var p := Vector2(ox + (i + rng.randf()) * step, oz + (j + rng.randf()) * step)
+			var roll := rng.randf()
+			var pick := rng.randf()
+			var rot := rng.randf() * TAU
+			var scl := rng.randf_range(0.8, 1.25)
+			var variant := rng.randi() % 3
+			if is_kept_clear(p):
+				continue
+			var nrm := hm.normal(p.x, p.y)
+			var steep := nrm.y < 0.86          # about 30 degrees
+			var m := _mask_at(mask, p)
+			var wood := m.b
+			var y := hm.height(p.x, p.y)
+			var item := -1
+			if steep:
+				if roll < 0.10:
+					item = Item.BOULDER if pick < 0.5 else Item.MOSSY_ROCKS
+			elif roll < wood * 0.62:
+				if pick < 0.42:
+					item = Item.OAK
+				elif pick < 0.7:
+					item = Item.ASH
+				elif pick < 0.94:
+					item = Item.PINE
+				elif pick < 0.97:
+					item = Item.STUMP
+				else:
+					item = Item.DEAD_TRUNK
+			elif roll < wood * 0.62 + wood * 0.25:
+				item = Item.FERN if pick < 0.6 else Item.SHRUB
+			elif roll < 0.0015:
+				# A lone tree in the fields.
+				item = Item.OAK if pick < 0.7 else Item.ASH
+			elif roll < 0.014 and wood > 0.05:
+				item = Item.SHRUB
+			elif roll < 0.017:
+				item = Item.BOULDER
+			if item >= 0:
+				out.append({"kind": item, "variant": variant, "pos": Vector3(p.x, y, p.y), "rot": rot, "scale": scl})
+	return out
+
+static func is_tree(kind: int) -> bool:
+	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE
