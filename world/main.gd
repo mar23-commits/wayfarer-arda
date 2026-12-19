@@ -100,7 +100,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -134,6 +134,10 @@ func _maybe_screenshot() -> void:
 	if args.has("zoom"):   # 0 is first person
 		walker.zoom = float(args.zoom)
 		walker._zoom_smooth = walker.zoom
+	if args.has("drawn"):  # sword in hand
+		walker._body.set_drawn(true)
+	if args.has("sneak"):
+		walker.sneaking = true
 	if args.has("pitch"):  # degrees, negative looks down
 		walker.pitch = deg_to_rad(float(args.pitch))
 	terrain.focus = walker.global_position

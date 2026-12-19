@@ -20,6 +20,7 @@ var _player: AnimationPlayer
 var _air := 0.0
 var _skel: Skeleton3D
 var _hider: HeadHider
+var _fp_arms: FirstPersonArms
 var _head := -1
 ## In first person the head is hidden and the camera goes to eye_point().
 var first_person := false:
@@ -27,6 +28,12 @@ var first_person := false:
 		first_person = v
 		if _hider:
 			_hider.active = v
+
+## In first person with a weapon drawn, the arms are raised into view and follow the look.
+func set_view(first_person_with_weapon: bool, look_pitch: float) -> void:
+	if _fp_arms:
+		_fp_arms.active = first_person_with_weapon
+		_fp_arms.pitch = look_pitch
 
 ## Eyes in front of and above the head joint (MakeHuman proportions, metres).
 const EYE_UP := 0.085
@@ -51,6 +58,9 @@ func _ready() -> void:
 		_hider = HeadHider.new()
 		_hider.active = first_person
 		_skel.add_child(_hider)
+		_fp_arms = FirstPersonArms.new()
+		_fp_arms.active = false
+		_skel.add_child(_fp_arms)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
 		return

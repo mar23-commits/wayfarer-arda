@@ -280,6 +280,7 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	var b := HeroMotion.bob(_walked, ground_speed)
 	var xf := get_global_transform_interpolated()
 	_body.first_person = fp and not flying
+	_body.set_view(fp and not flying and _body.is_drawn(), pitch)
 	if fp and not flying:
 		# True first person: the camera is at the hero's own eyes (the head is hidden), so looking
 		# down shows the body, arms and legs. The head's own movement is the bob; smoothed a little.
