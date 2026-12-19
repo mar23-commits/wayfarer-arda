@@ -83,7 +83,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
 	if not alerted:
-		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking)
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, false, hero.quiet() if hero.has_method("quiet") else 1.0)
 		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
 			alerted = true
 			awareness = Awareness.SEEN

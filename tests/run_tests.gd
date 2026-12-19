@@ -45,6 +45,7 @@ func _init() -> void:
 		"test_joints_bend_anatomically",
 		"test_sneaking_and_being_seen",
 		"test_bow_and_arrows",
+		"test_arts_on_hotkeys",
 	]
 	for t in tests:
 		_current = t
@@ -631,3 +632,24 @@ func test_bow_and_arrows() -> void:
 	# A flight segment through a standing man hits; one over his head misses.
 	check(Archery.hits_body(Vector3(-1, 1.2, 0), Vector3(1, 1.2, 0), Vector3.ZERO, 1.8, 0.3), "an arrow through the chest hits")
 	check(not Archery.hits_body(Vector3(-1, 2.3, 0), Vector3(1, 2.3, 0), Vector3.ZERO, 1.8, 0.3), "an arrow over the head misses")
+
+func test_arts_on_hotkeys() -> void:
+	var a := Arts.new()
+	check(Arts.KEYS.size() == 12 and a.slots.size() == 12, "twelve hotkeys: 1-0, - and =")
+	check(Arts.slot_for_key("=") == 11 and Arts.slot_for_key("1") == 0, "keys map to slots in order")
+	for id: String in a.slots:
+		check(id == "" or Arts.ARTS.has(id), "slot holds a known art: %s" % id)
+	for id: String in Arts.ARTS:
+		var d: Dictionary = Arts.ARTS[id]
+		check(d.cost > 0.0 and d.cost <= Arts.SPIRIT_MAX * 0.5, "%s costs Spirit, but not all of it" % id)
+		check(d.cooldown >= 5.0, "%s has a cooldown" % id)
+		check(d.kind in ["heal", "fire", "scare", "hush"], "%s does something the game knows" % id)
+	var id := a.use(0)
+	check(id == "heal_song" and a.spirit < Arts.SPIRIT_MAX, "using an art pays its Spirit")
+	check(a.use(0) == "" and a.blocked(0) == "cooling", "it cannot be used again while it cools")
+	a.update(float(Arts.ARTS["heal_song"].cooldown) + 0.1)
+	check(a.blocked(0) == "", "after the cooldown it can")
+	a.spirit = 5.0
+	check(a.blocked(1) == "spirit" and a.use(1) == "", "not enough Spirit: nothing happens")
+	check(a.blocked(6) == "empty", "an empty slot does nothing")
+	check(Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false, false, 0.4) < Awareness.step(0.0, 1.0, Vector2(0, -8), Vector2(0, -1), false), "a hush makes you harder to notice")

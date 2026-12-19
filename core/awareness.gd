@@ -18,7 +18,8 @@ const CLOSE := 2.0            # nearer than this you are noticed at once, sneaki
 const FADE := 0.2             # per second, out of sight
 
 ## Awareness after dt seconds. `facing` is the foe's forward; `to_hero` the vector to the hero.
-static func step(a: float, dt: float, to_hero: Vector2, facing: Vector2, sneaking: bool, beast := false) -> float:
+## `quiet` scales how fast you are noticed (a hush makes it smaller).
+static func step(a: float, dt: float, to_hero: Vector2, facing: Vector2, sneaking: bool, beast := false, quiet := 1.0) -> float:
 	var d := to_hero.length()
 	if d < CLOSE:
 		return SEEN
@@ -28,6 +29,7 @@ static func step(a: float, dt: float, to_hero: Vector2, facing: Vector2, sneakin
 	var rate := (RATE_SNEAK if sneaking else RATE) * (1.0 - d / reach) + 0.15
 	if not beast and facing.length() > 0.01 and rad_to_deg(facing.angle_to(to_hero)) > FOV_DEG * 0.5:
 		rate *= BEHIND
+	rate *= quiet
 	return minf(SEEN, a + rate * dt)
 
 ## What the eye on screen shows for the most aware foe: 0 hidden (closed), up to 1 seen (open).

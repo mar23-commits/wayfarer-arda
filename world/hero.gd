@@ -49,6 +49,71 @@ var quiver := Archery.QUIVER
 var _drawing := false
 var _draw_time := 0.0
 var draw_amount := 0.0
+## Arts on the hotkeys (core/arts.gd): Spirit, cooldowns, and what each does.
+var arts := Arts.new()
+var director: FightDirector
+var world_root: Node3D
+var hush_left := 0.0
+var _heal_left := 0.0
+var _heal_rate := 0.0
+var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
+var _note_time := 0.0
+const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
+
+## How easily foes notice you now (a hush makes it harder).
+func quiet() -> float:
+	return float(Arts.ARTS["hush"].mult) if hush_left > 0.0 else 1.0
+
+func _use_art(slot: int) -> void:
+	var why := arts.blocked(slot)
+	if why == "":
+		var id: String = arts.slots[slot]
+		var d: Dictionary = Arts.ARTS[id]
+		if d.kind == "fire":
+			var p := _fire_point(float(d.reach))
+			if not Fire.allowed_at(p):
+				_note("No fires in town")
+				return
+			arts.use(slot)
+			var f := Fire.new()
+			f.radius = d.radius
+			f.burn = d.burn
+			f.dps = d.dps
+			f.director = director
+			(world_root if world_root else get_parent()).add_child(f)
+			f.global_position = p
+		else:
+			arts.use(slot)
+			match d.kind:
+				"heal":
+					_heal_left = d.over
+					_heal_rate = float(d.amount) / float(d.over)
+				"scare":
+					if director:
+						for w in director.pack:
+							if not w.is_down() and w.global_position.distance_to(global_position) < float(d["range"]):
+								w.scare(global_position, float(d["for"]))
+				"hush":
+					hush_left = float(d["for"])
+		_note(d.name)
+	elif why == "cooling":
+		_note("%s: not yet" % Arts.ARTS[arts.slots[slot]].name)
+	elif why == "spirit":
+		_note("Not enough Spirit")
+
+func _note(text: String) -> void:
+	last_art_note = text
+	_note_time = 2.0
+
+## Where a fire-art lands: where you look, no further than its reach, on the ground.
+func _fire_point(reach: float) -> Vector3:
+	var p := aim_point()
+	var from := global_position
+	if p.distance_to(from) > reach:
+		p = from + (p - from).normalized() * reach
+	if hm:
+		p.y = hm.height(p.x, p.z)
+	return p
 
 func _ready() -> void:
 	_col = CollisionShape3D.new()
@@ -158,6 +223,9 @@ func _unhandled_input(e: InputEvent) -> void:
 						_body.set_bow_out(true)
 			KEY_ALT:
 				_dodge()
+			_:
+				if ART_KEYS.has(e.physical_keycode):
+					_use_art(ART_KEYS[e.physical_keycode])
 
 func _physics_process(dt: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -298,6 +366,14 @@ func _dodge() -> void:
 
 func _fight_step(dt: float) -> void:
 	fighter.update(dt)
+	arts.update(dt)
+	hush_left = maxf(0.0, hush_left - dt)
+	_note_time -= dt
+	if _note_time <= 0.0:
+		last_art_note = ""
+	if _heal_left > 0.0 and fighter.act != Fighter.Act.DOWN:
+		_heal_left -= dt
+		fighter.health = minf(fighter.health_max, fighter.health + _heal_rate * dt)
 	if _drawing:
 		_draw_time += dt
 		draw_amount = Archery.draw_amount(_draw_time)

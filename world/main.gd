@@ -65,6 +65,8 @@ func _ready() -> void:
 	add_child(arrows)
 	walker.arrows = arrows
 	walker.hm = heights
+	walker.director = fights
+	walker.world_root = self
 	var hud := FightHud.new()
 	hud.fighter = walker.fighter
 	hud.director = fights
@@ -106,7 +108,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -163,6 +165,9 @@ func _maybe_screenshot() -> void:
 			walker.sneaking = args.has("sneak")   # (the window may report a Ctrl press as it opens)
 		if args.has("draw") and i == 4:
 			walker._press_bow()
+		if args.has("art") and i == int(String(args.art).get_slice(",", 1)):   # --art=slot,frame
+			walker._use_art(int(String(args.art).get_slice(",", 0)))
+			print("art note: ", walker.last_art_note, " spirit ", walker.arts.spirit)
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(args.shot)
 	print("saved ", args.shot, " sneaking ", walker.sneaking, " act ", walker.fighter.act, " bow out ", walker._body.is_bow_out(), " action ", walker._body.action, " bow parent ", walker._body.bow.get_parent().name if walker._body.bow else "none", " drawing ", walker._drawing)
