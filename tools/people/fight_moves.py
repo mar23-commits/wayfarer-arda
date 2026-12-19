@@ -5,7 +5,8 @@ the character's own frame, and Blender eases between them. Right-handed, sword i
 Character frame (Blender, MakeHuman faces -Y): F forward, B back, L the character's left (+X),
 R right, U up, D down.
 """
-import bpy, math
+import bpy
+import limbs, math
 from mathutils import Quaternion, Vector, Matrix
 
 F, B = Vector((0, -1, 0)), Vector((0, 1, 0))
@@ -102,7 +103,27 @@ def _solve(tgt, p):
             d_cur = q @ Vector((0, 1, 0))
             q = d_cur.rotation_difference(arm_inv @ p[nm]) @ q
         want[nm] = q
-    return want
+    return limbs.fix(tgt, want, arm_inv @ F)
+
+def _blend(a, b, k):
+    out = {}
+    for key in set(a) | set(b):
+        va, vb = a.get(key, b.get(key)), b.get(key, a.get(key))
+        if isinstance(va, Vector):
+            v = va.lerp(vb, k)
+            out[key] = v.normalized() if v.length > 1e-6 else vb
+        else:
+            out[key] = va + (vb - va) * k
+    return out
+
+def _blend_at(keys, t):
+    """The pose at time t: an eased blend between the key poses either side."""
+    for (t0, p0), (t1, p1) in zip(keys, keys[1:]):
+        if t <= t1:
+            k = (t - t0) / max(1e-6, t1 - t0)
+            k = k * k * (3 - 2 * k)
+            return _blend(p0, p1, k)
+    return keys[-1][1]
 
 def _key(tgt, p, frame, fist):
     want = _solve(tgt, p)
@@ -133,8 +154,11 @@ def add_all(tgt):
     for name, (keys, loop) in MOVES.items():
         action = bpy.data.actions.new(name)
         tgt.animation_data.action = action
-        for secs, p in keys:
-            _key(tgt, p, 1 + round(secs * FPS), FIST)
+        # Key every frame from blended pose directions, so every in-between frame is solved
+        # (and checked by the joint rules) too, not left to blending of bone rotations.
+        last = round(keys[-1][0] * FPS)
+        for fr in range(last + 1):
+            _key(tgt, _blend_at(keys, fr / FPS), 1 + fr, FIST)
         action["speed"] = 0.0
         action["loop"] = loop
         track = tgt.animation_data.nla_tracks.new()

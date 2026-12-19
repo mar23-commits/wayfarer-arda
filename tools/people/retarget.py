@@ -5,7 +5,8 @@ MakeHuman bones are swung to point the same way), then every frame each target b
 source bone's world rotation change from that reference. The hips keep their height changes but
 not their travel, so the game moves the body and the clip plays in place.
 """
-import bpy, math, os
+import bpy
+import limbs, math, os
 from mathutils import Matrix, Quaternion, Vector
 
 # name: (file, first frame, last frame or 0 for auto loop search, loop?)
@@ -157,6 +158,7 @@ def retarget(tgt, src, name, first, last, loop):
     prev = None
     key = 1
     frames = list(range(first, last + 1, STEP))
+    hinge_axes = limbs.rest_axes(tgt, arm_inv @ Vector((0, -1, 0)))
     for f in frames:
         scene.frame_set(f)
         want = {}   # armature-space rotations
@@ -172,6 +174,7 @@ def retarget(tgt, src, name, first, last, loop):
                 want[n] = d_cur.rotation_difference(d_want) @ q
             else:
                 want[n] = arm_inv @ (_world_rot(src, sb[n]) @ src_ref[n].inverted() @ tgt_ref[n])
+        limbs.fix(tgt, want, arm_inv @ Vector((0, -1, 0)), hinge_axes)
         for n in order:
             if n not in want:
                 continue
