@@ -25,7 +25,7 @@ var cam: Camera3D
 var body_yaw := 0.0
 var _pivot: Node3D
 var _arm: SpringArm3D
-var _body: StandInBody
+var _body: Person
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
 var _walked := 0.0
@@ -41,7 +41,7 @@ func _ready() -> void:
 	_col.shape = _shape
 	_col.position.y = STAND_HEIGHT * 0.5
 	add_child(_col)
-	_body = StandInBody.new()
+	_body = Person.new()
 	add_child(_body)
 	_pivot = Node3D.new()
 	_pivot.top_level = true

@@ -8,7 +8,13 @@ What was decided and why. Newest first.
   (MPFB2 data + MakeHuman system assets, both CC0), every person different, light enough for crowds.
   MetaHuman was offered (near film-grade, made by hand in Unreal) and not chosen for now.
 - Creatures: realistic CC0/CC-BY models chosen one by one, checked against the books, shown to Marcus.
-- Stage 2 is built first with a stand-in figure; the realistic hero replaces it.
+- Stage 2 is built first with a stand-in figure; the realistic hero replaces it (done 19 Dec).
+- Animations are real motion capture (CMU), retargeted in Blender. Collar bones, spine, neck and
+  fingers keep MakeHuman's own shape and take only the capture's movement (otherwise shoulders shrug).
+- Each clip is played at the speed that keeps the feet in pace with the ground (core/gait.gd).
+  To fit the captured motion, sprint is 5.5 m/s (was 7.5) and sneaking 1.3 m/s (was 1.9).
+- Clothes are cut from MakeHuman's helper meshes in code (tunic, breeches, boots, belt), with
+  Poly Haven fabrics tinted per person in the game (world/person_look.gd).
 
 ## 19 Dec 2026 — the new game's foundations (Marcus)
 - **Name:** Wayfarer: Arda. Repo `mar23-commits/wayfarer-arda`, private.

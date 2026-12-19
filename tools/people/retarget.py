@@ -15,7 +15,7 @@ CLIPS = {
     "jog":   ("02_03.bvh", 20, 0, True),
     "run":   ("09_01.bvh", 20, 0, True),
     "sneak": ("136_09.bvh", 480, 0, True),
-    "jump":  ("13_11.bvh", 120, 300, False),
+    "jump":  ("13_11.bvh", 228, 320, False),   # take-off to landing
 }
 # Plausible cycle lengths in capture frames (120 fps): two steps.
 CYCLE = {
@@ -25,6 +25,10 @@ STEP = 4   # 120 fps capture -> 30 fps keys
 # Bones whose shape differs between the capture skeleton and MakeHuman (collar bones, hip joints,
 # spine, neck, fingers). Pointing them the capture's way would shrug the shoulders and bend the
 # back, so these keep MakeHuman's own rest pose and take only the capture's change from its T-pose.
+# The capture's fingers are only rough; MakeHuman's own relaxed hand looks better.
+FINGERS = {"LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
+# In these clips the game itself lifts the body, so the hips keep their height.
+NO_LIFT = {"jump"}
 KEEP_REST = {"Hips", "LHipJoint", "RHipJoint", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "Head",
              "LeftShoulder", "RightShoulder", "LeftFingerBase", "RightFingerBase",
              "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"}
@@ -61,7 +65,7 @@ def retarget(tgt, src, name, first, last, loop):
     scene = bpy.context.scene
     tb = tgt.pose.bones
     sb = src.pose.bones
-    common = [b.name for b in tgt.data.bones if b.name in sb]
+    common = [b.name for b in tgt.data.bones if b.name in sb and b.name not in FINGERS]
     # Turn the capture so it faces the same way as the target (compare the hip-to-hip line).
     scene.frame_set(1)
     for pb in tb:
@@ -109,6 +113,22 @@ def retarget(tgt, src, name, first, last, loop):
         sx += v.x
         sy += v.y
     yaw2 = math.atan2(a_t.y, a_t.x) - math.atan2(sy, sx)
+    # Neck and head: measure from their average pose in the clip, not from the T-pose, so the
+    # head looks ahead on average (in some captures the actor's T-pose head is tipped down).
+    for n in ("Neck", "Neck1", "Head"):
+        if n not in common or sb[n].parent is None or sb[n].parent.name not in src_ref:
+            continue
+        acc = None
+        for f in range(first, last + 1, STEP):
+            scene.frame_set(f)
+            q = (sb[n].parent.matrix.inverted() @ sb[n].matrix).to_quaternion()
+            if acc is None:
+                acc = Quaternion((0, 0, 0, 0)); first_q = q
+            if q.dot(first_q) < 0:
+                q = -q
+            acc = Quaternion((acc.w + q.w, acc.x + q.x, acc.y + q.y, acc.z + q.z))
+        acc.normalize()
+        src_ref[n] = src_ref[sb[n].parent.name] @ acc
     src.rotation_euler.z += yaw2
     bpy.context.view_layer.update()
     print(f"  turned clip by a further {math.degrees(yaw2):.0f} degrees")
@@ -153,7 +173,7 @@ def retarget(tgt, src, name, first, last, loop):
                 print("DBG", name, key, n, round(math.degrees(dt.angle(ds)), 1), [round(x, 2) for x in dt], [round(x, 2) for x in ds])
         # Hips: keep the up-and-down, drop the travel (the game moves the body).
         h = src.matrix_world @ sb["Hips"].head
-        dz = (h.z - start_hips.z) * scale
+        dz = 0.0 if name in NO_LIFT else (h.z - start_hips.z) * scale
         rest_inv = tgt.data.bones["Hips"].matrix_local.to_3x3().inverted()
         tb["Hips"].location = rest_inv @ (tgt.matrix_world.to_3x3().inverted() @ Vector((0, 0, dz)))
         tb["Hips"].keyframe_insert("location", frame=key)

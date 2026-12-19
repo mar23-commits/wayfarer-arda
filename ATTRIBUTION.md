@@ -13,6 +13,24 @@ Models (`assets/models/`): shrub_02, shrub_03, shrub_04, fern_02, nettle_plant, 
 rock_moss_set_01, rock_moss_set_02, tree_stump_01, dead_tree_trunk, wooden_barrels_01,
 barrel_03, wooden_crate_01, stone_fire_pit.
 
+Fabric and leather textures for clothes (`assets/textures/`): rough_linen, poly_wool_herringbone,
+wool_boucle, brown_leather, fabric_leather_02.
+
+## MakeHuman (CC0) — http://www.makehumancommunity.org
+
+People (`assets/people/`) are generated with MPFB2 (the MakeHuman add-on for Blender) and the
+MakeHuman system assets: base body, skins, eyes, eyebrows, eyelashes, teeth and hair. MakeHuman's
+exported models and its system assets are CC0. Builder script: `tools/people/make_person.py`.
+
+## Carnegie Mellon University motion capture
+
+Animations (`assets/mocap/`, retargeted by `tools/people/retarget.py`) come from the CMU Graphics
+Lab Motion Capture Database, http://mocap.cs.cmu.edu, in the Motionbuilder-friendly BVH
+conversion by Bruce Hahne. "The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217." CMU allows free use, including in
+commercial products. Clips: 82_08 (idle), 35_01 (walk), 02_03 (jog), 09_01 (run),
+136_09 (crouched walk), 13_11 (jump).
+
 ## Made in code for this game
 
 Terrain, trees and their leaves, grass, sky, clouds and the buildings of Bree.

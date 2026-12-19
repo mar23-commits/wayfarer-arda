@@ -30,6 +30,9 @@ func _init() -> void:
 		"test_sprint_forward_only",
 		"test_turning_takes_the_short_way",
 		"test_hero_walks_on_the_land",
+		"test_gait_picks_the_right_clip",
+		"test_gait_keeps_feet_in_pace",
+		"test_people_models_are_complete",
 	]
 	for t in tests:
 		_current = t
@@ -208,3 +211,71 @@ func test_hero_walks_on_the_land() -> void:
 			continue   # the Road leaves the test land over the rim
 		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
 	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)
+
+const SPEEDS := {"idle": 0.02, "walk": 1.2, "jog": 2.7, "run": 3.6, "sneak": 0.88, "jump": 1.1}
+
+func test_gait_picks_the_right_clip() -> void:
+	check(Gait.pick(0.0, false, 0.0, "idle", SPEEDS) == "idle", "standing still is idle")
+	check(Gait.pick(1.2, false, 0.0, "idle", SPEEDS) == "walk", "1.2 m/s walks")
+	check(Gait.pick(2.7, false, 0.0, "walk", SPEEDS) == "jog", "2.7 m/s jogs")
+	check(Gait.pick(HeroMotion.WALK, false, 0.0, "jog", SPEEDS) == "run", "the hero's normal pace runs")
+	check(Gait.pick(HeroMotion.SPRINT, false, 0.0, "run", SPEEDS) == "run", "sprinting runs")
+	check(Gait.pick(HeroMotion.SNEAK, true, 0.0, "idle", SPEEDS) == "sneak", "sneaking moves crouched")
+	check(Gait.pick(0.0, true, 0.0, "sneak", SPEEDS) == "sneak_still", "sneaking still stays crouched")
+	check(Gait.pick(4.0, false, 0.5, "run", SPEEDS) == "jump", "in the air shows the jump")
+	check(Gait.pick(4.0, false, 0.05, "run", SPEEDS) == "run", "a small bump is not a jump")
+	# No flicker at a boundary: just past it, the clip already playing keeps playing.
+	var b := Gait.boundary(1.2, 2.7)
+	check(Gait.pick(b + 0.05, false, 0.0, "walk", SPEEDS) == "walk", "walk holds just above the boundary")
+	check(Gait.pick(b - 0.05, false, 0.0, "jog", SPEEDS) == "jog", "jog holds just below the boundary")
+	check(Gait.pick(0.3, false, 0.0, "idle", SPEEDS) == "idle", "idle holds at a shuffle")
+	check(Gait.pick(0.3, false, 0.0, "walk", SPEEDS) == "walk", "walk holds while slowing")
+
+func test_gait_keeps_feet_in_pace() -> void:
+	# Every speed the hero can move at plays its clip within the allowed rate (no skating feet).
+	for spd: float in [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, HeroMotion.RUN_BACK, HeroMotion.WALK, HeroMotion.SPRINT]:
+		var c := Gait.pick(spd, false, 0.0, "idle" if spd < 1.0 else "walk", SPEEDS)
+		var r := Gait.rate(c, spd, SPEEDS)
+		check(r >= Gait.MIN_RATE and r <= Gait.MAX_RATE, "%s at %.1f m/s plays at %.2f" % [c, spd, r])
+		if c != "idle":
+			check(absf(r * float(SPEEDS[c]) - spd) < 0.05, "%s at %.1f m/s: feet keep pace" % [c, spd])
+	var sr := Gait.rate("sneak", HeroMotion.SNEAK, SPEEDS)
+	check(absf(sr * float(SPEEDS["sneak"]) - HeroMotion.SNEAK) < 0.05, "sneaking feet keep pace")
+
+## Every person model: all clips present and timed, and every material has a rule.
+func test_people_models_are_complete() -> void:
+	var dir := DirAccess.open("res://assets/people")
+	check(dir != null, "assets/people exists")
+	if dir == null:
+		return
+	var n := 0
+	for f in dir.get_files():
+		if not f.ends_with(".glb"):
+			continue
+		n += 1
+		var path := "res://assets/people/" + f
+		var speeds := Person.read_speeds(path)
+		for clip in ["idle", "walk", "jog", "run", "sneak", "jump"]:
+			check(speeds.has(clip), "%s: speed known for %s" % [f, clip])
+		var model := (load(path) as PackedScene).instantiate()
+		var aps := model.find_children("*", "AnimationPlayer", true, false)
+		check(aps.size() == 1, "%s has an animation player" % f)
+		if aps.size() == 1:
+			var ap: AnimationPlayer = aps[0]
+			for clip in ["idle", "walk", "jog", "run", "sneak", "jump"]:
+				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
+				if ap.has_animation(clip):
+					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
+		var skel := model.find_children("*", "Skeleton3D", true, false)
+		check(skel.size() == 1 and (skel[0] as Skeleton3D).find_bone("Hips") >= 0, "%s has the capture skeleton" % f)
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(s)
+				check(m != null and PersonLook.kind_of(m.resource_name) != "", "%s: material %s has a look rule" % [f, m.resource_name if m else "none"])
+		# Standing height of a grown person (MakeHuman metres).
+		var hi := -INF
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			hi = maxf(hi, mi.get_aabb().end.y)
+		check(hi > 1.4 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
+		model.free()
+	check(n >= 1, "at least the hero exists")

@@ -1,0 +1,80 @@
+## Turns the materials of a MakeHuman person (as exported by tools/people/make_person.py) into
+## good game materials. One rule per kind of material, chosen by the material's name, so every
+## person gets the same fixes: skin scatters light, hair and lashes have soft cut-out edges and
+## cast shadows, and clothes take the person's own colours.
+class_name PersonLook
+extends RefCounted
+
+## Kinds of material a person is made of, by name. Any material not matched here is an error
+## (tests check every person model against this list).
+static func kind_of(material_name: String) -> String:
+	var n := material_name.to_lower()
+	if n.begins_with("garment_"):
+		return "cloth"
+	if n.ends_with(".body"):
+		return "skin"
+	if n.contains("eyebrow") or n.contains("eyelash"):
+		return "lashes"
+	if n.contains("low-poly") or n.contains("eye"):
+		return "eyes"
+	if n.contains("teeth") or n.contains("tongue"):
+		return "teeth"
+	if n.contains("hair") or n.contains("short") or n.contains("long") or n.contains("bob") or n.contains("ponytail") or n.contains("braid"):
+		return "hair"
+	return ""
+
+## Which garment a cloth material is ("garment_tunic" -> "tunic").
+static func garment_of(material_name: String) -> String:
+	return material_name.to_lower().trim_prefix("garment_")
+
+## Returns a fixed copy of `m`. `tints` maps garment name -> Color that multiplies its fabric.
+static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
+	var out := m.duplicate() as BaseMaterial3D
+	out.metallic = 0.0
+	out.metallic_specular = 0.5
+	match kind_of(m.resource_name):
+		"skin":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out.cull_mode = BaseMaterial3D.CULL_BACK
+			out.roughness = 0.58
+			out.subsurf_scatter_enabled = true
+			out.subsurf_scatter_skin_mode = true
+			out.subsurf_scatter_strength = 0.35
+		"hair":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			out.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out.roughness = 0.62
+			out.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+		"lashes":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			out.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out.roughness = 0.7
+		"eyes":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out.roughness = 0.12
+		"teeth":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out.roughness = 0.3
+		"cloth":
+			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out.roughness = 1.0
+			var g := garment_of(m.resource_name)
+			if tints.has(g):
+				out.albedo_color = tints[g]
+	return out
+
+## Applies `fix` to every surface of every mesh under `root`. Returns names it did not know.
+static func apply(root: Node, tints: Dictionary) -> PackedStringArray:
+	var unknown := PackedStringArray()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s) as BaseMaterial3D
+			if m == null:
+				continue
+			if kind_of(m.resource_name) == "":
+				unknown.append(m.resource_name)
+				continue
+			mi.set_surface_override_material(s, fix(m, tints))
+	return unknown

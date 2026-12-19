@@ -63,6 +63,18 @@ for subdir, fname, atype in [
     if p:
         HumanService.add_mhclo_asset(p, basemesh, asset_type=atype, material_type="GAMEENGINE")
 
+# Eye colour: swap the iris picture on the eyes' material (MakeHuman ships several, all CC0).
+eye_png = os.path.join(os.path.dirname(AssetService.find_asset_absolute_path("brown.mhmat", asset_subdir="eyes/materials") or ""),
+                       spec.get("eye_color", "brownlight") + "_eye.png")
+if os.path.exists(eye_png):
+    for o in list(bpy.data.objects):
+        if "low-poly" in o.name and o.active_material and o.active_material.node_tree:
+            for nd in o.active_material.node_tree.nodes:
+                if nd.type == "TEX_IMAGE" and nd.image:
+                    nd.image = bpy.data.images.load(eye_png)
+else:
+    print("missing eye colour", eye_png)
+
 # ---------------------------------------------------------------- helpers
 def group_index(obj, name):
     return obj.vertex_groups[name].index
@@ -146,7 +158,20 @@ def material(name, tex, scale=1.0):
             nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
-def garment(name, group, keep, offset, thickness, mat, uv_size=0.35):
+def smooth_edges(bm, rounds=6):
+    """Every cut edge (neckline, cuffs, hems, belt) follows whole faces, so it comes out stepped.
+    Relax each open edge loop along itself so it becomes a smooth curve."""
+    rim = [v for v in bm.verts if v.is_boundary]
+    for _ in range(rounds):
+        new = {}
+        for v in rim:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+            if len(nb) == 2:
+                new[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
+        for v, co in new.items():
+            v.co = co
+
+def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None):
     """Cut a garment out of a helper group: `keep(co)` decides which faces stay."""
     g = frozen_copy(basemesh, name)
     ids = verts_in(g, group)
@@ -157,6 +182,12 @@ def garment(name, group, keep, offset, thickness, mat, uv_size=0.35):
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    smooth_edges(bm)
+    if rim_z:   # a straight band (belt): put its top and bottom edges level
+        mid = (rim_z[0] + rim_z[1]) / 2
+        for v in bm.verts:
+            if v.is_boundary:
+                v.co.z = rim_z[1] if v.co.z > mid else rim_z[0]
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * offset
@@ -213,7 +244,7 @@ parts = [
     garment("Tunic", "helper-tights", tunic_keep, 0.010, 0.004, tunic_mat),
     garment("Breeches", "helper-tights", breeches_keep, 0.006, 0.003, breeches_mat),
     garment("Boots", "helper-tights", boots_keep, 0.012, 0.006, boots_mat, 0.2),
-    garment("Belt", "helper-tights", belt_keep, 0.016, 0.006, belt_mat, 0.15),
+    garment("Belt", "helper-tights", belt_keep, 0.026, 0.006, belt_mat, 0.15, (z_waist - 0.024, z_waist + 0.024)),
 ]
 hem = clothes.get("hem", "thigh")   # tunic skirt down to the thigh or the knee
 if hem != "none":

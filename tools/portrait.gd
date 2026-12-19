@@ -15,6 +15,9 @@ func _init() -> void:
 	get_root().add_child(root)
 	root.add_child(model)
 	model.rotation_degrees.y = float(a[2]) if a.size() > 2 else 20.0
+	var p := Person.new()   # only for its default colours
+	PersonLook.apply(model, p.tints)
+	p.free()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.55, 0.62, 0.7)

@@ -13,6 +13,16 @@
 
 - Graphics quality levels (F5), Medium by default.
 
+## Stage 2 (moving and camera) and the realistic hero
+- Hero controller: WASD relative to the camera, Shift sprint, Space jump, C/Ctrl sneak, wheel zoom
+  to first person, Esc menu with quality, FOV, mouse sensitivity, full screen.
+- The hero is a realistic MakeHuman person (`assets/people/hero.glb`, built by
+  `tools/people/make_person.py` from `tools/people/specs/hero.json`) playing CMU motion capture:
+  idle, walk, jog, run, crouched walk, jump.
+- To rebuild a person: `blender -b --factory-startup --python tools/people/make_person.py -- spec.json out.glb`
+  (needs MPFB2 and the MakeHuman system assets installed in Blender).
+- Open: townsfolk of Bree (many different people from specs), a cloak, better Bree houses.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.
