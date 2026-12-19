@@ -49,6 +49,7 @@ func _init() -> void:
 		"test_e_to_use",
 		"test_talk_rules",
 		"test_compass_band",
+		"test_places_and_calendar",
 	]
 	for t in tests:
 		_current = t
@@ -727,3 +728,17 @@ func test_compass_band() -> void:
 	check(l.any(func(x): return x[0] == "N" and absf(x[1]) < 0.01), "N sits in the middle facing north")
 	check(Compass.foe_shade(60.0, true) == 0.0 and Compass.foe_shade(20.0, false) > 0.0 and Compass.foe_shade(20.0, true) > Compass.foe_shade(20.0, false),
 		"foes show only when close, brighter once they have seen you")
+
+func test_places_and_calendar() -> void:
+	var found := {}
+	var start := WorldLayout.start_position()
+	for id in Places.newly_found(start, found):
+		found[id] = true
+	check(not found.has("wolf_den"), "the wolves' den is not found from the start")
+	check(Places.newly_found(WorldLayout.wolf_den() + Vector2(10, 0), found).has("wolf_den"), "walking up to the den finds it")
+	check(Places.newly_found(WorldLayout.TOWN_CENTRE, {"bree": true}).has("bree") == false, "a place is found only once")
+	for pl: Dictionary in Places.all():
+		check(pl.kind in ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin"], "%s has a marker kind" % pl.id)
+	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
+	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
+	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")

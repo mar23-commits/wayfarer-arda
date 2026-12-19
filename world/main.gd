@@ -19,6 +19,8 @@ var grass: GrassField
 var flora: Flora
 var quality := 1
 var menu: GameMenu
+var hud: GameHud
+var talk_page: TalkPage
 
 func _ready() -> void:
 	_build_ui()
@@ -67,11 +69,20 @@ func _ready() -> void:
 	walker.hm = heights
 	walker.director = fights
 	walker.world_root = self
-	var hud := FightHud.new()
-	hud.fighter = walker.fighter
+	hud = GameHud.new()
 	hud.director = fights
 	hud.hero = walker
+	hud.sky = sky
 	add_child(hud)
+	# Stage 5: E on a townsperson opens the talk page; time stops while you talk.
+	talk_page = TalkPage.new()
+	add_child(talk_page)
+	townsfolk.talk_requested.connect(func(t: Talk):
+		hud.visible = false     # a page hides the HUD
+		talk_page.open(t))
+	talk_page.closed.connect(func(farewell: String):
+		hud.visible = true
+		hud.say(farewell))
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
 	if bool(SettingsStore.get_value("fullscreen", false)):
@@ -108,7 +119,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame] [--folk=i] [--e=frame]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -150,6 +161,16 @@ func _maybe_screenshot() -> void:
 		walker.pitch = deg_to_rad(float(args.pitch))
 	if args.has("bow"):    # the bow out; --shoot looses a full-drawn arrow; --draw holds a draw
 		walker._body.set_bow_out(true)
+	if args.has("health"):   # --health=n: start hurt, to see the bars
+		walker.fighter.health = float(args.health)
+	if args.has("folk"):   # --folk=i: stand two metres in front of townsperson i, looking at them
+		var p: Person = townsfolk.people[int(args.folk)]
+		var fwd := -p.global_transform.basis.z
+		var at := p.global_position + Vector3(fwd.x, 0, fwd.z).normalized() * 2.2
+		walker.global_position = Vector3(at.x, heights.height(at.x, at.z) + 0.1, at.z)
+		var to := p.global_position - walker.global_position
+		walker.yaw = atan2(-to.x, -to.z)
+		walker.body_yaw = walker.yaw
 	terrain.focus = walker.global_position
 	var shoot_at := int(args.get("shoot", "-1"))
 	for i in range(int(args.get("wait", "90"))):
@@ -165,6 +186,10 @@ func _maybe_screenshot() -> void:
 			walker.sneaking = args.has("sneak")   # (the window may report a Ctrl press as it opens)
 		if args.has("draw") and i == 4:
 			walker._press_bow()
+		if args.has("e") and i == int(args.e):   # --e=frame presses E
+			print("prompt: ", walker.use_prompt)
+			if walker.current_use:
+				walker.current_use.use(walker)
 		if args.has("art") and i == int(String(args.art).get_slice(",", 1)):   # --art=slot,frame
 			walker._use_art(int(String(args.art).get_slice(",", 0)))
 			print("art note: ", walker.last_art_note, " spirit ", walker.arts.spirit)

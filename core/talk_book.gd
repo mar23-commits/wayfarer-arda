@@ -33,7 +33,7 @@ const TALKS := [
 		},
 	},
 	{
-		"hello": "Oh! You gave me a start. Not many come in at this gate with a bow on their back.",
+		"hello": "Oh! You gave me a start. Not many walk in off the Road with a bow on their back.",
 		"goodbye": "I'll let you be.",
 		"farewell": "Go carefully, then.",
 		"start": ["wolves", "news", "inn"],
@@ -77,5 +77,5 @@ const TALKS := [
 static func for_person(i: int, kind: String) -> Dictionary:
 	var names: Array = NAMES.get(kind, NAMES["man"])
 	var d: Dictionary = TALKS[i % TALKS.size()].duplicate(true)
-	d["who"] = names[(i / 2) % names.size()] if kind != "" else "Stranger"
+	d["who"] = names[i % names.size()]
 	return d

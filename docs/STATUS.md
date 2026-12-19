@@ -50,7 +50,7 @@
   `blender -b --factory-startup --python tools/creatures/make_wolf.py -- assets/creatures/wolf.glb /tmp/wolfdl/wolf.glb`.
 - Joints: every elbow, knee and wolf leg bends anatomically, guarded by a test (see DECISIONS).
 
-## Stage 4 (bow, sneaking, first person, arts), on branch `stage-4-bow-and-arms`
+## Stage 4 (bow, sneaking, first person, arts), done (PR 4)
 - Sneaking: foes see you in a 120° cone (18 m, 8 m sneaking); wolves smell you (25 m, 11 m).
   The sneak eye above the bars opens as they notice you (`core/awareness.gd`, `world/sneak_eye.gd`).
 - First person: the hero's arms rise with the view so you see them when you look down
@@ -62,6 +62,22 @@
   1 Song of Mending (heals over 4 s), 2 Kindling (a fire where you look, not in town; burns foes,
   scares wolves), 3 Cry against Beasts (wolves flee for 8 s), 4 Hush (foes notice you far more
   slowly for 15 s). Slots 5-12 are free for later arts. Hotkey bar and Spirit bar on the HUD.
+
+## Stage 5 (E to use, talk, the HUD), on branch `stage-5-use-talk-hud`
+- E uses what you look at, or someone right beside you; the prompt at the foot of the view says
+  what ("E  Talk to Hal Appledore", "E  Pick up arrow"). Rules in `core/use_pick.gd`; things that
+  can be used carry a `Usable` node (`world/usable.gd`).
+- Talk page (`world/talk_page.gd`): parchment, the person's name, their words, your questions.
+  Rules from spec section 6 in `core/talk.gd` (asked ones greyed and last, choices rule out
+  alternatives, one goodbye). Time stops while talking. Number keys pick a line.
+- The folk of Bree have names and three different talks (`core/talk_book.gd`), about the
+  brigands on the Road and the wolves to the west. The story's own people come in stage 6.
+- Arrows in the ground can be picked up again with E.
+- HUD option B (`world/game_hud.gd`): carved compass band with the sun or moon, the date and
+  season, sliding N/NE/E letters and markers (Bree, the West-gate, the wolves' den, the Chetwood;
+  faint until found; foes near in red); "New place found" under it; Breath, Health and Spirit as
+  carved bars (they fade away when full and calm); the twelve hotkey slots in a carved frame.
+  Fonts are the player's own serif system fonts, so no font files are shipped.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

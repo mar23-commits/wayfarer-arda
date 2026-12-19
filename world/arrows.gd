@@ -92,6 +92,19 @@ func _stick(node: Node3D, at: Vector3, vel: Vector3, into: Node3D) -> void:
 		node.get_parent().remove_child(node)
 		into.add_child(node)
 		node.global_transform = xf
+	else:
+		# An arrow in the ground can be picked up again with E.
+		var u := Usable.new()
+		u.verb = "Pick up"
+		u.label = "arrow"
+		u.reach = 3.5
+		u.top_level = true
+		node.add_child(u)
+		u.global_position = at + Vector3.UP * 0.15
+		u.on_use = func(by: Node) -> void:
+			if "quiver" in by:
+				by.quiver = mini(Archery.QUIVER, int(by.quiver) + 1)
+			node.queue_free()
 	_stuck.append([node, STUCK_FOR])
 
 func flying_count() -> int:
