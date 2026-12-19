@@ -78,3 +78,10 @@ What was decided and why. Newest first.
   bone turns about its length, smoothly, so a bend is always a flexion), forearms turn
   (pronation) before the wrist bends. Wolves: legs are solved by hand in `make_wolf.py`.
 - `tools/joint_report.gd` lists any joint out of range, clip by clip.
+
+## Stage 4 — bow, sneaking and arts (19-20 Dec 2026)
+- Marcus chose quiet, book-like arts paid with Spirit: a healing song, a fire-art, a cry that
+  scares beasts, a hush for sneaking. No flashy spells.
+- Arts are data (`Arts.ARTS`, `Arts.DEFAULT_SLOTS`), so new ones go in without new code paths.
+- B switches between sword and bow; R puts the weapon away.
+- Fires cannot be lit in town (Bree).

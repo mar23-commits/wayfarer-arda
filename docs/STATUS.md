@@ -30,7 +30,7 @@
 - Open: more townsfolk and things for them to do, a cloak, better Bree houses (the inn's doors
   sit too high on the wall).
 
-## Stage 3 (fighting), in progress on branch `stage-3-fighting`
+## Stage 3 (fighting), done (PR 3)
 - Rules, tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power attacks,
   timed blocks that stagger, guard breaks, rolls with safe frames, Breath, sneak attacks, blade
   arc), `core/fight_turns.gd` (at most two foes press at once; one wolf at a time) and
@@ -48,7 +48,20 @@
   start (`WorldLayout.wolf_den()`), rings the hero and springs one at a time (`world/wolf.gd`).
   Rebuild: download https://grab3d.com/dl/wolf/wolf.glb to /tmp/wolfdl/ and run
   `blender -b --factory-startup --python tools/creatures/make_wolf.py -- assets/creatures/wolf.glb /tmp/wolfdl/wolf.glb`.
-- Still to do: Windows build for Marcus to try.
+- Joints: every elbow, knee and wolf leg bends anatomically, guarded by a test (see DECISIONS).
+
+## Stage 4 (bow, sneaking, first person, arts), on branch `stage-4-bow-and-arms`
+- Sneaking: foes see you in a 120° cone (18 m, 8 m sneaking); wolves smell you (25 m, 11 m).
+  The sneak eye above the bars opens as they notice you (`core/awareness.gd`, `world/sneak_eye.gd`).
+- First person: the hero's arms rise with the view so you see them when you look down
+  (`world/first_person_arms.gd`).
+- Bow: B takes the bow out, hold left click to draw, release to loose, right click cancels.
+  Arrows fly with gravity and drag and stick in the ground (`core/archery.gd`, `world/arrows.gd`).
+  Holding a full draw too long costs Breath. 24 arrows.
+- Arts on hotkeys 1-0, - and =, paid with Spirit, each with a cooldown (`core/arts.gd`):
+  1 Song of Mending (heals over 4 s), 2 Kindling (a fire where you look, not in town; burns foes,
+  scares wolves), 3 Cry against Beasts (wolves flee for 8 s), 4 Hush (foes notice you far more
+  slowly for 15 s). Slots 5-12 are free for later arts. Hotkey bar and Spirit bar on the HUD.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

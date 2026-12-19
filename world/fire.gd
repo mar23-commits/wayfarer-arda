@@ -19,7 +19,7 @@ const SCARE := 7.0          # wolves keep this far from a fire
 
 func _ready() -> void:
 	_left = burn
-	_flames = _particles(Color(1.0, 0.55, 0.15), 90, 0.9, 1.6, 0.35, true)
+	_flames = _particles(Color(1.0, 0.55, 0.15), 70, 0.8, 1.4, 0.45, true)
 	add_child(_flames)
 	_smoke = _particles(Color(0.25, 0.24, 0.23, 0.5), 30, 3.0, 0.7, 0.6, false)
 	_smoke.position.y = 0.8
@@ -47,8 +47,13 @@ func _particles(color: Color, amount: int, life: float, rise: float, size: float
 	pm.scale_min = 0.6
 	pm.scale_max = 1.2
 	var ramp := Gradient.new()
-	ramp.set_color(0, color)
-	ramp.set_color(1, Color(color, 0.0))
+	if glow:   # a flame cools from yellow at its root to deep red as it rises, then fades
+		ramp.set_color(0, Color(0.9, 0.6, 0.2, 0.7))
+		ramp.set_color(1, Color(0.5, 0.08, 0.02, 0.0))
+		ramp.add_point(0.45, Color(0.75, 0.25, 0.05, 0.5))
+	else:
+		ramp.set_color(0, color)
+		ramp.set_color(1, Color(color, 0.0))
 	var gt := GradientTexture1D.new()
 	gt.gradient = ramp
 	pm.color_ramp = gt
@@ -60,11 +65,27 @@ func _particles(color: Color, amount: int, life: float, rise: float, size: float
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _soft_spot()   # round and soft, not square cards
 	if glow:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	quad.material = m
 	p.draw_pass_1 = quad
 	return p
+
+static var _spot: GradientTexture2D
+static func _soft_spot() -> GradientTexture2D:
+	if _spot == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_spot = GradientTexture2D.new()
+		_spot.gradient = g
+		_spot.fill = GradientTexture2D.FILL_RADIAL
+		_spot.fill_from = Vector2(0.5, 0.5)
+		_spot.fill_to = Vector2(0.5, 0.0)
+		_spot.width = 64
+		_spot.height = 64
+	return _spot
 
 func _physics_process(dt: float) -> void:
 	_t += dt
