@@ -93,3 +93,9 @@ What was decided and why. Newest first.
   so no font licence is needed.
 - A page (talk, menu) hides the HUD and stops time. Esc or E on the talk page says goodbye.
 - Townsfolk talk is original writing about what is really in the game (brigands, wolves).
+
+## Chapter 1 (20 Dec 2026)
+- Marcus chose: begin with the old game's Bree tales, reworked for the open world.
+- Ulbert's intimidation option has a visible threshold, not a roll: it shows once you have cut
+  down one of his men.
+- Quest and talk content is data (conditions and effects), as in the old game.

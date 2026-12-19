@@ -86,6 +86,14 @@
 - Brigands' own move: a front kick (posed by hand, `kick` clip) that a guard cannot stop. They
   use it on a hero who keeps the guard up; roll away from it (`Fighter.Blow.KICK`).
 
+- Chapter 1 started (Marcus chose: the old game's Bree tales, reworked). Plan in the Claude Doc
+  "Wayfarer: Arda, chapter 1 plan (Bree-land)". Quest engine in `core/quest_state.gd` (stages,
+  endings, flags, bag, gold, echoes, triggers), talk graphs in `core/dialogue.gd` (talk rules
+  kept for every conversation), data in `core/quest_book.gd`: Trouble on the Archet Road with
+  Barliman, Wat and Ulbert, all six endings played by the tests. Not yet in the world.
+- The old game's text was read from its live site (the repo `vighardt/Wayfarer` is not reachable
+  from here yet).
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

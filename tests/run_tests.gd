@@ -53,6 +53,8 @@ func _init() -> void:
 		"test_every_door_reaches_the_ground",
 		"test_trees_and_rocks_are_solid",
 		"test_brigands_kick_a_guard_open",
+		"test_dialogue_rules",
+		"test_trouble_on_the_archet_road",
 	]
 	for t in tests:
 		_current = t
@@ -792,3 +794,107 @@ func test_brigands_kick_a_guard_open() -> void:
 	var f := Fighter.new()
 	check(f.reach_for(Fighter.Blow.KICK) < f.reach_for(Fighter.Blow.QUICK), "a leg reaches less far than a sword")
 	check(Fighter.FOE_TIMING.has(Fighter.Blow.KICK), "the kick has a wind-up you can see")
+
+## Says the line containing `part` in a dialogue; fails the test if it is not offered.
+func _say(d: Dialogue, part: String) -> void:
+	for o: Dictionary in d.options():
+		if String(o.text).contains(part):
+			d.choose(int(o.index))
+			return
+	check(false, "%s offers \"%s\" (has: %s)" % [d.speaker(), part, d.options().map(func(x): return x.text)])
+
+func _talk(st: QuestState, who: String, lines: Array) -> Dialogue:
+	var d := Dialogue.new(QuestBook.DIALOGUES[who], st)
+	for l in lines:
+		_say(d, l)
+	return d
+
+func test_dialogue_rules() -> void:
+	for who: String in QuestBook.DIALOGUES:
+		var dd: Dictionary = QuestBook.DIALOGUES[who]
+		for nid: String in dd.nodes:
+			var n: Dictionary = dd.nodes[nid]
+			check(String(n.get("text", "")) != "", "%s.%s says something" % [who, nid])
+			var byes := 0
+			for o: Dictionary in n.get("options", []):
+				if o.has("next"):
+					check(dd.nodes.has(o.next), "%s.%s: \"%s\" leads to an answer" % [who, nid, o.text])
+				if Dialogue.is_goodbye(o) and not o.has("cond"):
+					byes += 1
+			check(byes <= 1, "%s.%s has one way to say goodbye" % [who, nid])
+		for e: Dictionary in dd.entries:
+			check(dd.nodes.has(e.node), "%s starts at a real node" % who)
+	# Asked questions are greyed and listed after new ones; goodbye last.
+	var st := QuestState.new(QuestBook.QUESTS)
+	var d := _talk(st, "barliman", ["What news", "Tell me about the Rangers", "Bree itself"])
+	var opts := d.options()
+	check(String(opts[-1].text) == "Farewell.", "goodbye is last")
+	check(opts.any(func(o): return o.asked), "a heard-out question is marked")
+	var seen_old := false
+	for o: Dictionary in opts:
+		if o.asked:
+			seen_old = true
+			check(String(o.text).ends_with("(asked)"), "asked questions say so")
+		elif o.text != "Farewell.":
+			check(not seen_old, "new questions come before asked ones")
+
+func test_trouble_on_the_archet_road() -> void:
+	var outcomes := {}
+	# 1. Fight: kill Ulbert, take the box.
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	check(st.check({"quest": QuestBook.Q, "stage": "start"}), "Barliman starts the quest")
+	_talk(st, "wat", ["I'll find them"])
+	check(st.check({"quest": QuestBook.Q, "stage": "camp_known"}), "Wat tells you where the camp is")
+	st.fire(QuestBook.TRIGGERS, "enter", "ulbert_camp")
+	check(st.check({"quest": QuestBook.Q, "stage": "found_camp"}), "finding the camp moves the quest on")
+	st.fire(QuestBook.TRIGGERS, "kill", "ulbert")
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	_talk(st, "barliman", ["Ulbert, is dead"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	check(st.gold == 25 and not st.check({"hasItem": "strongbox"}), "paid, and the box handed over")
+	check(st.echoes.size() == 1, "the ending's echo waits for its day")
+	st.time += 3.5
+	check(st.due_echoes().size() == 1 and st.echoes.is_empty(), "the echo comes days later")
+	check(Dialogue.new(QuestBook.DIALOGUES["wat"], st).said().contains("hero"), "Wat thanks you afterwards")
+	# 2. Sneak: take the box unseen.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	_talk(st, "barliman", ["slipped in"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 3. Seen stealing and ran for it.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "worth to you", "Then I will"])
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	st.fire(QuestBook.TRIGGERS, "seen", "strongbox_thief")
+	var b := Dialogue.new(QuestBook.DIALOGUES["barliman"], st)
+	check(not b.options().any(func(o): return String(o.text).contains("slipped in")), "you cannot claim you were unseen when you were seen")
+	_say(b, "outran them")
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 4. Face him down after cutting down one of his men.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	var u := _talk(st, "ulbert", ["I want Wat"])
+	check(not u.options().any(func(o): return String(o.text).contains("what I did")), "no facing him down before you have shown your blade")
+	st.fire(QuestBook.TRIGGERS, "kill", "ulbert_man")
+	u = _talk(st, "ulbert", ["I want Wat", "what I did", "letter"])
+	check(st.check({"hasItem": "ulbert_letter"}), "you can make him give up his letter")
+	_talk(st, "barliman", ["persuaded them"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 5. Buy the box.
+	st = QuestState.new(QuestBook.QUESTS)
+	st.gold = 20
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	_talk(st, "ulbert", ["I want Wat", "fifteen pennies"])
+	check(st.gold == 5 and st.check({"hasItem": "strongbox"}), "fifteen pennies buy the box")
+	# 6. Sell out.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	_talk(st, "ulbert", ["Who are you working for", "About that carter", "forget I ever found you", "Agreed"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	check(st.gold == 10, "Ulbert pays you to keep quiet")
+	for o: String in QuestBook.QUESTS[QuestBook.Q].outcomes:
+		check(outcomes.has(o), "every ending can be reached: %s" % o)
+		check(QuestBook.QUESTS[QuestBook.Q].echoes.has(o), "every ending has an echo: %s" % o)
+	check(st.journal().size() == 1 and st.journal()[0].done, "the journal lists the quest as done")

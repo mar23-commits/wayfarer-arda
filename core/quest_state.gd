@@ -1,0 +1,152 @@
+## The story's state (spec section 6): quests and their stages and endings, flags, the bag, gold,
+## and the day. Conditions and effects are data, as in the old game's content, so quests, talk and
+## places all speak the same small language. Pure rules, no nodes: the tests play quests through.
+##
+## Condition: {quest: id, stage: [ids] | done: bool | notStarted: true}, {flag: id, not: bool},
+##   {hasItem: id}, {minGold: n}, {before: day.hour}, {after: day.hour}, {all: [...]}, {any: [...]},
+##   {not: cond}. An empty condition is true.
+## Effect: {quest: id, stage: id}, {quest: id, complete: outcome}, {setFlag: id}, {clearFlag: id},
+##   {give: item}, {take: item}, {gold: n}, {msg: text}.
+class_name QuestState
+extends RefCounted
+
+var book: Dictionary = {}          # quest id -> {title, stages: {id: text}, outcomes: {id: text}, echo?}
+var quests := {}                   # quest id -> {stage, done, outcome}
+var flags := {}
+var items := {}                    # item id -> count
+var gold := 0
+var time := 272.0                  # day of year + hour/24 (272 = 29 September)
+var messages: Array = []           # what effects said, for the screen
+var echoes: Array = []             # [{quest, outcome, at, text}] waiting for their day
+
+func _init(quest_book: Dictionary = {}) -> void:
+	book = quest_book
+
+## True when a condition holds now.
+func check(c: Variant) -> bool:
+	if c == null or (c is Dictionary and c.is_empty()):
+		return true
+	var d: Dictionary = c
+	if d.has("all"):
+		for x in d.all:
+			if not check(x):
+				return false
+		return true
+	if d.has("any"):
+		for x in d.any:
+			if check(x):
+				return true
+		return false
+	if d.has("not") and not d.has("flag"):
+		return not check(d["not"])
+	if d.has("quest"):
+		var q: Dictionary = quests.get(d.quest, {})
+		if d.get("notStarted", false):
+			return q.is_empty()
+		if q.is_empty():
+			return false
+		if d.has("done") and bool(q.done) != bool(d.done):
+			return false
+		if d.has("stage"):
+			var want: Array = d.stage if d.stage is Array else [d.stage]
+			if not (q.stage in want) or q.done:
+				return false
+		if d.has("outcome") and q.get("outcome", "") != d.outcome:
+			return false
+		return true
+	if d.has("flag"):
+		return flags.has(d.flag) != bool(d.get("not", false))
+	if d.has("hasItem"):
+		return int(items.get(d.hasItem, 0)) > 0
+	if d.has("minGold"):
+		return gold >= int(d.minGold)
+	if d.has("before"):
+		return time < float(d.before)
+	if d.has("after"):
+		return time >= float(d.after)
+	return true
+
+## Applies effects in order.
+func apply(effects: Array) -> void:
+	for e: Dictionary in effects:
+		if e.has("quest") and e.has("stage"):
+			_set_stage(e.quest, e.stage)
+		elif e.has("quest") and e.has("complete"):
+			_complete(e.quest, e.complete)
+		elif e.has("setFlag"):
+			flags[e.setFlag] = true
+		elif e.has("clearFlag"):
+			flags.erase(e.clearFlag)
+		elif e.has("give"):
+			items[e.give] = int(items.get(e.give, 0)) + 1
+		elif e.has("take"):
+			items[e.take] = maxi(0, int(items.get(e.take, 0)) - 1)
+			if items[e.take] == 0:
+				items.erase(e.take)
+		elif e.has("gold"):
+			gold = maxi(0, gold + int(e.gold))
+		elif e.has("msg"):
+			messages.append(String(e.msg))
+
+func _set_stage(id: String, stage: String) -> void:
+	var q: Dictionary = quests.get(id, {})
+	if q.get("done", false):
+		return
+	if q.is_empty():
+		q = {"stage": stage, "done": false, "outcome": ""}
+		quests[id] = q
+		messages.append("New quest: %s" % title(id))
+	else:
+		q.stage = stage
+	messages.append(stage_text(id))
+
+func _complete(id: String, outcome: String) -> void:
+	var q: Dictionary = quests.get(id, {"stage": "", "done": false, "outcome": ""})
+	if q.get("done", false):
+		return
+	q.done = true
+	q.outcome = outcome
+	quests[id] = q
+	messages.append("Quest done: %s" % title(id))
+	# What you did comes back later: each ending's echo waits for its day.
+	var echo: Dictionary = book.get(id, {}).get("echoes", {}).get(outcome, {})
+	if not echo.is_empty():
+		echoes.append({"quest": id, "outcome": outcome, "at": time + float(echo.get("after_days", 3)), "text": String(echo.text)})
+
+## Echoes whose day has come (and removes them from the waiting list).
+func due_echoes() -> Array:
+	var out: Array = []
+	var keep: Array = []
+	for e: Dictionary in echoes:
+		(out if time >= float(e.at) else keep).append(e)
+	echoes = keep
+	return out
+
+func title(id: String) -> String:
+	return String(book.get(id, {}).get("title", id))
+
+## The journal line for a quest now: its stage's text, or its ending's.
+func stage_text(id: String) -> String:
+	var q: Dictionary = quests.get(id, {})
+	var b: Dictionary = book.get(id, {})
+	if q.is_empty():
+		return ""
+	if q.done:
+		return String(b.get("outcomes", {}).get(q.outcome, ""))
+	return String(b.get("stages", {}).get(q.stage, ""))
+
+## The journal: quests under way first, then finished ones. [{id, title, text, done}]
+func journal() -> Array:
+	var open: Array = []
+	var done: Array = []
+	for id in quests:
+		var e := {"id": id, "title": title(id), "text": stage_text(id), "done": bool(quests[id].done)}
+		(done if e.done else open).append(e)
+	return open + done
+
+## World events ("enter" a region, "pickup" an item, "kill" a foe or group, "overhear"...): runs the
+## matching triggers' effects. triggers: [{on, key, cond?, effects}]
+func fire(triggers: Array, on: String, key: String) -> void:
+	for t: Dictionary in triggers:
+		if t.on == on and t.key == key and check(t.get("cond", {})):
+			apply(t.effects)
