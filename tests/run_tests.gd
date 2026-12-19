@@ -41,6 +41,7 @@ func _init() -> void:
 		"test_foes_take_turns",
 		"test_brigands_wait_by_the_road",
 		"test_wolves_hunt_as_a_pack",
+		"test_wolves_den_in_the_wild",
 	]
 	for t in tests:
 		_current = t
@@ -526,3 +527,27 @@ func test_wolves_hunt_as_a_pack() -> void:
 	check(WolfPack.pack_breaks([w, WolfPack.make_fighter()]), "half the pack beaten: the rest run")
 	check(not WolfPack.pack_breaks([w, WolfPack.make_fighter(), WolfPack.make_fighter()]), "the rest fight on otherwise")
 	check(WolfPack.RUN_SPEED < HeroMotion.SPRINT and WolfPack.RUN_SPEED > HeroMotion.WALK, "a sprinting hero can outrun wolves, a walking one cannot")
+
+func test_wolves_den_in_the_wild() -> void:
+	var den := WorldLayout.wolf_den()
+	var start := WorldLayout.start_position()
+	check(not WorldLayout.is_inside_town(den), "wolves den outside Bree")
+	check(den.distance_to(start) > WolfPack.NOTICE * 4.0, "the pack does not see the hero at the start")
+	check(den.distance_to(start) < 400.0, "but it is near enough to find")
+	check(den.distance_to(WorldLayout.brigand_camp()) > 150.0, "wolves and brigands keep apart")
+	check(WorldLayout.road_distance(den) > WolfPack.NOTICE, "the pack lies off the Road: keep to it and pass")
+	check(ResourceLoader.exists("res://assets/creatures/wolf.glb"), "the wolf model exists")
+	var speeds := Person.read_speeds("res://assets/creatures/wolf.glb")
+	for clip in ["idle", "walk", "stalk", "trot", "gallop", "crouch", "lunge", "hurt", "fall"]:
+		check(speeds.has(clip), "the wolf has a %s move" % clip)
+	for clip: String in WolfPack.GAIT_SPEEDS:
+		check(is_equal_approx(float(speeds[clip]), WolfPack.GAIT_SPEEDS[clip]), "%s speed matches the rules" % clip)
+	# The right move for each speed, played so the feet do not slide.
+	check(WolfPack.gait_for(0.0, false)[0] == "idle", "standing still: idle")
+	check(WolfPack.gait_for(1.0, true)[0] == "stalk", "circling: stalks low")
+	check(WolfPack.gait_for(3.0, false)[0] == "trot", "trots at a jog")
+	check(WolfPack.gait_for(WolfPack.RUN_SPEED, false)[0] == "gallop", "gallops when running")
+	for v in [0.5, 1.3, 2.5, 3.2, 4.5, 6.5]:
+		var g := WolfPack.gait_for(v, false)
+		var foot_speed := float(WolfPack.GAIT_SPEEDS[g[0]]) * float(g[1])
+		check(absf(foot_speed - v) < 0.6 or g[1] == 0.5 or g[1] == 1.6, "feet keep pace with the ground at %.1f m/s" % v)

@@ -61,3 +61,10 @@ What was decided and why. Newest first.
   of polygons, far too heavy for an open world.
 - The stage-1 walker is a simple explorer (WASD, mouse look, F to fly). The full hero controller
   comes in stage 2.
+
+## Stage 3 — fighting (19 Dec 2026)
+- Foes first: brigands, then wolves (Marcus said "go on" to the recommended option).
+- Sword moves are posed by hand: CMU's swordplay clips looked like crouched fencing drills.
+- Wolves: Grab3D's detailed CC0 wolf (AI-assisted origin, disclosed in ATTRIBUTION), rigged and
+  animated by us (Marcus's choice over a self-made or simpler game-ready wolf).
+- Wolves den west of the start, brigands east toward Bree, so each can be met on its own.

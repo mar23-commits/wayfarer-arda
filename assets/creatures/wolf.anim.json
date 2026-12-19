@@ -1,0 +1,11 @@
+{
+ "walk": 1.3,
+ "stalk": 1.0,
+ "trot": 3.2,
+ "gallop": 6.5,
+ "idle": 0.0,
+ "crouch": 0.0,
+ "lunge": 0.0,
+ "hurt": 0.0,
+ "fall": 0.0
+}

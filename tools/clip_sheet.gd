@@ -12,7 +12,10 @@ func _init() -> void:
 	get_root().add_child(root)
 	root.add_child(model)
 	model.rotation_degrees.y = float(a[3])
-	PersonLook.apply(model, {"tunic": Color(0.5, 0.5, 0.33), "breeches": Color(0.55, 0.47, 0.38)})
+	if a[0].contains("creatures"):
+		WolfLook.apply(model, Color(1, 1, 1))
+	else:
+		PersonLook.apply(model, {"tunic": Color(0.5, 0.5, 0.33), "breeches": Color(0.55, 0.47, 0.38)})
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.55, 0.62, 0.7)
@@ -39,7 +42,8 @@ func _init() -> void:
 	if a.size() > 5:   # x,y,z degrees then x,y,z metres
 		var g := (a[5] as String).split(",")
 		grip = Transform3D(Basis.from_euler(Vector3(deg_to_rad(float(g[0])), deg_to_rad(float(g[1])), deg_to_rad(float(g[2])))), Vector3(float(g[3]), float(g[4]), float(g[5])))
-	WeaponFactory.put_in_hand(sk, WeaponFactory.sword(), grip)
+	if sk.find_bone("RightHand") >= 0:
+		WeaponFactory.put_in_hand(sk, WeaponFactory.sword(), grip)
 	var times := (a[4] as String).split(",")
 	var sheet: Image = null
 	for i in times.size():

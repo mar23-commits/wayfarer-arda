@@ -1,5 +1,6 @@
 ## Runs the fights: foes think and move, blows that land are worked out by the rules in
-## core/fighter.gd, and turns are shared so no more than two foes press the hero at once.
+## core/fighter.gd, and turns are shared so no more than two foes press the hero at once
+## (and only one wolf of a pack springs at a time).
 class_name FightDirector
 extends Node
 
@@ -7,6 +8,26 @@ var hero: Hero
 var hm: HeightMap
 var foes: Array = []
 var turns := FightTurns.new()
+var pack: Array = []            # wolves
+var wolf_turns := FightTurns.new()
+var time := 0.0
+
+func _init() -> void:
+	wolf_turns.max_pressing = 1   # one wolf springs at a time
+
+## A pack of wolves at their den. Each wolf gets a coat tint of its own.
+func add_pack(parent: Node, model: String, count: int, centre: Vector2, heights: HeightMap) -> void:
+	hm = heights
+	var coats := [Color(1, 1, 1), Color(0.8, 0.78, 0.76), Color(1.08, 1.0, 0.9), Color(0.65, 0.63, 0.62), Color(1.12, 1.1, 1.06)]
+	for i in count:
+		var w := Wolf.new()
+		var a := TAU * i / count
+		var p := centre + Vector2(cos(a), sin(a)) * 3.0
+		parent.add_child(w)
+		w.setup(model, heights, Vector3(p.x, heights.height(p.x, p.y), p.y), 100 + i, i, coats[i % coats.size()])
+		w.facing = a
+		pack.append(w)
+		foes.append(w)
 
 func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightMap) -> void:
 	hm = heights
@@ -24,25 +45,39 @@ func _physics_process(dt: float) -> void:
 	if hero == null:
 		return
 	turns.update(dt)
-	for f: Foe in foes:
-		if f.is_inside_tree():
-			f.think(dt, hero, hero.fighter, hero.sneaking, turns, foes)
+	wolf_turns.update(dt)
+	time += dt
+	var band: Array = foes.filter(func(f): return f is Foe)
+	for f in foes:
+		if not f.is_inside_tree():
+			continue
+		if f is Wolf:
+			f.think(dt, hero, hero.fighter, hero.sneaking, wolf_turns, pack, time)
+		else:
+			f.think(dt, hero, hero.fighter, hero.sneaking, turns, band)
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	# The hero's blade.
 	if hero.fighter.strike_ready():
 		var fwd := Vector2(-sin(hero.body_yaw), -cos(hero.body_yaw))
-		for f: Foe in foes:
-			if f.is_down():
+		for f in foes:
+			if f.is_down() or not f.visible:
 				continue
 			if Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
-				var r := f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not f.alerted and hero.sneaking)
+				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not f.alerted and hero.sneaking)
 				if r.attacker_staggers:
 					hero.on_staggered()
 				f.react(r)
 	# The foes' blades.
-	for f: Foe in foes:
+	for f in foes:
+		if f is Wolf:
+			if f.bite_ready(hp):
+				var b: Dictionary = hero.fighter.receive(Fighter.Blow.QUICK, f.fighter.weapon_damage)
+				if b.attacker_staggers:
+					f.stagger()
+				hero.on_received(b)
+			continue
 		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach):
-			var r := hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
+			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()
 			hero.on_received(r)

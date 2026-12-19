@@ -46,3 +46,20 @@ static func pack_breaks(fighters: Array) -> bool:
 		if should_flee(f):
 			gone += 1
 	return float(gone) / float(fighters.size()) >= FLEE_PACK
+
+## Clip speeds of the wolf's moving clips (metres a second, as made by tools/creatures/make_wolf.py).
+const GAIT_SPEEDS := {"walk": 1.3, "stalk": 1.0, "trot": 3.2, "gallop": 6.5}
+
+## Which moving clip fits a ground speed, and how fast to play it so the feet do not slide.
+## A stalking wolf (circling its prey) creeps low instead of walking.
+static func gait_for(speed: float, stalking: bool) -> Array:
+	if speed < 0.15:
+		return ["idle", 1.0]
+	var clip := "walk"
+	if stalking and speed < 2.0:
+		clip = "stalk"
+	elif speed > 4.8:
+		clip = "gallop"
+	elif speed > 2.0:
+		clip = "trot"
+	return [clip, clampf(speed / float(GAIT_SPEEDS[clip]), 0.5, 1.6)]

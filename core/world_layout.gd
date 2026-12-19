@@ -60,6 +60,12 @@ static func brigand_camp() -> Vector2:
 	var c: Vector2 = road_closest(p)[1]
 	return c + Vector2(0, -16.0)
 
+## A wolf pack's den in the wild west of the start, away from Bree (the brigands lie east, toward
+## the town): a traveller who goes the other way, or strays off the Road there, meets the pack.
+static func wolf_den() -> Vector2:
+	var c: Vector2 = road_closest(Vector2(-820.0, 0.0))[1]
+	return c + Vector2(0, 38.0)
+
 ## Signed distance-like value for the town's dike ellipse: < 1 inside, 1 on the dike, > 1 outside.
 static func town_ellipse(p: Vector2) -> float:
 	var d := (p - TOWN_CENTRE) / TOWN_RADII

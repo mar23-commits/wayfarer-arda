@@ -31,14 +31,24 @@
   sit too high on the wall).
 
 ## Stage 3 (fighting), in progress on branch `stage-3-fighting`
-- Rules done and tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power
-  attacks, timed blocks that stagger, guard breaks, rolls with safe frames, Breath, sneak attacks,
-  blade arc) and `core/fight_turns.gd` (at most two foes press at once).
-- Sword motion: CMU 02_07, 02_08, 02_09 (swordplay, one actor, right-handed; strong crouched
-  lunges). Fast cuts found at 02_09 frames ~463–560, ~709–823 (rising cuts) and ~313–445
-  (descending), 02_08 ~775–900 and ~1081–1230 (big swings). Still to cut into clips: guard idle,
-  quick blow, power attack, block (hand-made pose), roll, stagger, hit, fall.
-- Asked Marcus which foes come first (recommended: brigands, then wolves).
+- Rules, tested: `core/fighter.gd` (blows with wind-ups, glint on great blows, power attacks,
+  timed blocks that stagger, guard breaks, rolls with safe frames, Breath, sneak attacks, blade
+  arc), `core/fight_turns.gd` (at most two foes press at once; one wolf at a time) and
+  `core/wolf_pack.gd` (crouch tell, spring, ring, fleeing, gait choice).
+- Sword moves are posed by hand (`tools/people/fight_moves.py`): guard, quick blow, power blow,
+  block, hit, dodge. Stagger and fall are CMU mocap (91_59, 90_16). The sword is made in code
+  (`world/weapon_factory.gd`).
+- Hero controls: left click (tap quick, hold power), right click block, Alt dodge, R draw/sheathe.
+  Health and Breath bars (`world/fight_hud.gd`).
+- Brigands: four by the Road between the start and Bree (`WorldLayout.brigand_camp()`). They
+  notice you, draw, circle and take turns (`world/foe.gd`, `world/fight_director.gd`).
+- Wolves: Marcus chose Grab3D's detailed CC0 wolf. `tools/creatures/make_wolf.py` fits a quadruped
+  skeleton to it, turns its head to the front, and makes the moves in code (idle, walk, stalk,
+  trot, gallop, crouch, lunge, hurt, fall). Fur shells on top. A pack of four dens west of the
+  start (`WorldLayout.wolf_den()`), rings the hero and springs one at a time (`world/wolf.gd`).
+  Rebuild: download https://grab3d.com/dl/wolf/wolf.glb to /tmp/wolfdl/ and run
+  `blender -b --factory-startup --python tools/creatures/make_wolf.py -- assets/creatures/wolf.glb /tmp/wolfdl/wolf.glb`.
+- Still to do: Windows build for Marcus to try.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

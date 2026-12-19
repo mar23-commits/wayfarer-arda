@@ -22,6 +22,14 @@ People (`assets/people/`) are generated with MPFB2 (the MakeHuman add-on for Ble
 MakeHuman system assets: base body, skins, eyes, eyebrows, eyelashes, teeth and hair. MakeHuman's
 exported models and its system assets are CC0. Builder script: `tools/people/make_person.py`.
 
+## Grab3D (CC0) — https://grab3d.com/models/animals/wolf/
+
+The wolf (`assets/creatures/wolf.glb`) is Grab3D's "Wolf" model, CC0 1.0. Grab3D says it is
+AI-assisted: the base mesh and textures were made with an image-to-3D tool (Meshy) and then cleaned
+up and textured in Blender. If a store asks about AI-generated content (Steam does), this asset
+counts as AI-assisted. We thinned it, rigged it and gave it moves made in code
+(`tools/creatures/make_wolf.py`); the fur shells are ours (`shaders/fur_shell.gdshader`).
+
 ## Carnegie Mellon University motion capture
 
 Animations (`assets/mocap/`, retargeted by `tools/people/retarget.py`) come from the CMU Graphics
