@@ -100,13 +100,13 @@
   "ruddy": 0.8,
   "freckles": 0.8
  },
- "hair_len": 1.07,
+ "hair_len": 0.84,
  "seed": 3262,
- "eye_color": "bluegreen",
+ "eye_color": "brownlight",
  "texture_size": 1024,
  "clothes": {
-  "tunic": "wool_boucle",
-  "breeches": "wool_boucle",
+  "tunic": "rough_linen",
+  "breeches": "rough_linen",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
   "hem": "ankle",

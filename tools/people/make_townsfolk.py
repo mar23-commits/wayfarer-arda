@@ -16,7 +16,7 @@ DYES = {   # natural dyes on wool and linen
     "undyed": (0.86, 0.8, 0.68), "russet": (0.62, 0.36, 0.26), "ochre": (0.74, 0.6, 0.34),
     "green": (0.46, 0.52, 0.34), "woad": (0.4, 0.47, 0.58), "brown": (0.47, 0.37, 0.28),
     "grey": (0.58, 0.57, 0.53), "madder": (0.66, 0.3, 0.27), "yellow": (0.85, 0.74, 0.36),
-    "darkgreen": (0.3, 0.38, 0.26),
+    "darkgreen": (0.3, 0.38, 0.26), "white": (0.93, 0.92, 0.88),
 }
 HAIR = {   # multiplied over the hair picture
     "brown": (0.75, 0.6, 0.48), "darkbrown": (0.45, 0.36, 0.3), "chestnut": (0.72, 0.5, 0.36),
@@ -24,9 +24,9 @@ HAIR = {   # multiplied over the hair picture
     "auburn": (0.85, 0.45, 0.3), "ginger": (1.05, 0.58, 0.32), "sandy": (1.05, 0.88, 0.62),
     "flaxen": (1.25, 1.12, 0.85), "saltpepper": (0.82, 0.8, 0.78), "white": (1.45, 1.42, 1.38),
     "darkgrey": (0.62, 0.6, 0.58), "mousy": (0.82, 0.72, 0.6), "goldbrown": (0.92, 0.7, 0.46),
-    "grizzled": (0.58, 0.52, 0.48),
+    "grizzled": (0.58, 0.52, 0.48), "gold": (1.35, 1.1, 0.62),
 }
-EYES = ["brown", "brownlight", "grey", "green", "blue", "bluegreen"]
+EYES = ["brownlight", "grey", "green", "blue", "bluegreen", "lightblue", "deepblue", "brownlight"]
 
 # ---------------------------------------------------------------- faces and bodies
 # Each person gets their own face from MakeHuman's face targets (CC0): one draw on each of these
@@ -203,7 +203,7 @@ def person(name, gender, age, kind):
         "targets": face(random.Random("face-" + name)),
         "complexion": dict(COMPLEXIONS[rng.choice(["fair", "ruddy", "weathered", "freckled", "tanned", "pale", "olive", "ruddy", "weathered"]
                                                   if not hobbit else ["fair", "ruddy", "freckled", "ruddy", "tanned"])]),
-        "hair_len": round(rng.uniform(0.7, 1.5), 2),
+        "hair_len": round(rng.uniform(0.7, 1.0) if hair in ("long01", "bob01", "bob02", "ponytail01", "braid01") else rng.uniform(0.7, 1.5), 2),
         "seed": rng.randint(1, 9999),
         "eye_color": rng.choice(EYES),
         "texture_size": 1024,
@@ -359,11 +359,17 @@ STORY = {
                  gear=dict(cloak="wool_boucle", hood="down", tint_cloak=(0.42, 0.4, 0.31), pouch=True, knife=True)),
     # A Black Rider on foot, as they came up Weathertop: tall, in black, hooded to the ground. The
     # game shows no face under the hood (world/wraith.gd).
-    "wraith": dict(gender=1.0, age=0.7, kind="man", muscle=0.5, weight=0.4, height=0.8, hair="short01", hair_tint="black",
+    "wraith": dict(gender=1.0, age=0.7, kind="man", muscle=0.5, weight=0.4, height=0.66, hair="short01", hair_tint="black",
                    tunic="brown", breeches="grey", hem="ankle",
                    gear=dict(cloak="wool_boucle", hood="up", cloak_len="ankle", tint_cloak=(0.03, 0.03, 0.035),
                              tint_tunic=(0.04, 0.04, 0.045), tint_breeches=(0.04, 0.04, 0.045), tint_trim=(0.03, 0.03, 0.03),
                              tint_shirt=(0.05, 0.05, 0.05), tint_belt=(0.05, 0.05, 0.05), tint_boots=(0.05, 0.05, 0.05))),
+    # The rider of the Elves who comes to the Last Bridge on 11 October: tall and straight, his hair
+    # of shining gold, his face fair and young; all in white and pale grey on a white horse.
+    "glorfindel": dict(gender=1.0, age=0.5, kind="man", muscle=0.65, weight=0.35, height=0.62, hair="long01", hair_tint="gold",
+                       tunic="white", breeches="grey", hem="knee",
+                       gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.86, 0.87, 0.86),
+                                 tint_trim=(0.85, 0.75, 0.45), tint_belt=(0.75, 0.68, 0.5), tint_boots=(0.62, 0.6, 0.56))),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -394,7 +400,7 @@ LOOKS = {
     # Stout, brown curly hair, a broad round face browned by the garden.
     "sam": dict(face={"head": "round", "head-fat-incr": 0.6, "cheek-volume-incr": 0.6, "nose-volume-incr": 0.5,
                       "nose-point-width-incr": 0.5, "mouth-scale-horiz-incr": 0.4, "eye-scale-decr": 0.2, "chin-width-incr": 0.4},
-                complexion="tanned", hair="afro01", hair_tint="brown", eye_color="brown"),
+                complexion="tanned", hair="afro01", hair_tint="brown", eye_color="brownlight"),
     "merry": dict(face={"head": "square", "chin-width-incr": 0.5, "nose-hump-incr": 0.3, "eyebrows-trans-down": 0.2,
                         "mouth-angles-up": 0.4, "cheek-bones-incr": 0.4},
                   complexion="ruddy", hair_tint="goldbrown", eye_color="green"),
@@ -420,7 +426,7 @@ LOOKS = {
                          "nose-scale-horiz-incr": 0.6, "eyebrows-trans-down": 0.6, "forehead-nubian-incr": 0.5},
                    complexion="olive", facial="short", bald="receding"),
     "nob": dict(face={"head": "round", "eye-scale-incr": 0.4, "nose-point-up": 0.5, "mouth-scale-horiz-incr": 0.3},
-                complexion="ruddy", hair_curl=True, hair_len=1.3, hair_tint="brown"),
+                complexion="ruddy", hair_curl=True, hair_len=1.3, hair_tint="mousy"),
     "brannock": dict(face={"head": "rectangular", "nose-hump-incr": 0.5, "ear-wing-incr": 0.6, "chin-height-incr": 0.4},
                      complexion="weathered", facial="full", beard=0.12, hair_tint="auburn"),
     "nat": dict(face={"head": "oval", "head-fat-decr": 0.5, "ear-wing-incr": 0.5, "eye-scale-incr": 0.3, "nose-scale-vert-incr": 0.4,
@@ -432,6 +438,13 @@ LOOKS = {
     # Bob, the Pony's ostler, is a hobbit in the books.
     "ostler": dict(face={"head": "square", "nose-volume-incr": 0.5, "cheek-volume-incr": 0.4, "eyebrows-trans-down": 0.3},
                    complexion="ruddy", hair="afro01", hair_tint="chestnut", kind="hobbit"),
+    # An Elf: ageless and fair, with keen bright eyes, no beard, ears a little leaf-shaped.
+    "glorfindel": dict(face={"head": "oval", "head-fat-decr": 0.6, "cheek-bones-incr": 0.6, "chin-prominent-incr": 0.3,
+                             "nose-scale-horiz-decr": 0.4, "eye-scale-incr": 0.3, "eyebrows-angle-up": 0.2},
+                       more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                       complexion=dict(tint=(1.04, 1.0, 0.97)), hair_len=1.0, eye_color="lightblue", facial="clean"),
+    # No face is seen under the hood; nothing grows there.
+    "wraith": dict(facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
                        "nose-point-down": 0.6, "eye-bag-incr": 0.8, "ear-scale-incr": 0.6},
                  complexion=dict(tint=(0.9, 0.84, 0.76), ruddy=1.0, stubble=0.7), facial="stubble", hair_tint="white", hair_len=1.4),

@@ -100,9 +100,9 @@
   "ruddy": 0.6,
   "stubble": 0.53
  },
- "hair_len": 0.77,
+ "hair_len": 0.73,
  "seed": 4447,
- "eye_color": "brownlight",
+ "eye_color": "green",
  "texture_size": 1024,
  "clothes": {
   "tunic": "rough_linen",

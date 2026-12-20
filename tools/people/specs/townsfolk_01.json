@@ -93,11 +93,11 @@
    0.94
   ],
   "ruddy": 1.6,
-  "stubble": 0.65
+  "stubble": 0.76
  },
  "hair_len": 0.77,
  "seed": 3440,
- "eye_color": "bluegreen",
+ "eye_color": "lightblue",
  "texture_size": 1024,
  "clothes": {
   "tunic": "wool_boucle",
@@ -109,6 +109,5 @@
   "hood": "down",
   "pouch": true
  },
- "moustache": true,
- "moustache_droop": 0.012
+ "beard": 0.167
 }

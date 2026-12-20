@@ -137,8 +137,8 @@ func _process(dt: float) -> void:
 		elif ph == "flee":
 			_say("flee", "The shapes draw back from the dell, and are gone into the dark. Below, the little fire is built up high, and burns on all night.")
 		d = Weathertop.dread(hp, _t)
-	if "dread" in hero:
-		hero.dread = d
+	if "dread_from" in hero:
+		hero.dread_from["weathertop"] = d
 	if d > 0.05:
 		_say("dread", "A cold dread comes over you: your legs will hardly carry you nearer, and your breath comes short.")
 	if d > 0.8:

@@ -64,8 +64,11 @@ for subdir, fname, atype in [
         HumanService.add_mhclo_asset(p, basemesh, asset_type=atype, material_type="GAMEENGINE")
 
 # Eye colour: swap the iris picture on the eyes' material (MakeHuman ships several, all CC0).
+# MakeHuman's "brown" iris is a dark wine-red that reads as red eyes in the game: brown eyes use
+# its "brownlight" picture.
+_eye = {"brown": "brownlight"}.get(spec.get("eye_color", "brownlight"), spec.get("eye_color", "brownlight"))
 eye_png = os.path.join(os.path.dirname(AssetService.find_asset_absolute_path("brown.mhmat", asset_subdir="eyes/materials") or ""),
-                       spec.get("eye_color", "brownlight") + "_eye.png")
+                       _eye + "_eye.png")
 if os.path.exists(eye_png):
     for o in list(bpy.data.objects):
         if "high-poly" in o.name and o.active_material and o.active_material.node_tree:
@@ -415,7 +418,7 @@ if head_vs and (spec.get("beard") or spec.get("moustache") or spec.get("hat")):
         nose_z = nose_v.z
         lips = [v for v in prof if nose_z - 0.065 < v.z < nose_z - 0.022]
         if lips:
-            mouth_z = min(lips, key=lambda v: v.y).z - 0.006
+            mouth_z = min(lips, key=lambda v: v.y).z - 0.012   # the lips' meeting, under the upper lip's fullest point
         chin_z = mouth_z - 0.05
         print("FACE marks nose %.3f mouth %.3f (crown %.3f)" % (nose_z, mouth_z, head_top))
     lip = [v for v in head_vs if abs(v.z - mouth_z) < 0.006 and abs(v.x) < 0.012]
@@ -455,13 +458,13 @@ if head_vs and (spec.get("beard") or spec.get("moustache") or spec.get("hat")):
                 side = abs(ang)
                 # The top edge: under the lower lip in front, rising along the cheeks to the
                 # sideburns, where it meets the hair.
-                top = (mouth_z - 0.01) + 0.075 * smooth01((side - 0.35) / 0.9)
+                top = (mouth_z - 0.024) + (0.075 if length >= 0.2 else 0.045) * smooth01((side - 0.35) / 0.9)   # under the lower lip in front
                 z = top + t * ((chin_z - 0.012) - top)
                 fr = face_r(z, ang)
                 fr = prev[k] if fr is None else fr
                 prev[k] = fr
                 cover = smooth01((1.75 - side) / 0.35)          # jaw to the ears; none behind
-                th = -0.002 + 0.022 * smooth01(t * 1.6) + 0.006 * smooth01((side - 0.4) / 0.6) * t
+                th = (-0.002 + 0.022 * smooth01(t * 1.6) + 0.006 * smooth01((side - 0.4) / 0.6) * t) * min(1.0, 0.35 + length * 6.0)
                 lock = 1.0 + 0.25 * math.sin(11 * ang + i * 1.7)
                 r = fr + (th * lock) * cover - 0.012 * (1.0 - cover)
                 ring.append(Vector((math.sin(ang) * r, head_cy - math.cos(ang) * r, z)))
@@ -507,7 +510,7 @@ if head_vs and (spec.get("beard") or spec.get("moustache") or spec.get("hat")):
             return best
         droop = float(spec.get("moustache_droop", 0.045))
         mrings = []
-        mz = nose_z * 0.4 + mouth_z * 0.6
+        mz = nose_z - 0.019   # just under the nose, over the upper lip
         for i in range(13):
             u = (i / 12.0) * 2.0 - 1.0
             x = u * 0.05
@@ -920,6 +923,53 @@ def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None,
 # Baldness (spec "bald"): "crown" leaves the ring of hair round the back and sides below the
 # crown; "receding" takes the hair back from the brow and thins the top. Faces of the shell go,
 # so the strands, grown over what is left, go with them.
+# Hair never hangs over the eyes (a fringe fitted to MakeHuman's average face can, on a face of
+# its own): shell points in front of the face below the brows are drawn up toward the brows and
+# back into the forehead, by a weight that fades out smoothly to the sides and toward the back,
+# so the shell bends in one piece (no folds, tears or holes) and the fringe ends above the eyes.
+if hair_objs and head_vs:
+    _top = max(v.z for v in head_vs)
+    _cy = sum(v.y for v in head_vs) / len(head_vs)
+    _prof = [v for v in head_vs if abs(v.x) < 0.006 and _top - 0.2 < v.z < _top - 0.11]
+    if _prof:
+        _nose = min(_prof, key=lambda v: v.y)
+        _eye_z = _nose.z + 0.045   # the eyes sit about this far above the nose tip
+        _brow = _eye_z + 0.035
+        def _smooth(a, b, x):
+            t = min(1.0, max(0.0, (x - a) / (b - a)))
+            return t * t * (3.0 - 2.0 * t)
+        import bmesh
+        for shell in hair_objs:
+            mw = shell.matrix_world
+            inv = mw.inverted()
+            # Long faces of the shell can cross the eyes with no point near them: cut the edges in
+            # front of the face finer first, so there are points there to move.
+            bm = bmesh.new()
+            bm.from_mesh(shell.data)
+            for _ in range(3):
+                near = [e for e in bm.edges if e.calc_length() > 0.012 and any(
+                    abs((mw @ v.co).x) < 0.13 and (mw @ v.co).y < _nose.y + 0.08 and _brow - 0.16 < (mw @ v.co).z < _brow + 0.06 for v in e.verts)]
+                if not near:
+                    break
+                bmesh.ops.subdivide_edges(bm, edges=near, cuts=1, use_grid_fill=True)
+            bm.to_mesh(shell.data)
+            bm.free()
+            moved = 0
+            for v in shell.data.vertices:
+                w = mw @ v.co
+                if w.z >= _brow:
+                    continue
+                k = (1.0 - _smooth(0.07, 0.11, abs(w.x))) * _smooth(_nose.y + 0.075, _nose.y + 0.04, w.y)   # in front of the face
+                if k <= 0.0:
+                    continue
+                below = _brow - w.z
+                # dz'/dz = 1 - 0.85k > 0: points keep their order, so the shell never folds.
+                w = Vector((w.x, w.y + k * min(below, 0.1) * 0.5, w.z + k * 0.85 * below))
+                v.co = inv @ w
+                moved += 1
+            if moved:
+                print("FRINGE", moved, "points lifted off the eyes")
+
 bald = spec.get("bald")
 if bald and hair_objs and head_vs:
     top_z = max(v.z for v in head_vs)
@@ -952,8 +1002,10 @@ for shell in hair_objs:
                (0.3 if long_ else (0.035 if curly else 0.08)) * k_len,
                0.012 if long_ else (0.008 if curly else 0.009), curly=curly, seed=int(spec.get("seed", 7)))
 for o in [p for p in parts if p.name in ("Beard", "Moustache")]:
-    hair_cards(o.name + "Cards", o, card_mat, 700 if o.name == "Beard" else 120,
-               min(0.14, 0.05 + float(spec.get("beard", 0.0))) if o.name == "Beard" else 0.03, 0.012,
+    short_beard = float(spec.get("beard", 0.0)) < 0.05
+    hair_cards(o.name + "Cards", o, card_mat, (1100 if short_beard else 700) if o.name == "Beard" else 120,
+               ((0.022 + float(spec.get("beard", 0.0)) * 0.5) if short_beard else min(0.14, 0.05 + float(spec.get("beard", 0.0)))) if o.name == "Beard" else 0.03,
+               0.007 if (short_beard or o.name != "Beard") else 0.012,
                crown=Vector((J["head"].x, J["head"].y - 0.05, J["head"].z + 0.02)), seed=11, face_ok=True)
 
 if cloak_obj is not None:   # a cloak hangs from the shoulders on its own springs, round the back and sides

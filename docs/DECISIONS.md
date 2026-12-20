@@ -184,3 +184,14 @@ What was decided and why. Newest first.
 - Weathertop, 3 October (Marcus: "Go ahead", 20 Dec 2026): the hero sees the flashes only from far
   off and comes to the crown the morning after, when it is over. The marked stone cannot be taken
   or moved, because the Ranger reads it on the 6th in the books.
+- People look different (Marcus, 20 Dec 2026, evening): every person their own face, body, hair,
+  facial hair and complexion; canon people as the books describe them; Bob the ostler a hobbit.
+- The night of 6 October at Weathertop: the hero only watches from off the hill; a dread holds
+  them back from the dell. Frodo's wounding is not shown up close and nothing of the camp is
+  changed.
+- The Last Bridge, 11 October (20 Dec 2026, following Marcus's "go ahead with the steps"): the
+  hero only watches. Glorfindel is shown as the books describe him but never named on screen; he
+  drives the three riders west and follows them, as he says in the books. The beryl stays on the
+  bridge for the Ranger to find on the 13th; the hero cannot take it.
+- Two sources of dread at once (Weathertop and the bridge) each keep their own value; the hero is
+  held by the strongest, so one never clears the other.

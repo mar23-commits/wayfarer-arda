@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -22,6 +22,8 @@ const DAY := [
 	CanonDays.SEPT + 34,   # SUMMIT: 4 October; the morning after, the hill is quiet
 	CanonDays.SEPT + 36,   # DELL_NIGHT: 6 October; the Ranger and the hobbits camp in the dell, and are attacked
 	CanonDays.SEPT + 37,   # DELL_MORNING: 7 October; they have gone on
+	CanonDays.SEPT + 38,   # BRIDGE_HELD: 8 October; three black riders hold the Last Bridge
+	CanonDays.SEPT + 41,   # WHITE_RIDER: 11 October; a rider of the Elves drives them off the bridge
 ]
 
 static func beat(state: QuestState) -> int:
@@ -82,6 +84,15 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 		DELL_NIGHT:
 			if hour >= 6.0 and hour < 12.0:
 				return DELL_MORNING
+		DELL_MORNING:
+			# Once the hero has read the empty camp, coming within sight of the Last Bridge: the riders.
+			if state.check({"quest": "dell_night", "done": true}) and state.flags.has("bridge_in_view"):
+				return BRIDGE_HELD
+		BRIDGE_HELD:
+			# After a night within sight of the bridge (the tale waits; the 9th and 10th pass
+			# unremarked), the next day while the hero watches the bridge: the white rider.
+			if state.flags.has("bridge_waited") and state.flags.has("bridge_in_view") and hour >= 9.0 and hour < 16.0:
+				return WHITE_RIDER
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

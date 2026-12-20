@@ -1,16 +1,16 @@
 {
  "gender": 0.0,
  "age": 0.78,
- "muscle": 0.7277897979361988,
- "weight": 0.5674990797147159,
- "height": 0.37412211581983135,
- "proportions": 0.5592514847055039,
+ "muscle": 0.5241221158198314,
+ "weight": 0.7456686462740054,
+ "height": 0.46335047667117374,
+ "proportions": 0.43137981631970196,
  "caucasian": 1.0,
  "african": 0.0,
  "asian": 0.0,
  "skin": "middleage_caucasian_female",
- "hair": "braid01",
- "eyebrows": "eyebrow009",
+ "hair": "ponytail01",
+ "eyebrows": "eyebrow002",
  "targets": {
   "head/head-scale-horiz-incr.target.gz": 0.402,
   "head/head-scale-vert-decr.target.gz": 0.314,
@@ -94,19 +94,19 @@
  },
  "complexion": {
   "tint": [
-   0.9,
-   0.82,
-   0.74
+   1.06,
+   1.04,
+   1.05
   ],
-  "ruddy": 0.9
+  "ruddy": 0.2
  },
- "hair_len": 1.05,
- "seed": 2030,
- "eye_color": "grey",
+ "hair_len": 0.85,
+ "seed": 9511,
+ "eye_color": "lightblue",
  "texture_size": 1024,
  "clothes": {
-  "tunic": "poly_wool_herringbone",
-  "breeches": "poly_wool_herringbone",
+  "tunic": "wool_boucle",
+  "breeches": "wool_boucle",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
   "hem": "ankle",

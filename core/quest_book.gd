@@ -191,6 +191,19 @@ const QUESTS := {
 			"dread": {"after_days": 2, "text": "Some nights you wake with a cold hand on your heart, and lie listening for a cry that does not come."},
 		},
 	},
+	"last_bridge": {
+		"title": "The Last Bridge",
+		"stages": {
+			"held": "Three black riders sit their horses on the Last Bridge, still as stones, facing west down the Road. Nobody will cross the Hoarwell while they are there, and I cannot make myself go near them. I can only watch from afar, and wait.",
+			"stone": "The rider in white stopped on the bridge a moment before he rode after the black riders. I should go and see what he left there.",
+		},
+		"outcomes": {
+			"token": "A rider of the Elves came down the Road from the east on a white horse, shining as if a light were in him, and the black riders broke before him and fled west into the wild, and he went after them. In the middle of the Last Bridge he had left a pale green stone, laid where only someone looking would find it. It was not meant for me. I left it where it lay.",
+		},
+		"echoes": {
+			"token": {"after_days": 2, "text": "Word comes down the Road that a tall Ranger and four little ones crossed the Last Bridge, and soon after turned off the Road, north into the wooded hills."},
+		},
+	},
 	"weathertop_lights": {
 		"title": "Lights on Weathertop",
 		"stages": {
@@ -607,6 +620,8 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "dell_prints", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_withered"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
 	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread", "not": true}]}, "effects": [{"quest": "dell_night", "complete": "watched"}]},
 	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
+	{"on": "pickup", "key": "bridge_stone", "cond": {"quest": "last_bridge", "stage": "stone"}, "effects": [{"quest": "last_bridge", "complete": "token"},
+		{"msg": "In the middle of the bridge, pressed into the gap between two stones of the deck, lies a pale green stone, clear as water: a beryl, an elf-stone. Someone set it there for someone else to find. You leave it lying."}]},
 	{"on": "enter", "key": "weathertop_crown", "cond": {"quest": "weathertop_lights", "stage": "climb"}, "effects": [{"quest": "weathertop_lights", "stage": "search"}]},
 	{"on": "pickup", "key": "wt_scorch", "effects": [{"setFlag": "wt_scorch"}, {"msg": "Inside the ring the grass is burned off in a wide black ring, and the stones round it are cracked and blackened, as if by lightning, or fire hotter than any camp fire."}]},
 	{"on": "pickup", "key": "wt_stone", "effects": [{"setFlag": "wt_stone"}, {"msg": "On the flat stone someone has scratched marks, fresh and pale on the weathered grey: a sign like a letter of the old Elvish hand, and beside it three short strokes. It is not meant for you. You leave it as it lies."}]},

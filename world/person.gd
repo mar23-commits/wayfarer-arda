@@ -224,6 +224,9 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if stance == "block":
 		_play("block", 0.12, 1.0)
 		return
+	if stance == "ride":   # on horseback: the seat, rocking with the horse's stride (speed: its rate)
+		_play("ride", BLEND, maxf(speed, 0.05))
+		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
 	if stance == "guard" and c == "idle":
 		_play("guard", BLEND, 1.0)

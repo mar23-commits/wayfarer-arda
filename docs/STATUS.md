@@ -255,7 +255,45 @@
     scorched stones, the flat stone with a mark and three strokes scratched on it (left where it
     lies, for those it is meant for), and many heavy boot-prints in the dell. Echo after two days.
   - `--flash` holds the flashes bright for pictures. Tests: `test_lights_on_weathertop`.
-- Next step: the hobbits and the Ranger on Weathertop (6 October).
+- People who look different (Marcus, 20 Dec: "each person should look completely different";
+  canon people as the books describe them), branch `people-variety`:
+  - Faces: `make_townsfolk.py` draws each person on 58 MakeHuman face axes (head shape, brow,
+    eyes, nose, mouth, jaw, cheeks, ears, neck) plus a few body ones; its own random numbers each.
+  - Hair in 16 colours, longer or shorter locks; Men with beards, short beards, moustaches,
+    stubble or clean chins; baldness ("crown", "receding"); complexions (fair, pale, ruddy,
+    weathered, tanned, olive, sallow, swarthy, freckled) laid into the skin by `skin_detail.py`,
+    with stubble shading on the jaw.
+  - No two people share more than four of hair style, hair colour, facial hair, complexion,
+    eyes and baldness (`make_distinct`); tests `test_everyone_looks_different`.
+  - Canon looks (`LOOKS`): Barliman short, fat, bald and red-faced; Strider tall, lean, pale and
+    stern, shaggy dark hair flecked with grey, grey eyes; Gandalf old with a long white beard,
+    bushy brows and a long nose; Frodo fairer, taller than Sam, cleft chin; Sam stout and brown;
+    Pippin slight and young; Bill Ferny swarthy and sneering; the southerner squint-eyed and
+    sallow; hobbits' ears a little pointed and no beards; Bob the ostler is a hobbit, as in the
+    books. Test `test_canon_people_look_as_described`.
+- Crouching (Marcus: the first-person view did not come down): standing still while crouched
+  played the sneak clip at rate 0, which also froze the blend, so the body stayed upright. Now a
+  posed low crouch ("sneak_still", `fight_moves.py`), no clip ever plays at rate 0, and
+  `test_crouching_lowers_the_eyes` checks the eyes come down on the real hero model.
+- The dell under Weathertop (6 and 7 October): `core/weathertop.gd`, `world/weathertop_night.gd`.
+  At dusk on the 6th, near the hill, a fire in the dell (the Ranger and the four hobbits). In full
+  dark five black shapes (a hooded "wraith" model, no face) climb the slopes to the dell's lip,
+  stand, go in; fire and a cry; they flee. Near the dell a dread slows the hero to a crawl: the
+  hero never joins that fight. On the 7th the camp is empty: thrown brands, prints going east (a
+  laden pony), withered grass where the shapes stood. Quest "The Dell under Weathertop", endings
+  "watched" and "dread". Test `test_the_dell_under_weathertop`.
+- The Last Bridge (8 to 11 October): `core/last_bridge.gd`, `world/last_bridge_riders.gd`. Once the
+  empty camp is read, coming within sight of the bridge (1.1 km, from the west): three black riders
+  on black horses hold it, facing west; a dread keeps the hero back. After a night in sight of them,
+  the next day while the hero watches: a rider of the Elves (Glorfindel, unnamed in the game: tall,
+  golden-haired, in white, on a white horse, a soft light about him) comes down the Road from the
+  east; the riders fly west along the Road and off it into the wild; he halts on the bridge, lays a
+  pale green stone, and rides after them westward (as he tells it in the books). The hero may look
+  at the stone and leaves it (it is the Ranger's token). Quest "The Last Bridge", ending "token".
+  Riders sit their horses with a hand-posed "ride" clip. Test `test_the_last_bridge`.
+  Pictures: `--tale=12` (held) or `--tale=13 --white=20` (the white rider, 20 s on).
+- Next step: off the Road north into the Trollshaws (the Ranger's party turns north on the 13th;
+  the hero follows behind) - the stone trolls.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

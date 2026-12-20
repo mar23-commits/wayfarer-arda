@@ -95,14 +95,14 @@
    0.7
   ],
   "ruddy": 0.3,
-  "stubble": 0.64
+  "stubble": 0.77
  },
  "hair_len": 1.24,
  "seed": 6267,
- "eye_color": "blue",
+ "eye_color": "grey",
  "texture_size": 1024,
  "clothes": {
-  "tunic": "poly_wool_herringbone",
+  "tunic": "wool_boucle",
   "breeches": "poly_wool_herringbone",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
