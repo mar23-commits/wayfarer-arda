@@ -17,6 +17,9 @@ uniform float wind_strength = 0.35;
 uniform vec3 base_col : source_color = vec3(0.05, 0.10, 0.03);
 uniform vec3 tip_col : source_color = vec3(0.26, 0.40, 0.12);
 uniform vec3 dry_col : source_color = vec3(0.52, 0.48, 0.28);
+uniform float river_x = 5300.0;     // the Mitheithel's line (core/world_layout.gd river_x)
+uniform float river_half = 17.0;
+uniform float water_level = 6.0;
 uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
 
 varying float v_h;
@@ -47,6 +50,9 @@ void vertex() {
 	keep *= 1.0 - smoothstep(0.55, 0.9, slope);       // none on rock faces
 	keep *= mix(1.0, step(0.55, r) * 0.6, m.g);       // trodden town ground: patchy and short
 	keep *= mix(1.0, step(0.7, r) * 0.7, m.b);        // woodland floor: sparse
+	// None in the river: within its banks and below the water's top.
+	float rx = river_x + sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0;
+	keep *= max(smoothstep(river_half - 1.0, river_half + 1.0, abs(p.x - rx)), smoothstep(water_level + 0.1, water_level + 0.5, h));
 	float d = distance(p, centre.xz);
 	keep *= 1.0 - smoothstep(field_size * 0.32, field_size * 0.5, d);
 	float s = keep * (0.7 + r * 0.6);

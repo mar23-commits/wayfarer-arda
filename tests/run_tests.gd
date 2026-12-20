@@ -1948,6 +1948,13 @@ func test_the_last_bridge() -> void:
 	check(q.items.is_empty(), "the hero does not take it: it is for the Ranger")
 	var src := FileAccess.get_file_as_string("res://world/last_bridge_riders.gd")
 	check(src.contains("dread_from[\"last_bridge\"]") and FileAccess.get_file_as_string("res://world/weathertop_night.gd").contains("dread_from[\"weathertop\"]"), "each dread is its own: neither clears the other")
+	# No grass grows in the river: the grass shader follows the same line as WorldLayout.river_x.
+	var grass := FileAccess.get_file_as_string("res://shaders/grass.gdshader")
+	var layout := FileAccess.get_file_as_string("res://core/world_layout.gd")
+	check(grass.contains("sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0") and layout.contains("sin(z / 310.0) * 38.0 + sin(z / 97.0) * 9.0"), "no grass in the river (the shader keeps the river's line)")
+	# The arches stay under the deck, with open waterways (none rise through the Road).
+	var east := FileAccess.get_file_as_string("res://world/east_land.gd")
+	check(east.contains("var top := deck_y - 1.0") and not east.contains("CylinderMesh"), "the bridge's arches are vaults under the deck")
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	check(story.has("glorfindel") and story.has("wraith"), "the white rider and the black riders have their people")
 	if story.has("glorfindel"):
