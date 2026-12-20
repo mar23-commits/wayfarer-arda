@@ -159,6 +159,22 @@ const QUESTS := {
 			"sign": {"after_days": 4, "text": "The next time you pass the Forsaken Inn, the chalk hand on the hearthstone has been scrubbed away, and the letter is gone. Someone came for it."},
 		},
 	},
+	"marsh_lamps": {
+		"title": "Lamps in the Midgewater",
+		"stages": {
+			"keeper": "Midges, reeds and black water: the Midgewater. Smoke rises from a hut on stilts at its south-west edge. Whoever lives there must know the way through.",
+			"lamps": "Cobb Fenn, the old fowler at the marsh's edge, keeps three lamps on posts along the old plank way through the Midgewater. They have burned out, and his legs will not take him out to them any more. I said I would light them.",
+			"back": "All three of Cobb Fenn's lamps are burning along the plank way. He will want to know.",
+		},
+		"outcomes": {
+			"lit": "I lit Cobb Fenn's three lamps along the plank way through the Midgewater. He told me a tall Ranger and four little folk went through two days ago, keeping to the planks, going east.",
+			"left": "The old fowler at the Midgewater's edge asked me to light his lamps in the marsh. I left them dark.",
+		},
+		"echoes": {
+			"lit": {"after_days": 2, "text": "A carter at the Pony swears there are lights in the Midgewater now that lead a man through it dry-shod, and the midges keep off them. \"Old Fenn's lamps,\" says Barliman. \"I thought he was dead.\""},
+			"left": {"after_days": 3, "text": "Coming back past the Midgewater, you see no light in the marsh at all, and no smoke from the hut on stilts."},
+		},
+	},
 }
 
 ## The southerner's letter, in Bill Ferny's hand.
@@ -488,6 +504,22 @@ const DIALOGUES := {
 					{"text": "Run. And don't come back to Bree.", "effects": [{"setFlag": "spy_gone"}, {"quest": "spies", "complete": "fled"}, {"msg": "He looks at your blade, and at the empty Road, and runs: out through the broken wall and away south, his pack bumping on his back."}]}]},
 			"give": {"text": "He weighs you with his squinting eyes, then the knife, then you again. At last he spits, and throws a folded paper at your feet. \"Take it. Much good may it do you.\"",
 				"options": [{"text": "Pick it up.", "effects": [{"give": "spy_letter"}, {"setFlag": "spy_gone"}, {"quest": "spies", "complete": "letter"}, {"msg": LETTER_TEXT}]}]},
+		}},
+	"fenn": {"id": "fenn", "speaker": "Cobb Fenn",
+		"entries": [{"cond": {"quest": "marsh_lamps", "done": true}, "node": "after"},
+			{"cond": {"quest": "marsh_lamps", "stage": "back"}, "node": "back"},
+			{"cond": {"quest": "marsh_lamps", "stage": "lamps"}, "node": "waiting"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "An old man in a patched brown cloak sits on the step of the hut, mending a fowling-net, and slapping at his neck. \"Midges,\" he says, without looking up. \"Worst year I can mind. You'll be wanting the plank way. There's three lamps along it, on posts, that I keep: tallow with bog myrtle in, and the smoke keeps the little devils off. Only they've burned out, and my knees won't take me out there now.\" He holds up a stub of candle and a pot of tallow. \"Light them for me, and I'll tell you something worth hearing.\"",
+				"options": [{"text": "I'll light them.", "effects": [{"quest": "marsh_lamps", "stage": "lamps"}, {"give": "lamp_tallow"}, {"msg": "\"Keep to the planks,\" he says. \"Off them the mud will have your boots, and very likely you.\""}]},
+					{"text": "I have no time for lamps.", "effects": [{"quest": "marsh_lamps", "complete": "left"}]},
+					{"text": "Later, perhaps."}]},
+			"waiting": {"text": "\"Three posts along the planks,\" he says. \"Can't miss them. Well, you can, in a fog. Don't.\"",
+				"options": [{"text": "I'm going."}]},
+			"back": {"text": "He has seen the lights from his step, and he is smiling. \"There. Now a body can find the way at night.\" He sets down the net. \"I said I'd tell you something. Two days back, four little folk came through here, no higher than my shoulder, with a pony and a tall grim fellow in a green-stained cloak. He knew the planks better than I do, that one. They went east, towards the hill. In a hurry, and looking behind them.\"",
+				"options": [{"text": "Thank you, Cobb.", "effects": [{"quest": "marsh_lamps", "complete": "lit"}, {"take": "lamp_tallow"}]}]},
+			"after": {"text": "\"The lamps are burning,\" the old man says, \"and the midges are only half as bad. Mind how you go.\"",
+				"options": [{"text": "Farewell."}]},
 		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],

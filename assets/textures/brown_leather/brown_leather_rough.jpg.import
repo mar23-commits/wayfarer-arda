@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd2eg0vjt7wej"
-path="res://.godot/imported/brown_leather_rough.jpg-ba342c0f9580059dd6590475de01465c.ctex"
+path.s3tc="res://.godot/imported/brown_leather_rough.jpg-ba342c0f9580059dd6590475de01465c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/brown_leather/brown_leather_rough.jpg"
-dest_files=["res://.godot/imported/brown_leather_rough.jpg-ba342c0f9580059dd6590475de01465c.ctex"]
+dest_files=["res://.godot/imported/brown_leather_rough.jpg-ba342c0f9580059dd6590475de01465c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

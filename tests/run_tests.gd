@@ -71,8 +71,12 @@ func _init() -> void:
 		"test_people_textures_are_gpu_compressed",
 		"test_wolves_can_go_for_nat",
 		"test_hunting_and_the_hearth",
+		"test_the_midgewater",
 	]
+	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
 	for t in tests:
+		if only != "" and t != only:
+			continue
 		_current = t
 		call(t)
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -427,6 +431,28 @@ func test_people_models_are_complete() -> void:
 					check(look.detail_enabled and look.detail_normal != null and look.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2, "%s: skin gets the pore detail" % f)
 				if m != null and PersonLook.kind_of(m.resource_name) == "eyes":
 					check(m.resource_name.contains("high-poly"), "%s: eyes are the detailed ones" % f)
+		# Pass 2 and 3 for everyone: the shirt shows under the tunic, the belt has its buckle, hair
+		# is made of strand cards, every picture is found (shared, not carried), and a cloak, where
+		# the person wears one, hangs on its own springs.
+		var mesh_names := {}
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			mesh_names[String(mi.name).get_slice(".", 0).get_slice("_", 0)] = true
+			for si in mi.mesh.get_surface_count():
+				var mm := mi.mesh.surface_get_material(si) as BaseMaterial3D
+				if mm == null:
+					continue
+				var kind := PersonLook.kind_of(mm.resource_name)
+				var look := PersonLook.fix(mm, {})
+				if kind in ["hair", "lashes", "eyes", "teeth"] or (kind == "cloth" and not mm.resource_name.ends_with("~plain")):
+					check(look.albedo_texture != null, "%s: %s finds its picture" % [f, mm.resource_name])
+		for part in ["ShirtCollar", "ShirtCuffs", "Buckle", "HairCards"]:
+			check(mesh_names.has(part), "%s has its %s" % [f, part])
+		var spec_path := "res://tools/people/specs/%s.json" % f.get_basename()
+		var spec = JSON.parse_string(FileAccess.get_file_as_string(spec_path)) if FileAccess.file_exists(spec_path) else {}
+		if spec is Dictionary and spec.get("clothes", {}).has("cloak"):
+			check(mesh_names.has("Cloak"), "%s wears the cloak in its spec" % f)
+			if skel.size() == 1:
+				check(Person.spring_chains(skel[0]).filter(func(c): return c[0] == "Cloak").size() >= 4, "%s: the cloak hangs on springs" % f)
 		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
 		if skel.size() == 1:
 			var sk: Skeleton3D = skel[0]
@@ -1216,7 +1242,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -1440,6 +1466,9 @@ func test_people_textures_are_gpu_compressed() -> void:
 			continue
 		n += 1
 		check(int(cfg.get_value("params", "compress/mode", 0)) == 2, "%s is VRAM compressed" % f)
+		# Models carry only the skin made for their own body; every other picture is shared.
+		if f.ends_with(".png.import") or f.ends_with(".jpg.import"):
+			check(f.contains("_skin_") or f.contains("skinned") or f == "skin_pores_nor.png.import", "%s is a skin picture (others are shared)" % f)
 		# Skin maps stay small (the build must fit in one download): pores come from the shared
 		# tile, so 1024 holds the lines of age and 512 the soft roughness. Only the hero, seen closest, keeps a finer normal map.
 		if f.contains("_skin_rough"):
@@ -1545,3 +1574,82 @@ func test_hunting_and_the_hearth() -> void:
 			found = true
 	check(found, "a fire offers E to cook")
 	fire.free()
+
+## The Midgewater (chapter 2, 2 October): the plank way runs through the marsh on ground that holds,
+## the lamps stand beside it, the midges cost breath off the lamps' smoke, the mud slows you, and
+## Cobb Fenn's lamps quest runs through to both endings. Coming into the marsh moves the tale on.
+func test_the_midgewater() -> void:
+	var th := TerrainHeight.new()
+	var level := th.marsh_level()
+	var w := Marsh.way()
+	check(w.size() >= 6, "the plank way has bends")
+	var wet := 0
+	for i in w.size() - 1:
+		for k in 8:
+			var p := w[i].lerp(w[i + 1], k / 8.0)
+			wet += 1 if Marsh.in_marsh(p) else 0
+			check(Marsh.on_way(p) and Marsh.speed_factor(p) == 1.0, "on the planks you walk at full speed")
+	check(wet > (w.size() - 1) * 4, "most of the way runs through the marsh (%d)" % wet)
+	var turns := 0
+	for i in range(1, w.size() - 1):
+		turns += 1 if absf((w[i] - w[i - 1]).angle_to(w[i + 1] - w[i])) > 0.2 else 0
+	check(turns >= 4, "the way winds between pools, not ruler-straight")
+	var hut_h := th.height(Marsh.hut().x, Marsh.hut().y) - level
+	check(hut_h > -0.3 and hut_h < 1.5, "the hut stands on stilts at the water's edge (%.2f m above it)" % hut_h)
+	check(Marsh.way_distance(Marsh.hut()) < 25.0 and Marsh.hut().distance_to(Marsh.hut_faces()) < 25.0, "close by the planks, its door looking out at them")
+	check(Scatter.is_kept_clear(Marsh.hut()) and Scatter.is_kept_clear(Marsh.hut() + Vector2(8, -8)), "no tree grows in Cobb Fenn's yard")
+	for i in w.size():
+		check(Scatter.is_kept_clear(w[i]), "no tree grows on the plank way")
+	for i in Marsh.lamp_count():
+		var l := Marsh.lamp(i)
+		check(Marsh.way_distance(l) > Marsh.WAY_HALF and Marsh.way_distance(l) < Marsh.FIRM + 1.0, "lamp %d stands beside the planks" % i)
+		check(Marsh.in_marsh(l), "lamp %d is out in the marsh" % i)
+	# The deep marsh off the way: slow, and the midges cost breath unless a lamp burns near.
+	var deep := Vector2.ZERO
+	var best := 0.0
+	for x in range(-400, 480, 16):
+		for z in range(-100, 400, 16):
+			var p := WorldLayout.MIDGEWATER + Vector2(x, z)
+			if not Marsh.on_way(p) and WorldLayout.marsh(p) > best:
+				best = WorldLayout.marsh(p)
+				deep = p
+	check(Marsh.speed_factor(deep) < 0.8 and Marsh.speed_factor(deep) >= Marsh.WADE, "the deep mud drags at you (%.2f)" % Marsh.speed_factor(deep))
+	check(Marsh.speed_factor(WorldLayout.MIDGEWATER + Vector2(0, -900)) == 1.0, "out of the marsh, the ground is firm")
+	check(Marsh.breath_factor(deep, [false, false, false], false) == Marsh.BITTEN, "the midges bite in the marsh")
+	check(Marsh.breath_factor(deep, [false, false, false], true) == 1.0, "a fire's smoke keeps them off")
+	check(Marsh.breath_factor(Marsh.lamp(1), [false, true, false], false) == 1.0, "so does a lit lamp's")
+	check(Marsh.breath_factor(Marsh.lamp(1), [true, false, true], false) == Marsh.BITTEN, "but not a lamp far off")
+	check(Marsh.breath_factor(WorldLayout.MIDGEWATER + Vector2(0, -900), [], false) == 1.0, "no midges out of the marsh")
+	var f := Fighter.new()
+	check("breath_env" in f, "the fighter's breath answers to where he stands")
+	# The tale: coming into the marsh after the grey rider's morning is the 2nd of October.
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.EAST
+	check(Tale.next(st, 10.0, false) == Tale.EAST, "the tale waits on the Road")
+	st.flags["in_marsh"] = true
+	check(Tale.next(st, 10.0, false) == Tale.MARSH, "in the Midgewater it moves on")
+	check(Places.date(Tale.DAY[Tale.MARSH]) == [2, "October"], "on the 2nd of October")
+	# Cobb Fenn and his lamps: both endings, the tallow given and taken back.
+	var outcomes := {}
+	for ending: String in ["lit", "left"]:
+		var q := QuestState.new(QuestBook.QUESTS)
+		q.apply([{"quest": "marsh_lamps", "stage": "keeper"}])
+		if ending == "left":
+			_talk(q, "fenn", ["no time"])
+		else:
+			_talk(q, "fenn", ["I'll light them"])
+			check(q.items.has("lamp_tallow") and q.check({"quest": "marsh_lamps", "stage": "lamps"}), "he gives you the tallow")
+			var d := Dialogue.new(QuestBook.DIALOGUES["fenn"], q)
+			check(d.options().size() == 1, "until the lamps burn he only reminds you")
+			var lit := []
+			for i in Marsh.lamp_count():
+				check(Marsh.next_unlit(Marsh.lit_from(q.flags)) == i, "the lamps are lit in order along the way")
+				q.apply([{"setFlag": "lamp_%d" % i}])
+			check(Marsh.next_unlit(Marsh.lit_from(q.flags)) == -1, "all three burn")
+			q.apply([{"quest": "marsh_lamps", "stage": "back"}])
+			_talk(q, "fenn", ["Thank you"])
+			check(not q.items.has("lamp_tallow"), "the tallow is used up")
+		check(q.check({"quest": "marsh_lamps", "done": true}) and q.quests["marsh_lamps"].outcome == ending, "%s ends the lamps quest" % ending)
+		outcomes[ending] = true
+	check(outcomes.size() == 2, "both endings reached")
+	check(QuestBook.QUESTS["marsh_lamps"].echoes.size() == 2, "both endings have an echo")

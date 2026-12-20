@@ -76,6 +76,10 @@ else:
     print("missing eye colour", eye_png)
 
 # ---------------------------------------------------------------- helpers
+def smooth01(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
 def group_index(obj, name):
     return obj.vertex_groups[name].index
 
@@ -138,29 +142,24 @@ export_body = ObjectService.find_object_of_type_amongst_nearest_relatives(export
 
 # ---------------------------------------------------------------- garments
 def material(name, tex, scale=1.0, plain=False):
-    """A fabric. `plain`: no colour picture, only the weave's bumps, so the game's tint is the colour."""
-    m = bpy.data.materials.new(name)
+    """A fabric, by name only: "garment_tunic~rough_linen". The game lays the shared fabric pictures
+    (assets/textures/<fabric>) on it (world/person_look.gd), so no model carries its own copy.
+    `plain`: no colour picture, only the weave's bumps, so the game's tint is the colour."""
+    m = bpy.data.materials.new(name + "~" + tex + ("~plain" if plain else ""))
     m.use_nodes = True
-    nt = m.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    if plain:
-        bsdf.inputs["Base Color"].default_value = (0.9, 0.9, 0.9, 1.0)
-    for kind, sock in [("diff", "Base Color"), ("rough", "Roughness"), ("nor", None)]:
-        if plain and kind == "diff":
-            continue
-        path = os.path.join(TEX, tex, f"{tex}_{kind}.jpg")
-        if not os.path.exists(path):
-            continue
-        img = nt.nodes.new("ShaderNodeTexImage")
-        img.image = bpy.data.images.load(path)
-        if kind != "diff":
-            img.image.colorspace_settings.name = "Non-Color"
-        if sock:
-            nt.links.new(img.outputs["Color"], bsdf.inputs[sock])
-        else:
-            nm = nt.nodes.new("ShaderNodeNormalMap")
-            nt.links.new(img.outputs["Color"], nm.inputs["Color"])
-            nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (0.9, 0.9, 0.9, 1.0) if plain else (1, 1, 1, 1)
+    bsdf.inputs["Roughness"].default_value = 1.0
+    return m
+
+def metal(name):
+    """Iron and brass fittings: buckles, clasps, rings ("metal_buckle")."""
+    m = bpy.data.materials.new("metal_" + name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (0.42, 0.4, 0.37, 1.0)
+    bsdf.inputs["Metallic"].default_value = 1.0
+    bsdf.inputs["Roughness"].default_value = 0.45
     return m
 
 def smooth_edges(bm, rounds=6):
@@ -176,8 +175,36 @@ def smooth_edges(bm, rounds=6):
         for v, co in new.items():
             v.co = co
 
-def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None, flare=0.0):
-    """Cut a garment out of a helper group: `keep(co)` decides which faces stay."""
+def fold_offset(kind, c):
+    """How far cloth stands out from its shell here (metres): the folds cloth falls into.
+    Skirts hang in deep upright folds that open toward the hem; a tunic gathers in small folds
+    under the belt and bunches in rings at the elbows and above the cuffs; breeches crumple at
+    the knees and over the boot tops."""
+    pel = J["pelvis"]
+    ang = math.atan2(c.y - pel.y, c.x - pel.x)
+    wob = 0.6 * math.sin(ang * 3.0 + c.z * 9.0)
+    if kind == "skirt":
+        k = max(0.0, min(1.0, (z_waist - c.z) / max(0.1, z_waist - z_ankle)))
+        return (0.003 + 0.011 * k) * (0.5 + 0.5 * math.sin(ang * 13.0 + wob))
+    arm, t = on_arm(c)
+    if kind == "torso":
+        if arm:
+            elbow = math.exp(-((t - 0.5) / 0.07) ** 2)
+            cuff = smooth01((t - 0.76) / 0.1)
+            ring = 0.5 + 0.5 * math.sin(t * 95.0 + wob)
+            return (0.0045 * elbow + 0.003 * cuff) * ring
+        near = math.exp(-((c.z - z_waist) / 0.06) ** 2)
+        return 0.004 * near * (0.5 + 0.5 * math.sin(ang * 22.0 + wob))
+    if kind == "legs":
+        knee = math.exp(-((c.z - z_knee) / 0.07) ** 2)
+        low = smooth01(((z_boot + 0.1) - c.z) / 0.1)
+        ring = 0.5 + 0.5 * math.sin(c.z * 160.0 + 2.0 * wob)
+        return (0.004 * knee + 0.0035 * low) * ring
+    return 0.0
+
+def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None, flare=0.0, folds=None):
+    """Cut a garment out of a helper group: `keep(co)` decides which faces stay. `folds`: "skirt",
+    "torso" or "legs" shapes the cloth into the folds it falls into there (fold_offset)."""
     g = frozen_copy(basemesh, name)
     ids = verts_in(g, group)
     bm = bmesh.new()
@@ -203,9 +230,12 @@ def garment(name, group, keep, offset, thickness, mat, uv_size=0.35, rim_z=None,
         for v in bm.verts:
             if v.is_boundary:
                 v.co.z = rim_z[1] if v.co.z > mid else rim_z[0]
+    if folds:   # finer, so folds are round (weights are carried over by the subdivision)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
     bm.normal_update()
     for v in bm.verts:
-        v.co += v.normal * offset
+        v.co += v.normal * (offset + (fold_offset(folds, v.co) if folds else 0.0))
+    bm.normal_update()
     bm.to_mesh(g.data)
     bm.free()
     g.data.materials.clear()
@@ -259,16 +289,39 @@ def belt_keep(c):
     return (not arm) and abs(c.z - z_waist) < 0.028
 
 parts = [
-    garment("Tunic", "helper-tights", tunic_keep, 0.010, 0.004, tunic_mat),
-    garment("Breeches", "helper-tights", breeches_keep, 0.006, 0.003, breeches_mat),
+    garment("Tunic", "helper-tights", tunic_keep, 0.010, 0.004, tunic_mat, folds="torso"),
+    garment("Breeches", "helper-tights", breeches_keep, 0.006, 0.003, breeches_mat, folds="legs"),
     garment("Belt", "helper-tights", belt_keep, 0.034, 0.006, belt_mat, 0.15, (z_waist - 0.024, z_waist + 0.024)),
 ]
 if not barefoot:
     parts.append(garment("Boots", "helper-tights", boots_keep, 0.012, 0.006, boots_mat, 0.2))
 hem = clothes.get("hem", "thigh")   # tunic skirt to the thigh or knee, or a dress to the ankle
+hem_z = None
 if hem != "none":
     hem_z = {"thigh": z_knee + 0.16, "knee": z_knee + 0.02, "ankle": z_ankle + 0.06}.get(hem, z_knee + 0.16)
-    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat, flare=0.45 if hem == "ankle" else 0.2))   # starts under the belt
+    flare = 0.45 if hem == "ankle" else 0.2
+    parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat, flare=flare, folds="skirt"))   # starts under the belt
+    # A woven band along the hem, in its own colour ("trim").
+    parts.append(garment("TunicSkirtTrim", "helper-skirt", lambda c: hem_z < c.z < hem_z + 0.045, 0.019, 0.004,
+                         material("garment_trim", clothes.get("trim", clothes.get("tunic", "rough_linen"))), flare=flare, folds="skirt"))
+
+# ---------------------------------------------------------------- layers: the shirt under the tunic, an apron
+# A linen shirt shows at the neck and the wrists, under the tunic ("shirt").
+shirt_mat = material("garment_shirt", clothes.get("shirt", "rough_linen"))
+def collar_keep(c):
+    arm, _ = on_arm(c)
+    near_neck = Vector((c.x - J["neck"].x, c.y - J["neck"].y)).length < 0.085
+    return (not arm) and near_neck and z_neck - 0.075 < c.z < z_neck - 0.012
+def cuff_keep(c):
+    arm, t = on_arm(c)
+    return bool(arm) and 0.86 < t < 0.955
+parts.append(garment("ShirtCollar", "helper-tights", collar_keep, 0.013, 0.003, shirt_mat))
+parts.append(garment("ShirtCuffs", "helper-tights", cuff_keep, 0.014, 0.003, shirt_mat))
+if clothes.get("apron"):   # innkeepers, ostlers, smiths and housewives: a broad apron tied at the waist
+    pel_y = J["pelvis"].y
+    apron_low = max(z_knee - 0.12, (hem_z or z_knee) - 0.1) if hem != "ankle" else z_ankle + 0.12
+    parts.append(garment("Apron", "helper-skirt", lambda c: c.y < pel_y - 0.035 and apron_low < c.z < z_waist + 0.01, 0.024, 0.003,
+                         material("garment_apron", clothes["apron"]), flare=0.25, folds="skirt"))
 
 # ---------------------------------------------------------------- a beard and a tall hat (spec "beard", "hat")
 # Built from simple lofts round the head, riding the head bone: MakeHuman ships neither.
@@ -279,17 +332,23 @@ def head_bone():
             return n
     return next((n for n in names if "head" in n.lower()), names[0])
 
-def accessory(name, rings, mat, cap_bottom=True):
-    """A closed loft through rings of points (each ring a list of Vectors), riding the head."""
+def accessory(name, rings, mat, cap_bottom=True, closed=True, bone=None, uv=0.12, cap_top=True):
+    """A loft through rings of points (each ring a list of Vectors), riding one bone (the head
+    unless `bone` is given). `closed=False`: each ring is an open arc (a cloak, a hood)."""
     bm = bmesh.new()
     vs = [[bm.verts.new(p) for p in ring] for ring in rings]
     n = len(rings[0])
     for r in range(len(vs) - 1):
-        for k in range(n):
+        for k in range(n if closed else n - 1):
             bm.faces.new((vs[r][k], vs[r][(k + 1) % n], vs[r + 1][(k + 1) % n], vs[r + 1][k]))
-    bm.faces.new(list(reversed(vs[0])))
-    if cap_bottom:
+    if closed and cap_top:
+        bm.faces.new(list(reversed(vs[0])))
+    if closed and cap_bottom:
         bm.faces.new(vs[-1])
+    return finish(name, bm, mat, bone or head_bone(), uv)
+
+def finish(name, bm, mat, bone, uv=0.12):
+    """Turns a bmesh into a part of the person that rides `bone`."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name)
@@ -298,7 +357,7 @@ def accessory(name, rings, mat, cap_bottom=True):
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     me.materials.append(mat)
-    vg = o.vertex_groups.new(name=head_bone())
+    vg = o.vertex_groups.new(name=bone)
     vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
     o.parent = export_root
     o.matrix_parent_inverse.identity()
@@ -306,16 +365,22 @@ def accessory(name, rings, mat, cap_bottom=True):
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.cube_project(cube_size=0.12)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    if uv:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.cube_project(cube_size=uv)
+        bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.shade_smooth()
     return o
 
-def smooth01(x):
-    x = max(0.0, min(1.0, x))
-    return x * x * (3 - 2 * x)
+def box(name, centre, size, mat, bone, round_=0.004):
+    """A rounded block: a buckle, a pouch, a sheath."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + centre
+    bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=round_, segments=3, affect="EDGES", profile=0.5)
+    return finish(name, bm, mat, bone, 0.08)
 
 ref_body = verts_in(ref, "body")
 head_vs = [ref.matrix_world @ v.co for v in ref.data.vertices if v.index in ref_body and v.co.z > z_neck + 0.02 and abs(v.co.x) < 0.11 and abs(v.co.y - J["neck"].y) < 0.16]
@@ -422,6 +487,150 @@ if head_vs and (spec.get("beard") or spec.get("hat")):
             rings.append([Vector((math.sin(a) * r, head_cy + back + math.cos(a) * r, brim_z + dz)) for a in [k * math.tau / 20 for k in range(20)]])
         rings.reverse()   # from the tip down, capped under the brim
         parts.append(accessory("Hat", rings, material("garment_hat", "wool_boucle", plain=True)))
+
+# ---------------------------------------------------------------- gear: a cloak and hood, fittings on the belt
+# (spec clothes "cloak", "hood": "down" or "up", "cloak_len": "knee" or "ankle", "pouch", "knife").
+all_body = [ref.matrix_world @ v.co for v in ref.data.vertices if v.index in ref_body and not on_arm(ref.matrix_world @ v.co)[0]]
+all_body = [v for v in all_body if abs(v.x - J["neck"].x) < 0.24]   # the hands hang beside the hips in the rest pose
+
+def body_reach(z, ang, cx, cy, band=0.012):
+    """How far the body (arms left out) reaches from (cx, cy) in direction `ang` (0 = straight back)."""
+    d = Vector((math.sin(ang), math.cos(ang)))
+    best = 0.0
+    for v in all_body:
+        if abs(v.z - z) > band:
+            continue
+        q = Vector((v.x - cx, v.y - cy))
+        if q.length > 1e-4 and q.normalized().dot(d) > 0.96:
+            best = max(best, q.dot(d))
+    return best
+
+def keep_groups(obj, allowed, fallback):
+    """Drops every weight but those on `allowed` bones (a cloak must not follow the arms or legs)."""
+    for g in list(obj.vertex_groups):
+        if g.name not in allowed:
+            obj.vertex_groups.remove(g)
+    fb = obj.vertex_groups.get(fallback) or obj.vertex_groups.new(name=fallback)
+    for v in obj.data.vertices:
+        if sum(g.weight for g in v.groups) < 0.05:
+            fb.add([v.index], 1.0, "REPLACE")
+
+def weights_from_body(obj):
+    dt = obj.modifiers.new("Weights", "DATA_TRANSFER")
+    dt.object = export_body
+    dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}
+    dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"
+    dt.layers_vgroup_select_dst = "NAME"
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.datalayout_transfer(modifier="Weights")
+    bpy.ops.object.modifier_apply(modifier="Weights")
+
+TORSO_BONES = {"Hips", "LowerBack", "Spine", "Spine1", "Neck", "Neck1", "LeftShoulder", "RightShoulder"}
+cloak_obj = None
+if clothes.get("cloak"):
+    neck, pel = J["neck"], J["pelvis"]
+    z_sh = (J["l-shoulder"].z + J["r-shoulder"].z) * 0.5
+    z_top = z_neck - 0.015
+    z_hem = z_ankle + 0.12 if clothes.get("cloak_len") == "ankle" else z_knee - 0.1
+    N_A, N_R = 30, 16
+    rings, prev = [], None
+    for i in range(N_R):
+        t = i / (N_R - 1)
+        z = z_top - (z_top - z_hem) * (t ** 1.15)
+        k = max(0.0, min(1.0, (z_top - z) / max(0.01, z_top - z_hem)))
+        cx = neck.x
+        cy = neck.y + (pel.y - neck.y) * smooth01((z_top - z) / max(0.01, z_top - z_pelvis))
+        open_ = 0.28 + 0.32 * smooth01(k * 1.6)
+        angs = [-math.pi + open_ + (2 * math.pi - 2 * open_) * j / (N_A - 1) for j in range(N_A)]
+        ring = []
+        for j, a in enumerate(angs):
+            r = body_reach(z, a, cx, cy)
+            if prev is not None:
+                r = max(r, prev[j] - 0.003)          # below the shoulders it hangs, it does not hug
+            side = abs(math.sin(a))
+            r_out = r + 0.03 + 0.012 * k + 0.035 * side * smooth01((z_sh - z) / 0.12) + (0.13 if hem == "ankle" else 0.06) * k ** 1.5
+            r_out += 0.011 * k * math.sin(a * 9.0 + 1.3 * math.sin(z * 11.0))      # upright folds
+            ring.append((r, r_out, a, cx, cy))
+        prev = [q[0] for q in ring]
+        rings.append([Vector((q[3] + math.sin(q[2]) * q[1], q[4] + math.cos(q[2]) * q[1], z)) for q in ring])
+    hood = clothes.get("hood", "down")
+    if hood == "down":   # the hood lies folded on the shoulders, behind the neck
+        top = rings[0]
+        roll = []
+        for lift, out in [(0.05, 0.03), (0.032, 0.05)]:
+            row = []
+            for j, p in enumerate(top):
+                a = -math.pi + 0.28 + (2 * math.pi - 0.56) * j / (N_A - 1)
+                w = smooth01((1.7 - abs(a)) / 0.6)
+                q = p + Vector((math.sin(a), math.cos(a), 0.0)) * out * w
+                q.z += lift * w
+                row.append(q)
+            roll.append(row)
+        rings = roll + rings
+    cloak_mat = material("garment_cloak", clothes["cloak"], plain=True)   # plain wool: the weave, in its own dye
+    cloak_obj = accessory("Cloak", rings, cloak_mat, closed=False, bone="Spine1", uv=0.35)
+    s_ = cloak_obj.modifiers.new("Solidify", "SOLIDIFY")
+    s_.thickness = 0.005
+    s_.offset = -1.0
+    cloak_obj.modifiers.move(len(cloak_obj.modifiers) - 1, 0)
+    cloak_obj.vertex_groups.clear()
+    weights_from_body(cloak_obj)
+    keep_groups(cloak_obj, TORSO_BONES, "Spine1")
+    parts.append(cloak_obj)
+    # A clasp holds it at the throat.
+    front = rings[len(rings) - N_R][0]
+    parts.append(box("Clasp", Vector((neck.x, (front.y + rings[len(rings) - N_R][-1].y) * 0.5 - 0.004, z_top - 0.025)), (0.032, 0.01, 0.032), metal("clasp"), "Spine1", 0.008))
+    if hood == "up":   # the hood drawn over the head, open in front of the face
+        hc = J["head"]
+        hvs = [v for v in all_body if v.z > z_neck + 0.02 and abs(v.x - hc.x) < 0.12]
+        h_top = max(v.z for v in hvs)
+        h_cy = sum(v.y for v in hvs) / len(hvs)
+        hrings = []
+        for i in range(12):
+            u = i / 11
+            z = z_neck - 0.04 + (h_top + 0.035 - (z_neck - 0.04)) * u
+            r = 0.155 - 0.03 * smooth01(u / 0.35)
+            if u > 0.72:
+                r *= math.sqrt(max(0.0, 1.0 - ((u - 0.72) / 0.28) ** 2)) * 0.85 + 0.15
+            open_ = 0.55 + 0.45 * smooth01((u - 0.12) / 0.2) - 0.75 * smooth01((u - 0.82) / 0.18)
+            open_ = max(0.05, open_)
+            back = 0.025 * smooth01((u - 0.6) / 0.4)
+            ring = []
+            for j in range(N_A):
+                a = -math.pi + open_ + (2 * math.pi - 2 * open_) * j / (N_A - 1)
+                ring.append(Vector((hc.x + math.sin(a) * r, h_cy + back + 0.012 + math.cos(a) * r * (1.12 + 0.1 * max(0.0, math.cos(a))), z)))
+            hrings.append(ring)
+        hood_obj = accessory("Hood", hrings, cloak_mat, closed=False, uv=0.3)
+        hs = hood_obj.modifiers.new("Solidify", "SOLIDIFY")
+        hs.thickness = 0.005
+        hs.offset = 1.0
+        hood_obj.modifiers.move(len(hood_obj.modifiers) - 1, 0)
+        # The lower edge lies on the shoulders and moves with the neck; the rest with the head.
+        hood_obj.vertex_groups.clear()
+        gh, gn = hood_obj.vertex_groups.new(name=head_bone()), hood_obj.vertex_groups.new(name="Neck")
+        for v in hood_obj.data.vertices:
+            w = smooth01((v.co.z - (z_neck - 0.04)) / 0.1)
+            gh.add([v.index], w, "REPLACE")
+            gn.add([v.index], 1.0 - w, "REPLACE")
+        parts.append(hood_obj)
+
+# The belt's fittings: a buckle in front; a pouch at the hip; a knife in its sheath.
+waist = [v for v in all_body if abs(v.z - z_waist) < 0.015]
+if waist:
+    w_front = min(v.y for v in waist if abs(v.x) < 0.04) - 0.042
+    w_side = max(abs(v.x) for v in waist) + 0.042
+    pel = J["pelvis"]
+    parts.append(box("Buckle", Vector((pel.x, w_front - 0.004, z_waist)), (0.05, 0.012, 0.042), metal("buckle"), "Hips", 0.006))
+    gear_leather = material("garment_pouch", clothes.get("pouch_leather", "brown_leather"))
+    if clothes.get("pouch"):
+        parts.append(box("Pouch", Vector((pel.x - w_side - 0.01, pel.y - 0.03, z_waist - 0.085)), (0.045, 0.11, 0.12), gear_leather, "Hips", 0.018))
+    if clothes.get("knife"):
+        parts.append(box("Sheath", Vector((pel.x + w_side + 0.005, pel.y - 0.02, z_waist - 0.12)), (0.022, 0.045, 0.2), gear_leather, "Hips", 0.008))
+        parts.append(box("KnifeHilt", Vector((pel.x + w_side + 0.005, pel.y - 0.02, z_waist + 0.01)), (0.02, 0.028, 0.07), metal("hilt"), "Hips", 0.006))
 
 # ---------------------------------------------------------------- the body: helpers out, and the parts under the clothes
 for m in list(export_body.modifiers):
@@ -552,8 +761,152 @@ if skirts:
         chains.append([top.lerp(bottom, k / 3) for k in range(4)])
     names = add_chains("Skirt", "Hips", chains)
     # Skirts keep part of their own leg weights, so the legs carry them and the springs add sway.
-    weight_to_chains(sk, chains, names, z_top, z_low, pel.xy, start=0.1, full=0.7, most=0.6)
+    # The hem band and an apron swing with the skirt.
+    for o in [p for p in parts if p.name in ("TunicSkirt", "TunicSkirtTrim", "Apron")]:
+        weight_to_chains(o, chains, names, z_top, z_low, pel.xy, start=0.1, full=0.7, most=0.6)
     swing["skirt"] = len(chains)
+# ---------------------------------------------------------------- hair and beards of strands (hair cards)
+# Over MakeHuman's solid hair shell (kept beneath as the darker under-layer) lie hundreds of thin
+# cards, each a lock of fine strands (assets/people/shared/strands.png, make_strands.py). Each card
+# starts at a random point on the shell and is traced over its surface, away from the crown and
+# down with gravity, until the shell ends; it lies a little above the surface, in three layers,
+# and narrows toward its tip. Curly hair gets short cards that turn as they go. The cards take
+# their weights from the shell, so they move with the head and swing on the same springs.
+from mathutils.bvhtree import BVHTree
+import random as _random
+
+_hv = [v for v in all_body if v.z > z_neck + 0.02]
+_h_top = max(v.z for v in _hv)
+_h_front = min(v.y for v in _hv if abs(v.x - J["head"].x) < 0.02)
+
+def in_face(q):
+    return (_h_top - 0.265 < q.z < _h_top - 0.065 and abs(q.x - J["head"].x) < 0.082 and q.y < _h_front + 0.09)
+
+def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None, seed=1, face_ok=False):
+    rnd = _random.Random(seed)
+    mw = shell.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(shell.data)
+    bm.transform(mw)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.faces.ensure_lookup_table()
+    bvh = BVHTree.FromBMesh(bm)
+    faces = list(bm.faces)
+    areas = [f.calc_area() for f in faces]
+    total = sum(areas)
+    acc, run = [], 0.0
+    for a in areas:
+        run += a
+        acc.append(run)
+    hc = J["head"]
+    crown = crown or Vector((hc.x, hc.y + 0.02, hc.z + 0.12))
+    out = bmesh.new()
+    uv_layer = out.loops.layers.uv.new()
+    import bisect
+    made = 0
+    for i in range(count):
+        f = faces[min(len(faces) - 1, bisect.bisect_left(acc, rnd.random() * total))]
+        a, b = rnd.random(), rnd.random()
+        if a + b > 1:
+            a, b = 1 - a, 1 - b
+        vs = [v.co for v in f.verts]
+        p = vs[0] + (vs[1] - vs[0]) * a + (vs[2] - vs[0]) * b
+        layer = rnd.choice((0.003, 0.007, 0.011))
+        length = max_len * rnd.uniform(0.45, 1.0)
+        steps = 6 if curly else 8
+        step = length / steps
+        pts, nrs, prev_d = [], [], None
+        turn = rnd.uniform(-1, 1)
+        for k in range(steps + 1):
+            loc, nrm, _, _ = bvh.find_nearest(p)
+            if loc is None:
+                break
+            axis = Vector((hc.x, hc.y, min(loc.z, hc.z + 0.05)))
+            if nrm.dot(loc - axis) < 0:
+                nrm = -nrm
+            pts.append(loc + nrm * (layer + 0.002 * k / steps))
+            nrs.append(nrm)
+            g = (loc - crown).normalized() * 0.6 + Vector((0, 0, -1.0))
+            if curly:
+                g = g.normalized() + nrm.cross(g.normalized()) * (1.4 * turn + 0.8 * math.sin(k * 1.7))
+            d = g - nrm * g.dot(nrm)
+            if d.length < 1e-4:
+                break
+            d.normalize()
+            if prev_d is not None:
+                d = (d + prev_d * 1.2).normalized()
+            prev_d = d
+            nxt, _, _, _ = bvh.find_nearest(loc + d * step)
+            if nxt is None or (nxt - loc).length < step * 0.35:   # the shell ends here
+                break
+            p = nxt
+        if len(pts) < 3 or (not face_ok and any(in_face(q) for q in pts)):   # never across the face
+            continue
+        col = rnd.randrange(4)
+        n = len(pts)
+        row = []
+        for k in range(n):
+            t = k / (n - 1)
+            along = (pts[min(n - 1, k + 1)] - pts[max(0, k - 1)]).normalized()
+            side = nrs[k].cross(along).normalized() * width * 0.5 * (1.0 - 0.55 * t)
+            row.append((out.verts.new(pts[k] - side), out.verts.new(pts[k] + side), t))
+        for k in range(n - 1):
+            a0, a1, ta = row[k]
+            b0, b1, tb = row[k + 1]
+            face = out.faces.new((a0, a1, b1, b0))
+            for loop, (u, v) in zip(face.loops, ((0, ta), (1, ta), (1, tb), (0, tb))):
+                loop[uv_layer].uv = ((col + 0.06 + 0.88 * u) / 4.0, v)
+        made += 1
+    bm.free()
+    print("CARDS", name, made)
+    o = finish(name, out, mat, head_bone(), None)   # keeps the cards' own UVs
+    o.vertex_groups.clear()
+    dt = o.modifiers.new("Weights", "DATA_TRANSFER")
+    dt.object = shell
+    dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}
+    dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"
+    dt.layers_vgroup_select_dst = "NAME"
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.datalayout_transfer(modifier="Weights")
+    bpy.ops.object.modifier_apply(modifier="Weights")
+    if not o.vertex_groups:
+        o.vertex_groups.new(name=head_bone()).add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+    parts.append(o)
+    return o
+
+card_mat = bpy.data.materials.new("hair_cards~strands")
+card_mat.use_nodes = True
+style = spec.get("hair", "short02")
+for shell in hair_objs:
+    long_ = style in ("long01", "ponytail01", "braid01", "bob01", "bob02")
+    curly = style == "afro01"
+    hair_cards("HairCards", shell, card_mat, 1900 if long_ else 1400, 0.3 if long_ else (0.035 if curly else 0.08),
+               0.012 if long_ else (0.008 if curly else 0.009), curly=curly, seed=7)
+for o in [p for p in parts if p.name in ("Beard", "Moustache")]:
+    hair_cards(o.name + "Cards", o, card_mat, 700 if o.name == "Beard" else 160, 0.14 if o.name == "Beard" else 0.03, 0.012,
+               crown=Vector((J["head"].x, J["head"].y - 0.05, J["head"].z + 0.02)), seed=11, face_ok=True)
+
+if cloak_obj is not None:   # a cloak hangs from the shoulders on its own springs, round the back and sides
+    mw = cloak_obj.matrix_world
+    cv = [mw @ v.co for v in cloak_obj.data.vertices]
+    z_top_c, z_low_c = J["l-shoulder"].z - 0.04, min(v.z for v in cv)
+    cxy = J["pelvis"].xy
+    chains = []
+    for a in (-2.2, -1.3, -0.45, 0.45, 1.3, 2.2):
+        d = Vector((math.sin(a), math.cos(a), 0.0))
+        def reach(z):
+            near = [v for v in cv if abs(v.z - z) < 0.04 and Vector((v.x - cxy.x, v.y - cxy.y)).normalized().dot(d.xy) > 0.95]
+            return max((Vector((v.x - cxy.x, v.y - cxy.y)).length for v in near), default=0.2) - 0.01
+        top = Vector((cxy.x, cxy.y, z_top_c)) + d * reach(z_top_c)
+        bottom = Vector((cxy.x, cxy.y, z_low_c + 0.02)) + d * reach(z_low_c + 0.03)
+        chains.append([top.lerp(bottom, k / 3) for k in range(4)])
+    names = add_chains("Cloak", "Spine1", chains)
+    weight_to_chains(cloak_obj, chains, names, z_top_c, z_low_c, cxy, start=0.05, full=0.5, most=0.9)
+    swing["cloak"] = len(chains)
 print("SWING", swing)
 
 # ---------------------------------------------------------------- animations (CMU motion capture)
@@ -631,6 +984,29 @@ if tex_max:
         if w > 0 and max(w, h) > small:
             k = small / max(w, h)
             im.scale(max(1, int(w * k)), max(1, int(h * k)))
+
+# ---------------------------------------------------------------- shared pictures
+# MakeHuman's hair, brows, lashes, teeth and eye pictures are the same for many people: the game
+# loads one copy from assets/people/shared (world/person_look.gd) by the name after "~", so no
+# model carries its own. Only the skin, made for each body, stays inside the model.
+import shutil
+SHARED = os.path.join(ROOT, "assets", "people", "shared")
+os.makedirs(SHARED, exist_ok=True)
+for m in list(bpy.data.materials):
+    if not m.use_nodes or "~" in m.name or m.name.endswith(".body") or m.name.startswith(("garment_", "metal_")):
+        continue
+    imgs = [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
+    if not imgs:
+        continue
+    diff = next((n for n in imgs if "normal" not in n.image.name.lower()), imgs[0])
+    src = bpy.path.abspath(diff.image.filepath)
+    stem = os.path.splitext(os.path.basename(src))[0]
+    dst = os.path.join(SHARED, stem + ".png")
+    if not os.path.exists(dst) and os.path.exists(src):
+        shutil.copy(src, dst)
+    for n in imgs:
+        m.node_tree.nodes.remove(n)
+    m.name = m.name + "~" + stem
 
 # ---------------------------------------------------------------- export
 for o in list(bpy.data.objects):

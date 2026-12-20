@@ -18,7 +18,10 @@
   "breeches": "wool_boucle",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
-  "hem": "ankle"
+  "hem": "ankle",
+  "cloak": "wool_boucle",
+  "hood": "down",
+  "cloak_len": "ankle"
  },
  "beard": 0.3,
  "hat": true

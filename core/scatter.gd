@@ -20,8 +20,11 @@ static func _mask_at(mask: Image, p: Vector2) -> Color:
 	var j := clampi(int(px.y), 0, GroundMask.RES_Z - 1)
 	return mask.get_pixel(i, j)
 
-## True where nothing may grow or lie: the Road and its verges, inside the town and its dike.
+## True where nothing may grow or lie: the Road and its verges, inside the town and its dike,
+## villages, camps, and the Midgewater keeper's yard and plank way.
 static func is_kept_clear(p: Vector2) -> bool:
+	if p.distance_to(Marsh.hut()) < 14.0 or Marsh.way_distance(p) < Marsh.FIRM + 1.0:
+		return true
 	if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 4.0:
 		return true
 	if WorldLayout.town_ellipse(p) < 1.12:

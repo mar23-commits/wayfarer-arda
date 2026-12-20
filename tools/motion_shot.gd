@@ -25,6 +25,8 @@ func _init() -> void:
 	root.add_child(holder)
 	var p := Person.new()
 	p.model_path = a[0]
+	if OS.get_environment("WHO") != "":   # that person's own colours
+		p.tints = PersonLook.tints_of(OS.get_environment("WHO"))
 	holder.add_child(p)
 	var speed := float(a[2])
 	var secs := float(a[3])

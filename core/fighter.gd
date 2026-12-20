@@ -36,6 +36,7 @@ var weapon_damage := 12.0
 var reach := 1.7
 var is_hero := false
 var breath_regen := 1.0           # a meal leaves you fed: breath comes back faster (core/quarry.gd)
+var breath_env := 1.0             # where you are: midges in the Midgewater slow it (core/marsh.gd)
 var act := Act.IDLE
 var blow := Blow.QUICK
 var t := 0.0                    # time in the current act
@@ -133,7 +134,7 @@ func update(dt: float) -> void:
 	if act in [Act.IDLE, Act.BLOCK, Act.RECOVER]:
 		_rest += dt
 		if _rest > BREATH_REST:
-			breath = minf(BREATH_MAX, breath + BREATH_REGEN * breath_regen * dt * (0.5 if act == Act.BLOCK else 1.0))
+			breath = minf(BREATH_MAX, breath + BREATH_REGEN * breath_regen * breath_env * dt * (0.5 if act == Act.BLOCK else 1.0))
 	else:
 		_rest = 0.0
 

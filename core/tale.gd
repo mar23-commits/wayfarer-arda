@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -17,6 +17,7 @@ const DAY := [
 	CanonDays.SEPT + 30,   # LEFT: the hobbits leave Bree with Strider that morning
 	CanonDays.SEPT + 30,   # GREY_RIDER: a grey rider comes to the Pony late that night
 	CanonDays.SEPT + 31,   # EAST: 1 October; he rides east, and Ferny's southerner slips away
+	CanonDays.SEPT + 32,   # MARSH: 2 October; the hobbits and the Ranger are in the Midgewater
 ]
 
 static func beat(state: QuestState) -> int:
@@ -57,6 +58,10 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# Once the hero has met him (or let him be), the next morning comes round.
 			if state.flags.has("met_gandalf") and hour >= 6.0 and hour < 12.0:
 				return EAST
+		EAST:
+			# The road east: when the hero comes into the Midgewater, it is the next day there.
+			if state.flags.has("in_marsh"):
+				return MARSH
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

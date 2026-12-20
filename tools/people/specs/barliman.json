@@ -18,7 +18,9 @@
   "breeches": "wool_boucle",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
-  "hem": "knee"
+  "hem": "knee",
+  "apron": "rough_linen",
+  "pouch": true
  },
  "targets": {
   "stomach/stomach-pregnant-incr.target.gz": 0.4,

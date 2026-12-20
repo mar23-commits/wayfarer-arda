@@ -62,6 +62,7 @@ const TARGETS := {
 	"ponies": {"start": "stable", "clues": "brannock", "chase": "pony_camp", "lead": "stable", "returned": "brannock"},
 	"grey_rider": {"pony": "gandalf"},
 	"spies": {"follow": "spy", "inn": "spy"},
+	"marsh_lamps": {"keeper": "fenn", "lamps": "lamp", "back": "fenn"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -339,6 +340,16 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 		_leave_path.append(WorldLayout.ROAD[i])
 
 var _inn_door := Vector2.INF
+var marsh: Midgewater
+
+## Cobb Fenn on the step of his hut at the Midgewater's edge.
+func place_fenn() -> void:
+	if marsh == null:
+		return
+	var at := marsh.keeper_spot()
+	var to_way := Marsh.hut_faces() - Vector2(at.x, at.z)
+	_place_person("fenn", _story_info, self, at, atan2(-to_way.x, -to_way.y) + PI)
+
 var _spy: Spy
 var _spy_lost_said := false
 
@@ -412,6 +423,9 @@ func _tale() -> void:
 			state.apply([{"msg": "A great grey horse stands steaming in the Pony's yard, and Bob the ostler is rubbing it down with his own hands."}, {"quest": "grey_rider", "stage": "pony"}])
 		elif b == Tale.EAST:
 			_start_spies()
+		elif b == Tale.MARSH:
+			state.apply([{"msg": "The ground goes soft underfoot, and the midges find you: a thin whining cloud that gets into your eyes and down your collar. Somewhere ahead, smoke rises from a hut on stilts."},
+				{"quest": "marsh_lamps", "stage": "keeper"}])
 	sky.clock.day_cap = Tale.day_cap(Tale.beat(state))
 
 func _canon(dt: float) -> void:
@@ -858,6 +872,12 @@ func _task(id: String, stage: String) -> String:
 			return "Follow the southerner east, unseen"
 		["spies", "inn"]:
 			return "Creep close at the Forsaken Inn"
+		["marsh_lamps", "keeper"]:
+			return "Find whoever lives in the hut at the marsh's edge"
+		["marsh_lamps", "lamps"]:
+			return "Light Cobb Fenn's lamps along the plank way"
+		["marsh_lamps", "back"]:
+			return "Go back to Cobb Fenn"
 		["chetwood_thieves", "start"]:
 			return "Ask Wat Thistlewool at the Pony"
 		["chetwood_thieves", "camp_known"]:
@@ -918,6 +938,11 @@ func place_pos(place: String) -> Variant:
 		return Vector3(pc.x, 0, pc.y)
 	if place == "ferny_garden":
 		return Vector3(_garden.x, 0, _garden.y)
+	if place == "lamp":
+		var i := Marsh.next_unlit(Marsh.lit_from(state.flags))
+		if i >= 0:
+			var lp := Marsh.lamp(i)
+			return Vector3(lp.x, 0, lp.y)
 	if place == "spy" and _spy and is_instance_valid(_spy) and _spy.person:
 		return _spy.person.global_position
 	if place == "camp":

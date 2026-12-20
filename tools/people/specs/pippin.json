@@ -18,6 +18,8 @@
   "breeches": "wool_boucle",
   "boots": "none",
   "belt": "fabric_leather_02",
-  "hem": "knee"
+  "hem": "knee",
+  "cloak": "wool_boucle",
+  "hood": "down"
  }
 }
