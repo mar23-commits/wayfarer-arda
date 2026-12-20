@@ -61,10 +61,7 @@ func _make_talkable(p: Person, talk_data: Dictionary) -> void:
 	u.label = String(talk_data.who)
 	u.position.y = 1.45
 	u.on_use = func(by: Node3D) -> void:
-		var to := by.global_position - p.global_position
-		p.rotation.y = atan2(-to.x, -to.z)
-		if by.has_method("frame_talk"):
-			by.frame_talk(p.global_position + Vector3.UP * 1.6 * p.scale.y)
+		Usable.face_for_talk(p, by)
 		talk_requested.emit(Talk.new(talk_data))
 	p.add_child(u)
 

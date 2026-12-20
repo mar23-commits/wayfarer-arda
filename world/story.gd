@@ -49,7 +49,9 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 		talk.label = "Ulbert"
 		talk.position.y = 1.5
 		talk.reach = 4.0
-		talk.on_use = func(_by): _talk("ulbert")
+		talk.on_use = func(by: Node3D) -> void:
+			Usable.face_for_talk(ulbert, by)
+			_talk("ulbert")
 		ulbert.add_child(talk)
 		_people["ulbert"] = ulbert
 	director.foe_fell.connect(func(k: String): _event("kill", k))
@@ -77,10 +79,7 @@ func _place_person(id: String, story: Dictionary, at: Vector2, facing: float) ->
 	u.label = String(QuestBook.DIALOGUES[id].speaker)
 	u.position.y = 1.45
 	u.on_use = func(by: Node3D) -> void:
-		var to := by.global_position - p.global_position
-		p.rotation.y = atan2(-to.x, -to.z)
-		if by.has_method("frame_talk"):
-			by.frame_talk(p.global_position + Vector3.UP * 1.6 * p.scale.y)
+		Usable.face_for_talk(p, by)
 		_talk(id)
 	p.add_child(u)
 	_people[id] = p

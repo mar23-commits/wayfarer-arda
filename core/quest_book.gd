@@ -102,7 +102,7 @@ const DIALOGUES := {
 	"ulbert": {"id": "ulbert", "speaker": "Ulbert",
 		"entries": [{"cond": {"any": [{"flag": "ulbert_spared"}, {"flag": "ulbert_bribed"}]}, "node": "after"}, {"cond": {"hasItem": "strongbox"}, "node": "caught"}, {"node": "first"}],
 		"nodes": {
-			"first": {"text": "The scarred man looks you over without getting up from the fire. His men drift closer, hands on their weapons. \"Well. Either you're lost, or that fat innkeeper has found someone with more courage than sense. Which is it?\"",
+			"first": {"text": "The scarred man looks you over across the fire, in no hurry. His men drift closer, hands on their weapons. \"Well. Either you're lost, or that fat innkeeper has found someone with more courage than sense. Which is it?\"",
 				"options": [{"text": "Butterbur sent me. I want Wat's strongbox.", "next": "demand"}, {"text": "Who are you working for?", "next": "who"}, {"text": "Just passing through.", "next": "passing"}]},
 			"who": {"text": "\"Men who pay better than Bree does. Men in the South who want to know who comes up the Road from the Shire, and when, and where they sleep.\" He shrugs. \"Watching is easy money. The carter was a bonus.\"",
 				"options": [{"text": "About that carter...", "next": "demand"}, {"text": "Farewell."}]},
