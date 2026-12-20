@@ -97,6 +97,11 @@
   they fight if you strike, choose to fight, or are seen taking the box. Spared or paid off,
   they leave. Journal on J. The quest you follow shows as a gold pin on the compass with its
   name, task and distance under it. Echoes show as a line on screen days later.
+- Checked in game (20 Dec): Barliman's and Ulbert's talks, the camp, the quest line and pin.
+  Every talk turns the speaker to you and frames them (`Usable.face_for_talk`). HUD lines wrap.
+  Build: `WayfarerArda-chapter1-step1.zip`. The software renderer here takes ~15 s a frame in
+  the Chetwood; that is this machine, not the game (tree collisions ruled out with `--nosolids`).
+- Still to do in step 1: Barliman should look older and stouter (his hair shows brown).
 - Story people are made by `make_townsfolk.py` too (STORY list, `assets/people/story.json`).
 - The old game's text was read from its live site (the repo `vighardt/Wayfarer` is not reachable
   from here yet).
