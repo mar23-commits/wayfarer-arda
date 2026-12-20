@@ -189,6 +189,8 @@ func _maybe_screenshot() -> void:
 		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
 		walker.yaw = story.pony.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)
+		sky.clock.day_of_year = int(args.day)
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false

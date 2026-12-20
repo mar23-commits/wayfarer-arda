@@ -51,6 +51,11 @@ static func pony() -> Dictionary:
 			"nob": {"at": Vector2(3.3, 1.7), "facing": -PI * 0.5},                 # by the bar's end
 			"wat": {"at": Vector2(-4.6, 0.75), "facing": 0.0},                # at a table, head bandaged
 			"strider": {"at": Vector2(-7.0, -1.6), "facing": PI * 0.5},     # in the dim corner, facing the room
+			# Four hobbits out of the Shire round the table by the bar (from the 29th at dusk).
+			"frodo": {"at": Vector2(0.0, -2.6), "facing": PI * 0.5},
+			"sam": {"at": Vector2(2.8, -2.6), "facing": -PI * 0.5},
+			"merry": {"at": Vector2(1.4, -1.0), "facing": PI},
+			"pippin": {"at": Vector2(1.4, -4.3), "facing": 0.0},
 		},
 	}
 

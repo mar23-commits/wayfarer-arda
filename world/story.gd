@@ -33,6 +33,15 @@ var _nat_target: Node3D
 var arrows: Arrows
 var _search_clues: Array = []   # [Usable, quest, stage]: shown only while that quest is at that stage
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
+var _story_info: Dictionary   # story.json, for people made later (the hobbits leaving)
+var _rider: Pony              # a black horse far down the Road at dusk
+var _rider_left := 0.0
+var _raided := false
+var _arrived := false
+var _ferny_friends: Array = []
+var _leaving: Array = []      # [Node3D, offset along the way] while the hobbits leave Bree
+var _leave_path := PackedVector2Array()
+var _leave_t := -1.0
 var _box: Node3D
 var _band_gone := false
 var _in_camp := false
@@ -43,6 +52,8 @@ const CAMP_RADIUS := 14.0
 const TARGETS := {
 	"chetwood_thieves": {"start": "wat", "camp_known": "camp", "found_camp": "camp", "have_box": "barliman"},
 	"squint_eyed": {"watch": "ferny_garden", "overheard": "strider", "tell": "strider"},
+	"strangers": {"harry": "harry", "strider": "strider", "watch": "west_gate", "letter": "barliman"},
+	"raid": {"start": "ferny_friends", "back": "ostler"},
 	"archet_wolves": {"go": "farm", "hold": "farm", "search": "farm", "talk": "nat"},
 	"ponies": {"start": "stable", "clues": "brannock", "chase": "pony_camp", "lead": "stable", "returned": "brannock"},
 }
@@ -77,6 +88,7 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 	_place_ferny(story)
 	_place_ponies(story, inn)
 	_place_archet(story, inn)
+	_place_canon(story, inn)
 	# Ulbert's band in the Chetwood clearing, around their fire, ready to talk first.
 	var band: Array = Townsfolk.read_list("res://assets/people/brigands.json")
 	if story.has("ulbert"):
@@ -298,6 +310,136 @@ func _place_archet(story: Dictionary, inn: Dictionary) -> void:
 	var straw := _prop(Vector3(6.6, 0.06, 4.4), "straw", Vector3.ZERO, barn)
 	straw.position = Vector3(0, 0.03, 0)
 	_clue("farm_dog", "the dog in the barn", _ground(barn_at) + Vector3(0, 0.4, 0), "pickup", "archet_wolves")
+
+## The canon days: Harry at the West-gate, the ostler in the Pony's yard; the hobbits wait inside
+## (placed with the room's people) for the 29th; Ferny's friends come to the Chetwood road after
+## the raid.
+func _place_canon(story: Dictionary, inn: Dictionary) -> void:
+	_story_info = story
+	var g := WorldLayout.west_gate()
+	var along: Vector2 = (WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 1] - g).normalized()
+	var north := Vector2(along.y, -along.x)
+	var hp := g + along * 6.0 + north * 4.5
+	_place_person("harry", story, self, _ground(hp), atan2(-along.x, -along.y))
+	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
+	var right := Vector2(cos(inn.facing), -sin(inn.facing))
+	_place_person("ostler", story, self, _ground(TownPlan.door_point(inn) + fwd * 2.0 + right * 5.0), float(inn.facing))
+	# The way the hobbits leave: from the Pony's door down the Road, out of the South-gate, east.
+	var door := TownPlan.door_point(inn) + fwd * 3.0
+	_leave_path.append(door)
+	for i in range(6, 12):
+		_leave_path.append(WorldLayout.ROAD[i])
+
+func _canon(dt: float) -> void:
+	var t := state.time
+	# The hobbits are in the common room from their arrival until the raid; Strider leaves with them.
+	for id in ["frodo", "sam", "merry", "pippin"]:
+		if _people.has(id):
+			(_people[id] as Node3D).visible = CanonDays.hobbits_here(t)
+	if _people.has("strider"):
+		(_people["strider"] as Node3D).visible = t < CanonDays.RAID
+	if t >= CanonDays.HOBBITS_ARRIVE and t < CanonDays.RAID and not _arrived:
+		_arrived = true
+		if hud:
+			hud.say("Four hobbits have come in out of the dusk at the West-gate, and gone up to the Pony.", 6.0)
+	if t >= CanonDays.MORNING_AFTER and not _raided:
+		_raided = true
+		state.flags["inn_raided"] = true
+		if hud:
+			hud.say("Shouting in the Pony's yard: the stables were emptied in the night.", 6.0)
+	# The watch at the West-gate.
+	if hero:
+		var gp := WorldLayout.west_gate()
+		var near := Vector2(hero.global_position.x, hero.global_position.z).distance_to(gp) < 16.0
+		if near and not _at_gate:
+			var was := state.check({"quest": "strangers", "stage": "watch"})
+			_event("enter", "west_gate")
+			if was and state.check({"quest": "strangers", "stage": "letter"}):
+				_show_rider()
+		_at_gate = near
+	if _rider:
+		_rider_left -= dt
+		if _rider_left <= 0.0:
+			_rider.queue_free()
+			_rider = null
+	# Ferny's friends on the Chetwood road, once you have said you will catch them.
+	if _ferny_friends.is_empty() and state.check({"quest": "raid", "stage": "start"}):
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(2, 4)
+		_ferny_friends = director.add_band(get_parent(), band, _ferny_road(), hm, "ferny_friends", false)
+	if not _ferny_friends.is_empty() and state.check({"quest": "raid", "stage": "start"}):
+		if _ferny_friends.all(func(f): return f.is_down()):
+			_event("cleared", "ferny_friends")
+	_leave(dt)
+
+var _at_gate := false
+
+## Where Ferny's friends sit on a log: by the Road east of the South-gate, toward the Chetwood.
+func _ferny_road() -> Vector2:
+	var a: Vector2 = WorldLayout.ROAD[10]
+	var b: Vector2 = WorldLayout.ROAD[11]
+	var m := a.lerp(b, 0.5)
+	var n := (b - a).normalized()
+	return m + Vector2(n.y, -n.x) * 16.0
+
+## Far down the Road west of the gate: a black horse that stands, and is gone.
+func _show_rider() -> void:
+	var g := WorldLayout.west_gate()
+	var w: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX - 1]
+	var at := g + (w - g).normalized() * 70.0
+	_rider = Pony.new()
+	_rider.size = 1.0
+	add_child(_rider)
+	_rider.setup(hm, at, atan2(-(g - at).x, -(g - at).y), Color(0.05, 0.05, 0.06))
+	_rider_left = 7.0
+
+## The morning after the raid: Strider leads the four hobbits and a thin pony down the Road.
+func _leave(dt: float) -> void:
+	var t := state.time
+	if t < CanonDays.LEAVE_BREE or _leave_t >= 0.0 and _leaving.is_empty():
+		return
+	if _leave_t < 0.0:
+		_leave_t = 0.0
+		var ids := ["strider", "frodo", "sam", "merry", "pippin"]
+		for i in ids.size():
+			var p := _place_person(ids[i], _story_info, self, _ground(_leave_path[0]), 0.0, false)
+			if p:
+				_leaving.append([p, -i * 2.2])
+		var bill := Pony.new()
+		add_child(bill)
+		bill.setup(hm, _leave_path[0], 0.0, Color(0.55, 0.45, 0.38))
+		_leaving.append([bill, -ids.size() * 2.2 - 1.0])
+	_leave_t += dt
+	var total := 0.0
+	for i in range(_leave_path.size() - 1):
+		total += _leave_path[i].distance_to(_leave_path[i + 1])
+	var keep: Array = []
+	for e: Array in _leaving:
+		var node: Node3D = e[0]
+		var s: float = _leave_t * 1.3 + float(e[1])
+		if s > total:
+			node.queue_free()
+			continue
+		var at := _along(maxf(s, 0.0))
+		var ahead := _along(maxf(s, 0.0) + 0.5)
+		node.global_position = _ground(at)
+		var d := ahead - at
+		if node is Pony:
+			(node as Pony).facing = atan2(-d.x, -d.y)
+			node.rotation.y = (node as Pony).facing
+			(node as Pony)._play("walk" if s > 0.0 else "idle", 0.9)
+		else:
+			node.rotation.y = atan2(-d.x, -d.y)
+			(node as Person).animate(dt, (1.3 if s > 0.0 else 0.0) / node.scale.x, false, true)
+		keep.append(e)
+	_leaving = keep
+
+func _along(s: float) -> Vector2:
+	for i in range(_leave_path.size() - 1):
+		var l := _leave_path[i].distance_to(_leave_path[i + 1])
+		if s <= l:
+			return _leave_path[i].lerp(_leave_path[i + 1], s / maxf(l, 0.01))
+		s -= l
+	return _leave_path[_leave_path.size() - 1]
 
 ## Where the wolves come from: the fields north of the farm.
 func _wolf_field() -> Vector2:
@@ -534,6 +676,7 @@ func _process(_dt: float) -> void:
 	_ferny_by_night()
 	_ponies_home()
 	_archet(_dt)
+	_canon(_dt)
 	for c: Array in _search_clues:
 		if is_instance_valid(c[0]):
 			(c[0] as Node3D).visible = state.check({"quest": c[1], "stage": c[2]})
@@ -595,6 +738,18 @@ func _task(id: String, stage: String) -> String:
 			return "Get Wat's strongbox back"
 		["chetwood_thieves", "have_box"]:
 			return "Bring the strongbox to Barliman"
+		["strangers", "harry"]:
+			return "Ask Harry Goatleaf at the West-gate about the black riders"
+		["strangers", "strider"]:
+			return "Tell Strider, in the corner of the Pony, what Harry saw"
+		["strangers", "watch"]:
+			return "Keep watch at the West-gate at dusk"
+		["strangers", "letter"]:
+			return "See whether Barliman has remembered what he forgot"
+		["raid", "start"]:
+			return "Catch Ferny's friends on the Chetwood road"
+		["raid", "back"]:
+			return "Take the halter back to the ostler of the Pony"
 		["archet_wolves", "go"]:
 			return "Meet Nat at the farm on the north edge of Archet"
 		["archet_wolves", "hold"]:
@@ -620,6 +775,12 @@ func _task(id: String, stage: String) -> String:
 	return ""
 
 func place_pos(place: String) -> Variant:
+	if place == "west_gate":
+		var wg := WorldLayout.west_gate()
+		return Vector3(wg.x, 0, wg.y)
+	if place == "ferny_friends":
+		var fr := _ferny_road()
+		return Vector3(fr.x, 0, fr.y)
 	if place == "farm" and not farm.is_empty():
 		return Vector3(farm.pos.x, 0, farm.pos.y)
 	if place == "stable" and not stable.is_empty():
