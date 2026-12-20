@@ -1,0 +1,55 @@
+## The main tale moves on only when the hero moves it (Marcus, 20 Dec 2026): the days and nights
+## still pass, but the calendar never runs past the next canon moment until the hero has done
+## what leads to it. Each beat has its canon day; the calendar is held short of the next beat's day,
+## and a beat begins only when its own condition holds. Pure rules: testable headless.
+class_name Tale
+extends RefCounted
+
+enum { START, STRANGERS, HOBBITS, RAID, LEFT }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left"]
+
+## The canon day of each beat (day of the year).
+const DAY := [
+	CanonDays.SEPT + 25,   # START: the hero comes to Bree
+	CanonDays.SEPT + 28,   # STRANGERS: the morning after two black riders asked at the West-gate
+	CanonDays.SEPT + 29,   # HOBBITS: four hobbits come in at the West-gate at dusk
+	CanonDays.SEPT + 30,   # RAID: the Pony raided in the small hours
+	CanonDays.SEPT + 30,   # LEFT: the hobbits leave Bree with Strider that morning
+]
+
+static func beat(state: QuestState) -> int:
+	return int(state.flags.get("tale", START))
+
+## The last day the calendar may reach while the tale stands at beat `b`: the day before the next
+## beat's, so no canon day comes round on its own; beginning the beat turns the calendar to it.
+static func day_cap(b: int) -> int:
+	if b + 1 >= DAY.size():
+		return DAY[b]
+	return maxi(DAY[b], DAY[b + 1] - 1)
+
+## The beat the tale is at after this moment. `hour` is the clock's; `near_inn` is
+## true while the hero is close to the Prancing Pony.
+static func next(state: QuestState, hour: float, near_inn: bool) -> int:
+	var b := beat(state)
+	match b:
+		START:
+			# Barliman's worry, taken up: the riders came to the gate the night before.
+			if not state.check({"quest": "strangers", "notStarted": true}):
+				return STRANGERS
+		STRANGERS:
+			if state.check({"quest": "strangers", "done": true}) and CanonDays.is_dusk(hour / 24.0):
+				return HOBBITS
+		HOBBITS:
+			# The raid comes in the small hours, once the hero has met the hobbits or Strider.
+			if state.flags.has("met_hobbits") and hour >= 2.5 and hour < 6.0:
+				return RAID
+		RAID:
+			# The hobbits set off in the morning, when the hero comes by the Pony.
+			if state.flags.has("inn_raided") and near_inn and hour >= 7.0 and hour < 17.0:
+				return LEFT
+	return b
+
+## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
+static func begin(state: QuestState, b: int, day: int) -> int:
+	state.flags["tale"] = b
+	return maxi(day, DAY[b])

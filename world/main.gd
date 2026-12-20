@@ -199,6 +199,8 @@ func _maybe_screenshot() -> void:
 		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
 		walker.yaw = story.pony.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)
+		story.args_tale = int(args.tale)
 	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)
 		sky.clock.day_of_year = int(args.day)
 	if args.has("hour"):

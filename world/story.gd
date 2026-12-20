@@ -331,23 +331,45 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 	_place_person("ostler", story, self, _ground(TownPlan.door_point(inn) + fwd * 2.0 + right * 5.0), float(inn.facing))
 	# The way the hobbits leave: from the Pony's door down the Road, out of the South-gate, east.
 	var door := TownPlan.door_point(inn) + fwd * 3.0
+	_inn_door = door
 	_leave_path.append(door)
 	for i in range(6, 12):
 		_leave_path.append(WorldLayout.ROAD[i])
 
+var _inn_door := Vector2.INF
+var args_tale := -1
+
+## The main tale: moves on only when the hero has done what leads to the next beat, and holds the
+## calendar at the next beat's day until then (core/tale.gd).
+func _tale() -> void:
+	var near_inn := hero != null and _inn_door != Vector2.INF and Vector2(hero.global_position.x, hero.global_position.z).distance_to(_inn_door) < 60.0
+	if args_tale >= 0 and Tale.beat(state) < args_tale:   # --tale=n for screenshots
+		state.flags["tale"] = args_tale
+		if args_tale > Tale.HOBBITS:
+			state.flags["inn_raided"] = true
+	var was := Tale.beat(state)
+	var b := Tale.next(state, sky.clock.hour, near_inn)
+	if b != was:
+		sky.clock.day_of_year = Tale.begin(state, b, sky.clock.day_of_year)
+		if b == Tale.RAID:
+			state.flags["raid_at"] = state.time
+	sky.clock.day_cap = Tale.day_cap(Tale.beat(state))
+
 func _canon(dt: float) -> void:
-	var t := state.time
+	var b := Tale.beat(state)
 	# The hobbits are in the common room from their arrival until the raid; Strider leaves with them.
 	for id in ["frodo", "sam", "merry", "pippin"]:
 		if _people.has(id):
-			(_people[id] as Node3D).visible = CanonDays.hobbits_here(t)
+			(_people[id] as Node3D).visible = b == Tale.HOBBITS
 	if _people.has("strider"):
-		(_people["strider"] as Node3D).visible = t < CanonDays.RAID
-	if t >= CanonDays.HOBBITS_ARRIVE and t < CanonDays.RAID and not _arrived:
+		(_people["strider"] as Node3D).visible = b < Tale.RAID
+	if b == Tale.HOBBITS and not _arrived:
 		_arrived = true
 		if hud:
 			hud.say("Four hobbits have come in out of the dusk at the West-gate, and gone up to the Pony.", 6.0)
-	if t >= CanonDays.MORNING_AFTER and not _raided:
+	# The morning after the raid: the ostler finds the stables empty.
+	var hour := sky.clock.hour if sky else 12.0
+	if b >= Tale.RAID and not _raided and (hour >= 7.0 or state.time - float(state.flags.get("raid_at", state.time)) > 0.3):
 		_raided = true
 		state.flags["inn_raided"] = true
 		if hud:
@@ -399,8 +421,7 @@ func _show_rider() -> void:
 
 ## The morning after the raid: Strider leads the four hobbits and a thin pony down the Road.
 func _leave(dt: float) -> void:
-	var t := state.time
-	if t < CanonDays.LEAVE_BREE or _leave_t >= 0.0 and _leaving.is_empty():
+	if Tale.beat(state) < Tale.LEFT or _leave_t >= 0.0 and _leaving.is_empty():
 		return
 	if _leave_t < 0.0:
 		_leave_t = 0.0
@@ -691,6 +712,8 @@ func _make_camp() -> void:
 	_box.add_child(take)
 
 func _talk(id: String) -> void:
+	if id in ["frodo", "sam", "merry", "pippin", "strider"] and Tale.beat(state) == Tale.HOBBITS:
+		state.flags["met_hobbits"] = true   # the night can bring the raid now (core/tale.gd)
 	var d := Dialogue.new(QuestBook.DIALOGUES[id], state)
 	if hud:
 		hud.visible = false
@@ -702,7 +725,8 @@ func _event(on: String, key: String) -> void:
 
 func _process(_dt: float) -> void:
 	if sky:
-		state.time = float(sky.clock.day_of_year) + sky.clock.hour / 24.0
+		state.time = float(sky.clock.days_lived) + sky.clock.hour / 24.0
+		_tale()
 	if hero:
 		var c := WorldLayout.brigand_camp()
 		var inside := Vector2(hero.global_position.x, hero.global_position.z).distance_to(c) < CAMP_RADIUS + 10.0

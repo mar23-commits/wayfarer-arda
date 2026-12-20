@@ -60,7 +60,7 @@ func _init() -> void:
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
 		"test_the_wolves_at_archet",
-		"test_the_canon_days",
+		"test_the_tale_waits_for_the_hero",
 		"test_strangers_on_the_road",
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
@@ -1081,19 +1081,51 @@ func test_the_wolves_at_archet() -> void:
 		check(st2.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 2, "both endings reached")
 
-## The main tale's days in Bree come in the books' order, and the hero comes before all of them.
-func test_the_canon_days() -> void:
-	var order := [CanonDays.START, CanonDays.STRANGERS_FROM, CanonDays.RIDERS_AT_GATE, CanonDays.HOBBITS_ARRIVE, CanonDays.RAID, CanonDays.MORNING_AFTER, CanonDays.LEAVE_BREE]
-	for i in order.size() - 1:
-		check(order[i] < order[i + 1], "canon day %d comes before %d" % [i, i + 1])
-	check(Places.date(int(CanonDays.START)) == [25, "September"], "the hero comes to Bree on 25 September")
-	check(Places.date(int(CanonDays.HOBBITS_ARRIVE)) == [29, "September"], "the hobbits come on the 29th")
-	check(Places.date(int(CanonDays.RAID)) == [30, "September"], "the raid is in the small hours of 30 September, the night after the hobbits come")
+## The main tale waits for the hero (Marcus, 20 Dec 2026): the hours turn, but no canon moment
+## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
+## to it. The beats keep the books' days and order.
+func test_the_tale_waits_for_the_hero() -> void:
+	var days := [25, 28, 29, 30, 30]
+	for i in Tale.DAY.size():
+		check(Places.date(Tale.DAY[i]) == [days[i], "September"], "%s falls on %d September" % [Tale.NAMES[i], days[i]])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
 	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
-	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.1) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
+	# A month of idling: the hours turn, the calendar holds short of the riders' news.
+	var st := QuestState.new(QuestBook.QUESTS)
+	var clock := SkyClock.new()
+	for k in 30 * 24:
+		clock.day_cap = Tale.day_cap(Tale.beat(st))
+		clock.advance(SkyClock.DAY_SECONDS / 24.0)
+		if k % 97 == 0:
+			check(Tale.next(st, clock.hour, true) == Tale.START, "idling never moves the tale")
+	check(clock.day_of_year < Tale.DAY[Tale.STRANGERS], "the calendar never reaches the 28th on its own (%d)" % clock.day_of_year)
+	check(clock.days_lived >= CanonDays.start_day() + 29, "but the days are lived (echoes, herds)")
+	# Taking up Barliman's worry begins the next beat and turns the calendar to the 28th.
+	_talk(st, "barliman", ["troubling", "find out"])
+	check(Tale.next(st, 10.0, false) == Tale.STRANGERS, "Barliman's worry moves the tale on")
+	check(Tale.begin(st, Tale.STRANGERS, clock.day_of_year) == Tale.DAY[Tale.STRANGERS], "the calendar turns to the 28th")
+	check(Tale.next(st, 19.5, false) == Tale.STRANGERS, "the hobbits wait until the hero has dealt with the riders")
+	st.quests["strangers"] = {"stage": "", "done": true, "outcome": "quiet"}
+	check(Tale.next(st, 12.0, false) == Tale.STRANGERS, "they come at dusk, not at noon")
+	check(Tale.next(st, 19.5, false) == Tale.HOBBITS, "at the next dusk four hobbits come in at the West-gate")
+	Tale.begin(st, Tale.HOBBITS, Tale.DAY[Tale.STRANGERS])
+	check(Tale.next(st, 3.0, false) == Tale.HOBBITS, "no raid until the hero has met the hobbits or Strider")
+	st.flags["met_hobbits"] = true
+	check(Tale.next(st, 3.0, false) == Tale.RAID, "then the raid comes in the small hours")
+	Tale.begin(st, Tale.RAID, Tale.DAY[Tale.HOBBITS])
+	st.flags["inn_raided"] = true
+	check(Tale.next(st, 9.0, false) == Tale.RAID, "the hobbits do not leave while the hero is away")
+	check(Tale.next(st, 9.0, true) == Tale.LEFT, "they set off when the hero comes by the Pony in the morning")
+	for b in Tale.DAY.size():
+		check(Tale.day_cap(b) >= Tale.DAY[b], "the calendar may stand on beat %d's own day" % b)
+		if b + 1 < Tale.DAY.size() and Tale.DAY[b + 1] > Tale.DAY[b]:
+			check(Tale.day_cap(b) < Tale.DAY[b + 1], "beat %d's day never comes round on its own" % (b + 1))
+	# The rule everywhere: no quest, line or trigger hangs on a calendar date ("before"/"after").
+	for path in ["res://core/quest_book.gd", "res://core/talk_book.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		check(not src.contains("{\"before\":") and not src.contains("{\"after\":"), "%s waits on the tale, not on dates" % path)
 
-## Strangers on the Road: only from the 28th and before the hobbits come; Harry, Strider, the
+## Strangers on the Road: whenever the hero asks, until the hobbits come; Harry, Strider, the
 ## watch at dusk, Barliman's letter, and the three endings with echoes.
 func test_strangers_on_the_road() -> void:
 	var R := QuestBook.R
@@ -1101,9 +1133,6 @@ func test_strangers_on_the_road() -> void:
 	for ending: String in ["pocket", "strider", "quiet"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		_talk(st, "barliman", ["Farewell"])
-		var b := Dialogue.new(QuestBook.DIALOGUES["barliman"], st)
-		check(not b.options().any(func(o): return String(o.text).contains("troubling")), "nothing troubles Barliman before the 28th")
-		st.time = CanonDays.STRANGERS_FROM + 0.1
 		_talk(st, "barliman", ["troubling", "find out"])
 		check(st.check({"quest": R, "stage": "harry"}), "Barliman sends you to Harry")
 		_talk(st, "harry", ["gate shut"])
@@ -1123,7 +1152,7 @@ func test_strangers_on_the_road() -> void:
 		check(st.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 3, "all three endings reached")
 	var late := QuestState.new(QuestBook.QUESTS)
-	late.time = CanonDays.HOBBITS_ARRIVE + 0.1
+	late.flags["tale"] = Tale.HOBBITS
 	_talk(late, "barliman", ["Farewell"])
 	check(not Dialogue.new(QuestBook.DIALOGUES["barliman"], late).options().any(func(o): return String(o.text).contains("troubling")), "once the hobbits are here, the time for that has passed")
 
