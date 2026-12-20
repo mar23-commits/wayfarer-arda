@@ -5,7 +5,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 
 uniform sampler2D height_map : filter_linear;
-uniform sampler2D ground_mask : filter_linear;
+uniform sampler2D ground_mask : filter_linear, repeat_disable;
 uniform sampler2D wind_noise : filter_linear_mipmap, repeat_enable;
 uniform vec2 world_min = vec2(-2048.0);
 uniform vec2 world_extent = vec2(4096.0);

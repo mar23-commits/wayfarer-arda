@@ -63,4 +63,30 @@ static func bake(th: TerrainHeight) -> Image:
 				col.r = maxf(v, 0.0)
 				col.a = clampf(0.5 + dir.cross(p - s) / ACROSS, 0.02, 1.0)
 				img.set_pixel(i, j, col)
+	# The Greenway: an old grass-grown road, two faint ruts and little bare earth.
+	var gs := PackedVector2Array()
+	for i in WorldLayout.GREENWAY.size() - 1:
+		var a: Vector2 = WorldLayout.GREENWAY[i]
+		var b: Vector2 = WorldLayout.GREENWAY[i + 1]
+		var n := int(ceil(a.distance_to(b)))
+		for k in n:
+			gs.append(a.lerp(b, float(k) / n))
+	for k in range(1, gs.size() - 1):
+		var s := gs[k]
+		var dir := (gs[k + 1] - gs[k - 1]).normalized()
+		var c := world_to_px(s)
+		for dj in range(-4, 5):
+			for di in range(-4, 5):
+				var i := int(c.x) + di
+				var j := int(c.y) + dj
+				if i < 0 or j < 0 or i >= RES_X or j >= RES_Z:
+					continue
+				var p := px_to_world(i + 0.5, j + 0.5)
+				var d := p.distance_to(s)
+				var v := (1.0 - smoothstep(1.6, 4.0, d)) * 0.34
+				var col := img.get_pixel(i, j)
+				if v > col.r and col.r < 0.4:
+					col.r = v
+					col.a = clampf(0.5 + dir.cross(p - s) / ACROSS, 0.02, 1.0)
+					img.set_pixel(i, j, col)
 	return img

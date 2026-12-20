@@ -7,6 +7,8 @@ extends RefCounted
 const VILLAGES := {
 	"archet": {"name": "Archet", "centre": Vector2(300.0, -620.0), "radius": 60.0, "houses": 9, "seed": 3019},
 	"staddle": {"name": "Staddle", "centre": Vector2(440.0, 160.0), "radius": 55.0, "houses": 8, "seed": 3020},
+	# Combe: in its deep valley east of Bree-hill (WorldLayout.COMBE shapes the valley).
+	"combe": {"name": "Combe", "centre": WorldLayout.COMBE + Vector2(0.0, 30.0), "radius": 42.0, "houses": 7, "seed": 3021},
 }
 const CLEAR := 1.6        # trees keep this many radii from a village's centre
 

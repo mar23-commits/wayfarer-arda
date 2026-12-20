@@ -42,12 +42,40 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	var r := d.length() / WorldLayout.HILL_RADIUS
 	h += WorldLayout.HILL_HEIGHT * exp(-r * r * 2.2)
 	h += _east_land(p)
-	# Fells at the rim of the region: the natural edge of the test land.
-	var edge := WorldLayout.EDGE_RISE - WorldLayout.rim_distance(Vector2(x, z))
-	if edge > 0.0:
-		var e := edge / WorldLayout.EDGE_RISE
-		h += e * e * 260.0 + _ridge.get_noise_2d(x, z) * 60.0 * e
+	h += _country(p)
 	return h
+
+## The country round Bree-land as the books have it: rounded downs south-west and south-east, a
+## deep little valley for Combe, rising heath to the north and the Trollshaws' hills in the east.
+## It carries on past the land's edges, out to the horizon.
+func _country(p: Vector2) -> float:
+	var add := 0.0
+	# Downs: broad rounded swells, no crags.
+	var swell := smoothstep(-0.5, 0.7, _broad.get_noise_2d(p.x * 3.2 + 900.0, p.y * 3.2))
+	var bd := WorldLayout.downs(p, WorldLayout.BARROW_DOWNS, WorldLayout.BARROW_DOWNS_RADII)
+	add += bd * WorldLayout.BARROW_DOWNS_HEIGHT * (0.45 + 0.55 * swell)
+	var sd := WorldLayout.downs(p, WorldLayout.SOUTH_DOWNS, WorldLayout.SOUTH_DOWNS_RADII)
+	add += sd * WorldLayout.SOUTH_DOWNS_HEIGHT * (0.5 + 0.5 * swell)
+	# The barrows: grassy mounds on the downs.
+	for b: Vector2 in WorldLayout.BARROWS:
+		var r := p.distance_to(b) / 16.0
+		if r < 1.6:
+			add += 4.5 * exp(-r * r * 2.0)
+	# The heath rises gently northwards, away from the Road.
+	add += smoothstep(-900.0, -2600.0, p.y) * (30.0 + _mid.get_noise_2d(p.x * 0.5, p.y * 0.5) * 12.0)
+	# The Trollshaws: steep, close-set wooded hills.
+	var tr := WorldLayout.trollshaws(p)
+	if tr > 0.0:
+		# The Road threads a valley through them, with cuttings and banks (as the books have it).
+		var pass_k := smoothstep(30.0, 220.0, WorldLayout.road_distance(p))
+		add += tr * (18.0 + pass_k * 37.0 + absf(_ridge.get_noise_2d(p.x * 1.6, p.y * 1.6)) * 85.0 * pass_k)
+	# Combe's valley, opening south toward the Road.
+	var c := p - WorldLayout.COMBE
+	var dv := Vector2(c.x / 70.0, c.y / (150.0 if c.y < 0.0 else 260.0)).length()
+	if dv < 1.6:
+		# A level floor for the village, steep sides up to the land round about.
+		add -= 16.0 * (1.0 - smoothstep(0.55, 1.4, dv))
+	return add
 
 ## The full height, with small bumps and hollows, flattened along the Road and inside the town.
 func height(x: float, z: float) -> float:

@@ -13,7 +13,7 @@ uniform sampler2D mud_alb : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D mud_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D road_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D road_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D ground_mask : filter_linear;
+uniform sampler2D ground_mask : filter_linear, repeat_disable;
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
 uniform vec2 world_min = vec2(-2048.0);
 uniform vec2 world_extent = vec2(4096.0);

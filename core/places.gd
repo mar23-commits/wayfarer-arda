@@ -7,7 +7,7 @@ extends RefCounted
 const FIND_WITHIN := 70.0       # metres: walking this near a place finds it
 const SHOW_WITHIN := 1500.0     # places further than this are left off the band
 ## Every marker kind the compass band can draw (world/compass_band.gd has a picture for each).
-const KINDS := ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin", "hill", "marsh", "bridge"]
+const KINDS := ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin", "hill", "marsh", "bridge", "road"]
 
 ## [{id, name, kind (a compass marker kind), pos: Vector2, found_within}]
 static func all() -> Array:
@@ -17,6 +17,11 @@ static func all() -> Array:
 		{"id": "wolf_den", "name": "the wolves' den", "kind": "danger", "pos": WorldLayout.wolf_den(), "found_within": 45.0},
 		{"id": "archet", "name": "Archet", "kind": "town", "pos": VillagePlan.VILLAGES.archet.centre, "found_within": 110.0},
 		{"id": "staddle", "name": "Staddle", "kind": "town", "pos": VillagePlan.VILLAGES.staddle.centre, "found_within": 100.0},
+		{"id": "combe", "name": "Combe", "kind": "town", "pos": VillagePlan.VILLAGES.combe.centre, "found_within": 100.0},
+		{"id": "greenway", "name": "the Greenway", "kind": "road", "pos": WorldLayout.GREENWAY[3], "found_within": 40.0},
+		{"id": "barrow_downs", "name": "the Barrow-downs", "kind": "hill", "pos": WorldLayout.BARROWS[0], "found_within": 300.0},
+		{"id": "south_downs", "name": "the South Downs", "kind": "hill", "pos": Vector2(1300.0, 1750.0), "found_within": 400.0},
+		{"id": "trollshaws", "name": "the Trollshaws", "kind": "wood", "pos": Vector2(5900.0, 0.0), "found_within": 300.0},
 		{"id": "chetwood", "name": "the Chetwood", "kind": "wood", "pos": WorldLayout.CHETWOOD_CENTRE, "found_within": 700.0},
 		{"id": "forsaken_inn", "name": "the Forsaken Inn", "kind": "ruin", "pos": WorldLayout.FORSAKEN_INN, "found_within": 50.0},
 		{"id": "midgewater", "name": "the Midgewater Marshes", "kind": "marsh", "pos": WorldLayout.MIDGEWATER, "found_within": 380.0},

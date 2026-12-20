@@ -9,7 +9,26 @@ extends RefCounted
 const MIN := Vector2(-2048.0, -2048.0)
 const EXTENT := Vector2(8192.0, 4096.0)    # metres east-west, north-south
 const MAX := MIN + EXTENT
-const EDGE_RISE := 380.0        # the land rises into fells over this many metres at the rim
+const EDGE_RISE := 380.0        # the rim zone: no herds, camps or tests of the Road this near the edge
+const EDGE_WALL := 30.0         # an unseen wall keeps the hero this far inside the land
+
+## The country round about, as in the books (no mountains anywhere near: the Misty Mountains lie
+## far beyond the eastern edge). The land carries on past the edges to the horizon (world/horizon.gd).
+## The Barrow-downs: bare rounded downs south-west of Bree, south of the Road, crowned with barrows.
+const BARROW_DOWNS := Vector2(-2000.0, 1250.0)
+const BARROW_DOWNS_RADII := Vector2(1500.0, 1300.0)
+const BARROW_DOWNS_HEIGHT := 75.0
+const BARROWS := [Vector2(-1650.0, 880.0), Vector2(-1420.0, 1320.0), Vector2(-1800.0, 1560.0), Vector2(-1250.0, 1750.0)]
+## The South Downs: long grassy downs to the south-east of Bree, south of the Road.
+const SOUTH_DOWNS := Vector2(1300.0, 2400.0)
+const SOUTH_DOWNS_RADII := Vector2(1900.0, 950.0)
+const SOUTH_DOWNS_HEIGHT := 100.0
+## The Trollshaws: steep wooded hills beyond the Last Bridge.
+const TROLLSHAWS_X := 5650.0
+## Combe: the village in a deep valley east of Bree-hill.
+const COMBE := Vector2(820.0, -260.0)
+## The Greenway: the old North-South Road, grass-grown, crossing the East Road just west of Bree.
+const GREENWAY := [Vector2(-640.0, -2300.0), Vector2(-470.0, -1300.0), Vector2(-360.0, -500.0), Vector2(-300.0, 42.0), Vector2(-380.0, 700.0), Vector2(-620.0, 1500.0), Vector2(-900.0, 2300.0)]
 
 ## Bree-hill: the town lies on its western slope, the Road bends round its foot.
 const HILL_TOP := Vector2(320.0, -160.0)
@@ -297,6 +316,23 @@ static func marsh(p: Vector2) -> float:
 	return 1.0 - smoothstep(0.7, 1.0, d)
 
 ## Distance to the Weather Hills' ridge line.
+static func greenway_distance(p: Vector2) -> float:
+	var best := INF
+	for i in GREENWAY.size() - 1:
+		var a: Vector2 = GREENWAY[i]
+		var b: Vector2 = GREENWAY[i + 1]
+		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		best = minf(best, p.distance_to(a.lerp(b, t)))
+	return best
+
+## 0..1: how far into a stretch of downs p lies (an ellipse with a soft edge).
+static func downs(p: Vector2, centre: Vector2, radii: Vector2) -> float:
+	return 1.0 - smoothstep(0.55, 1.0, ((p - centre) / radii).length())
+
+## 0..1: how far into the Trollshaws p lies.
+static func trollshaws(p: Vector2) -> float:
+	return smoothstep(TROLLSHAWS_X - 150.0, TROLLSHAWS_X + 450.0, p.x)
+
 static func weather_hills_distance(p: Vector2) -> float:
 	var best := INF
 	for i in WEATHER_HILLS.size() - 1:
@@ -331,6 +367,14 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	elif weather_hills_distance(p) < WEATHER_HILLS_WIDTH:
 		dens *= 0.1
+	# The downs are bare grass; the Trollshaws are thick with old trees.
+	dens *= 1.0 - downs(p, BARROW_DOWNS, BARROW_DOWNS_RADII) * 0.95
+	dens *= 1.0 - downs(p, SOUTH_DOWNS, SOUTH_DOWNS_RADII) * 0.8
+	dens = maxf(dens, trollshaws(p) * smoothstep(0.25, 0.6, noise + 0.25) * 0.9)
+	if greenway_distance(p) < 6.0 or p.distance_to(COMBE) < 90.0:
+		dens = 0.0
+	if road_distance(p) < 14.0:
+		dens = 0.0
 	if river_distance(p) < RIVER_WIDTH:
 		dens = 0.0
 	return dens

@@ -55,6 +55,10 @@ func setup(hm: HeightMap, mask: Image) -> void:
 		for cx in range(cc.x):
 			_build_cell(hm, mask, Vector2i(cx, cz))
 
+## A far-off tree, for the woods past the land's edge (world/horizon.gd).
+func far_tree() -> Mesh:
+	return _tree_far.get([Scatter.Item.OAK, 0])
+
 func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 	var groups := {}
 	var solid: Array = []

@@ -127,6 +127,10 @@ func _marker(kind: String, at: Vector2, shade: float) -> void:
 			rock.append(rock[0])
 			draw_polyline(rock, line, 1.6, true)
 			draw_arc(at + Vector2(0, 9), 4.5, PI, TAU, 10, line, 1.4, true)
+		"road":   # a crossroads signpost
+			draw_line(at + Vector2(0, -8), at + Vector2(0, 10), line, 1.6)
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-8, -6), at + Vector2(6, -6), at + Vector2(9, -3), at + Vector2(6, 0), at + Vector2(-8, 0)]), fill)
+			draw_polyline(PackedVector2Array([at + Vector2(-8, -6), at + Vector2(6, -6), at + Vector2(9, -3), at + Vector2(6, 0), at + Vector2(-8, 0), at + Vector2(-8, -6)]), line, 1.4, true)
 		"bridge":
 			draw_line(at + Vector2(-10, 0), at + Vector2(10, 0), line, 1.8)
 			draw_arc(at + Vector2(-5, 8), 4.0, PI, TAU, 8, line, 1.4, true)

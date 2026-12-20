@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var horizon: Horizon
 var townsfolk: Townsfolk
 var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
@@ -49,6 +50,9 @@ func _ready() -> void:
 	flora = Flora.new()
 	add_child(flora)
 	flora.setup(heights, mask_img)
+	horizon = Horizon.new()
+	add_child(horizon)
+	horizon.setup(terrain.material, flora.far_tree())
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)
@@ -86,7 +90,7 @@ func _ready() -> void:
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east]
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east, horizon]
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights

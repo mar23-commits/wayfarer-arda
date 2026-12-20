@@ -232,12 +232,31 @@ func test_start_on_the_road() -> void:
 	check(not WorldLayout.is_inside_town(s), "the hero starts outside Bree, to see it from the Road")
 
 func test_world_has_natural_edges() -> void:
-	var hm := heights()
-	var mid := hm.height(0, 0)
-	var lo := WorldLayout.MIN + Vector2(48, 48)
-	var hi := WorldLayout.MAX - Vector2(48, 48)
-	for p in [Vector2(lo.x, 0), Vector2(hi.x, -1200), Vector2(0, lo.y), Vector2(0, hi.y), Vector2(4000, hi.y)]:
-		check(hm.height(p.x, p.y) > mid + 120.0, "the land rises into fells at the rim near %s" % p)
+	# The country round about as the books have it, and no mountains: the Misty Mountains are far
+	# away east. Downs south-west and south-east, heath north, the Trollshaws' hills past the bridge.
+	var th := TerrainHeight.new()
+	var worst := -INF
+	for k in 400:
+		var t := k / 400.0
+		for p in [Vector2(lerpf(WorldLayout.MIN.x, WorldLayout.MAX.x, t), WorldLayout.MIN.y), Vector2(lerpf(WorldLayout.MIN.x, WorldLayout.MAX.x, t), WorldLayout.MAX.y),
+				Vector2(WorldLayout.MIN.x, lerpf(WorldLayout.MIN.y, WorldLayout.MAX.y, t)), Vector2(WorldLayout.MAX.x, lerpf(WorldLayout.MIN.y, WorldLayout.MAX.y, t))]:
+			worst = maxf(worst, th.height(p.x, p.y))
+	check(worst < 220.0, "no mountains at the land's edges (highest %.0f m)" % worst)
+	var lone := th.smooth_height(4400.0, -600.0)
+	check(th.smooth_height(-1500.0, 1300.0) > lone + 25.0, "the Barrow-downs rise south-west of Bree")
+	var sd := 0.0
+	for q in [Vector2(800, 1800), Vector2(1300, 1700), Vector2(1300, 1900), Vector2(1800, 1900), Vector2(2200, 1800)]:
+		sd += th.smooth_height(q.x, q.y) / 5.0
+	check(sd > lone + 25.0, "the South Downs rise south-east of Bree (%.0f m over the Lone-lands)" % (sd - lone))
+	check(th.smooth_height(5950.0, -700.0) > lone + 50.0, "the Trollshaws are hilly beyond the Last Bridge")
+	check(WorldLayout.forest_density(Vector2(5950.0, -700.0), 0.6) > 0.5, "and wooded")
+	check(WorldLayout.forest_density(WorldLayout.BARROWS[1], 0.6) < 0.1, "the Barrow-downs are bare grass")
+	check(th.height(WorldLayout.COMBE.x, WorldLayout.COMBE.y) < th.height(WorldLayout.COMBE.x + 160.0, WorldLayout.COMBE.y) - 8.0, "Combe lies in a deep valley")
+	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 120.0, "the Greenway crosses the Road by Bree's West-gate")
+	# The land runs on past the edges (the horizon mesh uses the same rules), and nothing past the
+	# walls is reachable.
+	check(absf(th.height(WorldLayout.MAX.x + 500.0, 0.0) - th.height(WorldLayout.MAX.x - 10.0, 0.0)) < 120.0, "the land carries on past the edge")
+	check(Horizon.REACH > 4000.0 and int(WorldLayout.EXTENT.x) % int(Horizon.STEP) == 0 and int(WorldLayout.EXTENT.y) % int(Horizon.STEP) == 0, "the horizon meets the land's edge point for point")
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
 func test_performance_budgets() -> void:
