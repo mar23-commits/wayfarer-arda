@@ -90,7 +90,14 @@
   "Wayfarer: Arda, chapter 1 plan (Bree-land)". Quest engine in `core/quest_state.gd` (stages,
   endings, flags, bag, gold, echoes, triggers), talk graphs in `core/dialogue.gd` (talk rules
   kept for every conversation), data in `core/quest_book.gd`: Trouble on the Archet Road with
-  Barliman, Wat and Ulbert, all six endings played by the tests. Not yet in the world.
+  Barliman, Wat and Ulbert, all six endings played by the tests.
+- In the world (`world/story.gd`): Barliman at the Pony's door and Wat beside it (talk with E);
+  Ulbert's band camps in a Chetwood clearing (`WorldLayout.brigand_camp()`, about 1 km east of
+  Bree) with a fire, a lean-to and Wat's strongbox. They watch you and talk first (`Foe.parley`);
+  they fight if you strike, choose to fight, or are seen taking the box. Spared or paid off,
+  they leave. Journal on J. The quest you follow shows as a gold pin on the compass with its
+  name, task and distance under it. Echoes show as a line on screen days later.
+- Story people are made by `make_townsfolk.py` too (STORY list, `assets/people/story.json`).
 - The old game's text was read from its live site (the repo `vighardt/Wayfarer` is not reachable
   from here yet).
 

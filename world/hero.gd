@@ -9,6 +9,7 @@ extends CharacterBody3D
 
 signal pause_requested
 signal menu_requested
+signal journal_requested
 
 const STAND_HEIGHT := 1.8
 const SNEAK_HEIGHT := 1.2
@@ -226,6 +227,8 @@ func _unhandled_input(e: InputEvent) -> void:
 						_body.set_bow_out(true)
 			KEY_ALT:
 				_dodge()
+			KEY_J:
+				journal_requested.emit()
 			KEY_E:
 				if current_use and fighter.can_act():
 					current_use.use(self)

@@ -90,6 +90,17 @@ func _marker(kind: String, at: Vector2, shade: float) -> void:
 			draw_line(at + Vector2(0, 2), at + Vector2(0, 10), green, 1.6)
 			draw_circle(at + Vector2(0, -2), 6.0, Color(0.12, 0.23, 0.11, shade))
 			draw_arc(at + Vector2(0, -2), 6.0, 0, TAU, 16, green, 1.6, true)
+		"quest":   # the quest you follow: a gold pin
+			var gold := Color(0.94, 0.75, 0.38, shade)
+			var pin := PackedVector2Array()
+			for i in 17:
+				var a := PI * 0.85 + (PI * 1.3) * i / 16.0
+				pin.append(at + Vector2(cos(a), sin(a)) * 6.0 + Vector2(0, -1))
+			pin.append(at + Vector2(0, 11))
+			draw_colored_polygon(pin, gold)
+			pin.append(pin[0])
+			draw_polyline(pin, Color(0.17, 0.11, 0.06, shade), 1.4, true)
+			draw_circle(at + Vector2(0, -1), 2.2, Color(0.17, 0.11, 0.06, shade))
 		"foe":
 			var d := PackedVector2Array([at + Vector2(0, -1), at + Vector2(6, 5), at + Vector2(0, 11), at + Vector2(-6, 5)])
 			draw_colored_polygon(d, Color(0.88, 0.29, 0.23, shade))

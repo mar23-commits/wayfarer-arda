@@ -21,6 +21,8 @@ var quality := 1
 var menu: GameMenu
 var hud: GameHud
 var talk_page: TalkPage
+var story: Story
+var journal: JournalPage
 
 func _ready() -> void:
 	_build_ui()
@@ -63,7 +65,6 @@ func _ready() -> void:
 	fights = FightDirector.new()
 	add_child(fights)
 	fights.hero = walker
-	fights.add_band(self, Townsfolk.read_list("res://assets/people/brigands.json"), WorldLayout.brigand_camp(), heights)
 	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
 	var arrows := Arrows.new()
 	arrows.hm = heights
@@ -73,7 +74,13 @@ func _ready() -> void:
 	walker.hm = heights
 	walker.director = fights
 	walker.world_root = self
+	# Chapter 1: the story's people, Ulbert's band in the Chetwood, and the quests.
+	story = Story.new()
+	add_child(story)
+	story.setup(heights, walker, fights)
+	story.sky = sky
 	hud = GameHud.new()
+	hud.story = story
 	hud.director = fights
 	hud.hero = walker
 	hud.sky = sky
@@ -84,10 +91,19 @@ func _ready() -> void:
 	townsfolk.talk_requested.connect(func(t: Talk):
 		hud.visible = false     # a page hides the HUD
 		talk_page.open(t))
+	story.hud = hud
+	story.talk_page = talk_page
+	journal = JournalPage.new()
+	journal.story = story
+	add_child(journal)
+	walker.journal_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open():
+			journal.toggle())
 	talk_page.closed.connect(func(farewell: String):
 		walker.end_talk()
 		hud.visible = true
-		hud.say(farewell))
+		if farewell != "":
+			hud.say(farewell))
 	walker.cam.fov = float(SettingsStore.get_value("fov", 70.0))
 	walker.mouse_sensitivity = float(SettingsStore.get_value("sensitivity", 1.0))
 	if bool(SettingsStore.get_value("fullscreen", false)):
@@ -137,6 +153,10 @@ func _maybe_screenshot() -> void:
 		# Software rendering in the build workspace is slow: use the lowest effects.
 		quality = 0
 		apply_quality()
+	if args.has("nosolids"):
+		for c in get_children():
+			if c is Solids:
+				c.queue_free()
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false
@@ -168,9 +188,11 @@ func _maybe_screenshot() -> void:
 		walker._body.set_bow_out(true)
 	if args.has("health"):   # --health=n: start hurt, to see the bars
 		walker.fighter.health = float(args.health)
-	if args.has("folk"):   # --folk=i: stand two metres in front of townsperson i, looking at them
-		var p: Person = townsfolk.people[int(args.folk)]
+	if args.has("folk") or args.has("person"):   # --folk=i or --person=barliman: stand in front of them
+		var p: Node3D = townsfolk.people[int(args.folk)] if args.has("folk") else story._people[args.person]
 		var fwd := -p.global_transform.basis.z
+		if p is Foe:
+			fwd = Vector3(-sin(p.facing), 0, -cos(p.facing))
 		var at := p.global_position + Vector3(fwd.x, 0, fwd.z).normalized() * 2.2
 		walker.global_position = Vector3(at.x, heights.height(at.x, at.z) + 0.1, at.z)
 		var to := p.global_position - walker.global_position
@@ -181,6 +203,8 @@ func _maybe_screenshot() -> void:
 	for i in range(int(args.get("wait", "90"))):
 		await get_tree().process_frame
 		terrain.focus = walker.cam.global_position
+		if i % 10 == 0:
+			print("frame ", i, " t=", Time.get_ticks_msec())
 		if i == shoot_at:
 			walker._press_bow()
 			walker._draw_time = Archery.FULL_DRAW
@@ -191,6 +215,8 @@ func _maybe_screenshot() -> void:
 			walker.sneaking = args.has("sneak")   # (the window may report a Ctrl press as it opens)
 		if args.has("draw") and i == 4:
 			walker._press_bow()
+		if args.has("quest") and i == 2:   # --quest=stage: the first quest already at that stage
+			story.state.apply([{"quest": "chetwood_thieves", "stage": args.quest}])
 		if args.has("e") and i == int(args.e):   # --e=frame presses E
 			print("prompt: ", walker.use_prompt)
 			if walker.current_use:

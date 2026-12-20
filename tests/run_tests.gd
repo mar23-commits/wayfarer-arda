@@ -34,6 +34,7 @@ func _init() -> void:
 		"test_gait_keeps_feet_in_pace",
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
+		"test_hud_lines_never_run_off_the_screen",
 		"test_townsfolk_of_bree",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
@@ -323,6 +324,23 @@ func test_people_models_are_complete() -> void:
 		check(hi > 1.2 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
 		model.free()
 	check(n >= 1, "at least the hero exists")
+
+## A long message (a quest note, a farewell) must wrap in the middle of the view, never run off
+## the edges: every text line of the HUD wraps and keeps clear of the sides.
+func test_hud_lines_never_run_off_the_screen() -> void:
+	var hud := GameHud.new()
+	get_root().add_child(hud)
+	if not hud.is_node_ready():
+		hud._ready()
+	var n := 0
+	for c in hud.get_children():
+		if c is Label:
+			n += 1
+			check(c.autowrap_mode != TextServer.AUTOWRAP_OFF, "HUD line %d wraps" % n)
+	check(n >= 4, "the HUD has its text lines (%d)" % n)
+	for l: Label in [hud._line, hud._quest, hud._found, hud._prompt]:
+		check(l.anchor_left >= 0.1 and l.anchor_right <= 0.9, "HUD line keeps clear of the sides")
+	hud.free()
 
 ## First person looks out of the hero's own eyes: at head height, in front of the head joint,
 ## facing the way the body faces, with the head hidden (so the body below can be seen).
