@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var horizon: Horizon
 var townsfolk: Townsfolk
 var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
@@ -49,6 +50,9 @@ func _ready() -> void:
 	flora = Flora.new()
 	add_child(flora)
 	flora.setup(heights, mask_img)
+	horizon = Horizon.new()
+	add_child(horizon)
+	horizon.setup(terrain.material)
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)
@@ -86,7 +90,7 @@ func _ready() -> void:
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east]
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east, horizon]
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -199,6 +203,8 @@ func _maybe_screenshot() -> void:
 		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
 		walker.yaw = story.pony.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)
+		story.args_tale = int(args.tale)
 	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)
 		sky.clock.day_of_year = int(args.day)
 	if args.has("hour"):

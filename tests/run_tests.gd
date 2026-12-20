@@ -18,6 +18,7 @@ func _init() -> void:
 		"test_terrain_is_deterministic",
 		"test_baked_heights_match_the_rules",
 		"test_road_is_gentle",
+		"test_road_is_an_old_cart_road",
 		"test_gates_lie_on_the_road",
 		"test_town_plan",
 		"test_nothing_grows_on_the_road_or_in_town",
@@ -60,7 +61,7 @@ func _init() -> void:
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
 		"test_the_wolves_at_archet",
-		"test_the_canon_days",
+		"test_the_tale_waits_for_the_hero",
 		"test_strangers_on_the_road",
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
@@ -124,6 +125,37 @@ func test_road_is_gentle() -> void:
 	# Across the Road the surface is level enough to walk and ride.
 	for s in [Vector2(-700, 60), Vector2(800, 260), WorldLayout.west_gate()]:
 		check(hm.normal(s.x, s.y).y > 0.97, "the Road is level across at %s" % s)
+
+## A medieval road (Marcus, 20 Dec 2026): it winds, its width and wear change as it goes, and
+## out east it is a grass-grown cart track with ruts, not a straight surveyed highway.
+func test_road_is_an_old_cart_road() -> void:
+	var path := WorldLayout.road_samples(10.0)
+	var windows := 0
+	var bendy := 0
+	var k := 0
+	while k + 40 < path.size():
+		var a := path[k]
+		var b := path[k + 40]
+		if WorldLayout.meander_amount(a.lerp(b, 0.5)) > 0.9:
+			windows += 1
+			var worst := 0.0
+			for q in range(k, k + 41):
+				var ab := b - a
+				var t := clampf((path[q] - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+				worst = maxf(worst, path[q].distance_to(a + ab * t))
+			if worst > 6.0:
+				bendy += 1
+		k += 20
+	check(windows > 10 and bendy >= windows * 0.8, "out in the country the Road is never straight for 400 m (%d of %d stretches bend)" % [bendy, windows])
+	var ws: Array[float] = []
+	for x in [-1500.0, 700.0, 1500.0, 2600.0, 4200.0]:
+		ws.append(WorldLayout.road_half_width(WorldLayout.road_closest(Vector2(x, 100))[1]) * 2.0)
+	check(ws.max() - ws.min() > 1.2, "the Road's width changes along it (%s)" % str(ws))
+	check(WorldLayout.road_wear(Vector2(0, 200)) > 0.9 and WorldLayout.road_wear(Vector2(4200, 120)) < 0.65, "worn bare by Bree, grass-grown out east")
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var c: Vector2 = WorldLayout.road_closest(Vector2(4200, 120))[1]
+	var px := GroundMask.world_to_px(c)
+	check(absf(mask.get_pixelv(Vector2i(px)).a - 0.5) < 0.1, "the mask knows where across the Road a point lies (for the ruts)")
 
 func test_gates_lie_on_the_road() -> void:
 	for g in [WorldLayout.west_gate(), WorldLayout.south_gate()]:
@@ -200,12 +232,33 @@ func test_start_on_the_road() -> void:
 	check(not WorldLayout.is_inside_town(s), "the hero starts outside Bree, to see it from the Road")
 
 func test_world_has_natural_edges() -> void:
-	var hm := heights()
-	var mid := hm.height(0, 0)
-	var lo := WorldLayout.MIN + Vector2(48, 48)
-	var hi := WorldLayout.MAX - Vector2(48, 48)
-	for p in [Vector2(lo.x, 0), Vector2(hi.x, -1200), Vector2(0, lo.y), Vector2(0, hi.y), Vector2(4000, hi.y)]:
-		check(hm.height(p.x, p.y) > mid + 120.0, "the land rises into fells at the rim near %s" % p)
+	# The country round about as the books have it, and no mountains: the Misty Mountains are far
+	# away east. Downs south-west and south-east, heath north, the Trollshaws' hills past the bridge.
+	var th := TerrainHeight.new()
+	var worst := -INF
+	for k in 400:
+		var t := k / 400.0
+		for p in [Vector2(lerpf(WorldLayout.MIN.x, WorldLayout.MAX.x, t), WorldLayout.MIN.y), Vector2(lerpf(WorldLayout.MIN.x, WorldLayout.MAX.x, t), WorldLayout.MAX.y),
+				Vector2(WorldLayout.MIN.x, lerpf(WorldLayout.MIN.y, WorldLayout.MAX.y, t)), Vector2(WorldLayout.MAX.x, lerpf(WorldLayout.MIN.y, WorldLayout.MAX.y, t))]:
+			worst = maxf(worst, th.height(p.x, p.y))
+	check(worst < 220.0, "no mountains at the land's edges (highest %.0f m)" % worst)
+	var lone := th.smooth_height(4400.0, -600.0)
+	check(th.smooth_height(-1500.0, 1300.0) > lone + 25.0, "the Barrow-downs rise south-west of Bree")
+	var sd := 0.0
+	for q in [Vector2(800, 1800), Vector2(1300, 1700), Vector2(1300, 1900), Vector2(1800, 1900), Vector2(2200, 1800)]:
+		sd += th.smooth_height(q.x, q.y) / 5.0
+	check(sd > lone + 25.0, "the South Downs rise south-east of Bree (%.0f m over the Lone-lands)" % (sd - lone))
+	check(th.smooth_height(5950.0, -700.0) > lone + 50.0, "the Trollshaws are hilly beyond the Last Bridge")
+	check(WorldLayout.forest_density(Vector2(5950.0, -700.0), 0.6) > 0.5, "and wooded")
+	check(WorldLayout.forest_density(WorldLayout.BARROWS[1], 0.6) < 0.1, "the Barrow-downs are bare grass")
+	check(th.height(WorldLayout.COMBE.x, WorldLayout.COMBE.y) < th.height(WorldLayout.COMBE.x + 160.0, WorldLayout.COMBE.y) - 8.0, "Combe lies in a deep valley")
+	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 120.0, "the Greenway crosses the Road by Bree's West-gate")
+	# The land runs on past the edges (the horizon mesh uses the same rules), and nothing past the
+	# walls is reachable.
+	check(absf(th.height(WorldLayout.MAX.x + 500.0, 0.0) - th.height(WorldLayout.MAX.x - 10.0, 0.0)) < 120.0, "the land carries on past the edge")
+	var crown := Horizon.new()._crown_mesh()
+	check(crown.get_mesh_arrays()[Mesh.ARRAY_INDEX].size() / 3 < 120, "trees past the edge are cheap crowns, not full models")
+	check(Horizon.REACH > 4000.0 and int(WorldLayout.EXTENT.x) % int(Horizon.STEP) == 0 and int(WorldLayout.EXTENT.y) % int(Horizon.STEP) == 0, "the horizon meets the land's edge point for point")
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
 func test_performance_budgets() -> void:
@@ -1081,19 +1134,51 @@ func test_the_wolves_at_archet() -> void:
 		check(st2.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 2, "both endings reached")
 
-## The main tale's days in Bree come in the books' order, and the hero comes before all of them.
-func test_the_canon_days() -> void:
-	var order := [CanonDays.START, CanonDays.STRANGERS_FROM, CanonDays.RIDERS_AT_GATE, CanonDays.HOBBITS_ARRIVE, CanonDays.RAID, CanonDays.MORNING_AFTER, CanonDays.LEAVE_BREE]
-	for i in order.size() - 1:
-		check(order[i] < order[i + 1], "canon day %d comes before %d" % [i, i + 1])
-	check(Places.date(int(CanonDays.START)) == [25, "September"], "the hero comes to Bree on 25 September")
-	check(Places.date(int(CanonDays.HOBBITS_ARRIVE)) == [29, "September"], "the hobbits come on the 29th")
-	check(Places.date(int(CanonDays.RAID)) == [30, "September"], "the raid is in the small hours of 30 September, the night after the hobbits come")
+## The main tale waits for the hero (Marcus, 20 Dec 2026): the hours turn, but no canon moment
+## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
+## to it. The beats keep the books' days and order.
+func test_the_tale_waits_for_the_hero() -> void:
+	var days := [25, 28, 29, 30, 30]
+	for i in Tale.DAY.size():
+		check(Places.date(Tale.DAY[i]) == [days[i], "September"], "%s falls on %d September" % [Tale.NAMES[i], days[i]])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
 	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
-	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.1) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
+	# A month of idling: the hours turn, the calendar holds short of the riders' news.
+	var st := QuestState.new(QuestBook.QUESTS)
+	var clock := SkyClock.new()
+	for k in 30 * 24:
+		clock.day_cap = Tale.day_cap(Tale.beat(st))
+		clock.advance(SkyClock.DAY_SECONDS / 24.0)
+		if k % 97 == 0:
+			check(Tale.next(st, clock.hour, true) == Tale.START, "idling never moves the tale")
+	check(clock.day_of_year < Tale.DAY[Tale.STRANGERS], "the calendar never reaches the 28th on its own (%d)" % clock.day_of_year)
+	check(clock.days_lived >= CanonDays.start_day() + 29, "but the days are lived (echoes, herds)")
+	# Taking up Barliman's worry begins the next beat and turns the calendar to the 28th.
+	_talk(st, "barliman", ["troubling", "find out"])
+	check(Tale.next(st, 10.0, false) == Tale.STRANGERS, "Barliman's worry moves the tale on")
+	check(Tale.begin(st, Tale.STRANGERS, clock.day_of_year) == Tale.DAY[Tale.STRANGERS], "the calendar turns to the 28th")
+	check(Tale.next(st, 19.5, false) == Tale.STRANGERS, "the hobbits wait until the hero has dealt with the riders")
+	st.quests["strangers"] = {"stage": "", "done": true, "outcome": "quiet"}
+	check(Tale.next(st, 12.0, false) == Tale.STRANGERS, "they come at dusk, not at noon")
+	check(Tale.next(st, 19.5, false) == Tale.HOBBITS, "at the next dusk four hobbits come in at the West-gate")
+	Tale.begin(st, Tale.HOBBITS, Tale.DAY[Tale.STRANGERS])
+	check(Tale.next(st, 3.0, false) == Tale.HOBBITS, "no raid until the hero has met the hobbits or Strider")
+	st.flags["met_hobbits"] = true
+	check(Tale.next(st, 3.0, false) == Tale.RAID, "then the raid comes in the small hours")
+	Tale.begin(st, Tale.RAID, Tale.DAY[Tale.HOBBITS])
+	st.flags["inn_raided"] = true
+	check(Tale.next(st, 9.0, false) == Tale.RAID, "the hobbits do not leave while the hero is away")
+	check(Tale.next(st, 9.0, true) == Tale.LEFT, "they set off when the hero comes by the Pony in the morning")
+	for b in Tale.DAY.size():
+		check(Tale.day_cap(b) >= Tale.DAY[b], "the calendar may stand on beat %d's own day" % b)
+		if b + 1 < Tale.DAY.size() and Tale.DAY[b + 1] > Tale.DAY[b]:
+			check(Tale.day_cap(b) < Tale.DAY[b + 1], "beat %d's day never comes round on its own" % (b + 1))
+	# The rule everywhere: no quest, line or trigger hangs on a calendar date ("before"/"after").
+	for path in ["res://core/quest_book.gd", "res://core/talk_book.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		check(not src.contains("{\"before\":") and not src.contains("{\"after\":"), "%s waits on the tale, not on dates" % path)
 
-## Strangers on the Road: only from the 28th and before the hobbits come; Harry, Strider, the
+## Strangers on the Road: whenever the hero asks, until the hobbits come; Harry, Strider, the
 ## watch at dusk, Barliman's letter, and the three endings with echoes.
 func test_strangers_on_the_road() -> void:
 	var R := QuestBook.R
@@ -1101,9 +1186,6 @@ func test_strangers_on_the_road() -> void:
 	for ending: String in ["pocket", "strider", "quiet"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		_talk(st, "barliman", ["Farewell"])
-		var b := Dialogue.new(QuestBook.DIALOGUES["barliman"], st)
-		check(not b.options().any(func(o): return String(o.text).contains("troubling")), "nothing troubles Barliman before the 28th")
-		st.time = CanonDays.STRANGERS_FROM + 0.1
 		_talk(st, "barliman", ["troubling", "find out"])
 		check(st.check({"quest": R, "stage": "harry"}), "Barliman sends you to Harry")
 		_talk(st, "harry", ["gate shut"])
@@ -1123,7 +1205,7 @@ func test_strangers_on_the_road() -> void:
 		check(st.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 3, "all three endings reached")
 	var late := QuestState.new(QuestBook.QUESTS)
-	late.time = CanonDays.HOBBITS_ARRIVE + 0.1
+	late.flags["tale"] = Tale.HOBBITS
 	_talk(late, "barliman", ["Farewell"])
 	check(not Dialogue.new(QuestBook.DIALOGUES["barliman"], late).options().any(func(o): return String(o.text).contains("troubling")), "once the hobbits are here, the time for that has passed")
 

@@ -134,9 +134,10 @@ const P := "ponies"
 const W := "archet_wolves"
 const R := "strangers"
 const RAID := "raid"
-## Barliman's worry about the riders, offered from the 28th until the hobbits come.
+## Barliman's worry about the riders: there whenever the hero asks, until the hobbits come. Taking
+## it up moves the tale on (the riders came to the gate the night before).
 const STRANGERS_ASK := {"text": "Something is troubling you, Mr Butterbur.", "next": "strangers_pitch",
-	"cond": {"all": [{"quest": "strangers", "notStarted": true}, {"after": CanonDays.STRANGERS_FROM}, {"before": CanonDays.HOBBITS_ARRIVE}]}}
+	"cond": {"all": [{"quest": "strangers", "notStarted": true}, {"taleBefore": Tale.HOBBITS}]}}
 const LETTER_ASK := {"text": "Have you remembered what you forgot?", "next": "letter", "cond": {"quest": "strangers", "stage": "letter"}}
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}

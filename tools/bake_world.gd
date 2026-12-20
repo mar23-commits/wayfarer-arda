@@ -1,6 +1,8 @@
 ## Bakes the world data the game loads at start:
 ##   world/data/height.f32      terrain heights, HeightMap.RES_X x RES_Z samples, 2 m apart (float32)
 ##   world/data/ground_mask.png GroundMask.RES_X x RES_Z: R = road, G = town ground, B = woodland
+##   world/data/horizon.f32     the country past the edges (Horizon.grid_size(), Horizon.STEP apart)
+##   world/data/horizon_trees.f32  the far trees there (x, y, z, size, turn)
 ## Run: godot --headless --path . --script res://tools/bake_world.gd
 extends SceneTree
 
@@ -16,6 +18,7 @@ func _row(j: int) -> void:
 func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	_th = TerrainHeight.new()
+	WorldLayout.road_path()   # build the Road's line once, before the worker threads read it
 	_out = PackedFloat32Array()
 	_out.resize(HeightMap.RES_X * HeightMap.RES_Z)
 	var task := WorkerThreadPool.add_group_task(_row, HeightMap.RES_Z, 4)
@@ -28,4 +31,13 @@ func _init() -> void:
 	var img := GroundMask.bake(_th)
 	img.save_png(ProjectSettings.globalize_path(GroundMask.PATH))
 	print("ground mask in %d ms" % [Time.get_ticks_msec() - t0])
+	t0 = Time.get_ticks_msec()
+	var hz := Horizon.bake_heights(_th)
+	var f := FileAccess.open(ProjectSettings.globalize_path(Horizon.PATH), FileAccess.WRITE)
+	f.store_buffer(hz.to_byte_array())
+	f.close()
+	f = FileAccess.open(ProjectSettings.globalize_path(Horizon.TREES_PATH), FileAccess.WRITE)
+	f.store_buffer(Horizon.bake_trees(_th).to_byte_array())
+	f.close()
+	print("horizon in %d ms" % [Time.get_ticks_msec() - t0])
 	quit()

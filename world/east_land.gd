@@ -86,10 +86,10 @@ func _build_river() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := WorldLayout.RIVER_LEVEL - 0.5
 	var half := WorldLayout.RIVER_WIDTH * 0.5 + 6.0
-	var z := WorldLayout.MIN.y
+	var z := WorldLayout.MIN.y - Horizon.REACH   # on past the edges, to the horizon
 	var step := 16.0
 	st.set_normal(Vector3.UP)
-	while z < WorldLayout.MAX.y:
+	while z < WorldLayout.MAX.y + Horizon.REACH:
 		var x0 := WorldLayout.river_x(z)
 		var x1 := WorldLayout.river_x(z + step)
 		var a := Vector3(x0 - half, y, z)

@@ -175,6 +175,24 @@
   hysteresis, so a 256 m square of land (or trees) could be hidden at both levels at the hand-over
   distance. No margins now; a test checks every file in world/.
 - Canon fix: the raid is in the small hours of 30 September (Tale of Years), not 1 October.
+- Step 2 (20 Dec, after Marcus's notes):
+  - The tale waits for the hero (`core/tale.gd`): beats START, STRANGERS, HOBBITS, RAID, LEFT. Days
+    and nights pass, but the calendar is held short of the next beat's day; a beat begins only on
+    the hero's doing (Barliman's worry taken up; the riders' quest done, then dusk; the hobbits or
+    Strider met, then the small hours; coming by the Pony the morning after). `state.time` counts
+    lived days (echoes, herds); `SkyClock.day_cap` holds the date. `--tale=n` for screenshots.
+    A test checks no quest or line hangs on a date ("before"/"after").
+  - A medieval Road: `WorldLayout.road_path()` is a winding line (Catmull-Rom through ROAD, then
+    swings up to 20 m) found through a 64 m grid; Bree's streets keep their line. Width and wear
+    change along it (`road_half_width`, `road_wear`); the mask's A channel says where across the Road
+    a point is, so the shader draws cart ruts and a grass strip down the middle on quiet stretches.
+    The Road follows the swells of the land. The bake now takes about 5 minutes.
+  - The land after the books: Barrow-downs (bare downs with barrows) south-west, South Downs
+    south-east, rising heath north, the Trollshaws' wooded hills past the Last Bridge (the Road
+    threads a valley), Combe in a deep valley east of Bree-hill, the Greenway crossing just west of
+    the West-gate. The rim mountains are gone: `world/horizon.gd` carries the land 5 km past the
+    edges (baked `horizon.f32`, far trees as cheap crowns in `horizon_trees.f32`) and unseen walls
+    stand 30 m inside the edge.
 - Next steps: the Grey Rider and Spies on the Road; the Midgewater (reeds, midges, the lamp); Weathertop
   (the lights, 3 October). Open questions are in the plan doc.
 

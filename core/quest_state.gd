@@ -68,6 +68,10 @@ func check(c: Variant) -> bool:
 		return is_night() == bool(d.night)
 	if d.has("sneaking"):
 		return sneaking == bool(d.sneaking)
+	if d.has("tale"):        # the main tale has reached at least this beat (core/tale.gd)
+		return int(flags.get("tale", 0)) >= int(d.tale)
+	if d.has("taleBefore"):  # the main tale has not yet reached this beat
+		return int(flags.get("tale", 0)) < int(d.taleBefore)
 	if d.has("before"):
 		return time < float(d.before)
 	if d.has("after"):
