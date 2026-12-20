@@ -1,10 +1,11 @@
-## A baked grid of heights covering the whole test region, loaded from world/data.
+## A baked grid of heights covering the whole land (RES_X by RES_Z samples), loaded from world/data.
 ## Pure data, no nodes. Bilinear lookups for anything that needs the ground height at runtime.
 class_name HeightMap
 extends RefCounted
 
-const RES := 2049              # samples per side
-const SPACING := WorldLayout.SIZE / (RES - 1)   # 2 m
+const SPACING := 2.0            # metres between samples
+const RES_X := int(WorldLayout.EXTENT.x / SPACING) + 1
+const RES_Z := int(WorldLayout.EXTENT.y / SPACING) + 1
 
 var data := PackedFloat32Array()
 
@@ -17,22 +18,22 @@ func load_baked() -> bool:
 		return false
 	var bytes := f.get_buffer(f.get_length())
 	data = bytes.to_float32_array()
-	return data.size() == RES * RES
+	return data.size() == RES_X * RES_Z
 
 func save_baked(path: String) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_buffer(data.to_byte_array())
 
 static func world_to_grid(x: float, z: float) -> Vector2:
-	return Vector2((x + WorldLayout.HALF) / SPACING, (z + WorldLayout.HALF) / SPACING)
+	return Vector2((x - WorldLayout.MIN.x) / SPACING, (z - WorldLayout.MIN.y) / SPACING)
 
 static func grid_to_world(i: int, j: int) -> Vector2:
-	return Vector2(i * SPACING - WorldLayout.HALF, j * SPACING - WorldLayout.HALF)
+	return Vector2(i * SPACING + WorldLayout.MIN.x, j * SPACING + WorldLayout.MIN.y)
 
 func at(i: int, j: int) -> float:
-	i = clampi(i, 0, RES - 1)
-	j = clampi(j, 0, RES - 1)
-	return data[j * RES + i]
+	i = clampi(i, 0, RES_X - 1)
+	j = clampi(j, 0, RES_Z - 1)
+	return data[j * RES_X + i]
 
 func height(x: float, z: float) -> float:
 	var g := world_to_grid(x, z)

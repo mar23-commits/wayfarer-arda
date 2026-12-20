@@ -91,10 +91,10 @@ func test_terrain_is_deterministic() -> void:
 func test_baked_heights_match_the_rules() -> void:
 	var th := TerrainHeight.new()
 	var hm := heights()
-	check(hm.data.size() == HeightMap.RES * HeightMap.RES, "baked height map is complete (re-run tools/bake_world.gd)")
+	check(hm.data.size() == HeightMap.RES_X * HeightMap.RES_Z, "baked height map is complete (re-run tools/bake_world.gd)")
 	for k in range(40):
-		var i := (k * 9973) % HeightMap.RES
-		var j := (k * 7919) % HeightMap.RES
+		var i := (k * 9973) % HeightMap.RES_X
+		var j := (k * 7919) % HeightMap.RES_Z
 		var w := HeightMap.grid_to_world(i, j)
 		check(absf(hm.at(i, j) - th.height(w.x, w.y)) < 0.01, "bake is current at %s (re-run tools/bake_world.gd)" % w)
 
@@ -105,11 +105,22 @@ func test_road_is_gentle() -> void:
 	for k in range(pts.size() - 1):
 		var a := pts[k]
 		var b := pts[k + 1]
-		if maxf(absf(a.x), absf(a.y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+		if WorldLayout.rim_distance(a) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
+		if WorldLayout.on_bridge(a) or WorldLayout.on_bridge(b):
+			continue   # on the Last Bridge the Road is the deck, not the ground
 		var grade := absf(hm.height(b.x, b.y) - hm.height(a.x, a.y)) / a.distance_to(b)
 		worst = maxf(worst, grade)
 	check(worst < 0.14, "the Road never climbs steeper than 14%% (worst %.0f%%)" % (worst * 100.0))
+	# The Last Bridge: both ends meet the Road at about the same height, well above the water.
+	var rx := WorldLayout.river_x(WorldLayout.LAST_BRIDGE.y)
+	var ends: Array[float] = []
+	for sx in [-1.0, 1.0]:
+		var e := Vector2(rx + sx * WorldLayout.BRIDGE_HALF_SPAN, WorldLayout.LAST_BRIDGE.y)
+		e = WorldLayout.road_closest(e)[1]
+		ends.append(hm.height(e.x, e.y))
+	check(absf(ends[0] - ends[1]) < 1.5, "the Last Bridge's ends are level (%.1f, %.1f)" % [ends[0], ends[1]])
+	check(minf(ends[0], ends[1]) > WorldLayout.RIVER_LEVEL + 3.0, "the Last Bridge stands well above the water")
 	# Across the Road the surface is level enough to walk and ride.
 	for s in [Vector2(-700, 60), Vector2(800, 260), WorldLayout.west_gate()]:
 		check(hm.normal(s.x, s.y).y > 0.97, "the Road is level across at %s" % s)
@@ -143,8 +154,8 @@ func test_nothing_grows_on_the_road_or_in_town() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
 	var n := Scatter.cell_count()
-	for cz in range(n):
-		for cx in range(n):
+	for cz in range(n.y):
+		for cx in range(n.x):
 			for pl in Scatter.cell(hm, mask, Vector2i(cx, cz)):
 				var p := Vector2(pl.pos.x, pl.pos.z)
 				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0 or WorldLayout.is_inside_town(p):
@@ -156,9 +167,17 @@ func test_chetwood_has_trees() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
 	var c := WorldLayout.CHETWOOD_CENTRE
-	var cell := Vector2i(int((c.x + WorldLayout.HALF) / Scatter.CELL), int((c.y + WorldLayout.HALF) / Scatter.CELL))
+	var cell := Scatter.cell_of(c)
 	var trees := Scatter.cell(hm, mask, cell).filter(func(pl): return Scatter.is_tree(pl.kind))
 	check(trees.size() > 300, "the Chetwood is a real wood (%d trees in its heart)" % trees.size())
+	# Weathertop stands up bare out of the land, a flat crown and no wood on its sides.
+	var w := WorldLayout.WEATHERTOP
+	var top := hm.height(w.x, w.y)
+	var around := hm.height(w.x + 600, w.y + 150)
+	check(top - around > 90.0, "Weathertop stands high over the land (%.0f m)" % (top - around))
+	check(hm.normal(w.x, w.y).y > 0.97, "Weathertop has a flat crown")
+	var bare := Scatter.cell(hm, mask, Scatter.cell_of(w)).filter(func(pl): return Scatter.is_tree(pl.kind) and Vector2(pl.pos.x, pl.pos.z).distance_to(w) < WorldLayout.WEATHERTOP_RADIUS)
+	check(bare.size() <= 2, "Weathertop's sides are bare (%d trees)" % bare.size())
 
 func test_sun_and_clock() -> void:
 	var c := SkyClock.new()
@@ -183,7 +202,9 @@ func test_start_on_the_road() -> void:
 func test_world_has_natural_edges() -> void:
 	var hm := heights()
 	var mid := hm.height(0, 0)
-	for p in [Vector2(-2000, 0), Vector2(2000, 0), Vector2(0, -2000), Vector2(0, 2000)]:
+	var lo := WorldLayout.MIN + Vector2(48, 48)
+	var hi := WorldLayout.MAX - Vector2(48, 48)
+	for p in [Vector2(lo.x, 0), Vector2(hi.x, -1200), Vector2(0, lo.y), Vector2(0, hi.y), Vector2(4000, hi.y)]:
 		check(hm.height(p.x, p.y) > mid + 120.0, "the land rises into fells at the rim near %s" % p)
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
@@ -192,6 +213,36 @@ func test_performance_budgets() -> void:
 	var sun := DirectionalLight3D.new()
 	var vp := SubViewport.new()
 	check(Quality.load_level() >= 0, "quality level loads")
+	# The land grows chapter by chapter, so only the coarsest terrain level is kept everywhere; the
+	# finer ones stream round the camera and their streaming reaches past where each is shown.
+	check(TerrainWorld.STREAMED.size() == TerrainWorld.LODS.size() - 1, "every finer terrain level is streamed")
+	for li in range(TerrainWorld.STREAMED.size()):
+		var st: Dictionary = TerrainWorld.STREAMED[li]
+		check(st.build > TerrainWorld.LODS[li].end and st.free > st.build, "terrain level %d streams in before it shows" % li)
+	# A chunk whose finer level is not built yet shows the next built one from the camera out.
+	var tw := TerrainWorld.new()
+	tw.heights = heights()
+	var c := Vector2i(3, 3)
+	for li in [2, 0]:
+		tw._near[li][c] = tw._add_chunk_instance(c, li, tw._build_arrays(c, TerrainWorld.LODS[li].step))
+		tw._cover(c)
+	check(tw._near[0][c].visibility_range_begin == 0.0, "the finest land shows from the camera")
+	check(tw._near[0][c].visibility_range_end_margin == 0.0 and tw._near[2][c].visibility_range_begin_margin == 0.0, "terrain levels hand over with no margin, so no square of land can drop out")
+	check(tw._near[2][c].visibility_range_begin == TerrainWorld.LODS[0].end, "with the middle level missing, the coarse land takes over where the finest ends")
+	tw._near[0][c].free()
+	tw._near[0].erase(c)
+	tw._cover(c)
+	check(tw._near[2][c].visibility_range_begin == 0.0, "with no finer level built, the coarse land shows from the camera (no holes)")
+	tw.free()
+	# The same rule for everything drawn in levels: no visibility margins anywhere in world/.
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd"):
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			var rx := RegEx.create_from_string("visibility_range_(begin|end)_margin\\s*=\\s*([0-9.]+)")
+			for m in rx.search_all(src):
+				check(float(m.get_string(2)) == 0.0, "%s hands over levels with no margin" % f)
+	var coarse := (TerrainWorld.CHUNK / HeightMap.SPACING / TerrainWorld.LODS[-1].step + 1)
+	check(TerrainWorld.CHUNKS_X * TerrainWorld.CHUNKS_Z * coarse * coarse < 3000000, "the coarse land stays under 3 million vertices")
 	Quality.apply(1, env, sun, vp)
 	check(not env.sdfgi_enabled, "Medium (the default) has no SDFGI")
 	check(vp.scaling_3d_scale < 1.0, "Medium renders below screen size and upscales")
@@ -242,8 +293,10 @@ func test_hero_walks_on_the_land() -> void:
 	var pts := WorldLayout.road_samples(2.0)
 	var max_step := 0.0
 	for k in range(pts.size() - 1):
-		if maxf(absf(pts[k].x), absf(pts[k].y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+		if WorldLayout.rim_distance(pts[k]) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
+		if WorldLayout.on_bridge(pts[k]) or WorldLayout.on_bridge(pts[k + 1]):
+			continue   # the deck carries you over the stream
 		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
 	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)
 
@@ -809,7 +862,10 @@ func test_places_and_calendar() -> void:
 	check(Places.newly_found(WorldLayout.wolf_den() + Vector2(10, 0), found).has("wolf_den"), "walking up to the den finds it")
 	check(Places.newly_found(WorldLayout.TOWN_CENTRE, {"bree": true}).has("bree") == false, "a place is found only once")
 	for pl: Dictionary in Places.all():
-		check(pl.kind in ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin"], "%s has a marker kind" % pl.id)
+		check(pl.kind in Places.KINDS, "%s has a marker kind" % pl.id)
+	var band_src := FileAccess.get_file_as_string("res://world/compass_band.gd")
+	for kind: String in Places.KINDS:
+		check(band_src.contains('"%s"' % kind), "the compass band draws a %s marker" % kind)
 	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
 	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
 	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")
@@ -1032,10 +1088,10 @@ func test_the_canon_days() -> void:
 		check(order[i] < order[i + 1], "canon day %d comes before %d" % [i, i + 1])
 	check(Places.date(int(CanonDays.START)) == [25, "September"], "the hero comes to Bree on 25 September")
 	check(Places.date(int(CanonDays.HOBBITS_ARRIVE)) == [29, "September"], "the hobbits come on the 29th")
-	check(Places.date(int(CanonDays.RAID)) == [1, "October"], "the raid is in the small hours of 1 October")
+	check(Places.date(int(CanonDays.RAID)) == [30, "September"], "the raid is in the small hours of 30 September, the night after the hobbits come")
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
 	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
-	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.5) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
+	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.1) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
 
 ## Strangers on the Road: only from the 28th and before the hobbits come; Harry, Strider, the
 ## watch at dusk, Barliman's letter, and the three endings with echoes.

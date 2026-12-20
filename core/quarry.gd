@@ -45,14 +45,12 @@ const GRID := 280.0             # one herd at most per cell of this size
 ## Where the herds live: deterministic, so the land is the same every game. [{id, kind, pos, count}]
 static func herds() -> Array:
 	var out: Array = []
-	var n := int(WorldLayout.SIZE / GRID)
-	for gx in n:
-		for gz in n:
+	for gx in int(WorldLayout.EXTENT.x / GRID):
+		for gz in int(WorldLayout.EXTENT.y / GRID):
 			var h := hash(Vector2i(gx, gz) * 7919)
 			var r := RandomNumberGenerator.new()
 			r.seed = h
-			var p := Vector2(-WorldLayout.HALF + (gx + r.randf_range(0.25, 0.75)) * GRID,
-					-WorldLayout.HALF + (gz + r.randf_range(0.25, 0.75)) * GRID)
+			var p := WorldLayout.MIN + Vector2((gx + r.randf_range(0.25, 0.75)) * GRID, (gz + r.randf_range(0.25, 0.75)) * GRID)
 			var kind := kind_at(p)
 			if kind == "" or r.randf() > 0.7:
 				continue
@@ -63,7 +61,7 @@ static func herds() -> Array:
 ## What lives at a place: "boar" in the Chetwood, "deer" on the open land, "" where none may
 ## (in and around Bree and the villages, by the Road, at the camps, out on the fells).
 static func kind_at(p: Vector2) -> String:
-	if absf(p.x) > WorldLayout.HALF - WorldLayout.EDGE_RISE or absf(p.y) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+	if WorldLayout.rim_distance(p) < WorldLayout.EDGE_RISE:
 		return ""
 	if WorldLayout.town_ellipse(p) < 1.8 or WorldLayout.road_distance(p) < 60.0:
 		return ""

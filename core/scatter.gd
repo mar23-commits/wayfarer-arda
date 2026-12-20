@@ -7,13 +7,17 @@ const CELL := 256.0
 
 enum Item { OAK, ASH, PINE, SHRUB, FERN, BOULDER, MOSSY_ROCKS, STUMP, DEAD_TRUNK }
 
-static func cell_count() -> int:
-	return int(WorldLayout.SIZE / CELL)
+## Cells along x and z.
+static func cell_count() -> Vector2i:
+	return Vector2i(int(WorldLayout.EXTENT.x / CELL), int(WorldLayout.EXTENT.y / CELL))
+
+static func cell_of(p: Vector2) -> Vector2i:
+	return Vector2i(int(floor((p.x - WorldLayout.MIN.x) / CELL)), int(floor((p.y - WorldLayout.MIN.y) / CELL)))
 
 static func _mask_at(mask: Image, p: Vector2) -> Color:
 	var px := GroundMask.world_to_px(p)
-	var i := clampi(int(px.x), 0, GroundMask.RES - 1)
-	var j := clampi(int(px.y), 0, GroundMask.RES - 1)
+	var i := clampi(int(px.x), 0, GroundMask.RES_X - 1)
+	var j := clampi(int(px.y), 0, GroundMask.RES_Z - 1)
 	return mask.get_pixel(i, j)
 
 ## True where nothing may grow or lie: the Road and its verges, inside the town and its dike.
@@ -33,8 +37,8 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 	var out: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2i(c.x * 7919, c.y * 104729))
-	var ox := c.x * CELL - WorldLayout.HALF
-	var oz := c.y * CELL - WorldLayout.HALF
+	var ox := c.x * CELL + WorldLayout.MIN.x
+	var oz := c.y * CELL + WorldLayout.MIN.y
 	var step := 7.0
 	var n := int(CELL / step)
 	for j in range(n):

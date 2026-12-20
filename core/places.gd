@@ -6,6 +6,8 @@ extends RefCounted
 
 const FIND_WITHIN := 70.0       # metres: walking this near a place finds it
 const SHOW_WITHIN := 1500.0     # places further than this are left off the band
+## Every marker kind the compass band can draw (world/compass_band.gd has a picture for each).
+const KINDS := ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin", "hill", "marsh", "bridge"]
 
 ## [{id, name, kind (a compass marker kind), pos: Vector2, found_within}]
 static func all() -> Array:
@@ -16,6 +18,12 @@ static func all() -> Array:
 		{"id": "archet", "name": "Archet", "kind": "town", "pos": VillagePlan.VILLAGES.archet.centre, "found_within": 110.0},
 		{"id": "staddle", "name": "Staddle", "kind": "town", "pos": VillagePlan.VILLAGES.staddle.centre, "found_within": 100.0},
 		{"id": "chetwood", "name": "the Chetwood", "kind": "wood", "pos": WorldLayout.CHETWOOD_CENTRE, "found_within": 700.0},
+		{"id": "forsaken_inn", "name": "the Forsaken Inn", "kind": "ruin", "pos": WorldLayout.FORSAKEN_INN, "found_within": 50.0},
+		{"id": "midgewater", "name": "the Midgewater Marshes", "kind": "marsh", "pos": WorldLayout.MIDGEWATER, "found_within": 380.0},
+		{"id": "weathertop", "name": "Weathertop", "kind": "hill", "pos": WorldLayout.WEATHERTOP, "found_within": 220.0},
+		{"id": "weather_hills", "name": "the Weather Hills", "kind": "hill", "pos": WorldLayout.WEATHER_HILLS[2], "found_within": 400.0},
+		{"id": "lone_lands", "name": "the Lone-lands", "kind": "wood", "pos": Vector2(4400.0, 0.0), "found_within": 600.0},
+		{"id": "last_bridge", "name": "the Last Bridge", "kind": "bridge", "pos": WorldLayout.LAST_BRIDGE, "found_within": 70.0},
 	]
 
 ## The ids newly found from position p, given those found already.

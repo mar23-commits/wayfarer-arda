@@ -41,8 +41,9 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	d.y *= 1.15 if d.y < 0.0 else 1.0
 	var r := d.length() / WorldLayout.HILL_RADIUS
 	h += WorldLayout.HILL_HEIGHT * exp(-r * r * 2.2)
+	h += _east_land(p)
 	# Fells at the rim of the region: the natural edge of the test land.
-	var edge := maxf(absf(x), absf(z)) - (WorldLayout.HALF - WorldLayout.EDGE_RISE)
+	var edge := WorldLayout.EDGE_RISE - WorldLayout.rim_distance(Vector2(x, z))
 	if edge > 0.0:
 		var e := edge / WorldLayout.EDGE_RISE
 		h += e * e * 260.0 + _ridge.get_noise_2d(x, z) * 60.0 * e
@@ -72,7 +73,57 @@ func height(x: float, z: float) -> float:
 		var road_h := smooth_height(cp.x, cp.y, 0.2) - 0.15
 		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 14.0, rd)
 		h = lerpf(h, road_h, k)
+	return _wet_land(p, h)
+
+## Chapter 2's hills east of Bree: Weathertop's cone with a flat crown, and the Weather Hills' ridge.
+func _east_land(p: Vector2) -> float:
+	var add := 0.0
+	var dw := p.distance_to(WorldLayout.WEATHERTOP)
+	if dw < WorldLayout.WEATHERTOP_RADIUS * 2.2:
+		# A steep cone with a flat crown, easing out into a broad foot.
+		var r := maxf(0.0, dw - WorldLayout.WEATHERTOP_SUMMIT) / WorldLayout.WEATHERTOP_RADIUS
+		var cone := pow(maxf(0.0, 1.0 - r), 1.45)
+		var foot := exp(-r * r * 1.5) * 0.18
+		add += WorldLayout.WEATHERTOP_HEIGHT * maxf(cone, foot)
+	var dh := WorldLayout.weather_hills_distance(p)
+	if dh < WorldLayout.WEATHER_HILLS_WIDTH * 2.5:
+		var k := dh / WorldLayout.WEATHER_HILLS_WIDTH
+		var crest := 0.7 + 0.45 * (_ridge.get_noise_2d(p.x * 1.7, p.y * 1.7) * 0.5 + 0.5)
+		add = maxf(add, WorldLayout.WEATHER_HILLS_HEIGHT * crest * exp(-k * k * 1.8))
+	# The dell: a sheltered hollow under the hill's north-west side.
+	var dd := p.distance_to(WorldLayout.WEATHERTOP_DELL)
+	if dd < 40.0:
+		add -= (1.0 - smoothstep(0.0, 40.0, dd)) * 6.0
+	return add
+
+## The Midgewater's floor (a little under and over its water) and the river's channel, laid over
+## the finished land after the Road (so the Road keeps its height up to the Last Bridge's ends).
+func _wet_land(p: Vector2, h: float) -> float:
+	var m := WorldLayout.marsh(p)
+	if m > 0.0:
+		var floor_h := marsh_level() + _fine.get_noise_2d(p.x * 0.6, p.y * 0.6) * 1.4 + _mid.get_noise_2d(p.x * 2.0, p.y * 2.0) * 0.8
+		h = lerpf(h, floor_h, m)
+	var rd := WorldLayout.river_distance(p)
+	var half := WorldLayout.RIVER_WIDTH * 0.5
+	if rd < WorldLayout.RIVER_VALLEY:
+		# A broad valley whose sides fall at about 1 in 14 to low banks, so the Road comes down gently.
+		var side := WorldLayout.RIVER_LEVEL + 5.0 + maxf(0.0, rd - half - 10.0) * 0.07
+		var kv := 1.0 - smoothstep(WorldLayout.RIVER_VALLEY * 0.6, WorldLayout.RIVER_VALLEY, rd)
+		h = lerpf(h, minf(h, side), kv)
+	if rd < half + 10.0:
+		# The stream's channel: steep banks a few metres high, a bed under the water.
+		var bed := WorldLayout.RIVER_LEVEL - 2.2 * (1.0 - smoothstep(0.0, half, rd))
+		var k := 1.0 - smoothstep(half, half + 10.0, rd)
+		h = lerpf(h, minf(h, bed), k)
 	return h
+
+var _marsh_level := NAN
+## The Midgewater's water level: a little under the broad land at its heart.
+func marsh_level() -> float:
+	if is_nan(_marsh_level):
+		var c := WorldLayout.MIDGEWATER
+		_marsh_level = 22.0 + _broad.get_noise_2d(c.x, c.y) * 26.0 - 3.0
+	return _marsh_level
 
 ## Surface normal from central differences.
 func normal(x: float, z: float, e: float = 1.0) -> Vector3:

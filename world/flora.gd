@@ -51,8 +51,8 @@ func setup(hm: HeightMap, mask: Image) -> void:
 				meshes.append(m)
 		_props[item] = meshes
 	var cc := Scatter.cell_count()
-	for cz in range(cc):
-		for cx in range(cc):
+	for cz in range(cc.y):
+		for cx in range(cc.x):
 			_build_cell(hm, mask, Vector2i(cx, cz))
 
 func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
@@ -110,7 +110,9 @@ func _add_mm(mesh: Mesh, list: Array, begin: float, end: float, shadows: bool) -
 	mmi.position = centre
 	mmi.visibility_range_begin = begin
 	mmi.visibility_range_end = end
-	mmi.visibility_range_begin_margin = 15.0
-	mmi.visibility_range_end_margin = 15.0
+	# No margins: with them the near and far trees each keep their own hysteresis and both can be
+	# hidden at the hand-over distance (the same rule as the terrain's levels).
+	mmi.visibility_range_begin_margin = 0.0
+	mmi.visibility_range_end_margin = 0.0
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)

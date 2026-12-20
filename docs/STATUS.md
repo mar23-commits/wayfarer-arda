@@ -149,6 +149,35 @@
 - `tools/hunt_check.gd` runs a deer and a boar with a live tree; `tools/creatures/make_beast.py`.
 - Still to do: hares; hides have no use yet (trade or crafting later); butchering has no animation.
 
+## Chapter 2 (branch `chapter2-land`), started 20 Dec
+- Plan: Claude Doc "Wayfarer: Arda, chapter 2 plan (the road east)". Marcus chose "Add the land east
+  to Weathertop" (20 Dec).
+- The land is a rectangle (`WorldLayout.MIN`, `EXTENT`, `rim_distance`), now 8 x 4 km (x from -2048
+  to 6144). `HeightMap.RES_X/RES_Z` (4097 x 2049), `GroundMask.RES_X/RES_Z`, `Scatter.cell_count()`
+  is a Vector2i. The baked height file is 33.6 MB.
+- Step 1, the land east (done):
+  - The Road runs on east past Weathertop's south side to the Last Bridge (5300, 182) and on to the
+    rim. The Mitheithel winds north-south at x about 5300 in a broad valley (sides about 1 in 14) with
+    a channel; the Road's grade test skips the bridge deck (`WorldLayout.on_bridge`).
+  - Weathertop (3150, -170): a steep bare cone, 115 m over the land, a flat crown with a ring of
+    broken stones; the dell under its north-west side. The Weather Hills run north from it.
+  - The Midgewater (2150, -560): a marsh floor round one water sheet at `marsh_level()`, pools
+    and tussocks. The Forsaken Inn (1000, 252): a roofless ruin by the Road.
+  - East of the Chetwood the woods thin out; Weathertop has no trees, the hills only a few.
+  - `world/east_land.gd` builds the water, the bridge (solid), the inn and the ring.
+  - New compass markers: hill, ruin, marsh, bridge (and inn, camp, cave, which had no picture).
+    `Places.KINDS` lists them all and a test checks the band draws each.
+- Performance: only the coarsest terrain level is kept for the whole land; the two finer ones stream
+  round the camera (`TerrainWorld.STREAMED`). Where a finer level is missing, the next built one
+  shows from the camera out (`_cover`), so no holes. Memory in the screenshot tool: 6.9 GB peak vs
+  6.5 GB on the 4 km land (software renderer), load 61 s vs 57 s.
+- Fixed an old bug: visibility margins on terrain levels and tree levels gave each its own
+  hysteresis, so a 256 m square of land (or trees) could be hidden at both levels at the hand-over
+  distance. No margins now; a test checks every file in world/.
+- Canon fix: the raid is in the small hours of 30 September (Tale of Years), not 1 October.
+- Next steps: the Grey Rider and Spies on the Road; the Midgewater (reeds, midges, the lamp); Weathertop
+  (the lights, 3 October). Open questions are in the plan doc.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

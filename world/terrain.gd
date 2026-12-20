@@ -4,32 +4,38 @@ class_name TerrainWorld
 extends Node3D
 
 const CHUNK := 256.0
-const CHUNKS := int(WorldLayout.SIZE / CHUNK)   # 16 per side
+const CHUNKS_X := int(WorldLayout.EXTENT.x / CHUNK)
+const CHUNKS_Z := int(WorldLayout.EXTENT.y / CHUNK)
 ## Grid steps (in height-map samples, 2 m each) and the distances each is shown at.
 const LODS := [
 	{"step": 1, "begin": 0.0, "end": 420.0},
 	{"step": 2, "begin": 420.0, "end": 1100.0},
 	{"step": 4, "begin": 1100.0, "end": 0.0},
 ]
-const NEAR_BUILD := 560.0     # build the finest level for chunks this close
-const NEAR_FREE := 820.0      # free it again beyond this
+## The two finer levels are streamed: built for chunks within "build" metres of the focus, freed
+## again beyond "free". Only the coarsest level is kept for the whole land, so memory stays the
+## same however large the land grows.
+const STREAMED := [
+	{"build": 560.0, "free": 820.0},
+	{"build": 1400.0, "free": 1700.0},
+]
 const SKIRT := 4.0
 
 var heights: HeightMap
 var material: ShaderMaterial
-var _near := {}        # Vector2i -> MeshInstance3D (finest level)
-var _pending := {}     # Vector2i -> task id
-var _results := {}     # Vector2i -> Array (mesh arrays), filled by worker threads
+var _near := [{}, {}, {}]  # per level: Vector2i -> MeshInstance3D (the last level always full)
+var _pending := {}     # Vector3i(cx, cz, level) -> task id
+var _results := {}     # Vector3i(cx, cz, level) -> Array (mesh arrays), filled by worker threads
 var _mutex := Mutex.new()
 var focus := Vector3.ZERO
 
 func setup(hm: HeightMap) -> void:
 	heights = hm
 	material = _make_material()
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
-			for li in range(1, LODS.size()):
-				_add_chunk_instance(Vector2i(cx, cz), li, _build_arrays(Vector2i(cx, cz), LODS[li].step))
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
+			var li := LODS.size() - 1
+			_near[li][Vector2i(cx, cz)] = _add_chunk_instance(Vector2i(cx, cz), li, _build_arrays(Vector2i(cx, cz), LODS[li].step))
 	_add_collision()
 
 func _make_material() -> ShaderMaterial:
@@ -52,7 +58,8 @@ func _make_material() -> ShaderMaterial:
 	fn.fractal_octaves = 4
 	nt.noise = fn
 	m.set_shader_parameter("macro_noise", nt)
-	m.set_shader_parameter("world_size", WorldLayout.SIZE)
+	m.set_shader_parameter("world_min", WorldLayout.MIN)
+	m.set_shader_parameter("world_extent", WorldLayout.EXTENT)
 	return m
 
 ## Mesh arrays for one chunk at one grid step, with a skirt round the edge to hide cracks
@@ -69,8 +76,8 @@ func _build_arrays(c: Vector2i, step: int) -> Array:
 	verts.resize(n * n)
 	norms.resize(n * n)
 	uvs.resize(n * n)
-	var ox := c.x * CHUNK - WorldLayout.HALF
-	var oz := c.y * CHUNK - WorldLayout.HALF
+	var ox := c.x * CHUNK + WorldLayout.MIN.x
+	var oz := c.y * CHUNK + WorldLayout.MIN.y
 	for b in range(n):
 		for a in range(n):
 			var gi := i0 + a * step
@@ -129,12 +136,14 @@ func _add_chunk_instance(c: Vector2i, li: int, arr: Array) -> MeshInstance3D:
 	mesh.surface_set_material(0, material)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.position = Vector3(c.x * CHUNK - WorldLayout.HALF, 0.0, c.y * CHUNK - WorldLayout.HALF)
+	mi.position = Vector3(c.x * CHUNK + WorldLayout.MIN.x, 0.0, c.y * CHUNK + WorldLayout.MIN.y)
 	var lod: Dictionary = LODS[li]
-	mi.visibility_range_begin = lod.begin
+	mi.visibility_range_begin = lod.begin if li == 0 else 0.0   # _cover sets it once finer levels come
 	mi.visibility_range_end = lod.end
-	mi.visibility_range_begin_margin = 20.0
-	mi.visibility_range_end_margin = 20.0
+	# No margins: a margin gives each level its own hysteresis, and a chunk near the hand-over
+	# distance could then be hidden at both levels at once (seen as a missing square of land).
+	mi.visibility_range_begin_margin = 0.0
+	mi.visibility_range_end_margin = 0.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if li <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
@@ -143,60 +152,77 @@ func _add_collision() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	var shape := HeightMapShape3D.new()
-	shape.map_width = HeightMap.RES
-	shape.map_depth = HeightMap.RES
+	shape.map_width = HeightMap.RES_X
+	shape.map_depth = HeightMap.RES_Z
 	shape.map_data = heights.data
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.scale = Vector3(HeightMap.SPACING, 1.0, HeightMap.SPACING)
+	var mid := WorldLayout.MIN + WorldLayout.EXTENT * 0.5     # a height-map shape is centred on its node
+	cs.position = Vector3(mid.x, 0.0, mid.y)
 	body.add_child(cs)
 	add_child(body)
 
 func chunk_centre(c: Vector2i) -> Vector3:
-	var x := (c.x + 0.5) * CHUNK - WorldLayout.HALF
-	var z := (c.y + 0.5) * CHUNK - WorldLayout.HALF
+	var x := (c.x + 0.5) * CHUNK + WorldLayout.MIN.x
+	var z := (c.y + 0.5) * CHUNK + WorldLayout.MIN.y
 	return Vector3(x, heights.height(x, z), z)
 
-func _build_task(c: Vector2i) -> void:
-	var arr := _build_arrays(c, LODS[0].step)
+func _build_task(k: Vector3i) -> void:
+	var arr := _build_arrays(Vector2i(k.x, k.y), LODS[k.z].step)
 	_mutex.lock()
-	_results[c] = arr
+	_results[k] = arr
 	_mutex.unlock()
 
-## Stream the finest level in and out around the focus point (the camera).
+## Stream the finer levels in and out around the focus point (the camera).
 func _process(_dt: float) -> void:
 	if heights == null:
 		return
 	var f2 := Vector2(focus.x, focus.z)
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
 			var c := Vector2i(cx, cz)
 			var cc := chunk_centre(c)
 			var d := f2.distance_to(Vector2(cc.x, cc.z))
-			if d < NEAR_BUILD and not _near.has(c) and not _pending.has(c):
-				_pending[c] = WorkerThreadPool.add_task(_build_task.bind(c))
-			elif d > NEAR_FREE and _near.has(c):
-				_near[c].queue_free()
-				_near.erase(c)
+			for li in range(STREAMED.size()):
+				var k := Vector3i(cx, cz, li)
+				var have: Dictionary = _near[li]
+				if d < STREAMED[li].build and not have.has(c) and not _pending.has(k):
+					_pending[k] = WorkerThreadPool.add_task(_build_task.bind(k))
+				elif d > STREAMED[li].free and have.has(c):
+					have[c].queue_free()
+					have.erase(c)
+					_cover(c)
 	_mutex.lock()
-	var done := _results.keys()
-	var got := {}
-	for c in done:
-		got[c] = _results[c]
+	var got := _results.duplicate()
 	_results.clear()
 	_mutex.unlock()
-	for c in got:
-		WorkerThreadPool.wait_for_task_completion(_pending[c])
-		_pending.erase(c)
-		_near[c] = _add_chunk_instance(c, 0, got[c])
+	for k: Vector3i in got:
+		WorkerThreadPool.wait_for_task_completion(_pending[k])
+		_pending.erase(k)
+		_near[k.z][Vector2i(k.x, k.y)] = _add_chunk_instance(Vector2i(k.x, k.y), k.z, got[k])
+		_cover(Vector2i(k.x, k.y))
 
-## True once every chunk the focus needs at full detail is built (used for the loading screen).
+## Where a finer level of a chunk is not built (yet, or any more), the next coarser one that is
+## built is shown from the camera outwards, so the land never has a hole in it.
+func _cover(c: Vector2i) -> void:
+	var shown_to := 0.0   # how far out the finer levels already built reach
+	for li in range(LODS.size()):
+		var mi: MeshInstance3D = _near[li].get(c)
+		if mi == null:
+			continue
+		mi.visibility_range_begin = shown_to
+		shown_to = LODS[li].end
+
+## True once every chunk the focus needs is built at each streamed level (for the loading screen).
 func near_ready() -> bool:
 	var f2 := Vector2(focus.x, focus.z)
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
 			var c := Vector2i(cx, cz)
 			var cc := chunk_centre(c)
-			if f2.distance_to(Vector2(cc.x, cc.z)) < NEAR_BUILD and not _near.has(c):
-				return false
+			var d := f2.distance_to(Vector2(cc.x, cc.z))
+			for li in range(STREAMED.size()):
+				if d < STREAMED[li].build and not _near[li].has(c):
+					return false
 	return true

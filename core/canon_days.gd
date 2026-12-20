@@ -10,9 +10,9 @@ const START := SEPT + 25 + 9.0 / 24.0      # the hero comes to Bree: 25 Septembe
 const RIDERS_AT_GATE := SEPT + 28 + 22.0 / 24.0   # two black riders ask at the West-gate, the 28th at night
 const STRANGERS_FROM := SEPT + 28 + 6.0 / 24.0    # Barliman talks of them from the 28th's morning on
 const HOBBITS_ARRIVE := SEPT + 29 + 19.5 / 24.0   # four hobbits come in at the West-gate, the 29th at dusk
-const RAID := SEPT + 31 + 2.5 / 24.0              # the inn is raided in the small hours of 1 October
-const MORNING_AFTER := SEPT + 31 + 7.0 / 24.0     # the ostler finds the stables empty
-const LEAVE_BREE := SEPT + 31 + 10.0 / 24.0       # the hobbits leave Bree on foot with Strider
+const RAID := SEPT + 30 + 2.5 / 24.0              # the inn is raided in the small hours of 30 September (Tale of Years)
+const MORNING_AFTER := SEPT + 30 + 7.0 / 24.0     # the ostler finds the stables empty
+const LEAVE_BREE := SEPT + 30 + 10.0 / 24.0       # the hobbits leave Bree on foot with Strider
 const DUSK := [18.5, 21.0]                         # hours for keeping watch at the gate
 
 static func start_day() -> int:
