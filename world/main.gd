@@ -52,7 +52,7 @@ func _ready() -> void:
 	flora.setup(heights, mask_img)
 	horizon = Horizon.new()
 	add_child(horizon)
-	horizon.setup(terrain.material, flora.far_tree())
+	horizon.setup(terrain.material)
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)

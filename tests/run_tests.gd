@@ -256,6 +256,8 @@ func test_world_has_natural_edges() -> void:
 	# The land runs on past the edges (the horizon mesh uses the same rules), and nothing past the
 	# walls is reachable.
 	check(absf(th.height(WorldLayout.MAX.x + 500.0, 0.0) - th.height(WorldLayout.MAX.x - 10.0, 0.0)) < 120.0, "the land carries on past the edge")
+	var crown := Horizon.new()._crown_mesh()
+	check(crown.get_mesh_arrays()[Mesh.ARRAY_INDEX].size() / 3 < 120, "trees past the edge are cheap crowns, not full models")
 	check(Horizon.REACH > 4000.0 and int(WorldLayout.EXTENT.x) % int(Horizon.STEP) == 0 and int(WorldLayout.EXTENT.y) % int(Horizon.STEP) == 0, "the horizon meets the land's edge point for point")
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.

@@ -6,23 +6,63 @@ extends Node3D
 
 const STEP := 64.0             # metres between the mesh's points (the land's size is a multiple)
 const REACH := STEP * 78.0     # about 5 km past each edge
+const PATH := "res://world/data/horizon.f32"
+const TREES_PATH := "res://world/data/horizon_trees.f32"
 const TREE_REACH := 1600.0     # far trees this far past the edge
 const TREE_STEP := 30.0
 
-func setup(terrain_material: Material, far_tree: Mesh) -> void:
+func setup(terrain_material: Material) -> void:
 	var th := TerrainHeight.new()
 	_build_land(th, terrain_material)
-	if far_tree:
-		_build_trees(th, far_tree)
+	_build_trees(th, _crown_mesh())
 	_build_walls()
 
-func _outside(p: Vector2) -> bool:
+## A far-off tree is only a crown seen across a mile of air: a few dozen faces, not a model.
+## (A full tree here was 1,600 triangles each, 24 million for the woods past the edge.)
+func _crown_mesh() -> Mesh:
+	var m := SphereMesh.new()
+	m.radius = 3.4
+	m.height = 6.0
+	m.radial_segments = 7
+	m.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.15, 0.21, 0.1)
+	mat.roughness = 1.0
+	m.material = mat
+	return m
+
+static func grid_size() -> Vector2i:
+	return Vector2i(int(round((WorldLayout.EXTENT.x + REACH * 2.0) / STEP)) + 1, int(round((WorldLayout.EXTENT.y + REACH * 2.0) / STEP)) + 1)
+
+static func _outside(p: Vector2) -> bool:
 	return p.x < WorldLayout.MIN.x or p.y < WorldLayout.MIN.y or p.x > WorldLayout.MAX.x or p.y > WorldLayout.MAX.y
+
+## Heights of the country past the edges (points inside the land are left low: never drawn).
+static func bake_heights(th: TerrainHeight) -> PackedFloat32Array:
+	var g := grid_size()
+	var lo := WorldLayout.MIN - Vector2.ONE * REACH
+	var out := PackedFloat32Array()
+	out.resize(g.x * g.y)
+	for j in g.y:
+		for i in g.x:
+			var p := lo + Vector2(i, j) * STEP
+			out[j * g.x + i] = th.height(p.x, p.y) if _outside(p) or absf(WorldLayout.rim_distance(p)) < 1.0 else -60.0
+	return out
+
+static func load_heights(th: TerrainHeight) -> PackedFloat32Array:
+	var g := grid_size()
+	if FileAccess.file_exists(PATH):
+		var data := FileAccess.get_file_as_bytes(PATH).to_float32_array()
+		if data.size() == g.x * g.y:
+			return data
+	return bake_heights(th)
 
 func _build_land(th: TerrainHeight, mat: Material) -> void:
 	var lo := WorldLayout.MIN - Vector2.ONE * REACH
-	var nx := int(round((WorldLayout.EXTENT.x + REACH * 2.0) / STEP)) + 1
-	var nz := int(round((WorldLayout.EXTENT.y + REACH * 2.0) / STEP)) + 1
+	var g := grid_size()
+	var nx := g.x
+	var nz := g.y
+	var hs := load_heights(th)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -35,15 +75,12 @@ func _build_land(th: TerrainHeight, mat: Material) -> void:
 		for i in nx:
 			var p := lo + Vector2(i, j) * STEP
 			var k := j * nx + i
-			if _outside(p) or _near_edge(p):
-				verts[k] = Vector3(p.x, th.height(p.x, p.y), p.y)
-				var e := STEP * 0.5
-				var hx := th.smooth_height(p.x - e, p.y) - th.smooth_height(p.x + e, p.y)
-				var hz := th.smooth_height(p.x, p.y - e) - th.smooth_height(p.x, p.y + e)
-				norms[k] = Vector3(hx, 2.0 * e, hz).normalized()
-			else:
-				verts[k] = Vector3(p.x, -60.0, p.y)   # under the real terrain, never drawn
-				norms[k] = Vector3.UP
+			verts[k] = Vector3(p.x, hs[k], p.y)
+			var hl := hs[j * nx + maxi(i - 1, 0)]
+			var hr := hs[j * nx + mini(i + 1, nx - 1)]
+			var hd := hs[maxi(j - 1, 0) * nx + i]
+			var hu := hs[mini(j + 1, nz - 1) * nx + i]
+			norms[k] = Vector3(hl - hr, 2.0 * STEP, hd - hu).normalized() if hl > -50.0 and hr > -50.0 and hd > -50.0 and hu > -50.0 else Vector3.UP
 			uvs[k] = p
 			tangents[k * 4] = 1.0
 			tangents[k * 4 + 3] = 1.0
@@ -71,14 +108,11 @@ func _build_land(th: TerrainHeight, mat: Material) -> void:
 	mi.name = "Horizon"
 	add_child(mi)
 
-## Points on the land's edge (they join the terrain there).
-func _near_edge(p: Vector2) -> bool:
-	return absf(WorldLayout.rim_distance(p)) < 1.0
-
-func _build_trees(th: TerrainHeight, tree: Mesh) -> void:
+## Where the far trees stand: x, y, z, size, turn for each (baked with the land).
+static func bake_trees(th: TerrainHeight) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7071
-	var xs: Array[Transform3D] = []
+	var out := PackedFloat32Array()
 	var lo := WorldLayout.MIN - Vector2.ONE * TREE_REACH
 	var hi := WorldLayout.MAX + Vector2.ONE * TREE_REACH
 	var z := lo.y
@@ -89,10 +123,21 @@ func _build_trees(th: TerrainHeight, tree: Mesh) -> void:
 			if _outside(p) and WorldLayout.rim_distance(p) < -20.0:
 				var dens := WorldLayout.forest_density(p, th.wood_noise(p.x, p.y))
 				if rng.randf() < dens * 0.8:
-					var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25))
-					xs.append(Transform3D(b, Vector3(p.x, th.height(p.x, p.y) - 0.3, p.y)))
+					out.append_array([p.x, th.height(p.x, p.y), p.y, rng.randf_range(0.8, 1.25), rng.randf() * TAU])
 			x += TREE_STEP
 		z += TREE_STEP
+	return out
+
+func _build_trees(th: TerrainHeight, tree: Mesh) -> void:
+	var data := PackedFloat32Array()
+	if FileAccess.file_exists(TREES_PATH):
+		data = FileAccess.get_file_as_bytes(TREES_PATH).to_float32_array()
+	if data.is_empty():
+		data = bake_trees(th)
+	var xs: Array[Transform3D] = []
+	for k in range(0, data.size() - 4, 5):
+		var b := Basis(Vector3.UP, data[k + 4]).scaled(Vector3.ONE * data[k + 3])
+		xs.append(Transform3D(b, Vector3(data[k], data[k + 1] + 4.5, data[k + 2])))
 	if xs.is_empty():
 		return
 	var mm := MultiMesh.new()
