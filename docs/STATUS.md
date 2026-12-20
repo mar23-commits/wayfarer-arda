@@ -215,7 +215,10 @@
   - Pores and the fine net of skin furrows: a seamless tile (`assets/people/skin_pores_nor.png`,
     `tools/people/make_pores.py`) laid over the skin as a detail normal through a second UV set.
   - High-poly eyes with a clear cornea and a wet clear-coat highlight.
-  - Passes 2 (layered clothes and gear) and 3 (strand hair and beards) follow if Marcus agrees.
+  - Skin maps are imported at 1024 (roughness 512; only the hero's normal map at 2048), so the
+    build fits the shared folder's 500 MB per file. The zip must be made with `zip -9` now (510 MB);
+    passes 2 and 3 need room found (e.g. smaller crowd textures) before they add more.
+  - Passes 2 (layered clothes and gear) and 3 (strand hair and beards) follow (Marcus chose all three).
 - Next steps: the Midgewater (reeds, midges, the lamp); Weathertop (the lights, 3 October).
   Open questions are in the plan doc.
 
