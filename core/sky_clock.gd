@@ -6,8 +6,8 @@ extends RefCounted
 const DAY_SECONDS := 1800.0
 const LATITUDE_DEG := 50.0     # Bree-land lies about as far north as southern England
 
-var hour := 10.0               # 0..24
-var day_of_year := 272         # late September 3018, when the hobbits come to Bree
+var hour := CanonDays.start_hour()   # 0..24
+var day_of_year := CanonDays.start_day()   # 25 September 3018: the hero comes to Bree days before the hobbits
 var running := true
 
 func advance(real_seconds: float) -> void:

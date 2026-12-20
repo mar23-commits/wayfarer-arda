@@ -60,6 +60,9 @@ func _init() -> void:
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
 		"test_the_wolves_at_archet",
+		"test_the_canon_days",
+		"test_strangers_on_the_road",
+		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
 	]
@@ -1015,6 +1018,75 @@ func test_the_wolves_at_archet() -> void:
 		outcomes[st2.quests[W].outcome] = true
 		check(st2.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 2, "both endings reached")
+
+## The main tale's days in Bree come in the books' order, and the hero comes before all of them.
+func test_the_canon_days() -> void:
+	var order := [CanonDays.START, CanonDays.STRANGERS_FROM, CanonDays.RIDERS_AT_GATE, CanonDays.HOBBITS_ARRIVE, CanonDays.RAID, CanonDays.MORNING_AFTER, CanonDays.LEAVE_BREE]
+	for i in order.size() - 1:
+		check(order[i] < order[i + 1], "canon day %d comes before %d" % [i, i + 1])
+	check(Places.date(int(CanonDays.START)) == [25, "September"], "the hero comes to Bree on 25 September")
+	check(Places.date(int(CanonDays.HOBBITS_ARRIVE)) == [29, "September"], "the hobbits come on the 29th")
+	check(Places.date(int(CanonDays.RAID)) == [1, "October"], "the raid is in the small hours of 1 October")
+	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
+	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
+	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.5) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
+
+## Strangers on the Road: only from the 28th and before the hobbits come; Harry, Strider, the
+## watch at dusk, Barliman's letter, and the three endings with echoes.
+func test_strangers_on_the_road() -> void:
+	var R := QuestBook.R
+	var outcomes := {}
+	for ending: String in ["pocket", "strider", "quiet"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		_talk(st, "barliman", ["Farewell"])
+		var b := Dialogue.new(QuestBook.DIALOGUES["barliman"], st)
+		check(not b.options().any(func(o): return String(o.text).contains("troubling")), "nothing troubles Barliman before the 28th")
+		st.time = CanonDays.STRANGERS_FROM + 0.1
+		_talk(st, "barliman", ["troubling", "find out"])
+		check(st.check({"quest": R, "stage": "harry"}), "Barliman sends you to Harry")
+		_talk(st, "harry", ["gate shut"])
+		check(st.check({"quest": R, "stage": "strider"}), "Harry tells of the riders")
+		_talk(st, "strider", ["Farewell"])
+		_talk(st, "strider", ["two black riders", "keep watch"])
+		check(st.check({"quest": R, "stage": "watch"}), "Strider says there will be more")
+		st.time = floorf(st.time) + 12.0 / 24.0
+		st.fire(QuestBook.TRIGGERS, "enter", "west_gate")
+		check(st.check({"quest": R, "stage": "watch"}), "nothing to see at noon")
+		st.time = floorf(st.time) + 19.5 / 24.0
+		st.fire(QuestBook.TRIGGERS, "enter", "west_gate")
+		check(st.check({"quest": R, "stage": "letter"}), "at dusk something black moves on the Road")
+		_talk(st, "barliman", ["remembered", {"pocket": "own pocket", "strider": "Tell Strider", "quiet": "Say nothing"}[ending]])
+		check(st.check({"quest": R, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[R].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 3, "all three endings reached")
+	var late := QuestState.new(QuestBook.QUESTS)
+	late.time = CanonDays.HOBBITS_ARRIVE + 0.1
+	_talk(late, "barliman", ["Farewell"])
+	check(not Dialogue.new(QuestBook.DIALOGUES["barliman"], late).options().any(func(o): return String(o.text).contains("troubling")), "once the hobbits are here, the time for that has passed")
+
+## The Night of the Raid: the ostler only asks once the inn is raided; Ferny's friends caught; the
+## halter brought back; the three endings with echoes. The hobbits each have something to say.
+func test_the_night_of_the_raid() -> void:
+	var RAID := QuestBook.RAID
+	var outcomes := {}
+	for ending: String in ["ponies", "follow", "ferny"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		check(Dialogue.new(QuestBook.DIALOGUES["ostler"], st).said().contains("penny a night"), "before the raid the ostler talks of stabling")
+		st.flags["inn_raided"] = true
+		_talk(st, "ostler", ["I will help"])
+		check(st.check({"quest": RAID, "stage": "start"}), "off after Ferny's friends")
+		st.fire(QuestBook.TRIGGERS, "cleared", "ferny_friends")
+		check(st.check({"quest": RAID, "stage": "back"}) and st.check({"hasItem": "halter"}), "they run, leaving a halter")
+		var o := _talk(st, "ostler", [])
+		check(o.said().contains("Ranger"), "the ostler shows you the hobbits leaving with Strider")
+		_say(o, {"ponies": "round up", "follow": "follow the hobbits", "ferny": "Bill Ferny"}[ending])
+		check(st.check({"quest": RAID, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[RAID].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 3, "all three endings reached")
+	for h: String in ["frodo", "sam", "merry", "pippin"]:
+		check(QuestBook.DIALOGUES.has(h), "%s has something to say" % h)
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.
