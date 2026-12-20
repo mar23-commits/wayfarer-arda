@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtco08k4tapkp"
-path="res://.godot/imported/brigand_00_short04_diffuse.png-abbc6d6c624f1c761de7796324713f35.ctex"
+path.s3tc="res://.godot/imported/brigand_00_short04_diffuse.png-abbc6d6c624f1c761de7796324713f35.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6af398029006676655e45e3c925b82e4"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/brigand_00_short04_diffuse.png"
-dest_files=["res://.godot/imported/brigand_00_short04_diffuse.png-abbc6d6c624f1c761de7796324713f35.ctex"]
+dest_files=["res://.godot/imported/brigand_00_short04_diffuse.png-abbc6d6c624f1c761de7796324713f35.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

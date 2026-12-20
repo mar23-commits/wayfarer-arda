@@ -19,6 +19,7 @@ var hm: HeightMap
 var facing := 0.0
 var tint := Color(1, 1, 1)
 var speed := 0.0
+var size := SIZE            # a full-grown horse is 1.0 (a black horse on the Road at dusk)
 var _model: Node3D
 var _ap: AnimationPlayer
 var _clip := ""
@@ -46,7 +47,7 @@ func _apply_tint() -> void:
 func _ready() -> void:
 	_model = (load(MODEL) as PackedScene).instantiate()
 	_model.rotation.y = PI       # the model faces +Z after export; the game's forward is -Z
-	_model.scale = Vector3.ONE * SIZE
+	_model.scale = Vector3.ONE * size
 	add_child(_model)
 	_apply_tint()
 	var found := _model.find_children("*", "AnimationPlayer", true, false)

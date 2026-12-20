@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di2t75lclv1ve"
-path="res://.godot/imported/ferny_eyelashes01.png-e217087e0eb63cef391d479c70f35ace.ctex"
+path.s3tc="res://.godot/imported/ferny_eyelashes01.png-e217087e0eb63cef391d479c70f35ace.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "afb568de1206e439d3a3208fb5ebd241"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/ferny_eyelashes01.png"
-dest_files=["res://.godot/imported/ferny_eyelashes01.png-e217087e0eb63cef391d479c70f35ace.ctex"]
+dest_files=["res://.godot/imported/ferny_eyelashes01.png-e217087e0eb63cef391d479c70f35ace.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

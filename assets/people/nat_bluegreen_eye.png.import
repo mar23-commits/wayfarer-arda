@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yy814e1k65yx"
-path="res://.godot/imported/nat_bluegreen_eye.png-cc0e2840345601dfaa6823e50699a462.ctex"
+path.s3tc="res://.godot/imported/nat_bluegreen_eye.png-cc0e2840345601dfaa6823e50699a462.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c8c2478104a55a1ef509e43927ce56d6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/nat_bluegreen_eye.png"
-dest_files=["res://.godot/imported/nat_bluegreen_eye.png-cc0e2840345601dfaa6823e50699a462.ctex"]
+dest_files=["res://.godot/imported/nat_bluegreen_eye.png-cc0e2840345601dfaa6823e50699a462.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

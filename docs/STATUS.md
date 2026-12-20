@@ -126,6 +126,16 @@
   (`FightDirector.add_wave`), Nat shooting; three things to see; Nat's choice.
 - Shot args: `--archet=stage`, `--place=farm`.
 
+## Chapter 1, step 4 (branch `chapter1-step4-canon`)
+- `core/canon_days.gd`: the hero comes on 25 September; the canon days follow.
+- Strangers on the Road (`QuestBook` "strangers"): Barliman from the 28th, Harry at the
+  West-gate, Strider, the watch at dusk (a black horse on the Road), Barliman's letter.
+- The Night of the Raid (`QuestBook` "raid"): the ostler after the raid, Ferny's friends on the
+  Chetwood road, the hobbits leaving with Strider and a thin pony.
+- The four hobbits in the Pony from the 29th at dusk until the raid.
+- Shot args: `--day=N` (272 = 29 September).
+- Build size: people textures VRAM-compressed, rough maps 1024 px; step 4 zip is 410 MB.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

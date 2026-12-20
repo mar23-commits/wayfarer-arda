@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://212sqmmdtkb6"
-path="res://.godot/imported/brigand_03_brown_leather_diff.jpg-0927671fa2cfea79d858ffff4a8bb4c2.ctex"
+path.s3tc="res://.godot/imported/brigand_03_brown_leather_diff.jpg-0927671fa2cfea79d858ffff4a8bb4c2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "847b55885120a0f4ac52ad1ce013b890"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/brigand_03_brown_leather_diff.jpg"
-dest_files=["res://.godot/imported/brigand_03_brown_leather_diff.jpg-0927671fa2cfea79d858ffff4a8bb4c2.ctex"]
+dest_files=["res://.godot/imported/brigand_03_brown_leather_diff.jpg-0927671fa2cfea79d858ffff4a8bb4c2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clp0il4ruoipj"
-path="res://.godot/imported/southerner_eyebrow006.png-e1ee718efd26f9eb15221d7b3f08bfe4.ctex"
+path.s3tc="res://.godot/imported/southerner_eyebrow006.png-e1ee718efd26f9eb15221d7b3f08bfe4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "275f1923c44cf18d57a63e3a6828e43a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/southerner_eyebrow006.png"
-dest_files=["res://.godot/imported/southerner_eyebrow006.png-e1ee718efd26f9eb15221d7b3f08bfe4.ctex"]
+dest_files=["res://.godot/imported/southerner_eyebrow006.png-e1ee718efd26f9eb15221d7b3f08bfe4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

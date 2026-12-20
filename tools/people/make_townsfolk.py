@@ -132,6 +132,22 @@ STORY = {
     # Nat Rushlight: a lanky young hunter of Bree with a bow, eager and nervous.
     "nat": dict(gender=1.0, age=0.5, kind="man", muscle=0.5, weight=0.35, height=0.52, hair="short03", hair_tint="brown",
                 tunic="green", breeches="brown", hem="thigh"),
+    # Harry Goatleaf, the gatekeeper at the West-gate: middle-aged, wary, in a drab coat.
+    "harry": dict(gender=1.0, age=0.74, kind="man", muscle=0.5, weight=0.6, height=0.32, hair="short01", hair_tint="brown",
+                  tunic="grey", breeches="brown", hem="knee"),
+    # Bob, the ostler of the Pony: a stable hand in a leather-brown apron.
+    "ostler": dict(gender=1.0, age=0.6, kind="man", muscle=0.65, weight=0.55, height=0.4, hair="short04", hair_tint="darkbrown",
+                   tunic="brown", breeches="grey", hem="thigh"),
+    # Four hobbits out of the Shire, travel-stained: the one who calls himself Mr Underhill, his
+    # gardener, and two young cousins.
+    "frodo": dict(gender=1.0, age=0.56, kind="hobbit", muscle=0.42, weight=0.62, height=0.0, hair="afro01", hair_tint="darkbrown",
+                  tunic="woad", breeches="brown", hem="knee"),
+    "sam": dict(gender=1.0, age=0.54, kind="hobbit", muscle=0.55, weight=0.8, height=0.0, hair="short04", hair_tint="brown",
+                tunic="ochre", breeches="brown", hem="knee"),
+    "merry": dict(gender=1.0, age=0.52, kind="hobbit", muscle=0.48, weight=0.7, height=0.0, hair="afro01", hair_tint="chestnut",
+                  tunic="green", breeches="brown", hem="knee"),
+    "pippin": dict(gender=1.0, age=0.5, kind="hobbit", muscle=0.42, weight=0.68, height=0.0, hair="short03", hair_tint="brown",
+                   tunic="madder", breeches="brown", hem="knee"),
 }
 story = {}
 for name, p in STORY.items():

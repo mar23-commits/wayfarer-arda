@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qragsrti75v0"
-path="res://.godot/imported/hero_rough_linen_nor.jpg-1a59dd62a3224fc1e22655f40bfe6084.ctex"
+path.s3tc="res://.godot/imported/hero_rough_linen_nor.jpg-1a59dd62a3224fc1e22655f40bfe6084.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f979e414edf46216a6a55a65eeec23f4"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/hero_rough_linen_nor.jpg"
-dest_files=["res://.godot/imported/hero_rough_linen_nor.jpg-1a59dd62a3224fc1e22655f40bfe6084.ctex"]
+dest_files=["res://.godot/imported/hero_rough_linen_nor.jpg-1a59dd62a3224fc1e22655f40bfe6084.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

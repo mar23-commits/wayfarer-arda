@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dh1ph76fgpnw7"
-path="res://.godot/imported/nob_rough_linen_rough.jpg-52807b9e604b1b16e2ef70714233d0b8.ctex"
+path.s3tc="res://.godot/imported/nob_rough_linen_rough.jpg-52807b9e604b1b16e2ef70714233d0b8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3a4d4953fb2f6d1e2b57b5b7ef6fa0d0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/nob_rough_linen_rough.jpg"
-dest_files=["res://.godot/imported/nob_rough_linen_rough.jpg-52807b9e604b1b16e2ef70714233d0b8.ctex"]
+dest_files=["res://.godot/imported/nob_rough_linen_rough.jpg-52807b9e604b1b16e2ef70714233d0b8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

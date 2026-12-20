@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf46vscj3ebg2"
-path="res://.godot/imported/hero_young_lightskinned_male_diffuse.png-ad54a93fe69959c0a3deca2576451a21.ctex"
+path.s3tc="res://.godot/imported/hero_young_lightskinned_male_diffuse.png-ad54a93fe69959c0a3deca2576451a21.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "43566c016103b22cc621275efe26b445"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/hero_young_lightskinned_male_diffuse.png"
-dest_files=["res://.godot/imported/hero_young_lightskinned_male_diffuse.png-ad54a93fe69959c0a3deca2576451a21.ctex"]
+dest_files=["res://.godot/imported/hero_young_lightskinned_male_diffuse.png-ad54a93fe69959c0a3deca2576451a21.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

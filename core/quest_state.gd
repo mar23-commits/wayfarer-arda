@@ -15,7 +15,7 @@ var quests := {}                   # quest id -> {stage, done, outcome}
 var flags := {}
 var items := {}                    # item id -> count
 var gold := 0
-var time := 272.0                  # day of year + hour/24 (272 = 29 September)
+var time := CanonDays.START         # day of year + hour/24 (268 = 25 September)
 var messages: Array = []           # what effects said, for the screen
 var talks: Array = []               # talks the story should open now (startDialogue)
 var sneaking := false               # the hero keeps low (set by the world before firing triggers)
@@ -62,6 +62,8 @@ func check(c: Variant) -> bool:
 		return int(items.get(d.hasItem, 0)) > 0
 	if d.has("minGold"):
 		return gold >= int(d.minGold)
+	if d.has("dusk"):
+		return CanonDays.is_dusk(time) == bool(d.dusk)
 	if d.has("night"):
 		return is_night() == bool(d.night)
 	if d.has("sneaking"):

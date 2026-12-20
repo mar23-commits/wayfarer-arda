@@ -89,6 +89,42 @@ const QUESTS := {
 			"watch": {"after_days": 5, "text": "Word comes from Archet: a Ranger sat down at Nat Rushlight's fire in the Chetwood one night without a word, and the next night another."},
 		},
 	},
+	"strangers": {
+		"title": "Strangers on the Road",
+		"stages": {
+			"harry": "Barliman says two black riders came to the West-gate in the night, asking for a hobbit called Baggins. He has forgotten something besides, and cannot think what. I should ask Harry Goatleaf at the West-gate.",
+			"strider": "Harry saw the riders: tall, all in black, sniffing at the gate. I should tell the Ranger in the corner of the Pony.",
+			"watch": "Strider says there will be more of them. I mean to keep watch at the West-gate with Harry at dusk.",
+			"letter": "Something black moved on the Road at dusk, and stopped, and was gone. Back at the Pony, Barliman may have remembered what he forgot.",
+		},
+		"outcomes": {
+			"pocket": "Before the hobbits came to Bree, I kept watch for the black riders with Harry, and told Barliman to give the forgotten letter himself.",
+			"strider": "Before the hobbits came to Bree, I kept watch for the black riders and brought Barliman and Strider together over the letter.",
+			"quiet": "Before the hobbits came to Bree, I kept watch for the black riders and told Barliman to bar his doors.",
+		},
+		"echoes": {
+			"pocket": {"after_days": 2, "text": "Barliman pats his waistcoat every time a hobbit comes through the door, and every time it is the wrong one. \"Soon,\" he tells you, \"soon,\" as if you had asked."},
+			"strider": {"after_days": 2, "text": "You see Barliman and the Ranger talking low by the hearth, Barliman doing most of the talking and the Ranger all of the listening. Neither of them looks round."},
+			"quiet": {"after_days": 2, "text": "Nob is barring the Pony's back door at dusk, as he has every night since you spoke to Barliman. \"Master's orders,\" he says. \"Don't know why. Don't want to know.\""},
+		},
+	},
+	"raid": {
+		"title": "The Night of the Raid",
+		"stages": {
+			"start": "Someone raided the Prancing Pony in the night: every horse and pony in the stables driven off, and the hobbits' room broken into. Bill Ferny's friends were seen on the Chetwood road at first light. I said I would catch them.",
+			"back": "Ferny's friends ran off into the trees, leaving a bridle and a pony-halter behind, and no ponies. I should take what I found back to the ostler of the Pony.",
+		},
+		"outcomes": {
+			"ponies": "On the morning after the raid on the Prancing Pony, I chased off Ferny's friends and brought the scattered ponies home.",
+			"follow": "On the morning after the raid on the Prancing Pony, I saw the hobbits leave Bree with Strider, and followed them as far as the Midgewater.",
+			"ferny": "On the morning after the raid on the Prancing Pony, I saw the hobbits leave Bree with Strider, and watched Bill Ferny talk to a Black Rider at his gate.",
+		},
+		"echoes": {
+			"ponies": {"after_days": 7, "text": "The last of the Pony's ponies comes home on its own a week after the raid, thin and burr-tangled, and stands at the stable door until Bob lets it in. Barliman writes it down in his book."},
+			"follow": {"after_days": 4, "text": "Far off in the east, one clear night, you see flashes on a hilltop like lightning, and then nothing. You think of the four hobbits and the Ranger, and hope."},
+			"ferny": {"after_days": 3, "text": "Bill Ferny's gate stands open in the morning, and Ferny is nowhere about. His neighbours say he went south with the squint-eyed man, and good riddance."},
+		},
+	},
 }
 
 const BOX_GIVEN := [{"give": "strongbox"}, {"quest": "chetwood_thieves", "stage": "have_box"}, {"setFlag": "ulbert_spared"}, {"msg": "Ulbert's men gather their things and melt into the trees."}]
@@ -96,6 +132,12 @@ const BOX_GIVEN := [{"give": "strongbox"}, {"quest": "chetwood_thieves", "stage"
 const S := "squint_eyed"
 const P := "ponies"
 const W := "archet_wolves"
+const R := "strangers"
+const RAID := "raid"
+## Barliman's worry about the riders, offered from the 28th until the hobbits come.
+const STRANGERS_ASK := {"text": "Something is troubling you, Mr Butterbur.", "next": "strangers_pitch",
+	"cond": {"all": [{"quest": "strangers", "notStarted": true}, {"after": CanonDays.STRANGERS_FROM}, {"before": CanonDays.HOBBITS_ARRIVE}]}}
+const LETTER_ASK := {"text": "Have you remembered what you forgot?", "next": "letter", "cond": {"quest": "strangers", "stage": "letter"}}
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
@@ -111,11 +153,11 @@ const DIALOGUES := {
 				"text": "\"Welcome to the Prancing Pony, welcome! Barliman Butterbur, at your service. A room? A meal? A pint? We have plenty of all three, and the best beer this side of the Brandywine, though I say it myself. Nob! Now where has that hobbit got to...\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					{"text": "Farewell."}]},
+					STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
 			"again": {"text": "\"Back again, {name}? What can I do for you? Quickly now, I've three things on the fire and Nob's let the fourth go out.\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					TELL_BARLIMAN, {"text": "Farewell."}]},
+					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
 			"news": {"text": "\"News? There's always news in Bree, if you listen. More dwarves on the Road than usual, all going east and none saying why. Rangers about, as ever, and nobody knows their business. And strange folk up from the South these last weeks, asking questions. I don't like the look of them, but their money's as good as anyone's.\"",
 				"options": [{"text": "Tell me about the Rangers.", "next": "rangers"}, {"text": "Tell me about Bree itself.", "next": "bree"}, {"text": "Farewell."}]},
 			"rangers": {"text": "\"Rangers? Wanderers from the wild, grim folk, and they keep to themselves. That one in the corner they call Strider. Comes and goes as he pleases, and walks faster on those long legs than a horse can trot. I can't say I trust him, but I've never known him to make trouble in my house.\"",
@@ -131,7 +173,7 @@ const DIALOGUES := {
 			"accept": {"text": "\"Will you? Bless you! Talk to Wat first. He's in the common-room feeling sorry for himself, and he'll tell you where it happened. The road to Archet runs east into the Chetwood. Be careful. Those are no common thieves, by Wat's account.\"",
 				"options": [{"text": "Farewell."}]},
 			"progress": {"text": "\"Any luck with those ruffians? Wat's still about if you need him. Mind yourself in that wood.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
 			"return": {"text": "\"Is that... it is! Wat's strongbox, with his mark on the lid! Well, I never. Tell me how you managed it!\"",
 				"options": [
 					{"text": "Their leader, Ulbert, is dead. His men scattered.", "cond": {"flag": "ulbert_dead"},
@@ -145,7 +187,13 @@ const DIALOGUES := {
 			"paid": {"text": "\"Here, as I promised, and gladly given. And remember: there's a bed for you here any night, no charge. I'll tell Wat the good news. Nob! NOB! Beer for my friend here, and be quick!\"",
 				"options": [{"text": "Farewell."}]},
 			"thanks": {"text": "\"{name}! Whatever you need, you've only to ask. The whole of Bree has heard how you sorted out those ruffians, and that's good for my trade too.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
+			"strangers_pitch": {"text": "Barliman lowers his voice and looks at the door. \"Troubling? Two black riders came to the West-gate last night asking Harry for a hobbit by the name of Baggins. Asking, mind, the way a hawk asks a mouse. And there is something else, something I should have done and haven't, but I can't for the life of me remember what.\" He wipes his hands. \"Talk to Harry. And to that Ranger in the corner. He knows the Road better than anyone.\"",
+				"options": [{"text": "I will see what I can find out.", "effects": [{"quest": R, "stage": "harry"}]}, {"text": "Farewell."}]},
+			"letter": {"text": "Barliman stops with a jug in each hand. \"A letter!\" he says, and goes white, and then red. \"A letter, left with me in the summer, by an old friend, for a hobbit of the Shire. I was to send it on and I never did. And he'll turn me into a block of wood when he finds out.\" He meets your eye helplessly. \"If the hobbit comes here, I could give it him myself. If he comes. And if he's the right one. Tell me what to do, for I can't think.\"",
+				"options": [{"text": "Keep it in your own pocket, and give it to the hobbit yourself.", "effects": [{"quest": R, "complete": "pocket"}, {"msg": "Barliman puts the letter in his waistcoat, and pats it, and goes back to his jugs looking happier than he has all day."}]},
+					{"text": "Tell Strider about it. He is waiting for the same hobbit.", "effects": [{"quest": R, "complete": "strider"}, {"msg": "Barliman looks doubtful, but goes and stands by the Ranger's table for a long minute. Strider says nothing at all, but his eyes follow the letter back into Barliman's pocket."}]},
+					{"text": "Say nothing to anyone, and keep the riders out of the inn.", "effects": [{"quest": R, "complete": "quiet"}, {"msg": "Barliman nods, and has Nob bar the back door every night after. It does not keep everything out, but it helps."}]}]},
 		}},
 	"wat": {"id": "wat", "speaker": "Wat Thistlewool",
 		"entries": [{"cond": {"quest": Q, "done": true}, "node": "done"}, {"cond": {"quest": Q, "done": false}, "node": "info"}, {"node": "grumble"}],
@@ -221,7 +269,8 @@ const DIALOGUES := {
 				"text": "The man in the corner raises his eyes as you come near. They are grey and very keen. \"You have the look of someone going somewhere. Sit, if you like. But keep your voice low. Not everyone in this room is as friendly as they seem.\"",
 				"options": [{"text": "Who are you?", "next": "who"}, {"text": "Who here isn't friendly?", "next": "enemies"}, {"text": "Do you know the Chetwood?", "next": "chetwood"}, {"text": "Farewell."}]},
 			"again": {"text": "Strider nods to you, but says nothing. He seems to be listening to the room more than to you.",
-				"options": [{"text": "I overheard Ferny and the southerner behind Ferny's house.", "cond": {"quest": S, "stage": ["tell", "overheard"]}, "next": "squint"},
+				"options": [{"text": "Harry saw two black riders at the West-gate.", "cond": {"quest": R, "stage": "strider"}, "next": "two_riders"},
+					{"text": "I overheard Ferny and the southerner behind Ferny's house.", "cond": {"quest": S, "stage": ["tell", "overheard"]}, "next": "squint"},
 					{"text": "What should I do about Ferny and the southerner?", "cond": {"all": [{"flag": "strider_letter"}, {"quest": S, "notStarted": true}]}, "next": "watchtip"},
 					{"text": "Do you know the Chetwood?", "next": "chetwood"}, {"text": "Who here isn't friendly?", "next": "enemies"}, {"text": "Farewell."}]},
 			"who": {"text": "\"Folk here call me Strider. That will do for now.\" He draws on his pipe. \"I am a Ranger, which in Bree means a vagabond who pays for his beer. Few here know what Rangers do, and fewer care. That suits us.\"",
@@ -241,6 +290,8 @@ const DIALOGUES := {
 				"options": [{"text": "What should I do about Ferny and the southerner?", "cond": {"quest": S, "notStarted": true}, "next": "watchtip"}, {"text": "Farewell."}]},
 			"watchtip": {"text": "\"Ferny and his squint-eyed friend meet behind Ferny's house when they think Bree is asleep. I cannot be everywhere. If you have the patience, wait for dark and listen. But be careful. They would not hesitate to put a knife in you.\"",
 				"options": [{"text": "I'll listen.", "effects": [{"quest": S, "stage": "watch"}]}, {"text": "Farewell."}]},
+			"two_riders": {"text": "The Ranger hears you out with his hood down over his eyes and his pipe gone cold. \"Two, you say. There will be more.\" He studies you properly for the first time. \"I am waiting for someone, and so, it seems, are they. If you see the riders again, do not go near them. Come and tell me.\"",
+				"options": [{"text": "I'll keep watch at the gate.", "effects": [{"quest": R, "stage": "watch"}]}]},
 			"squint": {"text": "Strider listens without moving, his eyes on the fire. When you have finished, he is silent so long you wonder if he heard. Then he says, very quietly: \"Baggins. So they are close, and the Enemy's servants closer.\" He studies you. \"You may have saved more than one life tonight. Keep away from Ferny's house now. I will watch it myself.\"",
 				"options": [{"text": "I will.", "effects": [{"quest": S, "complete": "told_strider"}, {"setFlag": "strider_trust"}]}]},
 		}},
@@ -308,6 +359,69 @@ const DIALOGUES := {
 			"after": {"text": "\"We held it, didn't we? You and me, at Archet.\" Nat grins. \"Will still can't believe it.\"",
 				"options": [{"text": "Farewell."}]},
 		}},
+	"harry": {"id": "harry", "speaker": "Harry Goatleaf",
+		"entries": [{"cond": {"quest": R, "stage": "harry"}, "node": "riders"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "The gatekeeper squints at you. \"What's your name, and what's your business in Bree? Gate closes at dusk, and I like to know who's inside it.\"",
+				"options": [{"text": "My name is {name}. I'm just passing through.", "next": "honest"}, {"text": "That's my own business.", "next": "rude"},
+					{"text": "Have you seen any rough-looking strangers lately?", "next": "strangers"}, {"text": "Farewell."}]},
+			"honest": {"text": "\"Hm. Well, there's been a lot of passing through lately, and not all of it honest. Keep out of trouble, and keep away from the downs after dark, if you've any sense.\"",
+				"options": [{"text": "Why the downs?", "next": "downs"}, {"text": "Farewell."}]},
+			"downs": {"text": "\"Barrow-wights. Laugh if you like. My grandfather saw lights on the downs one winter, and the shepherd who went to look never came back. The Road runs west past the edge of them. Stay on it.\"",
+				"options": [{"text": "Farewell."}]},
+			"rude": {"text": "\"Everything that comes through this gate is my business! Hmph. Go on, then. But I'll be watching you.\"",
+				"options": [{"text": "Farewell."}]},
+			"strangers": {"text": "\"Strangers? Plenty. A few days back some rough southern fellows came through with Bill Ferny, and left by the south gate in the morning, heading for the Archet road. I didn't like the look of them, and I like Ferny less.\"",
+				"options": [{"text": "Farewell."}]},
+			"riders": {"text": "Harry is pale under his hat. \"Two of them, at dusk. Tall, all in black, on black horses. One of them bent down at the gate, and I could not see his face, only hear him breathing, like sniffing. Baggins, he said. I said I never heard the name, and that is true.\" He shivers. \"They went off south along the hedge. I have not slept since.\"",
+				"options": [{"text": "Keep the gate shut at night.", "effects": [{"quest": R, "stage": "strider"}]}]},
+		}},
+	"ostler": {"id": "ostler", "speaker": "Bob, the ostler",
+		"entries": [{"cond": {"quest": RAID, "done": true}, "node": "after"},
+			{"cond": {"quest": RAID, "stage": "back"}, "node": "back"},
+			{"cond": {"quest": RAID, "stage": "start"}, "node": "busy"},
+			{"cond": {"flag": "inn_raided"}, "node": "pitch"},
+			{"node": "first"}],
+		"nodes": {
+			"first": {"text": "The Pony's ostler looks up from a hoof he is picking clean. \"Stabling's a penny a night, and I'll not have anyone's beast go hungry. Mind the grey: she bites.\"",
+				"options": [{"text": "Farewell."}]},
+			"pitch": {"text": "The ostler of the Pony is white with anger. \"Every horse and pony in the stables, gone! Driven off in the dark, and the hobbits' room broken into, bolsters and all slashed to ribbons. Bill Ferny's friends were seen on the Chetwood road at first light, laughing. Help me get them back, will you? The little gentlemen have nothing to ride.\"",
+				"options": [{"text": "I will help.", "effects": [{"quest": RAID, "stage": "start"}]}, {"text": "Farewell."}]},
+			"busy": {"text": "\"The Chetwood road, east out of the South-gate. Two of them, Ferny's sort. Go on, before they're away.\"",
+				"options": [{"text": "Farewell."}]},
+			"back": {"text": "The ostler turns the halter over and sighs. \"Scattered. Well, that is better than eaten.\" He nods to the lane behind the inn. \"Look there.\" A tall, weathered Ranger is leading four hobbits away on foot, with one thin, unhappy pony carrying their packs: Bill Ferny's own, bought for three times what it was worth. All of Bree is watching from its doors. \"Mr. Butterbur says the hobbits' ponies are to be paid for, every one. And you? What will you do?\"",
+				"options": [{"text": "I will round up the ponies that ran off.", "effects": [{"take": "halter"}, {"gold": 8}, {"quest": RAID, "complete": "ponies"}, {"msg": "You spend two days on the Bree-hill and the Archet road with a sack of apples, and bring in five ponies. Barliman writes it down in his book as a kindness he will not forget."}]},
+					{"text": "I will follow the hobbits at a distance, in case.", "effects": [{"quest": RAID, "complete": "follow"}, {"msg": "You follow the Ranger and the hobbits east into the Chetwood, far enough back not to be seen. They go well, and fast, and the Ranger knows his road. You turn back at the edge of the Midgewater, satisfied."}]},
+					{"text": "I will keep an eye on Bill Ferny.", "effects": [{"quest": RAID, "complete": "ferny"}, {"msg": "You sit up three nights watching Ferny's house. On the third a dark rider comes to his gate, and Ferny talks to it, bowing. You remember the night, and the face."}]}]},
+			"after": {"text": "\"Scattered all over the Bree-land, and coming home one by one. Could have been worse. Could have been a lot worse.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"frodo": {"id": "frodo", "speaker": "Mr Underhill",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "The hobbit smiles politely, but his eyes go to the door each time it opens. \"Underhill. From the Shire. We are walking east, to see a little of the world. Nothing very interesting, I'm afraid.\" His hand goes to his pocket and stays there.",
+				"options": [{"text": "Keep away from Bill Ferny. He is watching you.", "next": "warn"}, {"text": "Farewell."}]},
+			"warn": {"text": "\"Ferny?\" He glances round the room and finds the sallow face by the wall at once. \"Thank you. You are the second person tonight to tell me to be careful. I am beginning to believe it.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"sam": {"id": "sam", "speaker": "Sam",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "The sturdy hobbit plants himself between you and his master, polite as a closed door. \"Begging your pardon, but Mr. Underhill's tired, and so are we all. It's been a long road, and the beer's good, and that's all there is to say.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"merry": {"id": "merry", "speaker": "Merry",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "\"Merry. Just Merry.\" The young hobbit grins over his mug. \"Tell me, is the beer always this good in Bree, or is it the walk? We came by the Old Forest, and I'd drink anything after that.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"pippin": {"id": "pippin", "speaker": "Pippin",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "\"Have you heard the one about the hobbit who...\" A sharp look from the table stops him in mid-word. \"Never mind,\" he says, and buries his nose in his mug, and comes up smiling anyway.",
+				"options": [{"text": "Farewell."}]},
+		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -354,4 +468,9 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "farm_wolves", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_hoofprints"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_hoofprints", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_dog", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_hoofprints"}]}, "effects": [{"quest": W, "stage": "talk"}]},
+	# The canon days: watching at the gate at dusk; Ferny's friends caught on the Chetwood road.
+	{"on": "enter", "key": "west_gate", "cond": {"all": [{"quest": R, "stage": "watch"}, {"dusk": true}]},
+		"effects": [{"quest": R, "stage": "letter"}, {"msg": "You stand at the gate with Harry until it is dark. Far off on the Road something black moves against the grey, and stops, and is gone. Harry's lantern shakes. \"You saw it too,\" he whispers. \"Thank you. I thought I was going mad.\""}]},
+	{"on": "cleared", "key": "ferny_friends", "cond": {"quest": RAID, "stage": "start"},
+		"effects": [{"give": "halter"}, {"quest": RAID, "stage": "back"}, {"msg": "The ruffians run off into the trees, leaving the bridle and a pony-halter behind."}]},
 ]
