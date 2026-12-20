@@ -136,6 +136,13 @@
 - Shot args: `--day=N` (272 = 29 September).
 - Build size: people textures VRAM-compressed, rough maps 1024 px; step 4 zip is 410 MB.
 
+## Overnight polish (branch `overnight-polish`)
+- Ponies' front knees fold back, never bow forward; horse anatomy table in the joint test.
+- Barliman older and stouter (extra MakeHuman targets for story people).
+- Nat can be bitten and brought down (wounded, not killed) at the Archet farm (`core/prey.gd`,
+  `FightDirector.allies`).
+- Still open: Kár and companions (plan question), sitting, fire spreading in dry grass, finger bones.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

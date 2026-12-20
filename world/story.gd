@@ -30,6 +30,10 @@ var _wave_no := 0
 var _nat_cool := 0.0
 var _nat_shot := 0.0
 var _nat_target: Node3D
+## Nat can be bitten while he holds the farm with you. Brought down, he lies wounded until the
+## wolves are gone and then gets up: he never dies in chapter 1 (flag "nat_wounded").
+const NAT_HEALTH := 60.0
+var nat_fighter: Fighter
 var arrows: Arrows
 var _search_clues: Array = []   # [Usable, quest, stage]: shown only while that quest is at that stage
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
@@ -108,6 +112,7 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 			_talk("ulbert")
 		ulbert.add_child(talk)
 		_people["ulbert"] = ulbert
+	director.ally_hit.connect(_on_ally_hit)
 	director.foe_fell.connect(func(k: String):
 		_event("kill", k)
 		if k == "pony_thieves_man":
@@ -469,11 +474,19 @@ func _archet(dt: float) -> void:
 			else:
 				_waves = director.add_wave(get_parent(), WOLF_MODEL, 3, _wolf_field() + Vector2(25, 0), hm, 1.35)
 			nat.set_bow_out(true)
+			if nat_fighter == null:
+				nat_fighter = Fighter.new()
+				nat_fighter.health = NAT_HEALTH
+				nat_fighter.health_max = NAT_HEALTH
+			if nat_fighter.act != Fighter.Act.DOWN:
+				director.add_ally(nat, nat_fighter)
 		elif _waves.all(func(w): return w.is_down()):
 			var first_dead: Node3D = _waves[0]
 			_waves = []
 			_event("cleared", "wolves_wave_%d" % _wave_no)
+			_nat_rises()
 			if _wave_no >= 2:
+				director.remove_ally(nat)
 				nat.set_bow_out(false)
 				_clue("farm_wolves", "the dead wolves", first_dead.global_position + Vector3(0, 0.3, 0), "pickup", W)
 				return
@@ -481,6 +494,8 @@ func _archet(dt: float) -> void:
 
 ## Nat shoots at the nearest wolf of the rush: draw, hold, loose, every few seconds.
 func _nat_archery(dt: float) -> void:
+	if nat_fighter and nat_fighter.act == Fighter.Act.DOWN:
+		return
 	_nat_cool -= dt
 	var best: Node3D = null
 	var bd := 35.0
@@ -511,6 +526,27 @@ func _nat_archery(dt: float) -> void:
 		nat.play_action("bow_draw", 1.0)
 		_nat_shot = 0.9
 		_nat_cool = 2.8
+
+func _on_ally_hit(node: Node3D, fell: bool) -> void:
+	if node != nat:
+		return
+	if fell:
+		state.flags["nat_wounded"] = true
+		_nat_shot = 0.0
+		nat.play_action("fall", 1.0, 0.1, true)
+		hud.say("Nat goes down under a wolf, his bow in the grass.", 4.0)
+		director.remove_ally(nat)
+	else:
+		nat.play_action("hit", 1.0)
+
+## Once the rush is over, a fallen Nat gets back on his feet, bitten but alive.
+func _nat_rises() -> void:
+	if nat_fighter == null or nat_fighter.act != Fighter.Act.DOWN:
+		return
+	nat_fighter.act = Fighter.Act.IDLE
+	nat_fighter.health = NAT_HEALTH * 0.4
+	nat.play_action("idle", 1.0, 0.4)
+	hud.say("Nat sits up, pale, his arm bloody. \"I'm all right. I'm all right.\"", 4.0)
 
 func _v3(v: Vector2) -> Vector3:
 	return Vector3(v.x, 0, v.y)

@@ -134,3 +134,14 @@ What was decided and why. Newest first.
   normal maps as normal maps) and the land's roughness maps are capped at 1024 px. The zip went
   from 530 MB to 410 MB, under the shared folder's 500 MB limit. A test checks every people
   texture import; after building a new person, set `compress/mode=2` in its `.import` files.
+- Overnight polish (Claude, 20 Dec 2026, while Marcus slept):
+  - The ponies' front knees (carpus) bowed forward up to 24 degrees in the source walk and run,
+    which a horse's knee cannot do. `make_pony.py` keeps them within 5 degrees of straight and
+    folds them back instead; `Anatomy.HORSE_HINGES` (stifles, hocks, elbows, knees, fetlocks) is
+    in the joint test with the people and the wolf.
+  - Barliman is older and stouter: story people can carry extra MakeHuman targets (belly, waist,
+    neck) in `make_townsfolk.py`.
+  - Nat can be hurt at the Archet farm: wolves may go for an ally standing nearer than the hero
+    (`core/prey.gd`: one wolf on him at a time, no flitting between targets). Brought down, Nat lies
+    wounded until the rush is over and then gets up (flag `nat_wounded`); he never dies in
+    chapter 1, so the quest's endings are unchanged.

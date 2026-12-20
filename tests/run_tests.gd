@@ -66,6 +66,7 @@ func _init() -> void:
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
 		"test_people_textures_are_gpu_compressed",
+		"test_wolves_can_go_for_nat",
 	]
 	for t in tests:
 		_current = t
@@ -1224,3 +1225,31 @@ func test_people_textures_are_gpu_compressed() -> void:
 		if f.contains("_nor."):
 			check(int(cfg.get_value("params", "compress/normal_map", 0)) == 1, "%s imports as a normal map" % f)
 	check(n > 100, "found the people textures (%d)" % n)
+
+
+## Nat fights beside you at the Archet farm and the wolves may go for him: the nearest one standing,
+## no wolf flitting between the two, one wolf on him at a time, and never a fallen man.
+func test_wolves_can_go_for_nat() -> void:
+	var hero := Vector2(0, 0)
+	var nat := Vector2(10, 0)
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, true]], Prey.HERO, [0]) == 0, "a wolf beside Nat goes for Nat")
+	check(Prey.pick(Vector2(1, 1), hero, [[nat, true]], Prey.HERO, [0]) == Prey.HERO, "a wolf beside the hero stays on the hero")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, false]], Prey.HERO, [0]) == Prey.HERO, "a fallen Nat is left alone")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, false]], 0, [0]) == Prey.HERO, "a wolf on Nat turns to the hero once he falls")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, true]], Prey.HERO, [1]) == Prey.HERO, "only one wolf at a time on Nat")
+	check(Prey.pick(Vector2(4, 0), hero, [[nat, true]], Prey.HERO, [0]) == Prey.HERO, "a wolf keeps to the hero unless Nat is clearly nearer")
+	check(Prey.pick(Vector2(6, 0), hero, [[nat, true]], 0, [0]) == 0, "and keeps to Nat the same way")
+	check(Prey.pick(Vector2(-3, 0), hero, [[nat, true]], 0, [0]) == Prey.HERO, "but turns when the hero is much nearer")
+	# Bitten until he falls; a fighter at no health is down, and then takes no more.
+	var f := Fighter.new()
+	f.health = 60.0
+	f.health_max = 60.0
+	var bites := 0
+	while f.act != Fighter.Act.DOWN and bites < 50:
+		f.receive(Fighter.Blow.QUICK, 9.0)
+		f.update(2.0)
+		bites += 1
+	check(f.act == Fighter.Act.DOWN and bites >= 3, "Nat takes a few bites before he falls (%d)" % bites)
+	check(not f.receive(Fighter.Blow.QUICK, 9.0).hit, "a fallen Nat is not bitten again")
+	# The whole fight (wolves running in, one going for Nat, the bites) needs a running scene
+	# tree: godot --headless --path . --script res://tools/ally_fight_check.gd

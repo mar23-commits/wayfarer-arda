@@ -105,6 +105,50 @@ func any_fighting() -> bool:
 			return true
 	return false
 
+## Allies who fight beside the hero (Nat at the Archet farm): wolves may go for them instead.
+## Each is {node: Node3D, fighter: Fighter}. ally_hit(node, fell) tells the story.
+signal ally_hit(node: Node3D, fell: bool)
+var allies: Array = []
+
+func add_ally(node: Node3D, f: Fighter) -> void:
+	remove_ally(node)
+	allies.append({"node": node, "fighter": f})
+
+func remove_ally(node: Node3D) -> void:
+	allies = allies.filter(func(a): return a.node != node)
+	for f in foes:
+		f.set_meta("prey", Prey.HERO)
+
+func _ally_pos(a: Dictionary) -> Vector2:
+	var n: Node3D = a.node
+	return Vector2(n.global_position.x, n.global_position.z)
+
+## Whom each wolf goes for this frame: the hero, or an ally standing nearer.
+func _choose_prey() -> void:
+	var view: Array = []
+	for a in allies:
+		view.append([_ally_pos(a), a.fighter.act != Fighter.Act.DOWN and (a.node as Node3D).visible])
+	var taken: Array = []
+	taken.resize(allies.size())
+	taken.fill(0)
+	for f in foes:
+		var c: int = f.get_meta("prey", Prey.HERO)
+		if f is Wolf and not f.is_down() and c >= 0 and c < taken.size():
+			taken[c] += 1
+	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	for f in foes:
+		if not (f is Wolf) or f.is_down():
+			continue
+		var cur: int = f.get_meta("prey", Prey.HERO)
+		if cur >= taken.size():
+			cur = Prey.HERO
+		if cur >= 0:
+			taken[cur] -= 1     # the others on my prey, not counting me
+		var p := Prey.pick(f.ground_pos(), hp, view, cur, taken) if f.alerted else Prey.HERO
+		f.set_meta("prey", p)
+		if p >= 0:
+			taken[p] += 1
+
 func _physics_process(dt: float) -> void:
 	if hero == null:
 		return
@@ -112,11 +156,19 @@ func _physics_process(dt: float) -> void:
 	wolf_turns.update(dt)
 	time += dt
 	var band: Array = foes.filter(func(f): return f is Foe)
+	for a in allies:
+		(a.fighter as Fighter).update(dt)
+	if not allies.is_empty():
+		_choose_prey()
 	for f in foes:
 		if not f.is_inside_tree():
 			continue
 		if f is Wolf:
-			f.think(dt, hero, hero.fighter, hero.sneaking, wolf_turns, pack, time)
+			var p: int = f.get_meta("prey", Prey.HERO)
+			if p >= 0 and p < allies.size():
+				f.think(dt, allies[p].node, allies[p].fighter, false, wolf_turns, pack, time)
+			else:
+				f.think(dt, hero, hero.fighter, hero.sneaking, wolf_turns, pack, time)
 		else:
 			f.think(dt, hero, hero.fighter, hero.sneaking, turns, band)
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
@@ -134,6 +186,14 @@ func _physics_process(dt: float) -> void:
 	# The foes' blades.
 	for f in foes:
 		if f is Wolf:
+			var prey: int = f.get_meta("prey", Prey.HERO)
+			if prey >= 0 and prey < allies.size():
+				var al: Dictionary = allies[prey]
+				if f.bite_ready(_ally_pos(al)):
+					var ab: Dictionary = (al.fighter as Fighter).receive(Fighter.Blow.QUICK, f.fighter.weapon_damage)
+					if ab.hit:
+						ally_hit.emit(al.node, (al.fighter as Fighter).act == Fighter.Act.DOWN)
+				continue
 			if f.bite_ready(hp):
 				var b: Dictionary = hero.fighter.receive(Fighter.Blow.QUICK, f.fighter.weapon_damage)
 				if b.attacker_staggers:
