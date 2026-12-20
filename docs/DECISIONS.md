@@ -155,3 +155,8 @@ What was decided and why. Newest first.
     they were dropped); E dresses them for meat and a hide. E at any fire or hearth cooks all raw
     meat; Q eats the best meal: it heals and leaves you fed (breath comes back 1.6x) for minutes.
   - Models: Grab3D's rigged red deer stag and wild boar (CC0). No rigged CC0 hare yet: hares wait.
+- The land east (Marcus chose it, 20 Dec 2026): the land grows to 8 x 4 km, east to the Last
+  Bridge, at the scale agreed for the Road (about 3 km from Bree to Weathertop, 5 km to the Last
+  Bridge). Weathertop is bare and steep with a ring of stones on its flat crown; the Midgewater
+  lies north-east of the Chetwood's end; the Forsaken Inn is a ruin by the Road. Finer terrain
+  detail streams round the camera so the land can keep growing chapter by chapter.

@@ -191,13 +191,44 @@ func _build_weathertop_ring() -> void:
 	var c := WorldLayout.WEATHERTOP
 	var r := WorldLayout.WEATHERTOP_SUMMIT - 5.0
 	var n := 22
+	var rock := Flora.model_mesh("boulder_01")
+	var rubble := Flora.model_mesh("rock_moss_set_01")
 	for k in n:
-		if rng.randf() < 0.3:
-			continue          # gaps where the ring has fallen
 		var a := TAU * k / n + rng.randf_range(-0.05, 0.05)
 		var p := c + Vector2(cos(a), sin(a)) * r
-		var h := rng.randf_range(0.6, 2.8)
-		var g := _ground(p)
-		_box(Vector3(p.x, g + h * 0.5 - 0.3, p.y), Vector3(rng.randf_range(1.4, 2.6), h, rng.randf_range(1.0, 1.6)), "old_stone", -a + PI * 0.5)
+		if rng.randf() < 0.3:
+			# Where the ring has fallen: a low spill of mossy stones.
+			if rubble:
+				_rock(rubble, p + Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2)), Vector3(1.4, 0.8, 1.4), rng.randf() * TAU, false)
+			continue
+		var size := Vector3(rng.randf_range(1.6, 2.8), rng.randf_range(1.0, 3.4), rng.randf_range(1.1, 1.8))
+		if rock:
+			_rock(rock, p, size, -a + PI * 0.5 + rng.randf_range(-0.2, 0.2), true)
+		else:
+			_box(Vector3(p.x, _ground(p) + size.y * 0.5 - 0.3, p.y), size, "old_stone", -a + PI * 0.5)
 	var flat := c + Vector2(4.0, -3.0)
-	_box(Vector3(flat.x, _ground(flat) + 0.15, flat.y), Vector3(1.6, 0.5, 1.1), "old_stone", 0.4)
+	if rock:
+		_rock(rock, flat, Vector3(1.6, 0.5, 1.1), 0.4, true)
+
+## A weathered stone from a CC0 rock model, stretched to `size` (metres), sunk a little into the
+## ground and leaning a touch; solid stones get a box to walk into.
+func _rock(mesh: Mesh, p: Vector2, size: Vector3, yaw: float, solid: bool) -> void:
+	var aabb := mesh.get_aabb()
+	var sc := Vector3(size.x / maxf(aabb.size.x, 0.01), size.y / maxf(aabb.size.y, 0.01), size.z / maxf(aabb.size.z, 0.01))
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var g := _ground(p)
+	var lean := Basis(Vector3(cos(yaw), 0, sin(yaw)), rng.randf_range(-0.08, 0.08))
+	mi.basis = lean * Basis(Vector3.UP, yaw) * Basis.from_scale(sc)
+	mi.position = Vector3(p.x, g - aabb.position.y * sc.y - size.y * 0.12, p.y)
+	add_child(mi)
+	if solid:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size * Vector3(0.85, 1.0, 0.85)
+		cs.shape = bs
+		body.add_child(cs)
+		body.position = Vector3(p.x, g + size.y * 0.4, p.y)
+		body.rotation.y = yaw
+		add_child(body)
