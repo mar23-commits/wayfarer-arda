@@ -15,7 +15,8 @@ uniform sampler2D road_alb : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D road_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ground_mask : filter_linear;
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
-uniform float world_size = 4096.0;
+uniform vec2 world_min = vec2(-2048.0);
+uniform vec2 world_extent = vec2(4096.0);
 uniform float tile_near = 0.25;   // repeats per metre, near
 uniform float tile_far = 0.045;   // repeats per metre, far
 uniform vec3 grass_tint : source_color = vec3(0.70, 0.86, 0.52);
@@ -45,7 +46,7 @@ void fragment() {
 	vec2 p = wpos.xz;
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	float far_w = smoothstep(25.0, 120.0, dist) * 0.6;
-	vec4 m = texture(ground_mask, (p + world_size * 0.5) / world_size);
+	vec4 m = texture(ground_mask, (p - world_min) / world_extent);
 	float n1 = texture(macro_noise, p * 0.0021).r;
 	float n2 = texture(macro_noise, p * 0.013 + vec2(0.37, 0.71)).r;
 

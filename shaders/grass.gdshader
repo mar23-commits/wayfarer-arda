@@ -7,8 +7,9 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform sampler2D height_map : filter_linear;
 uniform sampler2D ground_mask : filter_linear;
 uniform sampler2D wind_noise : filter_linear_mipmap, repeat_enable;
-uniform float world_size = 4096.0;
-uniform float hm_res = 2049.0;
+uniform vec2 world_min = vec2(-2048.0);
+uniform vec2 world_extent = vec2(4096.0);
+uniform vec2 hm_res = vec2(2049.0);
 uniform float field_size = 80.0;
 uniform vec3 centre = vec3(0.0);
 uniform float blade_height = 0.55;
@@ -22,7 +23,7 @@ varying float v_h;
 varying float v_var;
 
 float height_at(vec2 p) {
-	vec2 uv = (p + world_size * 0.5) / world_size * ((hm_res - 1.0) / hm_res) + 0.5 / hm_res;
+	vec2 uv = (p - world_min) / world_extent * ((hm_res - 1.0) / hm_res) + 0.5 / hm_res;
 	return texture(height_map, uv).r;
 }
 
@@ -35,7 +36,7 @@ void vertex() {
 	float hx = height_at(p + vec2(e, 0.0)) - height_at(p - vec2(e, 0.0));
 	float hz = height_at(p + vec2(0.0, e)) - height_at(p - vec2(0.0, e));
 	float slope = length(vec2(hx, hz)) / (2.0 * e);
-	vec4 m = texture(ground_mask, (p + world_size * 0.5) / world_size);
+	vec4 m = texture(ground_mask, (p - world_min) / world_extent);
 	float r = fract(sin(dot(inst.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	v_var = r;
 	float keep = 1.0;

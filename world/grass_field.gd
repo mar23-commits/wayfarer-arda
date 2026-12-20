@@ -13,7 +13,7 @@ func set_quality(level: int) -> void:
 	_fields[0].multimesh.visible_instance_count = int(_fields[0].multimesh.instance_count * (0.6 if level == 0 else 1.0))
 
 func setup(hm: HeightMap, mask: Texture2D) -> void:
-	var img := Image.create_from_data(HeightMap.RES, HeightMap.RES, false, Image.FORMAT_RF, hm.data.to_byte_array())
+	var img := Image.create_from_data(HeightMap.RES_X, HeightMap.RES_Z, false, Image.FORMAT_RF, hm.data.to_byte_array())
 	var htex := ImageTexture.create_from_image(img)
 	var wind := NoiseTexture2D.new()
 	wind.seamless = true
@@ -31,8 +31,9 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("height_map", htex)
 	mat.set_shader_parameter("ground_mask", mask)
 	mat.set_shader_parameter("wind_noise", wind)
-	mat.set_shader_parameter("world_size", WorldLayout.SIZE)
-	mat.set_shader_parameter("hm_res", float(HeightMap.RES))
+	mat.set_shader_parameter("world_min", WorldLayout.MIN)
+	mat.set_shader_parameter("world_extent", WorldLayout.EXTENT)
+	mat.set_shader_parameter("hm_res", Vector2(HeightMap.RES_X, HeightMap.RES_Z))
 	mat.set_shader_parameter("field_size", size)
 	mat.set_shader_parameter("blade_height", height)
 	_mats.append(mat)
@@ -60,7 +61,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(-WorldLayout.HALF, -100, -WorldLayout.HALF), Vector3(WorldLayout.SIZE, 1200, WorldLayout.SIZE))
+	mmi.custom_aabb = AABB(Vector3(WorldLayout.MIN.x, -100, WorldLayout.MIN.y), Vector3(WorldLayout.EXTENT.x, 1200, WorldLayout.EXTENT.y))
 	add_child(mmi)
 	_fields.append(mmi)
 

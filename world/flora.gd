@@ -51,8 +51,8 @@ func setup(hm: HeightMap, mask: Image) -> void:
 				meshes.append(m)
 		_props[item] = meshes
 	var cc := Scatter.cell_count()
-	for cz in range(cc):
-		for cx in range(cc):
+	for cz in range(cc.y):
+		for cx in range(cc.x):
 			_build_cell(hm, mask, Vector2i(cx, cz))
 
 func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:

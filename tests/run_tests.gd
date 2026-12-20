@@ -91,10 +91,10 @@ func test_terrain_is_deterministic() -> void:
 func test_baked_heights_match_the_rules() -> void:
 	var th := TerrainHeight.new()
 	var hm := heights()
-	check(hm.data.size() == HeightMap.RES * HeightMap.RES, "baked height map is complete (re-run tools/bake_world.gd)")
+	check(hm.data.size() == HeightMap.RES_X * HeightMap.RES_Z, "baked height map is complete (re-run tools/bake_world.gd)")
 	for k in range(40):
-		var i := (k * 9973) % HeightMap.RES
-		var j := (k * 7919) % HeightMap.RES
+		var i := (k * 9973) % HeightMap.RES_X
+		var j := (k * 7919) % HeightMap.RES_Z
 		var w := HeightMap.grid_to_world(i, j)
 		check(absf(hm.at(i, j) - th.height(w.x, w.y)) < 0.01, "bake is current at %s (re-run tools/bake_world.gd)" % w)
 
@@ -105,7 +105,7 @@ func test_road_is_gentle() -> void:
 	for k in range(pts.size() - 1):
 		var a := pts[k]
 		var b := pts[k + 1]
-		if maxf(absf(a.x), absf(a.y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+		if WorldLayout.rim_distance(a) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
 		var grade := absf(hm.height(b.x, b.y) - hm.height(a.x, a.y)) / a.distance_to(b)
 		worst = maxf(worst, grade)
@@ -143,8 +143,8 @@ func test_nothing_grows_on_the_road_or_in_town() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
 	var n := Scatter.cell_count()
-	for cz in range(n):
-		for cx in range(n):
+	for cz in range(n.y):
+		for cx in range(n.x):
 			for pl in Scatter.cell(hm, mask, Vector2i(cx, cz)):
 				var p := Vector2(pl.pos.x, pl.pos.z)
 				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0 or WorldLayout.is_inside_town(p):
@@ -156,7 +156,7 @@ func test_chetwood_has_trees() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
 	var c := WorldLayout.CHETWOOD_CENTRE
-	var cell := Vector2i(int((c.x + WorldLayout.HALF) / Scatter.CELL), int((c.y + WorldLayout.HALF) / Scatter.CELL))
+	var cell := Scatter.cell_of(c)
 	var trees := Scatter.cell(hm, mask, cell).filter(func(pl): return Scatter.is_tree(pl.kind))
 	check(trees.size() > 300, "the Chetwood is a real wood (%d trees in its heart)" % trees.size())
 
@@ -242,7 +242,7 @@ func test_hero_walks_on_the_land() -> void:
 	var pts := WorldLayout.road_samples(2.0)
 	var max_step := 0.0
 	for k in range(pts.size() - 1):
-		if maxf(absf(pts[k].x), absf(pts[k].y)) > WorldLayout.HALF - WorldLayout.EDGE_RISE:
+		if WorldLayout.rim_distance(pts[k]) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
 		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
 	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)

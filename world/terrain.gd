@@ -4,7 +4,8 @@ class_name TerrainWorld
 extends Node3D
 
 const CHUNK := 256.0
-const CHUNKS := int(WorldLayout.SIZE / CHUNK)   # 16 per side
+const CHUNKS_X := int(WorldLayout.EXTENT.x / CHUNK)
+const CHUNKS_Z := int(WorldLayout.EXTENT.y / CHUNK)
 ## Grid steps (in height-map samples, 2 m each) and the distances each is shown at.
 const LODS := [
 	{"step": 1, "begin": 0.0, "end": 420.0},
@@ -26,8 +27,8 @@ var focus := Vector3.ZERO
 func setup(hm: HeightMap) -> void:
 	heights = hm
 	material = _make_material()
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
 			for li in range(1, LODS.size()):
 				_add_chunk_instance(Vector2i(cx, cz), li, _build_arrays(Vector2i(cx, cz), LODS[li].step))
 	_add_collision()
@@ -52,7 +53,8 @@ func _make_material() -> ShaderMaterial:
 	fn.fractal_octaves = 4
 	nt.noise = fn
 	m.set_shader_parameter("macro_noise", nt)
-	m.set_shader_parameter("world_size", WorldLayout.SIZE)
+	m.set_shader_parameter("world_min", WorldLayout.MIN)
+	m.set_shader_parameter("world_extent", WorldLayout.EXTENT)
 	return m
 
 ## Mesh arrays for one chunk at one grid step, with a skirt round the edge to hide cracks
@@ -69,8 +71,8 @@ func _build_arrays(c: Vector2i, step: int) -> Array:
 	verts.resize(n * n)
 	norms.resize(n * n)
 	uvs.resize(n * n)
-	var ox := c.x * CHUNK - WorldLayout.HALF
-	var oz := c.y * CHUNK - WorldLayout.HALF
+	var ox := c.x * CHUNK + WorldLayout.MIN.x
+	var oz := c.y * CHUNK + WorldLayout.MIN.y
 	for b in range(n):
 		for a in range(n):
 			var gi := i0 + a * step
@@ -129,7 +131,7 @@ func _add_chunk_instance(c: Vector2i, li: int, arr: Array) -> MeshInstance3D:
 	mesh.surface_set_material(0, material)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.position = Vector3(c.x * CHUNK - WorldLayout.HALF, 0.0, c.y * CHUNK - WorldLayout.HALF)
+	mi.position = Vector3(c.x * CHUNK + WorldLayout.MIN.x, 0.0, c.y * CHUNK + WorldLayout.MIN.y)
 	var lod: Dictionary = LODS[li]
 	mi.visibility_range_begin = lod.begin
 	mi.visibility_range_end = lod.end
@@ -143,18 +145,20 @@ func _add_collision() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	var shape := HeightMapShape3D.new()
-	shape.map_width = HeightMap.RES
-	shape.map_depth = HeightMap.RES
+	shape.map_width = HeightMap.RES_X
+	shape.map_depth = HeightMap.RES_Z
 	shape.map_data = heights.data
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.scale = Vector3(HeightMap.SPACING, 1.0, HeightMap.SPACING)
+	var mid := WorldLayout.MIN + WorldLayout.EXTENT * 0.5     # a height-map shape is centred on its node
+	cs.position = Vector3(mid.x, 0.0, mid.y)
 	body.add_child(cs)
 	add_child(body)
 
 func chunk_centre(c: Vector2i) -> Vector3:
-	var x := (c.x + 0.5) * CHUNK - WorldLayout.HALF
-	var z := (c.y + 0.5) * CHUNK - WorldLayout.HALF
+	var x := (c.x + 0.5) * CHUNK + WorldLayout.MIN.x
+	var z := (c.y + 0.5) * CHUNK + WorldLayout.MIN.y
 	return Vector3(x, heights.height(x, z), z)
 
 func _build_task(c: Vector2i) -> void:
@@ -168,8 +172,8 @@ func _process(_dt: float) -> void:
 	if heights == null:
 		return
 	var f2 := Vector2(focus.x, focus.z)
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
 			var c := Vector2i(cx, cz)
 			var cc := chunk_centre(c)
 			var d := f2.distance_to(Vector2(cc.x, cc.z))
@@ -193,8 +197,8 @@ func _process(_dt: float) -> void:
 ## True once every chunk the focus needs at full detail is built (used for the loading screen).
 func near_ready() -> bool:
 	var f2 := Vector2(focus.x, focus.z)
-	for cz in range(CHUNKS):
-		for cx in range(CHUNKS):
+	for cz in range(CHUNKS_Z):
+		for cx in range(CHUNKS_X):
 			var c := Vector2i(cx, cz)
 			var cc := chunk_centre(c)
 			if f2.distance_to(Vector2(cc.x, cc.z)) < NEAR_BUILD and not _near.has(c):

@@ -4,8 +4,10 @@
 class_name WorldLayout
 extends RefCounted
 
-const SIZE := 4096.0            # metres on a side
-const HALF := SIZE * 0.5
+## The land is a rectangle from MIN to MAX (it can grow east along the Road, chapter by chapter).
+const MIN := Vector2(-2048.0, -2048.0)
+const EXTENT := Vector2(4096.0, 4096.0)    # metres east-west, north-south
+const MAX := MIN + EXTENT
 const EDGE_RISE := 380.0        # the land rises into fells over this many metres at the rim
 
 ## Bree-hill: the town lies on its western slope, the Road bends round its foot.
@@ -118,6 +120,10 @@ static func road_samples(step: float) -> PackedVector2Array:
 	return out
 
 ## Where the town's dike is broken by a gate: true if p on the dike ring is within a gate gap.
+## How far a place is from the nearest edge of the land (negative outside it).
+static func rim_distance(p: Vector2) -> float:
+	return minf(minf(p.x - MIN.x, MAX.x - p.x), minf(p.y - MIN.y, MAX.y - p.y))
+
 static func is_gate_gap(p: Vector2, gap: float = 9.0) -> bool:
 	return p.distance_to(west_gate()) < gap or p.distance_to(south_gate()) < gap
 

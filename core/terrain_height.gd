@@ -42,7 +42,7 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	var r := d.length() / WorldLayout.HILL_RADIUS
 	h += WorldLayout.HILL_HEIGHT * exp(-r * r * 2.2)
 	# Fells at the rim of the region: the natural edge of the test land.
-	var edge := maxf(absf(x), absf(z)) - (WorldLayout.HALF - WorldLayout.EDGE_RISE)
+	var edge := WorldLayout.EDGE_RISE - WorldLayout.rim_distance(Vector2(x, z))
 	if edge > 0.0:
 		var e := edge / WorldLayout.EDGE_RISE
 		h += e * e * 260.0 + _ridge.get_noise_2d(x, z) * 60.0 * e

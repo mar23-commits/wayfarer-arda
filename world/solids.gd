@@ -12,7 +12,7 @@ func _physics_process(_dt: float) -> void:
 	if flora == null or focus == null:
 		return
 	var p := focus.global_position
-	var c := Vector2i(int(floor((p.x + WorldLayout.HALF) / Scatter.CELL)), int(floor((p.z + WorldLayout.HALF) / Scatter.CELL)))
+	var c := Scatter.cell_of(Vector2(p.x, p.z))
 	var want := {}
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
