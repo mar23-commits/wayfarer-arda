@@ -51,11 +51,33 @@ const QUESTS := {
 			"silent": {"after_days": 3, "text": "Late at night you see a black horse standing in the lane by Ferny's gate, with no rider anywhere near it. In the morning it is gone, and so are the hoof-marks."},
 		},
 	},
+
+	"ponies": {
+		"title": "Ponies off the Tether",
+		"stages": {
+			"start": "Two ponies, a bay and a little grey, were taken in the night from Brannock's stable. The halters were cut, not slipped. I should search round the stable and the lanes for where they went.",
+			"clues": "Oats laid towards the South-gate, a southern coin in the straw, and Ferny's pipe-smoke on the latch. The ponies have gone into the Chetwood. I should tell Brannock what I found.",
+			"chase": "Ferny's friends have the ponies at a camp on the south-west edge of the Chetwood, waiting for a buyer. I mean to get them back.",
+			"lead": "I have the ponies. I should lead them home to Brannock's stable.",
+			"returned": "The ponies are home and sound. Brannock will want a word.",
+		},
+		"outcomes": {
+			"home": "I found Brannock's stolen ponies in the Chetwood, taken by Ferny's friends for a buyer from the south, and brought them home.",
+			"rangers": "I took back Bree's stolen ponies from Ferny's friends, and they went north to carry Rangers.",
+			"cloak": "I watched who came to buy Bree's stolen ponies, and the Rangers watched the Chetwood path after.",
+		},
+		"echoes": {
+			"home": {"after_days": 3, "text": "Brannock's stable has a new bar on the door and a new dog behind it. \"Nobody walks my ponies out now,\" he tells you, \"not without waking half of Bree.\""},
+			"rangers": {"after_days": 6, "text": "Two grim men ride north out of Bree at first light, on a bay and a little grey. The grey is limping a little on the near fore, as Brannock said she would, and going on all the same."},
+			"cloak": {"after_days": 4, "text": "There are Rangers on the Chetwood path at night now, Nob says, two by two. The man in the dark cloak has not come back."},
+		},
+	},
 }
 
 const BOX_GIVEN := [{"give": "strongbox"}, {"quest": "chetwood_thieves", "stage": "have_box"}, {"setFlag": "ulbert_spared"}, {"msg": "Ulbert's men gather their things and melt into the trees."}]
 
 const S := "squint_eyed"
+const P := "ponies"
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
@@ -216,6 +238,37 @@ const DIALOGUES := {
 			"enemy": {"text": "Ferny spits on the step between you. \"You. I've not forgotten. Bree's a small town, and nights are long.\"",
 				"options": [{"text": "Farewell."}]},
 		}},
+	"brannock": {"id": "brannock", "speaker": "Brannock",
+		"entries": [{"cond": {"quest": P, "done": true}, "node": "after"},
+			{"cond": {"quest": P, "stage": "returned"}, "node": "home"},
+			{"cond": {"quest": P, "stage": "clues"}, "node": "clues"},
+			{"cond": {"quest": P, "done": false}, "node": "progress"},
+			{"node": "first"}],
+		"nodes": {
+			"first": {"text": "A broad man with straw in his hair looks up from a cut halter. \"Brannock. I buy and sell ponies, when there are ponies to sell. Just now there are two fewer than there were.\"",
+				"options": [{"text": "I read your notice about the ponies.", "cond": {"flag": "read_pony_notice"}, "next": "pitch"},
+					{"text": "What happened to them?", "next": "pitch"}, {"text": "Farewell."}]},
+			"pitch": {"text": "Brannock turns the halter over in his hands. \"Not slipped. Look: cut, clean through, with something sharper than any knife I own. Two good ponies, the bay and the little grey. Who cuts a halter in Bree, when you can walk a pony out of the gate for a penny to Harry? Someone who does not want to be seen at the gate.\"",
+				"options": [{"text": "I will find them.", "effects": [{"quest": P, "stage": "start"}]}, {"text": "Farewell."}]},
+			"progress": {"text": "\"The bay and the little grey. The grey limps on the near fore when she is tired. Bring them home sound, if you can.\"",
+				"options": [{"text": "Farewell."}]},
+			"clues": {"text": "\"Ferny,\" says Brannock, and spits. \"And that squint-eyed lodger of his. They have been asking who in Bree has horses that do not shy. Do not shy at what, I asked them. They laughed.\" He looks at you. \"Go after them now, while the trail is warm? Or wait for whoever comes to buy?\"",
+				"options": [{"text": "Now, while the trail is warm.", "effects": [{"setFlag": "ponies_now"}, {"quest": P, "stage": "chase"}, {"msg": "\"Then go,\" says Brannock. \"The grey limps on the near fore when she is tired. You will hear her.\""}]},
+					{"text": "Wait, and see who comes to buy them.", "effects": [{"setFlag": "ponies_wait"}, {"quest": P, "stage": "chase"}, {"msg": "You wait two nights in the hedge by the Chetwood path. On the second, a man in a dark cloak rides out from the trees, looks at the ponies tethered there, and rides away east without a word. He did not want them after all, or not yet."}]}]},
+			"home": {"text": "Brannock runs both hands down the grey's legs, then the bay's. \"Sound. Both sound.\" He looks out at the Road. \"They wanted beasts that would carry a man past those Riders without bolting. What does that tell you about who they ride for?\"",
+				"options": [{"text": "Keep them close, and lock the stable.", "effects": [{"gold": 20}, {"quest": P, "complete": "home"}, {"msg": "Brannock puts a bar on the stable door that night, and another the next. \"Pay?\" He counts it out. \"Worth every penny.\""}]},
+					{"text": "Lend them to the Rangers, who ride against those Riders.", "effects": [{"setFlag": "bree_friend"}, {"quest": P, "complete": "rangers"}, {"msg": "Brannock scratches his head. \"Strider's lot? I never thought...\" But he nods slowly. \"Aye. Better under a Ranger than under one of Ferny's friends.\""}]},
+					{"text": "Tell me who the man in the dark cloak was.", "cond": {"flag": "ponies_wait"}, "effects": [{"gold": 15}, {"quest": P, "complete": "cloak"}, {"msg": "Brannock goes pale. \"No one I know. No one from round here.\" But he tells Barliman, and Barliman tells the Ranger in the corner."}]}]},
+			"after": {"text": "\"Still sound, both of them. You did me a good turn, and I don't forget those.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"pony_notice": {"id": "pony_notice", "speaker": "A notice on the post",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"onEnter": [{"setFlag": "read_pony_notice"}],
+				"text": "\"Two ponies gone from the stable in Brannock's lane, in the night. A reward for them, sound. Ask Brannock.\"",
+				"options": [{"text": "(Step back)"}]},
+		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -242,4 +295,14 @@ const TRIGGERS := [
 		"effects": [{"quest": S, "stage": "overheard"}, {"startDialogue": "overhear"}]},
 	{"on": "enter", "key": "ferny_garden", "cond": {"all": [{"quest": S, "stage": "watch"}, {"night": true}, {"sneaking": false}]},
 		"effects": [{"msg": "Voices murmur behind the hedge, then stop. Your steps were too loud. Keep low (sneak) and come closer."}]},
+	# Ponies off the Tether: three clues round Brannock's stable; the thieves cleared; the ponies led home.
+	{"on": "pickup", "key": "clue_oats", "effects": [{"setFlag": "clue_oats"}, {"msg": "A trail of oats, dropped a handful at a time, to lead a pony quietly. It goes not to the West-gate but towards the South-gate, by the back lanes."}]},
+	{"on": "pickup", "key": "clue_coin", "effects": [{"setFlag": "clue_coin"}, {"give": "southern_coin"}, {"msg": "In the straw where the ponies stood: a copper coin, square-holed, stamped with a hand. Not Bree money. Not Shire money either."}]},
+	{"on": "pickup", "key": "clue_hood", "effects": [{"setFlag": "clue_hood"}, {"msg": "Caught on the stable-latch: a strip of brown wool from a hood, and a smell of stale pipe-smoke. You have smelt it before, in the lane by Bill Ferny's."}]},
+	{"on": "pickup", "key": "clue_oats", "cond": {"all": [{"quest": P, "stage": "start"}, {"flag": "clue_coin"}, {"flag": "clue_hood"}]}, "effects": [{"quest": P, "stage": "clues"}]},
+	{"on": "pickup", "key": "clue_coin", "cond": {"all": [{"quest": P, "stage": "start"}, {"flag": "clue_oats"}, {"flag": "clue_hood"}]}, "effects": [{"quest": P, "stage": "clues"}]},
+	{"on": "pickup", "key": "clue_hood", "cond": {"all": [{"quest": P, "stage": "start"}, {"flag": "clue_oats"}, {"flag": "clue_coin"}]}, "effects": [{"quest": P, "stage": "clues"}]},
+	{"on": "cleared", "key": "pony_thieves", "effects": [{"setFlag": "pony_thieves_down"}]},
+	{"on": "lead", "key": "ponies", "cond": {"quest": P, "done": false}, "effects": [{"setFlag": "ponies_led"}, {"quest": P, "stage": "lead"}]},
+	{"on": "enter", "key": "brannock_stable", "cond": {"all": [{"flag": "ponies_led"}, {"quest": P, "done": false}]}, "effects": [{"clearFlag": "ponies_led"}, {"setFlag": "ponies_home"}, {"quest": P, "stage": "returned"}]},
 ]

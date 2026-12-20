@@ -236,5 +236,39 @@
     0.25
    ]
   }
+ },
+ "brannock": {
+  "name": "brannock",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/brannock.glb",
+  "scale": 1.0,
+  "tints": {
+   "tunic": [
+    0.74,
+    0.6,
+    0.34
+   ],
+   "breeches": [
+    0.47,
+    0.37,
+    0.28
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    0.72,
+    0.5,
+    0.36
+   ]
+  }
  }
 }

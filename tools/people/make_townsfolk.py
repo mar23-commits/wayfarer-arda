@@ -126,6 +126,9 @@ STORY = {
     # The squint-eyed southerner: sallow, slant-eyed, in a grey travel coat.
     "southerner": dict(gender=1.0, age=0.6, kind="man", muscle=0.5, weight=0.45, height=0.45, hair="short01", hair_tint="black",
                        tunic="grey", breeches="grey", hem="knee", dark=True),
+    # Brannock, who buys and sells ponies: broad, weathered, straw in his hair.
+    "brannock": dict(gender=1.0, age=0.72, kind="man", muscle=0.7, weight=0.75, height=0.35, hair="short02", hair_tint="chestnut",
+                     tunic="ochre", breeches="brown", hem="thigh"),
 }
 story = {}
 for name, p in STORY.items():

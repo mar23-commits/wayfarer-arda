@@ -58,6 +58,7 @@ func _init() -> void:
 		"test_dialogue_rules",
 		"test_trouble_on_the_archet_road",
 		"test_the_squint_eyed_man",
+		"test_ponies_off_the_tether",
 		"test_the_pony_inside",
 	]
 	for t in tests:
@@ -525,22 +526,26 @@ func test_foes_take_turns() -> void:
 	check(turns.request(4), "a foe that pressed long gives way")
 	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
 
-func test_brigands_wait_by_the_road() -> void:  # now: the ruffians camp in the Chetwood
-	var camp := WorldLayout.brigand_camp()
-	check(not WorldLayout.is_inside_town(camp), "the ruffians camp outside Bree")
-	check(WorldLayout.forest_density(camp, 0.5) > 0.0, "their camp is in the Chetwood")
-	check(WorldLayout.road_distance(camp) > 60.0, "away from the Road")
-	var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
-	check(d > 600.0 and d < 1500.0, "about a kilometre from Bree (%.0f m)" % d)
-	check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "a clearing with no trees in it")
+func test_brigands_wait_by_the_road() -> void:  # now: every camp lies in the Chetwood
 	var hm := heights()
-	var lo := INF
-	var hi := -INF
-	for k in 8:
-		var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
-		lo = minf(lo, hm.height(q.x, q.y))
-		hi = maxf(hi, hm.height(q.x, q.y))
-	check(hi - lo < 4.0, "the clearing is fairly level (%.1f m)" % (hi - lo))
+	for id: String in WorldLayout.CAMPS:
+		var camp := WorldLayout.camp(id)
+		check(not WorldLayout.is_inside_town(camp), "%s camp is outside Bree" % id)
+		check(WorldLayout.forest_density(camp, 0.5) > 0.0, "%s camp is in the Chetwood" % id)
+		check(WorldLayout.road_distance(camp) > 60.0, "%s camp is away from the Road" % id)
+		var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
+		check(d > 600.0 and d < 1500.0, "%s camp is about a kilometre from Bree (%.0f m)" % [id, d])
+		check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "%s camp is a clearing with no trees in it" % id)
+		var lo := INF
+		var hi := -INF
+		for k in 8:
+			var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
+			lo = minf(lo, hm.height(q.x, q.y))
+			hi = maxf(hi, hm.height(q.x, q.y))
+		check(hi - lo < 4.0, "%s clearing is fairly level (%.1f m)" % [id, hi - lo])
+		for other: String in WorldLayout.CAMPS:
+			if other != id:
+				check(camp.distance_to(WorldLayout.camp(other)) > 200.0, "%s and %s camps lie apart" % [id, other])
 	var list := Townsfolk.read_list("res://assets/people/brigands.json")
 	check(list.size() >= 3, "a band of at least three")
 	for e: Dictionary in list:
@@ -898,6 +903,41 @@ func test_the_squint_eyed_man() -> void:
 	var st2 := QuestState.new(QuestBook.QUESTS)
 	st2.apply([{"quest": S, "complete": "confronted"}])
 	check(Dialogue.new(QuestBook.DIALOGUES["ferny"], st2).said().contains("not forgotten"), "Ferny remembers being confronted")
+
+## Ponies off the Tether: the notice, Brannock, three clues in any order, the thieves, leading
+## the ponies home, and all three endings with their echoes.
+func test_ponies_off_the_tether() -> void:
+	var P := QuestBook.P
+	var outcomes := {}
+	for ending: String in ["home", "rangers", "cloak"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		_talk(st, "pony_notice", [])
+		check(st.check({"flag": "read_pony_notice"}), "the notice is read")
+		_talk(st, "brannock", ["read your notice", "I will find them"])
+		check(st.check({"quest": P, "stage": "start"}), "Brannock starts the search")
+		var order := ["clue_hood", "clue_oats", "clue_coin"] if ending == "home" else ["clue_coin", "clue_hood", "clue_oats"]
+		for i in order.size():
+			check(st.check({"quest": P, "stage": "start"}), "still searching before clue %d" % (i + 1))
+			st.fire(QuestBook.TRIGGERS, "pickup", order[i])
+		check(st.check({"quest": P, "stage": "clues"}), "three clues point to the Chetwood")
+		check(st.check({"hasItem": "southern_coin"}), "the southern coin is kept")
+		_talk(st, "brannock", ["Wait, and see" if ending == "cloak" else "Now, while"])
+		check(st.check({"quest": P, "stage": "chase"}), "off after the ponies")
+		st.fire(QuestBook.TRIGGERS, "cleared", "pony_thieves")
+		st.fire(QuestBook.TRIGGERS, "enter", "brannock_stable")
+		check(st.check({"quest": P, "stage": "chase"}), "no ponies, no homecoming")
+		st.fire(QuestBook.TRIGGERS, "lead", "ponies")
+		check(st.check({"quest": P, "stage": "lead"}), "leading the ponies")
+		st.fire(QuestBook.TRIGGERS, "enter", "brannock_stable")
+		check(st.check({"quest": P, "stage": "returned"}), "the ponies are home")
+		var b := Dialogue.new(QuestBook.DIALOGUES["brannock"], st)
+		var has_cloak: bool = b.options().any(func(o): return String(o.text).contains("dark cloak"))
+		check(has_cloak == (ending == "cloak"), "only those who waited can ask about the man in the dark cloak")
+		_say(b, {"home": "Keep them close", "rangers": "Lend them", "cloak": "dark cloak"}[ending])
+		check(st.check({"quest": P, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[P].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 3, "all three endings reached (%s)" % [outcomes.keys()])
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.

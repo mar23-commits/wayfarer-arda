@@ -12,7 +12,9 @@ func _init() -> void:
 	get_root().add_child(root)
 	root.add_child(model)
 	model.rotation_degrees.y = float(a[3])
-	if a[0].contains("creatures"):
+	if a[0].contains("pony"):
+		model.scale = Vector3.ONE * 0.55   # the pony keeps its own materials; a horse fills the frame
+	elif a[0].contains("creatures"):
 		WolfLook.apply(model, Color(1, 1, 1))
 	else:
 		PersonLook.apply(model, {"tunic": Color(0.5, 0.5, 0.33), "breeches": Color(0.55, 0.47, 0.38)})
