@@ -36,6 +36,9 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("hm_res", Vector2(HeightMap.RES_X, HeightMap.RES_Z))
 	mat.set_shader_parameter("field_size", size)
 	mat.set_shader_parameter("blade_height", height)
+	mat.set_shader_parameter("river_x", WorldLayout.RIVER_X)
+	mat.set_shader_parameter("river_half", WorldLayout.RIVER_WIDTH * 0.5)
+	mat.set_shader_parameter("water_level", WorldLayout.RIVER_LEVEL)
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
