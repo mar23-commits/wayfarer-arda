@@ -86,7 +86,7 @@ static func south_gate() -> Vector2:
 
 ## Where the player starts: on the Road west of Bree, looking east at the town and hill.
 static func start_position() -> Vector2:
-	return Vector2(-620.0, 58.0)
+	return road_closest(Vector2(-620.0, 58.0))[1]
 
 ## Where the ruffians camp (chapter 1, Trouble on the Archet Road): an old woodcutters' clearing
 ## inside the Chetwood, east of Bree, about a kilometre from the town and away from the Road.
@@ -118,39 +118,165 @@ static func is_inside_town(p: Vector2) -> bool:
 	return town_ellipse(p) < 1.0
 
 ## Closest point on the Road to p. Returns [distance, closest_point, segment_index, t].
+## The Road as travelled: a winding line through the ROAD points (an old cart road, not a
+## surveyor's line). Between the gates it keeps Bree's streets; out in the country it swings in
+## long curves with smaller bends on them, most in the empty lands east. Built once, cached.
+const PATH_STEP := 4.0
+const MEANDER := 20.0           # metres: the largest swing either side of the line through the points
+const _GRID := 64.0
+static var _path := PackedVector2Array()
+static var _path_s := PackedFloat32Array()   # distance along the Road at each path point
+static var _grid := {}                        # Vector2i -> PackedInt32Array of segment starts
+
+static func road_path() -> PackedVector2Array:
+	if _path.is_empty():
+		_build_path()
+	return _path
+
+## How far the Road may swing from its line here: none in and near Bree or on the Last Bridge.
+static func meander_amount(p: Vector2) -> float:
+	var town := smoothstep(450.0, 900.0, p.distance_to(TOWN_CENTRE))
+	var bridge := smoothstep(110.0, 260.0, p.distance_to(LAST_BRIDGE))
+	var edge := smoothstep(0.0, 200.0, rim_distance(p))
+	return town * bridge * edge
+
+static func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+static func _build_path() -> void:
+	var raw := PackedVector2Array()
+	var straight := PackedByteArray()
+	var n_pts := ROAD.size()
+	for i in range(n_pts - 1):
+		var p0: Vector2 = ROAD[maxi(i - 1, 0)]
+		var p1: Vector2 = ROAD[i]
+		var p2: Vector2 = ROAD[i + 1]
+		var p3: Vector2 = ROAD[mini(i + 2, n_pts - 1)]
+		var in_town := i >= WEST_GATE_INDEX and i < SOUTH_GATE_INDEX
+		var n := maxi(1, int(ceil(p1.distance_to(p2) / PATH_STEP)))
+		for k in range(n):
+			var t := float(k) / n
+			raw.append(p1.lerp(p2, t) if in_town else _catmull(p0, p1, p2, p3, t))
+			straight.append(1 if in_town else 0)
+	raw.append(ROAD[n_pts - 1])
+	straight.append(0)
+	# Swing it: long curves with shorter bends on them, by distance along the Road.
+	var s := 0.0
+	_path.resize(raw.size())
+	_path_s.resize(raw.size())
+	for j in raw.size():
+		if j > 0:
+			s += raw[j].distance_to(raw[j - 1])
+		var q := raw[j]
+		if straight[j] == 0:
+			var a := raw[maxi(j - 1, 0)]
+			var b := raw[mini(j + 1, raw.size() - 1)]
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var w := sin(s / 170.0 + 1.3) * 0.5 + sin(s / 70.0 + 0.4) * 0.33 + sin(s / 31.0 + 2.1) * 0.17
+			q += side * w * MEANDER * meander_amount(q)
+		_path[j] = q
+		_path_s[j] = s
+	_grid.clear()
+	for j in range(_path.size() - 1):
+		var a := _path[j]
+		var b := _path[j + 1]
+		var c0 := Vector2i(floori(minf(a.x, b.x) / _GRID), floori(minf(a.y, b.y) / _GRID))
+		var c1 := Vector2i(floori(maxf(a.x, b.x) / _GRID), floori(maxf(a.y, b.y) / _GRID))
+		for cy in range(c0.y, c1.y + 1):
+			for cx in range(c0.x, c1.x + 1):
+				var key := Vector2i(cx, cy)
+				if not _grid.has(key):
+					_grid[key] = PackedInt32Array()
+				var arr: PackedInt32Array = _grid[key]
+				arr.append(j)
+				_grid[key] = arr
+
+## [distance, closest point, path segment index, t along it] to the Road's centre line.
 static func road_closest(p: Vector2) -> Array:
+	if _path.is_empty():
+		_build_path()
 	var best_d := INF
 	var best_p := Vector2.ZERO
 	var best_i := 0
 	var best_t := 0.0
-	for i in range(ROAD.size() - 1):
-		var a: Vector2 = ROAD[i]
-		var b: Vector2 = ROAD[i + 1]
-		var ab := b - a
-		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		var c := a + ab * t
-		var d := p.distance_to(c)
-		if d < best_d:
-			best_d = d
-			best_p = c
-			best_i = i
-			best_t = t
+	var cell := Vector2i(floori(p.x / _GRID), floori(p.y / _GRID))
+	for ring in range(1, 5):
+		for cy in range(cell.y - ring, cell.y + ring + 1):
+			for cx in range(cell.x - ring, cell.x + ring + 1):
+				if ring > 1 and absi(cy - cell.y) < ring and absi(cx - cell.x) < ring:
+					continue   # the inner cells were searched on the last ring
+				var segs = _grid.get(Vector2i(cx, cy))
+				if segs == null:
+					continue
+				for j in segs:
+					var a := _path[j]
+					var ab := _path[j + 1] - a
+					var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+					var c := a + ab * t
+					var d := p.distance_to(c)
+					if d < best_d:
+						best_d = d
+						best_p = c
+						best_i = j
+						best_t = t
+		# Anything nearer than the searched square's inner edge is found for certain.
+		if best_d <= (ring - 0.0) * _GRID:
+			break
+	if best_d == INF:
+		# Far from the Road: the line through its points is near enough.
+		for i in range(ROAD.size() - 1):
+			var a: Vector2 = ROAD[i]
+			var ab: Vector2 = ROAD[i + 1] - a
+			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var d := p.distance_to(a + ab * t)
+			if d < best_d:
+				best_d = d
+				best_p = a + ab * t
 	return [best_d, best_p, best_i, best_t]
 
 static func road_distance(p: Vector2) -> float:
 	return road_closest(p)[0]
 
+## Distance along the Road from its west end to the point of it nearest p.
+static func road_along(p: Vector2) -> float:
+	var rc := road_closest(p)
+	var j: int = rc[2]
+	return lerpf(_path_s[j], _path_s[mini(j + 1, _path_s.size() - 1)], rc[3])
+
 ## Points along the Road every `step` metres, for building meshes and tests.
 static func road_samples(step: float) -> PackedVector2Array:
+	var path := road_path()
 	var out := PackedVector2Array()
-	for i in range(ROAD.size() - 1):
-		var a: Vector2 = ROAD[i]
-		var b: Vector2 = ROAD[i + 1]
-		var n := maxi(1, int(ceil(a.distance_to(b) / step)))
-		for k in range(n):
-			out.append(a.lerp(b, float(k) / n))
-	out.append(ROAD[ROAD.size() - 1])
+	var carry := 0.0
+	out.append(path[0])
+	for j in range(path.size() - 1):
+		var a := path[j]
+		var b := path[j + 1]
+		var seg := a.distance_to(b)
+		var at := step - carry
+		while at <= seg:
+			out.append(a.lerp(b, at / seg))
+			at += step
+		carry = seg - (at - step)
+	if out[out.size() - 1] != path[path.size() - 1]:
+		out.append(path[path.size() - 1])
 	return out
+
+## Half the Road's width where it passes p: broad and well kept by Bree, narrower and more
+## grass-grown the further east it runs into the empty lands, never quite the same for long.
+static func road_half_width(p: Vector2) -> float:
+	var east := smoothstep(900.0, 3400.0, p.x)
+	var wobble := sin(p.x / 53.0 + p.y / 71.0) * 0.35 + sin(p.x / 19.0 - p.y / 23.0) * 0.15
+	return ROAD_WIDTH * 0.5 * lerpf(1.0, 0.72, east) + wobble * (0.4 + east * 0.6)
+
+## How worn the Road is where it passes p (1 = bare packed earth, lower = grass coming back).
+static func road_wear(p: Vector2) -> float:
+	var near_bree := 1.0 - smoothstep(600.0, 1300.0, p.distance_to(TOWN_CENTRE))
+	var east := smoothstep(1300.0, 3600.0, p.x)
+	return clampf(lerpf(0.82, 0.5, east) + near_bree * 0.18 + sin(p.x / 37.0 + p.y / 29.0) * 0.06, 0.35, 1.0)
 
 ## Where the town's dike is broken by a gate: true if p on the dike ring is within a gate gap.
 ## How far a place is from the nearest edge of the land (negative outside it).

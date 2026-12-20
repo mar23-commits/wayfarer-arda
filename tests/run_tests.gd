@@ -18,6 +18,7 @@ func _init() -> void:
 		"test_terrain_is_deterministic",
 		"test_baked_heights_match_the_rules",
 		"test_road_is_gentle",
+		"test_road_is_an_old_cart_road",
 		"test_gates_lie_on_the_road",
 		"test_town_plan",
 		"test_nothing_grows_on_the_road_or_in_town",
@@ -124,6 +125,37 @@ func test_road_is_gentle() -> void:
 	# Across the Road the surface is level enough to walk and ride.
 	for s in [Vector2(-700, 60), Vector2(800, 260), WorldLayout.west_gate()]:
 		check(hm.normal(s.x, s.y).y > 0.97, "the Road is level across at %s" % s)
+
+## A medieval road (Marcus, 20 Dec 2026): it winds, its width and wear change as it goes, and
+## out east it is a grass-grown cart track with ruts, not a straight surveyed highway.
+func test_road_is_an_old_cart_road() -> void:
+	var path := WorldLayout.road_samples(10.0)
+	var windows := 0
+	var bendy := 0
+	var k := 0
+	while k + 40 < path.size():
+		var a := path[k]
+		var b := path[k + 40]
+		if WorldLayout.meander_amount(a.lerp(b, 0.5)) > 0.9:
+			windows += 1
+			var worst := 0.0
+			for q in range(k, k + 41):
+				var ab := b - a
+				var t := clampf((path[q] - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+				worst = maxf(worst, path[q].distance_to(a + ab * t))
+			if worst > 6.0:
+				bendy += 1
+		k += 20
+	check(windows > 10 and bendy >= windows * 0.8, "out in the country the Road is never straight for 400 m (%d of %d stretches bend)" % [bendy, windows])
+	var ws: Array[float] = []
+	for x in [-1500.0, 700.0, 1500.0, 2600.0, 4200.0]:
+		ws.append(WorldLayout.road_half_width(WorldLayout.road_closest(Vector2(x, 100))[1]) * 2.0)
+	check(ws.max() - ws.min() > 1.2, "the Road's width changes along it (%s)" % str(ws))
+	check(WorldLayout.road_wear(Vector2(0, 200)) > 0.9 and WorldLayout.road_wear(Vector2(4200, 120)) < 0.65, "worn bare by Bree, grass-grown out east")
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var c: Vector2 = WorldLayout.road_closest(Vector2(4200, 120))[1]
+	var px := GroundMask.world_to_px(c)
+	check(absf(mask.get_pixelv(Vector2i(px)).a - 0.5) < 0.1, "the mask knows where across the Road a point lies (for the ruts)")
 
 func test_gates_lie_on_the_road() -> void:
 	for g in [WorldLayout.west_gate(), WorldLayout.south_gate()]:

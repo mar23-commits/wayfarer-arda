@@ -52,7 +52,13 @@ void fragment() {
 
 	float slope = 1.0 - clamp(wnrm.y, 0.0, 1.0);
 	float rock_w = smoothstep(0.20, 0.36, slope + (n2 - 0.5) * 0.08);
-	float road_w = smoothstep(0.15, 0.6, m.r + (n2 - 0.5) * 0.35);
+	// The Road: ragged at the edges, two cart ruts, and grass down the middle where it is little used.
+	float n3 = texture(macro_noise, p * 0.11 + vec2(0.13, 0.5)).r;
+	float across = (m.a - 0.5) * 16.0;
+	float wear = clamp(m.r / 0.82, 0.0, 1.0);
+	float road_w = smoothstep(0.15, 0.6, m.r + (n2 - 0.5) * 0.35 + (n3 - 0.5) * 0.3);
+	float rut = (1.0 - smoothstep(0.18, 0.42, abs(abs(across) - 0.82 + (n3 - 0.5) * 0.15))) * road_w;
+	float crown = (1.0 - smoothstep(0.25, 0.55, abs(across))) * road_w * (1.0 - smoothstep(0.45, 0.95, wear + (n3 - 0.5) * 0.3));
 	float forest_w = smoothstep(0.25, 0.7, m.b + (n1 - 0.5) * 0.3);
 	float town_mud = m.g * smoothstep(0.55, 0.75, n2) * 0.8;
 	float mud_w = max(smoothstep(0.72, 0.85, n1) * 0.6, town_mud);
@@ -80,6 +86,12 @@ void fragment() {
 	alb = mix(alb, ma.rgb, h); nrm = mix(nrm, mn.rgb, h); rough = mix(rough, 0.8, h);
 	h = clamp(road_w * 1.5 - (1.0 - dot(ra.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
 	alb = mix(alb, ra.rgb, h); nrm = mix(nrm, rn.rgb, h); rough = mix(rough, 0.85, h);
+	// Ruts: darker, damper, smoother where the wheels run.
+	alb = mix(alb, ra.rgb * vec3(0.62, 0.6, 0.58), rut * 0.85); rough = mix(rough, 0.55, rut * 0.7);
+	// The grass strip between the ruts, and grass creeping in from the sides on the quiet stretches.
+	float creep = road_w * (1.0 - wear) * smoothstep(0.55, 0.8, n3) * 0.7;
+	float g = clamp(max(crown, creep) * 1.4 - (1.0 - dot(ga.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
+	alb = mix(alb, ga.rgb * 0.92, g); nrm = mix(nrm, gn.rgb, g); rough = mix(rough, 0.92, g);
 	alb = mix(alb, ka.rgb, rock_w); nrm = mix(nrm, kn.rgb, rock_w); rough = mix(rough, 0.75, rock_w);
 
 	ALBEDO = alb;

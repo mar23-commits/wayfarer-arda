@@ -40,7 +40,10 @@ void vertex() {
 	float r = fract(sin(dot(inst.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	v_var = r;
 	float keep = 1.0;
-	keep *= 1.0 - smoothstep(0.2, 0.5, m.r);          // none on the Road
+	// None on the Road, but a short strip down the middle where it is little used.
+	float across = (m.a - 0.5) * 16.0;
+	float strip = (1.0 - smoothstep(0.2, 0.45, abs(across))) * (1.0 - smoothstep(0.55, 0.85, m.r / 0.82));
+	keep *= mix(1.0 - smoothstep(0.2, 0.5, m.r), 0.55 * step(0.35, r), strip);
 	keep *= 1.0 - smoothstep(0.55, 0.9, slope);       // none on rock faces
 	keep *= mix(1.0, step(0.55, r) * 0.6, m.g);       // trodden town ground: patchy and short
 	keep *= mix(1.0, step(0.7, r) * 0.7, m.b);        // woodland floor: sparse

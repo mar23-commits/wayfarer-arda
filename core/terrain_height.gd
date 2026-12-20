@@ -66,12 +66,13 @@ func height(x: float, z: float) -> float:
 	# The Road: laid on the smooth land, with gentle verges.
 	var rc := WorldLayout.road_closest(p)
 	var rd: float = rc[0]
-	var half_w := WorldLayout.ROAD_WIDTH * 0.5
-	if rd < half_w + 14.0:
+	if rd < 4.5 + 14.0:
 		var cp: Vector2 = rc[1]
-		# The Road keeps to the broad lie of the land, not every small rise.
-		var road_h := smooth_height(cp.x, cp.y, 0.2) - 0.15
-		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 14.0, rd)
+		var half_w := WorldLayout.road_half_width(cp)
+		# The Road keeps to the lie of the land: it rides over the long swells and dips, smoothing
+		# only the small bumps (an old road worn into the ground, not a levelled highway).
+		var road_h := smooth_height(cp.x, cp.y, 0.6) + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
+		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 12.0, rd)
 		h = lerpf(h, road_h, k)
 	return _wet_land(p, h)
 
