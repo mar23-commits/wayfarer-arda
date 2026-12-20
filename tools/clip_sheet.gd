@@ -12,8 +12,9 @@ func _init() -> void:
 	get_root().add_child(root)
 	root.add_child(model)
 	model.rotation_degrees.y = float(a[3])
-	if a[0].contains("pony"):
-		model.scale = Vector3.ONE * 0.55   # the pony keeps its own materials; a horse fills the frame
+	var beast: bool = a[0].contains("pony") or a[0].contains("deer") or a[0].contains("boar")
+	if beast:
+		model.scale = Vector3.ONE * (1.0 if a[0].contains("boar") else 0.55)   # beasts keep their own materials
 	elif a[0].contains("creatures"):
 		WolfLook.apply(model, Color(1, 1, 1))
 	else:
@@ -63,7 +64,7 @@ func _init() -> void:
 		img.convert(Image.FORMAT_RGB8)
 		var w := img.get_width() / 2
 		var x0 := w / 2
-		if a[0].contains("pony"):   # a horse is long: keep the whole frame
+		if beast:   # a beast is long: keep the whole frame
 			w = img.get_width()
 			x0 = 0
 		var part := img.get_region(Rect2i(x0, 0, w, img.get_height()))

@@ -1,0 +1,101 @@
+## The herds of Bree-land (core/quarry.gd): each herd's beasts come into the world when the hero
+## is near their ground and leave when he is far. A herd you have hunted is thinner until the next
+## day. Dressing a beast puts meat and a hide in the bag; a hearth cooks the meat (Fire.cook_at);
+## Q eats the best meal you carry.
+class_name Herds
+extends Node3D
+
+var hm: HeightMap
+var hero: Hero
+var director: FightDirector
+var state: QuestState
+var hud: GameHud
+var fed_left := 0.0
+var _herds: Array = []
+var _live := {}                 # herd id -> [Beast]
+var _taken := {}                # herd id -> [day, count taken that day]
+var _check := 0.0
+
+func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector, quests: QuestState) -> void:
+	hm = heights
+	hero = the_hero
+	director = fights
+	state = quests
+	_herds = Quarry.herds()
+	Fire.cook_at = cook
+
+func _physics_process(dt: float) -> void:
+	if hero == null:
+		return
+	if fed_left > 0.0:
+		fed_left -= dt
+		hero.fighter.breath_regen = Quarry.FED_BREATH if fed_left > 0.0 else 1.0
+	_check -= dt
+	if _check > 0.0:
+		return
+	_check = 1.0
+	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	for h: Dictionary in _herds:
+		var d: float = (h.pos as Vector2).distance_to(hp)
+		if d < Quarry.SPAWN_WITHIN and not _live.has(h.id):
+			_spawn(h)
+		elif d > Quarry.DESPAWN_BEYOND and _live.has(h.id):
+			_despawn(h.id)
+
+func _day() -> int:
+	return int(state.time) if state else 0
+
+func _spawn(h: Dictionary) -> void:
+	var taken: Array = _taken.get(h.id, [-1, 0])
+	var count: int = h.count - (int(taken[1]) if int(taken[0]) == _day() else 0)
+	var made: Array = []
+	for i in maxi(0, count):
+		var b := Beast.new()
+		add_child(b)
+		var a := TAU * i / maxf(count, 1)
+		var at: Vector2 = h.pos + Vector2(cos(a), sin(a)) * (3.0 + i * 1.7)
+		b.setup(h.kind, hm, at, hash(h.id) + i, h.id)
+		b.dressed.connect(_on_dressed)
+		made.append(b)
+		director.game.append(b)
+	_live[h.id] = made
+
+func _despawn(id: String) -> void:
+	for b: Beast in _live[id]:
+		if is_instance_valid(b):
+			director.game.erase(b)
+			b.queue_free()
+	_live.erase(id)
+
+func _on_dressed(b: Beast, got: Dictionary) -> void:
+	director.game.erase(b)
+	if _live.has(b.herd_id):
+		_live[b.herd_id].erase(b)
+	var taken: Array = _taken.get(b.herd_id, [_day(), 0])
+	if int(taken[0]) != _day():
+		taken = [_day(), 0]
+	taken[1] = int(taken[1]) + 1
+	_taken[b.herd_id] = taken
+	for k: String in got:
+		state.items[k] = int(state.items.get(k, 0)) + int(got[k])
+	if hud:
+		hud.say("You dress the %s: %s." % [Quarry.KINDS[b.kind].name, Quarry.list_words(got)], 4.0)
+
+## E at a hearth or a fire: every raw meat you carry becomes a meal.
+func cook(_by: Node) -> void:
+	var made := Quarry.cook(state.items)
+	if hud:
+		hud.say(("You cook %s over the fire. Q to eat." % Quarry.list_words(made)) if not made.is_empty() else "You have nothing to cook.", 4.0)
+
+## Q: eat the best meal you carry: it heals at once and leaves you fed (breath comes back faster).
+func eat_best() -> void:
+	var m := Quarry.best_meal(state.items)
+	if m == "":
+		if hud:
+			hud.say("You have nothing cooked to eat.", 2.5)
+		return
+	var meal := Quarry.eat(state.items, m)
+	hero.fighter.health = minf(hero.fighter.health_max, hero.fighter.health + float(meal.heal))
+	fed_left = maxf(fed_left, float(meal.fed))
+	if hud:
+		hud.say("You eat %s, and feel the better for it." % (Quarry.ITEM_NAMES[m][0] as String).trim_prefix("a "), 3.0)

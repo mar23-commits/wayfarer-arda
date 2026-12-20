@@ -16,9 +16,21 @@ var _smoke: GPUParticles3D
 var _t := 0.0
 
 const SCARE := 7.0          # wolves keep this far from a fire
+## Cooking (core/quarry.gd): every fire and hearth offers E to cook; world/herds.gd sets this.
+static var cook_at: Callable
+var cookable := true
 
 func _ready() -> void:
 	_left = burn
+	if cookable:
+		var u := Usable.new()
+		u.verb = "Cook at"
+		u.label = "the fire"
+		u.position.y = 0.4
+		u.on_use = func(by: Node):
+			if Fire.cook_at.is_valid():
+				Fire.cook_at.call(by)
+		add_child(u)
 	_flames = _particles(Color(1.0, 0.55, 0.15), 70, 0.8, 1.4, 0.45, true)
 	add_child(_flames)
 	_smoke = _particles(Color(0.25, 0.24, 0.23, 0.5), 30, 3.0, 0.7, 0.6, false)

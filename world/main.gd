@@ -23,6 +23,7 @@ var hud: GameHud
 var talk_page: TalkPage
 var story: Story
 var journal: JournalPage
+var herds: Herds
 
 func _ready() -> void:
 	_build_ui()
@@ -96,6 +97,11 @@ func _ready() -> void:
 		talk_page.open(t))
 	story.hud = hud
 	story.talk_page = talk_page
+	# Hunting and the hearth: deer and boar on the land, cooking at fires, Q to eat.
+	herds = Herds.new()
+	add_child(herds)
+	herds.setup(heights, walker, fights, story.state)
+	herds.hud = hud
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -315,6 +321,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			SettingsStore.set_value("fullscreen", not full)
 		KEY_H:
 			_help.visible = not _help.visible
+		KEY_Q:
+			if herds:
+				herds.eat_best()
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -337,7 +346,7 @@ func _build_ui() -> void:
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
 	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   H hide this"
+	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   Q eat a meal   H hide this"
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.position = Vector2(12, -56)
 	_help.add_theme_color_override("font_shadow_color", Color.BLACK)

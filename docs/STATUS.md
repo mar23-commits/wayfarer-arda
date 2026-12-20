@@ -143,6 +143,12 @@
   `FightDirector.allies`).
 - Still open: Kár and companions (plan question), sitting, fire spreading in dry grass, finger bones.
 
+## Hunting and the hearth (branch `hunting`)
+- `core/quarry.gd` (rules), `world/beast.gd`, `world/herds.gd`; game is `FightDirector.game`.
+- Fires offer "Cook at the fire" (`Fire.cook_at`); Q eats (`Herds.eat_best`); `Fighter.breath_regen`.
+- `tools/hunt_check.gd` runs a deer and a boar with a live tree; `tools/creatures/make_beast.py`.
+- Still to do: hares; hides have no use yet (trade or crafting later); butchering has no animation.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

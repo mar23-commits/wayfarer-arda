@@ -53,6 +53,44 @@ const HORSE_BALLS := [
 	["neck_06", "head", "", 60.0],
 ]
 
+## A red deer stag: the same joints as a horse (stifle, hock, fetlocks back; elbow forward; the
+## knee folds back only).
+const DEER_HINGES := [
+	["rearUpr.L", "rearLwr.L", "rearHorselink.L", -1, -30.0, 120.0, 30.0],
+	["rearUpr.R", "rearLwr.R", "rearHorselink.R", -1, -30.0, 120.0, 30.0],
+	["rearLwr.L", "rearHorselink.L", "rearFoot.L", 1, -5.0, 120.0, 25.0],
+	["rearLwr.R", "rearHorselink.R", "rearFoot.R", 1, -5.0, 120.0, 25.0],
+	["rearHorselink.L", "rearFoot.L", "rearToe.L", -1, 45.0, 120.0, 35.0],
+	["rearHorselink.R", "rearFoot.R", "rearToe.R", -1, 45.0, 120.0, 35.0],
+	["frontUpr.L", "frontLwr.L", "frontHorselink.L", 1, 0.0, 125.0, 20.0],
+	["frontUpr.R", "frontLwr.R", "frontHorselink.R", 1, 0.0, 125.0, 20.0],
+	["frontLwr.L", "frontHorselink.L", "frontFoot.L", -1, 10.0, 140.0, 20.0],
+	["frontLwr.R", "frontHorselink.R", "frontFoot.R", -1, 10.0, 140.0, 20.0],
+	["frontHorselink.L", "frontFoot.L", "frontToe.L", -1, 45.0, 140.0, 20.0],
+	["frontHorselink.R", "frontFoot.R", "frontToe.R", -1, 45.0, 140.0, 20.0],
+]
+const DEER_BALLS := [
+	["neck2", "head", "", 60.0],
+]
+## A wild boar: short legs; its rig joins forearm and cannon in one bone, so the front joints are
+## the elbow and the fetlock. Stifle and hock never straight. The hoof's toe bone is short and
+## splays, so the fetlocks' sideways reading is looser.
+const BOAR_HINGES := [
+	["rearLwr.L", "rearLeg.L_02", "rearHorselink.L", -1, -10.0, 120.0, 15.0],
+	["rearLwr.R", "rearLeg.R_02", "rearHorselink.R", -1, -10.0, 120.0, 15.0],
+	["rearLeg.L_02", "rearHorselink.L", "rearFoot.L", 1, 0.0, 120.0, 15.0],
+	["rearLeg.R_02", "rearHorselink.R", "rearFoot.R", 1, 0.0, 120.0, 15.0],
+	["rearHorselink.L", "rearFoot.L", "rearToe.L", -1, 50.0, 110.0, 50.0],
+	["rearHorselink.R", "rearFoot.R", "rearToe.R", -1, 50.0, 110.0, 50.0],
+	["clavicle.L", "frontLwr.L", "frontHorselink.L", 1, 15.0, 120.0, 25.0],
+	["clavicle.R", "frontLwr.R", "frontHorselink.R", 1, 15.0, 120.0, 25.0],
+	["frontLwr.L", "frontHorselink.L", "frontToe.L", -1, 60.0, 110.0, 35.0],
+	["frontLwr.R", "frontHorselink.R", "frontToe.R", -1, 60.0, 110.0, 35.0],
+]
+const BOAR_BALLS := [
+	["neck2", "head", "", 50.0],
+]
+
 ## Ball joints and spines: [parent bone, bone, end bone, most turn from rest].
 const HUMAN_BALLS := [
 	["LeftForeArm", "LeftHand", "LeftHandMiddle1", 85.0],
@@ -95,6 +133,10 @@ static func turn(d0: Vector3, d: Vector3) -> float:
 
 ## The hinge and ball tables for a skeleton, told apart by their bone names.
 static func tables_for(skel: Skeleton3D) -> Array:
+	if skel.find_bone("rearLeg.L_02") >= 0:
+		return [BOAR_HINGES, BOAR_BALLS]
+	if skel.find_bone("ear.L") >= 0 and skel.find_bone("frontUpr.L") >= 0:
+		return [DEER_HINGES, DEER_BALLS]
 	if skel.find_bone("rearHorselink.L") >= 0:
 		return [HORSE_HINGES, HORSE_BALLS]
 	if skel.find_bone("Hock.L") >= 0:

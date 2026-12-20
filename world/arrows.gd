@@ -33,11 +33,14 @@ func _physics_process(dt: float) -> void:
 			var b: Vector3 = r[0]
 			# A foe in the way?
 			if director:
-				for foe in director.foes:
-					if not foe.visible or foe.is_down():
+				for foe in director.foes + director.game:
+					if not is_instance_valid(foe) or not foe.visible or foe.is_down():
 						continue
 					var beast: bool = foe is Wolf
-					if Archery.hits_body(a, b, foe.global_position, 0.95 if beast else 1.8, 0.32 if beast else 0.28):
+					var size := Vector2(0.95, 0.32) if beast else Vector2(1.8, 0.28)
+					if foe.has_method("body_size"):
+						size = foe.body_size()
+					if Archery.hits_body(a, b, foe.global_position, size.x, size.y):
 						var res: Dictionary = foe.fighter.receive_missile(f[4], f[5] and not foe.alerted)
 						foe.react(res)
 						_stick(node, b, f[2], foe)
