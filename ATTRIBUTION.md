@@ -50,3 +50,11 @@ The ponies (`assets/creatures/pony.glb`) are Grab3D's rigged "Arabian Horse" (CC
 own skeleton and moves (idle, walk, canter, run, jump). Like the wolf, Grab3D says its models are
 AI-assisted (image-to-3D, then cleaned up in Blender), so this asset counts as AI-assisted too. We
 thinned it to 30k triangles and scaled it to a pony (`tools/creatures/make_pony.py`, `world/pony.gd`).
+
+## Grab3D (CC0) — https://grab3d.com/models/animals/red-deer-stag/ and https://grab3d.com/models/animals/wild-boar/
+
+The deer (`assets/creatures/deer.glb`) and the boar (`assets/creatures/boar.glb`) are Grab3D's
+rigged "Red Deer Stag" and "Wild Boar" (CC0 1.0), with their own skeletons and moves. They are
+thinned and some moves dropped by `tools/creatures/make_beast.py`. CC0 asks for no credit; it is
+given here with thanks. Grab3D says its models are AI-assisted (image-to-3D, then cleaned up in
+Blender), so these count as AI-assisted too.

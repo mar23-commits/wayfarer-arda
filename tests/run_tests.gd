@@ -626,7 +626,7 @@ func test_wolves_den_in_the_wild() -> void:
 ## every elbow, knee, wrist, ankle and neck (and a wolf's elbows, wrists, stifles and hocks) must
 ## bend only the way a real joint can (core/anatomy.gd).
 func test_joints_bend_anatomically() -> void:
-	var models: Array = ["res://assets/creatures/wolf.glb", "res://assets/creatures/pony.glb"]
+	var models: Array = ["res://assets/creatures/wolf.glb", "res://assets/creatures/pony.glb", "res://assets/creatures/deer.glb", "res://assets/creatures/boar.glb"]
 	for f in DirAccess.get_files_at("res://assets/people"):
 		if f.ends_with(".glb"):
 			models.append("res://assets/people/" + f)
