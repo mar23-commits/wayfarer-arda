@@ -69,6 +69,14 @@ func _country(p: Vector2) -> float:
 		# The Road threads a valley through them, with cuttings and banks (as the books have it).
 		var pass_k := smoothstep(30.0, 220.0, WorldLayout.road_distance(p))
 		add += tr * (18.0 + pass_k * 37.0 + absf(_ridge.get_noise_2d(p.x * 1.6, p.y * 1.6)) * 85.0 * pass_k)
+	# East of the Trollshaws the land falls away toward the Loudwater, rising to the far east
+	# into the first foothills of the Misty Mountains.
+	add += smoothstep(7400.0, 8200.0, p.x) * (10.0 + absf(_ridge.get_noise_2d(p.x, p.y)) * 30.0) * smoothstep(40.0, 260.0, WorldLayout.road_distance(p))
+	# The trolls' clearing: a level hollow among the hills, with the slope rising behind it.
+	var tc := p.distance_to(WorldLayout.TROLL_CLEARING)
+	if tc < WorldLayout.TROLL_CLEARING_RADIUS * 3.0:
+		var floor_k := 1.0 - smoothstep(WorldLayout.TROLL_CLEARING_RADIUS * 0.8, WorldLayout.TROLL_CLEARING_RADIUS * 2.6, tc)
+		add = lerpf(add, _clearing_floor(), floor_k)
 	# Combe's valley, opening south toward the Road.
 	var c := p - WorldLayout.COMBE
 	var dv := Vector2(c.x / 70.0, c.y / (150.0 if c.y < 0.0 else 260.0)).length()
@@ -76,6 +84,16 @@ func _country(p: Vector2) -> float:
 		# A level floor for the village, steep sides up to the land round about.
 		add -= 16.0 * (1.0 - smoothstep(0.55, 1.4, dv))
 	return add
+
+var _clearing_add := NAN
+## How much the hills add at the trolls' clearing (its floor is laid level at that).
+func _clearing_floor() -> float:
+	if is_nan(_clearing_add):
+		var c := WorldLayout.TROLL_CLEARING
+		var tr := WorldLayout.trollshaws(c)
+		var pass_k := smoothstep(30.0, 220.0, WorldLayout.road_distance(c))
+		_clearing_add = tr * (18.0 + pass_k * 37.0 + absf(_ridge.get_noise_2d(c.x * 1.6, c.y * 1.6)) * 85.0 * pass_k) * 0.85
+	return _clearing_add
 
 ## The full height, with small bumps and hollows, flattened along the Road and inside the town.
 func height(x: float, z: float) -> float:

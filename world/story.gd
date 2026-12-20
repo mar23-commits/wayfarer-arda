@@ -66,6 +66,7 @@ const TARGETS := {
 	"weathertop_lights": {"lights": "weathertop", "climb": "weathertop", "search": "wt_sign"},
 	"dell_night": {"morning": "dell", "search": "dell_sign"},
 	"last_bridge": {"held": "bridge", "stone": "bridge_stone"},
+	"three_trolls": {"trail": "troll_sign", "clearing": "troll_sign"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -353,6 +354,15 @@ func place_weathertop_signs() -> void:
 		var at := Weathertop.sign_at(k)
 		_clue(k, labels[k], _ground(at) + Vector3(0, 0.3, 0), "pickup", "weathertop_lights", "search")
 
+## The Ranger's trail north from the Road, and what is to be seen in the trolls' clearing.
+func place_troll_signs() -> void:
+	var labels := {"trail_turn": "trodden grass", "trail_prints": "prints on the slope", "troll_stoop": "a stooping troll of stone",
+		"troll_nest": "something behind its ear", "troll_fire": "ashes of a small fire"}
+	for k: String in StoneTrolls.SIGNS:
+		var stage := "trail" if k.begins_with("trail") else "clearing"
+		var lift := 2.2 if k == "troll_nest" else 0.3
+		_clue(k, labels[k], _ground(StoneTrolls.sign_at(k)) + Vector3(0, lift, 0), "pickup", "three_trolls", stage)
+
 ## The dell's signs for the morning of 7 October.
 func place_dell_signs() -> void:
 	var labels := {"dell_brands": "half-burnt brands", "dell_prints": "prints leading east", "dell_withered": "withered grass on the lip"}
@@ -453,6 +463,9 @@ func _tale() -> void:
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
+		elif b == Tale.PARTY_CROSSES:
+			state.apply([{"msg": "Far down the Road to the west, small figures are coming toward the bridge: a tall man leading a pony, and four little ones."},
+				{"quest": "three_trolls", "stage": "watch"}])
 		elif b == Tale.WHITE_RIDER:
 			state.apply([{"msg": "Away east, beyond the river, something white and bright is coming down the Road, very fast."}])
 		elif b == Tale.SUMMIT:
@@ -916,6 +929,12 @@ func _task(id: String, stage: String) -> String:
 			return "Go down to the dell under Weathertop"
 		["dell_night", "search"]:
 			return "Look round the empty camp in the dell"
+		["three_trolls", "watch"]:
+			return "Watch the Road to the bridge, unseen"
+		["three_trolls", "trail"]:
+			return "Follow the trail north into the Trollshaws, well behind them"
+		["three_trolls", "clearing"]:
+			return "Look round the clearing"
 		["last_bridge", "held"]:
 			return "Watch the black riders on the Last Bridge from afar"
 		["last_bridge", "stone"]:
@@ -999,6 +1018,13 @@ func place_pos(place: String) -> Variant:
 		if dk != "":
 			var dp := Weathertop.dell_sign_at(dk)
 			return Vector3(dp.x, 0, dp.y)
+	if place == "troll_sign":
+		var tk := StoneTrolls.next_sign(state.flags)
+		if tk != "":
+			var tp := StoneTrolls.sign_at(tk)
+			return Vector3(tp.x, 0, tp.y)
+		var tc := StoneTrolls.centre()
+		return Vector3(tc.x, 0, tc.y)
 	if place == "bridge":
 		var lb := LastBridge.centre()
 		return Vector3(lb.x, 0, lb.y)

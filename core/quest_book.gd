@@ -191,6 +191,20 @@ const QUESTS := {
 			"dread": {"after_days": 2, "text": "Some nights you wake with a cold hand on your heart, and lie listening for a cry that does not come."},
 		},
 	},
+	"three_trolls": {
+		"title": "The Three Trolls",
+		"stages": {
+			"watch": "Five are coming down the Road from the west toward the Last Bridge: a tall Ranger leading a pony with a little one riding it, and three more little ones walking. They are the ones I have been following. They had better not see me.",
+			"trail": "Past the bridge they left the Road and went north into the wooded hills. I could follow their trail, keeping well behind them.",
+			"clearing": "The trail came up to a clearing among the trees, and there is something in it: great grey shapes, far bigger than any man.",
+		},
+		"outcomes": {
+			"stone": "Up in the Trollshaws I came on a clearing with three trolls in it, huge as standing stones and turned to stone: one stooping, two standing as if they stared at something. One had an old bird's nest behind its ear. The ashes of a small fire lay in the clearing, and the prints of little bare feet round it: someone had sat there and eaten, a few days before me. The trolls have stood there a long time; they will stand there longer.",
+		},
+		"echoes": {
+			"stone": {"after_days": 2, "text": "A woodman on the Road east of the bridge swears that the stones in the hills were trolls once, and caught by the dawn. He would not go up there for all the gold in Bree."},
+		},
+	},
 	"last_bridge": {
 		"title": "The Last Bridge",
 		"stages": {
@@ -620,6 +634,16 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "dell_prints", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_withered"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
 	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread", "not": true}]}, "effects": [{"quest": "dell_night", "complete": "watched"}]},
 	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
+	{"on": "enter", "key": "trail_start", "cond": {"quest": "three_trolls", "stage": "watch"}, "effects": [{"quest": "three_trolls", "stage": "trail"}]},
+	{"on": "enter", "key": "troll_clearing", "cond": {"quest": "three_trolls", "stage": ["watch", "trail"]}, "effects": [{"quest": "three_trolls", "stage": "clearing"}]},
+	{"on": "pickup", "key": "trail_turn", "effects": [{"setFlag": "trail_turn"}, {"msg": "Here the grass at the Road's north edge is trodden: small bare feet, a pony's hooves and a man's long boots, going off the Road and up into the trees."}]},
+	{"on": "pickup", "key": "trail_prints", "effects": [{"setFlag": "trail_prints"}, {"msg": "In a soft place on the slope the same prints again, a few days old. They went on north and east, up and down over the hills, as if looking for a way."}]},
+	{"on": "pickup", "key": "troll_stoop", "effects": [{"setFlag": "troll_stoop"}, {"msg": "A troll, three times the height of a man, stooping as if to pick something up, and all of grey stone, lichen on its back and moss in the creases of its knees. It has stood like that for years upon years."}]},
+	{"on": "pickup", "key": "troll_nest", "effects": [{"setFlag": "troll_nest"}, {"msg": "Behind the ear of the biggest troll, wedged in a crease of the stone, is an old bird's nest, grey and dry."}]},
+	{"on": "pickup", "key": "troll_fire", "effects": [{"setFlag": "troll_fire"}, {"msg": "Cold ashes of a small fire, a few days old, and round it the prints of little bare feet. Someone sat here among the stone trolls and ate."}]},
+	{"on": "pickup", "key": "troll_stoop", "cond": {"all": [{"quest": "three_trolls", "stage": "clearing"}, {"flag": "troll_nest"}, {"flag": "troll_fire"}]}, "effects": [{"quest": "three_trolls", "complete": "stone"}]},
+	{"on": "pickup", "key": "troll_nest", "cond": {"all": [{"quest": "three_trolls", "stage": "clearing"}, {"flag": "troll_stoop"}, {"flag": "troll_fire"}]}, "effects": [{"quest": "three_trolls", "complete": "stone"}]},
+	{"on": "pickup", "key": "troll_fire", "cond": {"all": [{"quest": "three_trolls", "stage": "clearing"}, {"flag": "troll_stoop"}, {"flag": "troll_nest"}]}, "effects": [{"quest": "three_trolls", "complete": "stone"}]},
 	{"on": "pickup", "key": "bridge_stone", "cond": {"quest": "last_bridge", "stage": "stone"}, "effects": [{"quest": "last_bridge", "complete": "token"},
 		{"msg": "In the middle of the bridge, pressed into the gap between two stones of the deck, lies a pale green stone, clear as water: a beryl, an elf-stone. Someone set it there for someone else to find. You leave it lying."}]},
 	{"on": "enter", "key": "weathertop_crown", "cond": {"quest": "weathertop_lights", "stage": "climb"}, "effects": [{"quest": "weathertop_lights", "stage": "search"}]},
