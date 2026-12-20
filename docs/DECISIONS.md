@@ -112,3 +112,11 @@ What was decided and why. Newest first.
   - The ponies are Grab3D's CC0 rigged Arabian horse scaled to 1.25 m (a bay and a grey). Its
     own walk and canter were checked on clip sheets for the joints (knees bend back, hocks
     forward); a horse anatomy table for the joint report is still to come.
+- Step 3 (Claude's choices while Marcus slept):
+  - Archet lies north of Bree-hill on the Chetwood's edge, Staddle on the hill's south-east slope
+    above the Road (`core/village_plan.gd`); small, unwalled, thatched, one storey.
+  - The Wolves at Archet keeps the old game's story: two rushes, a great warg leading the second
+    (a wolf 1.35x the size, twice the health), then three things to see. Nat shoots at the wolves
+    with his bow while you hold; he cannot be hurt yet (no allies in the fight system).
+  - "Nat takes the road with you" is an ending flag for now: companions wait for Marcus's answer
+    on the plan's companion question.
