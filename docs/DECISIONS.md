@@ -166,3 +166,8 @@ What was decided and why. Newest first.
 - The world follows canon geography (Marcus, 20 Dec 2026): hills, rivers, downs and woods where
   the books put them, and no mountains where there are none. The Road is a medieval road: winding,
   rutted, uneven, grass-grown out in the empty lands.
+- The grey rider in person (20 Dec 2026, recommended on a card, Marcus's answer pending): Gandalf
+  comes to the Pony on 30 September and the hero may talk with him by the fire. The hero never
+  takes a canon hero's place: Gandalf follows the hobbits himself; the hero only tells or keeps back
+  what they saw. If Marcus picks "only heard of", Gandalf leaves before the hero arrives and Barliman
+  carries the same talk.

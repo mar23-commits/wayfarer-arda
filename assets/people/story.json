@@ -508,5 +508,49 @@
     0.48
    ]
   }
+ },
+ "gandalf": {
+  "name": "gandalf",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/gandalf.glb",
+  "scale": 1.0,
+  "tints": {
+   "tunic": [
+    0.58,
+    0.57,
+    0.53
+   ],
+   "breeches": [
+    0.58,
+    0.57,
+    0.53
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "beard": [
+    0.95,
+    0.94,
+    0.9
+   ],
+   "hat": [
+    0.38,
+    0.44,
+    0.58
+   ]
+  }
  }
 }

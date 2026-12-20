@@ -60,6 +60,8 @@ const TARGETS := {
 	"raid": {"start": "ferny_friends", "back": "ostler"},
 	"archet_wolves": {"go": "farm", "hold": "farm", "search": "farm", "talk": "nat"},
 	"ponies": {"start": "stable", "clues": "brannock", "chase": "pony_camp", "lead": "stable", "returned": "brannock"},
+	"grey_rider": {"pony": "gandalf"},
+	"spies": {"follow": "spy", "inn": "spy"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -337,6 +339,58 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 		_leave_path.append(WorldLayout.ROAD[i])
 
 var _inn_door := Vector2.INF
+var _spy: Spy
+var _spy_lost_said := false
+
+## 1 October: the grey rider has gone east; Ferny's southerner slips out of the South-gate.
+func _start_spies() -> void:
+	var asked := state.flags.has("gandalf_asked")
+	var why := "You promised the old man you would see where he goes." if asked else "Nob, sweeping the Pony's step, says the old man in grey rode off east before light, and that Ferny's squint-eyed lodger is packing to leave by the South-gate."
+	state.apply([{"msg": why}, {"quest": "spies", "stage": "follow"}])
+	var info: Dictionary = _story_info.get("southerner", {})
+	if info.is_empty():
+		return
+	var p := _place_person("southerner", _story_info, self, _ground(WorldLayout.south_gate()), 0.0, false)
+	_spy = Spy.new()
+	add_child(_spy)
+	_spy.setup(hm, hero, p)
+	p.reparent(_spy)
+	_spy.noticed.connect(func(on_road: bool) -> void:
+		if on_road:
+			state.apply([{"quest": "spies", "complete": "fled"}, {"msg": "The southerner looks back, and sees you. He stands frozen for a breath, then he is off the Road and running south through the heather."}])
+		else:
+			_talk("spy"))
+	_spy.reached_inn.connect(func() -> void:
+		state.apply([{"quest": "spies", "stage": "inn"}])
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "The squint-eyed southerner"
+		u.position.y = 1.45
+		u.on_use = func(by: Node3D) -> void:
+			Usable.face_for_talk(p, by)
+			_talk("spy")
+		p.add_child(u)
+		_spy.talk = u)
+	_spy.left_sign.connect(func(at: Vector2) -> void:
+		var r := Usable.new()
+		r.verb = "Read"
+		r.label = "The letter under the chalk hand"
+		add_child(r)
+		r.global_position = Vector3(at.x, hm.height(at.x, at.y) + 0.5, at.y)
+		r.on_use = func(_by: Node3D) -> void:
+			state.apply([{"quest": "spies", "complete": "sign"}, {"msg": QuestBook.LETTER_TEXT}, {"msg": "You fold it again and put it back under the stone, just as it was."}])
+			r.queue_free()
+		state.apply([{"msg": "The southerner chalks something on the old hearthstone, tucks a paper under a loose stone, and walks off south without a backward look."}]))
+
+func _watch_spy() -> void:
+	if _spy == null or not is_instance_valid(_spy):
+		return
+	if state.flags.has("spy_gone") and _spy.mode in [Spy.INN, Spy.WRITE]:
+		_spy.run_off(state.check({"quest": "spies", "outcome": "fled"}))
+	if _spy.mode == Spy.WALK and _spy.is_lost() and not _spy_lost_said:
+		_spy_lost_said = true
+		if hud:
+			hud.say("You have lost sight of him. He was keeping to the Road, east.", 5.0)
 var args_tale := -1
 
 ## The main tale: moves on only when the hero has done what leads to the next beat, and holds the
@@ -345,6 +399,7 @@ func _tale() -> void:
 	var near_inn := hero != null and _inn_door != Vector2.INF and Vector2(hero.global_position.x, hero.global_position.z).distance_to(_inn_door) < 60.0
 	if args_tale >= 0 and Tale.beat(state) < args_tale:   # --tale=n for screenshots
 		state.flags["tale"] = args_tale
+		sky.clock.day_of_year = maxi(sky.clock.day_of_year, Tale.DAY[args_tale])
 		if args_tale > Tale.HOBBITS:
 			state.flags["inn_raided"] = true
 	var was := Tale.beat(state)
@@ -353,6 +408,10 @@ func _tale() -> void:
 		sky.clock.day_of_year = Tale.begin(state, b, sky.clock.day_of_year)
 		if b == Tale.RAID:
 			state.flags["raid_at"] = state.time
+		elif b == Tale.GREY_RIDER:
+			state.apply([{"msg": "A great grey horse stands steaming in the Pony's yard, and Bob the ostler is rubbing it down with his own hands."}, {"quest": "grey_rider", "stage": "pony"}])
+		elif b == Tale.EAST:
+			_start_spies()
 	sky.clock.day_cap = Tale.day_cap(Tale.beat(state))
 
 func _canon(dt: float) -> void:
@@ -363,6 +422,9 @@ func _canon(dt: float) -> void:
 			(_people[id] as Node3D).visible = b == Tale.HOBBITS
 	if _people.has("strider"):
 		(_people["strider"] as Node3D).visible = b < Tale.RAID
+	if _people.has("gandalf"):
+		(_people["gandalf"] as Node3D).visible = b == Tale.GREY_RIDER
+	_watch_spy()
 	if b == Tale.HOBBITS and not _arrived:
 		_arrived = true
 		if hud:
@@ -764,7 +826,7 @@ func _ferny_by_night() -> void:
 	if _night_pair.is_empty():
 		return
 	var night := state.is_night()
-	var gone := state.check({"quest": "squint_eyed", "outcome": "confronted"})
+	var gone := state.check({"quest": "squint_eyed", "outcome": "confronted"}) or Tale.beat(state) >= Tale.EAST
 	if _ferny_day:
 		_ferny_day.visible = not night
 	for i in _night_pair.size():
@@ -790,6 +852,12 @@ func followed() -> Dictionary:
 
 func _task(id: String, stage: String) -> String:
 	match [id, stage]:
+		["grey_rider", "pony"]:
+			return "Speak with the grey rider by the Pony's fire"
+		["spies", "follow"]:
+			return "Follow the southerner east, unseen"
+		["spies", "inn"]:
+			return "Creep close at the Forsaken Inn"
 		["chetwood_thieves", "start"]:
 			return "Ask Wat Thistlewool at the Pony"
 		["chetwood_thieves", "camp_known"]:
@@ -850,6 +918,8 @@ func place_pos(place: String) -> Variant:
 		return Vector3(pc.x, 0, pc.y)
 	if place == "ferny_garden":
 		return Vector3(_garden.x, 0, _garden.y)
+	if place == "spy" and _spy and is_instance_valid(_spy) and _spy.person:
+		return _spy.person.global_position
 	if place == "camp":
 		var c := WorldLayout.brigand_camp()
 		return Vector3(c.x, 0, c.y)

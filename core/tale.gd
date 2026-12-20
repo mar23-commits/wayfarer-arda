@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -15,6 +15,8 @@ const DAY := [
 	CanonDays.SEPT + 29,   # HOBBITS: four hobbits come in at the West-gate at dusk
 	CanonDays.SEPT + 30,   # RAID: the Pony raided in the small hours
 	CanonDays.SEPT + 30,   # LEFT: the hobbits leave Bree with Strider that morning
+	CanonDays.SEPT + 30,   # GREY_RIDER: a grey rider comes to the Pony late that night
+	CanonDays.SEPT + 31,   # EAST: 1 October; he rides east, and Ferny's southerner slips away
 ]
 
 static func beat(state: QuestState) -> int:
@@ -47,6 +49,14 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# The hobbits set off in the morning, when the hero comes by the Pony.
 			if state.flags.has("inn_raided") and near_inn and hour >= 7.0 and hour < 17.0:
 				return LEFT
+		LEFT:
+			# That night, when the hero comes back to the Pony, a grey rider is by the fire.
+			if near_inn and (hour >= 20.0 or hour < 4.0):
+				return GREY_RIDER
+		GREY_RIDER:
+			# Once the hero has met him (or let him be), the next morning comes round.
+			if state.flags.has("met_gandalf") and hour >= 6.0 and hour < 12.0:
+				return EAST
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

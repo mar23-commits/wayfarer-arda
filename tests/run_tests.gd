@@ -62,6 +62,8 @@ func _init() -> void:
 		"test_ponies_off_the_tether",
 		"test_the_wolves_at_archet",
 		"test_the_tale_waits_for_the_hero",
+		"test_the_grey_rider",
+		"test_spies_on_the_road",
 		"test_strangers_on_the_road",
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
@@ -437,9 +439,14 @@ func test_people_models_are_complete() -> void:
 				check((skel[0] as Skeleton3D).find_bone(c[2]) > (skel[0] as Skeleton3D).find_bone(c[1]), "%s: spring chain %s runs down to its end" % [f, c[1]])
 		# Standing height of a grown person (MakeHuman metres).
 		var hi := -INF
+		var hat := 0.0
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if mi.name.to_lower().contains("hat"):
+				hat = mi.get_aabb().size.y
+				continue   # a tall hat is not the person
 			hi = maxf(hi, mi.get_aabb().end.y)
 		check(hi > 1.2 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
+		check(hat < 0.6, "%s's hat is a hat, not a tower (%.2f m)" % [f, hat])
 		model.free()
 	check(n >= 1, "at least the hero exists")
 
@@ -979,6 +986,65 @@ func _talk(st: QuestState, who: String, lines: Array) -> Dialogue:
 		_say(d, l)
 	return d
 
+## The Grey Rider (chapter 2): he comes to the Pony the night the hobbits leave, once the hero is
+## there; what the hero tells him gives the three endings, and telling all can bring his request.
+func test_the_grey_rider() -> void:
+	var outcomes := {}
+	for path: Array in [["told_all", ["left this morning", "black riders", "follow him"]], ["held_back", ["don't know", "Good night"]],
+			["held_back", ["left this morning", "all I know", "Good night"]], ["missed", ["leave you to your supper"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.LEFT
+		check(Tale.next(st, 22.0, false) == Tale.LEFT, "no grey rider while the hero is away from the Pony")
+		check(Tale.next(st, 12.0, true) == Tale.LEFT, "nor by day")
+		check(Tale.next(st, 22.0, true) == Tale.GREY_RIDER, "at night at the Pony, he is by the fire")
+		Tale.begin(st, Tale.GREY_RIDER, Tale.DAY[Tale.LEFT])
+		st.apply([{"quest": "grey_rider", "stage": "pony"}])
+		check(Tale.next(st, 7.0, true) == Tale.GREY_RIDER, "the night does not end the tale until the hero has met him")
+		_talk(st, "gandalf", path[1])
+		check(st.check({"quest": "grey_rider", "done": true}), "%s ends The Grey Rider" % path[0])
+		check(st.quests["grey_rider"].outcome == path[0], "the ending is %s" % path[0])
+		check(st.echoes.size() == 1, "%s has an echo" % path[0])
+		check(st.flags.has("gandalf_asked") == (path[0] == "told_all"), "only telling all brings his request")
+		check(Tale.next(st, 23.0, true) == Tale.GREY_RIDER and Tale.next(st, 7.0, false) == Tale.EAST, "the morning after, the tale goes east")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+
+## Spies on the Road (chapter 2): the southerner's way from the South-gate to the Forsaken Inn,
+## how he notices a follower, and the three endings.
+func test_spies_on_the_road() -> void:
+	var route := Spy.route()
+	check(route[0].distance_to(WorldLayout.south_gate()) < 8.0, "he sets off from the South-gate")
+	check(route[route.size() - 1].distance_to(WorldLayout.FORSAKEN_INN) < 5.0, "and ends at the Forsaken Inn")
+	var off := 0.0
+	for k in route.size() - 2:
+		off = maxf(off, WorldLayout.road_distance(route[k]))
+	check(off < 1.0, "he keeps to the Road")
+	var at := Vector2(1000, 0)
+	var fwd := Vector2(1, 0)
+	check(SpyWatch.notices(at, fwd, at + Vector2(-6, 0), false, false), "he hears someone close behind")
+	check(not SpyWatch.notices(at, fwd, at + Vector2(-6, 0), true, false), "but not someone keeping low")
+	check(not SpyWatch.notices(at, fwd, at + Vector2(-30, 0), false, false), "walking on, he does not see behind him")
+	check(SpyWatch.notices(at, fwd, at + Vector2(-30, 0), false, true), "looking back, he sees you on the Road")
+	check(not SpyWatch.notices(at, fwd, at + Vector2(-30, 0), true, true), "unless you keep low and well back")
+	check(not SpyWatch.notices(at, fwd, at + Vector2(0, 30), false, true), "he looks back down the Road, not off to the side")
+	var looks := 0
+	for i in 600:
+		looks += 1 if SpyWatch.looking_back(i * 0.1) else 0
+	check(looks > 20 and looks < 200, "he looks back now and then (%d tenths of a minute)" % looks)
+	var outcomes := {}
+	for ending: String in ["letter", "fled"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "spies", "stage": "follow"}, {"quest": "spies", "stage": "inn"}])
+		_talk(st, "spy", ["Give me the letter", "Pick it up"] if ending == "letter" else ["Run."])
+		check(st.check({"quest": "spies", "done": true}) and st.quests["spies"].outcome == ending, "%s ends Spies on the Road" % ending)
+		check(st.flags.has("spy_gone"), "he leaves either way")
+		check((ending == "letter") == st.items.has("spy_letter"), "only the letter ending gives the letter")
+		outcomes[ending] = true
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "spies", "stage": "follow"}, {"quest": "spies", "complete": "sign"}])
+	check(st2.echoes.size() == 1, "the sign ending has an echo")
+	check(not QuestBook.LETTER_TEXT.contains("Baggins"), "Ferny's letter keeps to the name the hobbit used in Bree")
+
 ## The Squint-eyed Man (chapter 1): Nob's tip, overhearing at night only when keeping low,
 ## and all four endings, each with its echo.
 func test_the_squint_eyed_man() -> void:
@@ -1138,9 +1204,10 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [25, 28, 29, 30, 30]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"]]
+	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
-		check(Places.date(Tale.DAY[i]) == [days[i], "September"], "%s falls on %d September" % [Tale.NAMES[i], days[i]])
+		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
 	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
 	# A month of idling: the hours turn, the calendar holds short of the riders' news.

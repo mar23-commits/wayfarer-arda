@@ -193,8 +193,21 @@
     the West-gate. The rim mountains are gone: `world/horizon.gd` carries the land 5 km past the
     edges (baked `horizon.f32`, far trees as cheap crowns in `horizon_trees.f32`) and unseen walls
     stand 30 m inside the edge.
-- Next steps: the Grey Rider and Spies on the Road; the Midgewater (reeds, midges, the lamp); Weathertop
-  (the lights, 3 October). Open questions are in the plan doc.
+- The Grey Rider and Spies on the Road (branch `chapter2-grey-rider`):
+  - Two new tale beats (`core/tale.gd`): GREY_RIDER (30 September) begins when the hero is near the
+    Pony at night after the hobbits have left; EAST (1 October) begins the next morning once the
+    hero has talked with the grey rider (flag `met_gandalf`).
+  - Gandalf sits by the Pony's fire as "the grey rider" (`gandalf` in `core/inside_plan.gd`). He asks
+    after the hobbits; the hero tells all, holds back, or never finds him (quest `grey_rider`).
+    He is built like the others, with a beard that follows the jaw, a moustache and a tall hat
+    (`make_person.py`: "a beard and a tall hat").
+  - Spies on the Road (quest `spies`, `core/spy_watch.gd`, `world/spy.gd`): Ferny's squint-eyed
+    lodger walks from the South-gate to the Forsaken Inn, looking back now and then. Seen on the
+    Road, he runs; unseen, he writes at the ruin's hearth; the hero can take his letter (signed F.,
+    naming Underhill), let him flee, or read the sign he leaves on the hearth.
+  - `--tale=n` now also turns the calendar to that beat's day (pictures only).
+- Next steps: the Midgewater (reeds, midges, the lamp); Weathertop (the lights, 3 October).
+  Open questions are in the plan doc.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

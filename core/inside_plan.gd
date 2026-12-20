@@ -56,6 +56,8 @@ static func pony() -> Dictionary:
 			"sam": {"at": Vector2(2.8, -2.6), "facing": -PI * 0.5},
 			"merry": {"at": Vector2(1.4, -1.0), "facing": PI},
 			"pippin": {"at": Vector2(1.4, -4.3), "facing": 0.0},
+			# The grey rider, by the fire, on the night of the 30th (chapter 2).
+			"gandalf": {"at": Vector2(-1.9, -3.7), "facing": PI * 0.25},
 		},
 	}
 
