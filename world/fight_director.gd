@@ -29,8 +29,10 @@ func add_pack(parent: Node, model: String, count: int, centre: Vector2, heights:
 		pack.append(w)
 		foes.append(w)
 
-func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightMap) -> void:
+## A band of men, each a Foe. Returns the foes made. `group` names the band for the story.
+func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightMap, group := "", parley := false) -> Array:
 	hm = heights
+	var made: Array = []
 	for i in model_list.size():
 		var info: Dictionary = model_list[i]
 		var f := Foe.new()
@@ -39,7 +41,39 @@ func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightM
 		parent.add_child(f)
 		f.setup(info.model, Townsfolk.to_tints(info.tints), heights, Vector3(p.x, heights.height(p.x, p.y), p.y), foes.size())
 		f.facing = a + PI
+		f.group = group
+		f.parley = parley
+		f.quest_key = String(info.get("key", "%s_man" % group))
+		f.fell.connect(func(k: String): foe_fell.emit(k))
 		foes.append(f)
+		made.append(f)
+	return made
+
+signal foe_fell(key: String)
+
+## The story turns a band against the hero.
+func make_hostile(group: String) -> void:
+	for f in foes:
+		if f is Foe and f.group == group:
+			f.parley = false
+			f.alerted = true
+			f.awareness = Awareness.SEEN
+			f.person.set_drawn(true)
+
+## A band leaves (spared or paid off): they go, and are gone.
+func send_away(group: String) -> void:
+	for f in foes.duplicate():
+		if f is Foe and f.group == group and not f.is_down():
+			foes.erase(f)
+			turns.release(f.id)
+			f.queue_free()
+
+## Whether any of a band has seen the hero (for "seen taking the strongbox").
+func band_sees_hero(group: String) -> bool:
+	for f in foes:
+		if f is Foe and f.group == group and not f.is_down() and f.awareness >= Awareness.SEEN:
+			return true
+	return false
 
 ## True while any foe has noticed the hero and is not down (the HUD shows the bars then).
 func any_fighting() -> bool:
@@ -83,7 +117,7 @@ func _physics_process(dt: float) -> void:
 					f.stagger()
 				hero.on_received(b)
 			continue
-		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach):
+		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
 			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()

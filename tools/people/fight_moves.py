@@ -65,6 +65,16 @@ CROUCH = pose(twist=0, bend=28, hips_drop=0.28, blade=n((0.6, F), (0.6, U)),
               RightUpLeg=n((0.7, D), (0.6, F)), RightLeg=n((1, D), (0.6, B)),
               RightArm=n((0.7, D), (0.5, F), (0.3, R)), RightForeArm=n((0.7, F), (0.5, U)))
 
+# A brigand's front kick with the rear (right) leg to break a guard: the knee comes up first
+# (chamber), then the shin snaps out until the leg is nearly straight; the body leans back to
+# balance on the bent left leg. The knee only ever flexes (the shin stays below the thigh's line).
+KICK_CHAMBER = pose(GUARD, twist=4, bend=-8, hips_drop=0.06,
+                    LeftUpLeg=n((1, D), (0.12, F)), LeftLeg=n((1, D), (0.18, B)),
+                    RightUpLeg=n((0.8, F), (0.55, D)), RightLeg=n((1, D), (0.35, B)))
+KICK_OUT = pose(GUARD, twist=-2, bend=-14, hips_drop=0.08,
+                LeftUpLeg=n((1, D), (0.1, F)), LeftLeg=n((1, D), (0.2, B)),
+                RightUpLeg=n((0.9, F), (0.4, D)), RightLeg=n((0.82, F), (0.55, D)))
+
 # The bow, held in the left hand. Hold: bow low and forward, ready. Aim: side-on to the mark, the
 # bow arm straight out at shoulder height, the string hand drawn back to the cheek, elbow high.
 BOW_HOLD = pose(twist=12, bend=2,
@@ -82,6 +92,7 @@ MOVES = {
     "block": ([(0.0, BLOCK), (1.0, pose(BLOCK, twist=7)), (2.0, BLOCK)], True),
     "hit": ([(0.0, GUARD), (0.12, FLINCH), (0.5, GUARD)], False),
     "dodge": ([(0.0, GUARD), (0.1, CROUCH), (0.42, CROUCH), (0.6, GUARD)], False),
+    "kick": ([(0.0, GUARD), (0.3, KICK_CHAMBER), (0.42, KICK_OUT), (0.56, KICK_CHAMBER), (0.9, GUARD)], False),
     "bow_hold": ([(0.0, BOW_HOLD), (1.5, pose(BOW_HOLD, twist=16, bend=3)), (3.0, BOW_HOLD)], True),
     "bow_draw": ([(0.0, BOW_HOLD), (0.35, pose(BOW_AIM, RightForeArm=n((0.3, L), (0.9, F), (0.2, U)), RightArm=n((0.6, R), (0.6, F), (0.3, D)))), (0.9, BOW_AIM)], False),
     "bow_aim": ([(0.0, BOW_AIM), (1.5, pose(BOW_AIM, twist=47, bend=-1)), (3.0, BOW_AIM)], True),

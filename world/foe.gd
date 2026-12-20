@@ -12,6 +12,7 @@ const WALK := 1.6
 const RUN := 3.6
 const GREAT_CHANCE := 0.22
 const GUARD_CHANCE := 0.35
+const KICK_CHANCE := 0.6      # a kick against a hero who keeps their guard up
 
 var person: Person
 var fighter := Fighter.new()
@@ -28,6 +29,13 @@ var _circle_dir := 1.0
 var _guard_left := 0.0
 var _speed := 0.0
 var _glint: MeshInstance3D
+## Story: which band this foe belongs to (e.g. "ulbert"), and what the quests call it when it falls.
+var group := ""
+var quest_key := ""
+## A foe who will talk first: they watch you with hands on their weapons, and only fight once the
+## story says so (or once you strike one of them).
+var parley := false
+signal fell(key: String)
 
 func setup(model: String, tints: Dictionary, heights: HeightMap, at: Vector3, foe_id: int) -> void:
 	hm = heights
@@ -76,6 +84,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		if mind != Mind.DOWN:
 			mind = Mind.DOWN
 			turns.release(id)
+			fell.emit(quest_key)
 			person.play_action("fall", 1.0, 0.1, true)
 		person.animate(dt, 0.0, false, true)
 		return
@@ -91,7 +100,14 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var move := Vector2.ZERO
 	var want_speed := 0.0
 	var busy := fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.RECOVER, Fighter.Act.STAGGER]
-	if alerted and hero_fighter.act != Fighter.Act.DOWN:
+	if fighter.health < fighter.health_max:
+		parley = false
+	if alerted and parley:
+		# Watch the hero, blade out, and wait to talk.
+		mind = Mind.IDLE
+		turns.release(id)
+		facing = HeroMotion.turn_toward(facing, atan2(-to_hero.x, -to_hero.y), 4.0, dt)
+	elif alerted and hero_fighter.act != Fighter.Act.DOWN:
 		var pressing := turns.request(id) if dist < CIRCLE_RANGE + 3.0 else false
 		mind = Mind.PRESS if pressing else (Mind.CIRCLE if dist < CIRCLE_RANGE + 3.0 else Mind.CLOSE)
 		facing = HeroMotion.turn_toward(facing, atan2(-to_hero.x, -to_hero.y), 8.0, dt)
@@ -165,6 +181,12 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 	if _think > 0.0 or not fighter.can_act():
 		return
 	_think = rng.randf_range(0.6, 1.6)
+	# Their own move: against a hero who hides behind the guard, close in and kick it open.
+	if hero_fighter.act == Fighter.Act.BLOCK and dist < Fighter.KICK_REACH + 0.2 and rng.randf() < KICK_CHANCE:
+		if fighter.start_blow(Fighter.Blow.KICK):
+			person.stance = "guard"
+			person.play_action("kick", 0.42 / float(fighter.timing(Fighter.Blow.KICK)[0]))
+			return
 	var great := rng.randf() < GREAT_CHANCE
 	var b := Fighter.Blow.GREAT if great else Fighter.Blow.QUICK
 	if fighter.start_blow(b):

@@ -34,6 +34,7 @@ func _init() -> void:
 		"test_gait_keeps_feet_in_pace",
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
+		"test_hud_lines_never_run_off_the_screen",
 		"test_townsfolk_of_bree",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
@@ -52,6 +53,9 @@ func _init() -> void:
 		"test_places_and_calendar",
 		"test_every_door_reaches_the_ground",
 		"test_trees_and_rocks_are_solid",
+		"test_brigands_kick_a_guard_open",
+		"test_dialogue_rules",
+		"test_trouble_on_the_archet_road",
 	]
 	for t in tests:
 		_current = t
@@ -281,7 +285,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim", "kick"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -320,6 +324,23 @@ func test_people_models_are_complete() -> void:
 		check(hi > 1.2 and hi < 2.1, "%s stands %.2f m tall" % [f, hi])
 		model.free()
 	check(n >= 1, "at least the hero exists")
+
+## A long message (a quest note, a farewell) must wrap in the middle of the view, never run off
+## the edges: every text line of the HUD wraps and keeps clear of the sides.
+func test_hud_lines_never_run_off_the_screen() -> void:
+	var hud := GameHud.new()
+	get_root().add_child(hud)
+	if not hud.is_node_ready():
+		hud._ready()
+	var n := 0
+	for c in hud.get_children():
+		if c is Label:
+			n += 1
+			check(c.autowrap_mode != TextServer.AUTOWRAP_OFF, "HUD line %d wraps" % n)
+	check(n >= 4, "the HUD has its text lines (%d)" % n)
+	for l: Label in [hud._line, hud._quest, hud._found, hud._prompt]:
+		check(l.anchor_left >= 0.1 and l.anchor_right <= 0.9, "HUD line keeps clear of the sides")
+	hud.free()
 
 ## First person looks out of the hero's own eyes: at head height, in front of the head joint,
 ## facing the way the body faces, with the head hidden (so the body below can be seen).
@@ -486,13 +507,22 @@ func test_foes_take_turns() -> void:
 	check(turns.request(4), "a foe that pressed long gives way")
 	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
 
-func test_brigands_wait_by_the_road() -> void:
+func test_brigands_wait_by_the_road() -> void:  # now: the ruffians camp in the Chetwood
 	var camp := WorldLayout.brigand_camp()
-	check(not WorldLayout.is_inside_town(camp), "brigands lie in wait outside Bree")
-	check(WorldLayout.road_distance(camp) < 30.0 and WorldLayout.road_distance(camp) > WorldLayout.ROAD_WIDTH, "beside the Road, not on it")
-	var start := WorldLayout.start_position()
-	check(camp.distance_to(start) < 300.0, "the hero meets them soon after setting out")
-	check(camp.distance_to(WorldLayout.west_gate()) > 120.0, "far enough from the gate that Bree does not see")
+	check(not WorldLayout.is_inside_town(camp), "the ruffians camp outside Bree")
+	check(WorldLayout.forest_density(camp, 0.5) > 0.0, "their camp is in the Chetwood")
+	check(WorldLayout.road_distance(camp) > 60.0, "away from the Road")
+	var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
+	check(d > 600.0 and d < 1500.0, "about a kilometre from Bree (%.0f m)" % d)
+	check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "a clearing with no trees in it")
+	var hm := heights()
+	var lo := INF
+	var hi := -INF
+	for k in 8:
+		var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
+		lo = minf(lo, hm.height(q.x, q.y))
+		hi = maxf(hi, hm.height(q.x, q.y))
+	check(hi - lo < 4.0, "the clearing is fairly level (%.1f m)" % (hi - lo))
 	var list := Townsfolk.read_list("res://assets/people/brigands.json")
 	check(list.size() >= 3, "a band of at least three")
 	for e: Dictionary in list:
@@ -774,3 +804,124 @@ func test_trees_and_rocks_are_solid() -> void:
 	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
 		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
 	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")
+
+func test_brigands_kick_a_guard_open() -> void:
+	var hero := Fighter.new()
+	hero.is_hero = true
+	hero.start_block()
+	var r := hero.receive(Fighter.Blow.KICK, 12.0)
+	check(r.guard_broken and hero.act == Fighter.Act.STAGGER, "a kick breaks the guard and staggers you, timed or not")
+	check(r.damage > 0.0 and r.damage < 12.0, "a kick hurts, but less than a blade")
+	var rolling := Fighter.new()
+	rolling.is_hero = true
+	rolling.breath = Fighter.BREATH_MAX
+	rolling.start_roll()
+	rolling.update(0.2)
+	check(not rolling.receive(Fighter.Blow.KICK, 12.0).hit, "rolling away beats a kick")
+	var f := Fighter.new()
+	check(f.reach_for(Fighter.Blow.KICK) < f.reach_for(Fighter.Blow.QUICK), "a leg reaches less far than a sword")
+	check(Fighter.FOE_TIMING.has(Fighter.Blow.KICK), "the kick has a wind-up you can see")
+
+## Says the line containing `part` in a dialogue; fails the test if it is not offered.
+func _say(d: Dialogue, part: String) -> void:
+	for o: Dictionary in d.options():
+		if String(o.text).contains(part):
+			d.choose(int(o.index))
+			return
+	check(false, "%s offers \"%s\" (has: %s)" % [d.speaker(), part, d.options().map(func(x): return x.text)])
+
+func _talk(st: QuestState, who: String, lines: Array) -> Dialogue:
+	var d := Dialogue.new(QuestBook.DIALOGUES[who], st)
+	for l in lines:
+		_say(d, l)
+	return d
+
+func test_dialogue_rules() -> void:
+	for who: String in QuestBook.DIALOGUES:
+		var dd: Dictionary = QuestBook.DIALOGUES[who]
+		for nid: String in dd.nodes:
+			var n: Dictionary = dd.nodes[nid]
+			check(String(n.get("text", "")) != "", "%s.%s says something" % [who, nid])
+			var byes := 0
+			for o: Dictionary in n.get("options", []):
+				if o.has("next"):
+					check(dd.nodes.has(o.next), "%s.%s: \"%s\" leads to an answer" % [who, nid, o.text])
+				if Dialogue.is_goodbye(o) and not o.has("cond"):
+					byes += 1
+			check(byes <= 1, "%s.%s has one way to say goodbye" % [who, nid])
+		for e: Dictionary in dd.entries:
+			check(dd.nodes.has(e.node), "%s starts at a real node" % who)
+	# Asked questions are greyed and listed after new ones; goodbye last.
+	var st := QuestState.new(QuestBook.QUESTS)
+	var d := _talk(st, "barliman", ["What news", "Tell me about the Rangers", "Bree itself"])
+	var opts := d.options()
+	check(String(opts[-1].text) == "Farewell.", "goodbye is last")
+	check(opts.any(func(o): return o.asked), "a heard-out question is marked")
+	var seen_old := false
+	for o: Dictionary in opts:
+		if o.asked:
+			seen_old = true
+			check(String(o.text).ends_with("(asked)"), "asked questions say so")
+		elif o.text != "Farewell.":
+			check(not seen_old, "new questions come before asked ones")
+
+func test_trouble_on_the_archet_road() -> void:
+	var outcomes := {}
+	# 1. Fight: kill Ulbert, take the box.
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	check(st.check({"quest": QuestBook.Q, "stage": "start"}), "Barliman starts the quest")
+	_talk(st, "wat", ["I'll find them"])
+	check(st.check({"quest": QuestBook.Q, "stage": "camp_known"}), "Wat tells you where the camp is")
+	st.fire(QuestBook.TRIGGERS, "enter", "ulbert_camp")
+	check(st.check({"quest": QuestBook.Q, "stage": "found_camp"}), "finding the camp moves the quest on")
+	st.fire(QuestBook.TRIGGERS, "kill", "ulbert")
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	_talk(st, "barliman", ["Ulbert, is dead"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	check(st.gold == 25 and not st.check({"hasItem": "strongbox"}), "paid, and the box handed over")
+	check(st.echoes.size() == 1, "the ending's echo waits for its day")
+	st.time += 3.5
+	check(st.due_echoes().size() == 1 and st.echoes.is_empty(), "the echo comes days later")
+	check(Dialogue.new(QuestBook.DIALOGUES["wat"], st).said().contains("hero"), "Wat thanks you afterwards")
+	# 2. Sneak: take the box unseen.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	_talk(st, "barliman", ["slipped in"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 3. Seen stealing and ran for it.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "worth to you", "Then I will"])
+	st.fire(QuestBook.TRIGGERS, "pickup", "strongbox")
+	st.fire(QuestBook.TRIGGERS, "seen", "strongbox_thief")
+	var b := Dialogue.new(QuestBook.DIALOGUES["barliman"], st)
+	check(not b.options().any(func(o): return String(o.text).contains("slipped in")), "you cannot claim you were unseen when you were seen")
+	_say(b, "outran them")
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 4. Face him down after cutting down one of his men.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	var u := _talk(st, "ulbert", ["I want Wat"])
+	check(not u.options().any(func(o): return String(o.text).contains("what I did")), "no facing him down before you have shown your blade")
+	st.fire(QuestBook.TRIGGERS, "kill", "ulbert_man")
+	u = _talk(st, "ulbert", ["I want Wat", "what I did", "letter"])
+	check(st.check({"hasItem": "ulbert_letter"}), "you can make him give up his letter")
+	_talk(st, "barliman", ["persuaded them"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	# 5. Buy the box.
+	st = QuestState.new(QuestBook.QUESTS)
+	st.gold = 20
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	_talk(st, "ulbert", ["I want Wat", "fifteen pennies"])
+	check(st.gold == 5 and st.check({"hasItem": "strongbox"}), "fifteen pennies buy the box")
+	# 6. Sell out.
+	st = QuestState.new(QuestBook.QUESTS)
+	_talk(st, "barliman", ["worried", "I will get it back"])
+	_talk(st, "ulbert", ["Who are you working for", "About that carter", "forget I ever found you", "Agreed"])
+	outcomes[st.quests[QuestBook.Q].outcome] = true
+	check(st.gold == 10, "Ulbert pays you to keep quiet")
+	for o: String in QuestBook.QUESTS[QuestBook.Q].outcomes:
+		check(outcomes.has(o), "every ending can be reached: %s" % o)
+		check(QuestBook.QUESTS[QuestBook.Q].echoes.has(o), "every ending has an echo: %s" % o)
+	check(st.journal().size() == 1 and st.journal()[0].done, "the journal lists the quest as done")

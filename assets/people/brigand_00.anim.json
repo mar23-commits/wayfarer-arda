@@ -14,6 +14,7 @@
  "block": 0.0,
  "hit": 0.0,
  "dodge": 0.0,
+ "kick": 0.0,
  "bow_hold": 0.0,
  "bow_draw": 0.0,
  "bow_aim": 0.0

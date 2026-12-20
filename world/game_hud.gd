@@ -9,11 +9,14 @@ extends CanvasLayer
 var hero: Hero
 var director: FightDirector
 var sky: SkyRig
+var story: Story
+var _quest: Label
 var _compass: CompassBand
 var _found: Label
 var _found_time := 0.0
 var _found_ids := {}
 var _prompt: Label
+const MARGIN := 0.18     # text lines keep this share of the width clear on each side
 var _line: Label
 var _line_time := 0.0
 var _breath: CarvedBar
@@ -35,10 +38,16 @@ func _ready() -> void:
 	_compass.offset_top = 16
 	_compass.offset_bottom = 16 + CompassBand.H
 	add_child(_compass)
-	_found = _text_line(17)
-	_found.anchor_right = 1.0
-	_found.offset_top = 76
-	_found.offset_bottom = 100
+	_quest = _text_line(17)
+	_quest.anchor_left = MARGIN
+	_quest.anchor_right = 1.0 - MARGIN
+	_quest.offset_top = 74
+	_quest.offset_bottom = 98
+	_found = _text_line(16)
+	_found.anchor_left = MARGIN
+	_found.anchor_right = 1.0 - MARGIN
+	_found.offset_top = 102
+	_found.offset_bottom = 124
 	_bars = Control.new()
 	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bars.anchor_right = 1.0
@@ -78,17 +87,20 @@ func _ready() -> void:
 	_keys.offset_bottom = -16
 	add_child(_keys)
 	_prompt = _text_line(20, HudLook.caps())
-	_prompt.anchor_right = 1.0
+	_prompt.anchor_left = MARGIN
+	_prompt.anchor_right = 1.0 - MARGIN
 	_prompt.anchor_top = 1.0
 	_prompt.anchor_bottom = 1.0
 	_prompt.offset_top = -196
 	_prompt.offset_bottom = -168
 	_line = _text_line(19)
-	_line.anchor_right = 1.0
+	_line.anchor_left = MARGIN
+	_line.anchor_right = 1.0 - MARGIN
 	_line.anchor_top = 1.0
 	_line.anchor_bottom = 1.0
-	_line.offset_top = -232
+	_line.offset_top = -300
 	_line.offset_bottom = -204
+	_line.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_eye = SneakEye.new()
 	_eye.anchor_left = 0.5
 	_eye.anchor_right = 0.5
@@ -117,6 +129,8 @@ func _bar(top: Color, bottom: Color, grow: String, w: float, h: float) -> Carved
 func _text_line(size: int, font: Font = null) -> Label:
 	var l := Label.new()
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Rule: no HUD line may run off the screen. Lines keep to the middle of the view and wrap.
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", font if font else HudLook.serif())
 	l.add_theme_font_size_override("font_size", size)
@@ -199,4 +213,18 @@ func _compass_step(dt: float) -> void:
 			var x := Compass.place(_compass.facing, Compass.bearing(to))
 			if shade > 0.0 and not is_nan(x):
 				marks.append({"kind": "foe", "x": x, "shade": shade})
+	# The quest you follow: a gold pin on the band, and its name, task and distance under it.
+	_quest.text = ""
+	if story:
+		var q := story.followed()
+		if not q.is_empty():
+			var line := "%s  ·  %s" % [q.title, q.task]
+			if q.pos != null:
+				var p: Vector3 = q.pos
+				var to := Vector2(p.x, p.z) - here
+				line += "  ·  %d m" % int(to.length())
+				var x := Compass.place(_compass.facing, Compass.bearing(to))
+				if not is_nan(x) and to.length() > 3.0:
+					marks.append({"kind": "quest", "x": x, "shade": 1.0})
+			_quest.text = line
 	_compass.marks = marks

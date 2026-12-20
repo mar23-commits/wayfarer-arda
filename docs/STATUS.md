@@ -82,6 +82,30 @@
 - Collisions: Bree's houses are solid, and so are tree trunks and rocks in the 3 x 3 cells around
   the hero (`world/solids.gd`, `Scatter.solid_radius`). Before this you could walk through them.
 
+## After stage 5
+- Brigands' own move: a front kick (posed by hand, `kick` clip) that a guard cannot stop. They
+  use it on a hero who keeps the guard up; roll away from it (`Fighter.Blow.KICK`).
+
+- Chapter 1 started (Marcus chose: the old game's Bree tales, reworked). Plan in the Claude Doc
+  "Wayfarer: Arda, chapter 1 plan (Bree-land)". Quest engine in `core/quest_state.gd` (stages,
+  endings, flags, bag, gold, echoes, triggers), talk graphs in `core/dialogue.gd` (talk rules
+  kept for every conversation), data in `core/quest_book.gd`: Trouble on the Archet Road with
+  Barliman, Wat and Ulbert, all six endings played by the tests.
+- In the world (`world/story.gd`): Barliman at the Pony's door and Wat beside it (talk with E);
+  Ulbert's band camps in a Chetwood clearing (`WorldLayout.brigand_camp()`, about 1 km east of
+  Bree) with a fire, a lean-to and Wat's strongbox. They watch you and talk first (`Foe.parley`);
+  they fight if you strike, choose to fight, or are seen taking the box. Spared or paid off,
+  they leave. Journal on J. The quest you follow shows as a gold pin on the compass with its
+  name, task and distance under it. Echoes show as a line on screen days later.
+- Checked in game (20 Dec): Barliman's and Ulbert's talks, the camp, the quest line and pin.
+  Every talk turns the speaker to you and frames them (`Usable.face_for_talk`). HUD lines wrap.
+  Build: `WayfarerArda-chapter1-step1.zip`. The software renderer here takes ~15 s a frame in
+  the Chetwood; that is this machine, not the game (tree collisions ruled out with `--nosolids`).
+- Still to do in step 1: Barliman should look older and stouter (his hair shows brown).
+- Story people are made by `make_townsfolk.py` too (STORY list, `assets/people/story.json`).
+- The old game's text was read from its live site (the repo `vighardt/Wayfarer` is not reachable
+  from here yet).
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.
