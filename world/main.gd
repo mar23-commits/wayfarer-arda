@@ -118,6 +118,12 @@ func _ready() -> void:
 	story.marsh = marsh
 	story.place_fenn()
 	story.pony.outdoors.append(marsh)
+	# The night of 3 October: flashes over Weathertop, and its signs the morning after.
+	var wt := WeathertopLights.new()
+	add_child(wt)
+	wt.setup(heights, walker, story.state, sky)
+	wt.on_crown_entered = func() -> void: story._event("enter", "weathertop_crown")
+	story.place_weathertop_signs()
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -165,7 +171,7 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
-## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame] [--folk=i] [--e=frame]
+## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame] [--folk=i] [--e=frame] [--flash]
 func _maybe_screenshot() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -211,6 +217,8 @@ func _maybe_screenshot() -> void:
 		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
 		walker.yaw = story.pony.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("flash"):   # --flash: Weathertop's flashes held bright, for pictures of the night of 3 October
+		WeathertopLights.held = true
 	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)
 		story.args_tale = int(args.tale)
 	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)

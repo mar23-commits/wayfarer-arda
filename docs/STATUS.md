@@ -246,7 +246,16 @@
     east two days ahead. Or leave them dark. Both endings have echoes.
   - The tale: coming into the marsh after the grey rider's morning is the 2nd of October.
   - Tests: `test_the_midgewater`. `ONLY=test_name` runs one test.
-- Next step: Weathertop (the lights, 3 October).
+- Lights on Weathertop (chapter 2, 3 and 4 October), branch `weathertop-lights`:
+  - `core/weathertop.gd` (rules) and `world/weathertop_lights.gd`. After the Midgewater, the first
+    night with the hill in view (600 to 2300 m off, from the west) is the 3rd: white flashes burst
+    over the crown, in runs with dark between. They are never seen from close by: the hero takes no
+    part in that fight.
+  - The next morning is the 4th. Quest "Lights on Weathertop": climb to the crown, then find
+    scorched stones, the flat stone with a mark and three strokes scratched on it (left where it
+    lies, for those it is meant for), and many heavy boot-prints in the dell. Echo after two days.
+  - `--flash` holds the flashes bright for pictures. Tests: `test_lights_on_weathertop`.
+- Next step: the hobbits and the Ranger on Weathertop (6 October).
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

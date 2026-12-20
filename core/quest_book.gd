@@ -175,6 +175,20 @@ const QUESTS := {
 			"left": {"after_days": 3, "text": "Coming back past the Midgewater, you see no light in the marsh at all, and no smoke from the hut on stilts."},
 		},
 	},
+	"weathertop_lights": {
+		"title": "Lights on Weathertop",
+		"stages": {
+			"lights": "In the night, far off to the east, there were flashes of light on the top of Weathertop: white bursts, then dark, then again, and no sound came. Something was fought up there.",
+			"climb": "It is morning, and the hill stands quiet. Whatever happened on Weathertop is over. I should climb it and see.",
+			"search": "The crown of Weathertop, inside the broken ring of the old tower. I should look round for what the night left.",
+		},
+		"outcomes": {
+			"read_signs": "On Weathertop I found stones cracked and blackened by fire, a flat stone with a mark like a letter and three strokes scratched on it, and many heavy boot-prints in the dell below. Someone held the hill against them for a night, then went on. I left the stone where it lay.",
+		},
+		"echoes": {
+			"read_signs": {"after_days": 2, "text": "A shepherd driving sheep west along the Road says that on the night of the third his dogs would not stop howling, and that he saw lightning over Weathertop with never a cloud in the sky."},
+		},
+	},
 }
 
 ## The southerner's letter, in Bill Ferny's hand.
@@ -567,6 +581,13 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "farm_wolves", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_hoofprints"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_hoofprints", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_dog", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_hoofprints"}]}, "effects": [{"quest": W, "stage": "talk"}]},
+	{"on": "enter", "key": "weathertop_crown", "cond": {"quest": "weathertop_lights", "stage": "climb"}, "effects": [{"quest": "weathertop_lights", "stage": "search"}]},
+	{"on": "pickup", "key": "wt_scorch", "effects": [{"setFlag": "wt_scorch"}, {"msg": "Inside the ring the grass is burned off in a wide black ring, and the stones round it are cracked and blackened, as if by lightning, or fire hotter than any camp fire."}]},
+	{"on": "pickup", "key": "wt_stone", "effects": [{"setFlag": "wt_stone"}, {"msg": "On the flat stone someone has scratched marks, fresh and pale on the weathered grey: a sign like a letter of the old Elvish hand, and beside it three short strokes. It is not meant for you. You leave it as it lies."}]},
+	{"on": "pickup", "key": "wt_prints", "effects": [{"setFlag": "wt_prints"}, {"msg": "In the soft ground of the dell by the spring are boot-prints: heavy ones, many, and not long made. Whoever wore those boots came up from the Road in the dark, and went away again in every direction."}]},
+	{"on": "pickup", "key": "wt_scorch", "cond": {"all": [{"quest": "weathertop_lights", "stage": "search"}, {"flag": "wt_stone"}, {"flag": "wt_prints"}]}, "effects": [{"quest": "weathertop_lights", "complete": "read_signs"}]},
+	{"on": "pickup", "key": "wt_stone", "cond": {"all": [{"quest": "weathertop_lights", "stage": "search"}, {"flag": "wt_scorch"}, {"flag": "wt_prints"}]}, "effects": [{"quest": "weathertop_lights", "complete": "read_signs"}]},
+	{"on": "pickup", "key": "wt_prints", "cond": {"all": [{"quest": "weathertop_lights", "stage": "search"}, {"flag": "wt_scorch"}, {"flag": "wt_stone"}]}, "effects": [{"quest": "weathertop_lights", "complete": "read_signs"}]},
 	# The canon days: watching at the gate at dusk; Ferny's friends caught on the Chetwood road.
 	{"on": "enter", "key": "west_gate", "cond": {"all": [{"quest": R, "stage": "watch"}, {"dusk": true}]},
 		"effects": [{"quest": R, "stage": "letter"}, {"msg": "You stand at the gate with Harry until it is dark. Far off on the Road something black moves against the grey, and stops, and is gone. Harry's lantern shakes. \"You saw it too,\" he whispers. \"Thank you. I thought I was going mad.\""}]},

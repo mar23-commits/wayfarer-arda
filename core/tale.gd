@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -18,6 +18,8 @@ const DAY := [
 	CanonDays.SEPT + 30,   # GREY_RIDER: a grey rider comes to the Pony late that night
 	CanonDays.SEPT + 31,   # EAST: 1 October; he rides east, and Ferny's southerner slips away
 	CanonDays.SEPT + 32,   # MARSH: 2 October; the hobbits and the Ranger are in the Midgewater
+	CanonDays.SEPT + 33,   # LIGHTS: the night of 3 October; flashes over Weathertop
+	CanonDays.SEPT + 34,   # SUMMIT: 4 October; the morning after, the hill is quiet
 ]
 
 static func beat(state: QuestState) -> int:
@@ -62,6 +64,14 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# The road east: when the hero comes into the Midgewater, it is the next day there.
 			if state.flags.has("in_marsh"):
 				return MARSH
+		MARSH:
+			# Out east of the marsh at night, with Weathertop in view: that night is the 3rd.
+			if state.flags.has("weathertop_in_view") and Weathertop.is_night(hour):
+				return LIGHTS
+		LIGHTS:
+			# The next morning the flashes are over.
+			if hour >= 6.0 and hour < 12.0:
+				return SUMMIT
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
