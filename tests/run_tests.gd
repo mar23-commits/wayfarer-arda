@@ -35,6 +35,7 @@ func _init() -> void:
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
 		"test_hud_lines_never_run_off_the_screen",
+		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
@@ -56,6 +57,8 @@ func _init() -> void:
 		"test_brigands_kick_a_guard_open",
 		"test_dialogue_rules",
 		"test_trouble_on_the_archet_road",
+		"test_the_squint_eyed_man",
+		"test_the_pony_inside",
 	]
 	for t in tests:
 		_current = t
@@ -341,6 +344,21 @@ func test_hud_lines_never_run_off_the_screen() -> void:
 	for l: Label in [hud._line, hud._quest, hud._found, hud._prompt]:
 		check(l.anchor_left >= 0.1 and l.anchor_right <= 0.9, "HUD line keeps clear of the sides")
 	hud.free()
+
+## Old people's hair is grey: a grey tint over the brown hair picture must give grey strands,
+## not brown ones (Barliman looked brown-haired).
+func test_grey_hair_is_grey() -> void:
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.45, 0.3, 0.2, 1.0))
+	var m := StandardMaterial3D.new()
+	m.resource_name = "short02"
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	var out := PersonLook.fix(m, {"hair": Color(1.2, 1.2, 1.2)})
+	var px := out.albedo_texture.get_image().get_pixel(1, 1)
+	check(px.s < 0.08, "grey hair has no colour left (saturation %.2f)" % px.s)
+	check(px.v > 0.45, "grey hair is lighter than the brown picture (%.2f)" % px.v)
+	var brown := PersonLook.fix(m, {"hair": Color(0.75, 0.6, 0.48)})
+	check(brown.albedo_texture == m.albedo_texture, "other hair colours keep the picture and tint it")
 
 ## First person looks out of the hero's own eyes: at head height, in front of the head joint,
 ## facing the way the body faces, with the head hidden (so the body below can be seen).
@@ -835,6 +853,75 @@ func _talk(st: QuestState, who: String, lines: Array) -> Dialogue:
 	for l in lines:
 		_say(d, l)
 	return d
+
+## The Squint-eyed Man (chapter 1): Nob's tip, overhearing at night only when keeping low,
+## and all four endings, each with its echo.
+func test_the_squint_eyed_man() -> void:
+	var S := QuestBook.S
+	var outcomes := {}
+	var tells := {"told_strider": "strider", "told_barliman": "barliman"}
+	for ending: String in ["told_strider", "told_barliman", "confronted", "silent"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.time = 272.5   # noon, 29 September
+		_talk(st, "barliman", ["Farewell"])      # meet him first, so he greets you "again" later
+		_talk(st, "nob", ["Ferny and the southerner", "Where do Ferny"])
+		check(st.check({"quest": S, "stage": "watch"}), "Nob tells you where they meet")
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.check({"quest": S, "stage": "watch"}) and st.talks.is_empty(), "nothing to hear by day")
+		st.time = 272.0 + 22.0 / 24.0
+		st.sneaking = false
+		st.messages.clear()
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.talks.is_empty() and st.messages.size() == 1, "loud steps: they fall silent, and you are told to keep low")
+		st.sneaking = true
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.check({"quest": S, "stage": "overheard"}) and st.talks == ["overhear"], "keeping low at night, you overhear them")
+		var o := Dialogue.new(QuestBook.DIALOGUES["overhear"], st)
+		check(o.said().contains("Baggins"), "you hear who the Riders want")
+		match ending:
+			"confronted":
+				_say(o, "confront")
+			"silent":
+				_say(o, "forget")
+			_:
+				_say(o, "Slip away quietly")
+				check(st.check({"quest": S, "stage": "tell"}), "you slip away to tell someone")
+				if ending == "told_strider":
+					_talk(st, "strider", ["Farewell"])
+					_talk(st, "strider", ["overheard Ferny", "I will"])
+				else:
+					_talk(st, "barliman", ["overheard Ferny"])
+		check(st.check({"quest": S, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[S].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 4, "all four endings reached (%s)" % [outcomes.keys()])
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": S, "complete": "confronted"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["ferny"], st2).said().contains("not forgotten"), "Ferny remembers being confronted")
+
+## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
+## every person standing free and reachable from the door.
+func test_the_pony_inside() -> void:
+	var plan := InsidePlan.pony()
+	var half := Vector2(plan.size.x, plan.size.z) * 0.5
+	var things: Array = plan.things
+	for i in things.size():
+		var a: Dictionary = things[i]
+		var ah := Vector2(a.size.x, a.size.z) * 0.5
+		check(absf(a.at.x) + ah.x <= half.x + 0.01 and absf(a.at.y) + ah.y <= half.y + 0.01, "%s %d is inside the walls" % [a.kind, i])
+		for j in range(i + 1, things.size()):
+			var b: Dictionary = things[j]
+			var bh := Vector2(b.size.x, b.size.z) * 0.5
+			var overlap: bool = absf(a.at.x - b.at.x) < ah.x + bh.x - 0.01 and absf(a.at.y - b.at.y) < ah.y + bh.y - 0.01
+			check(not overlap, "%s %d and %s %d do not overlap" % [a.kind, i, b.kind, j])
+	check(not InsidePlan.blocked(plan, plan.arrive), "you arrive standing free inside the door")
+	check(absf(plan.door.y - half.y) < 0.01, "the door is in the front wall")
+	for who: String in plan.people:
+		var p: Dictionary = plan.people[who]
+		check(not InsidePlan.blocked(plan, p.at), "%s stands free" % who)
+		check(InsidePlan.reachable(plan, plan.arrive, p.at), "%s can be reached from the door" % who)
+		check(QuestBook.DIALOGUES.has(who), "%s has a talk" % who)
+	check(InsidePlan.DEPTH < -200.0, "insides lie far below the land")
 
 func test_dialogue_rules() -> void:
 	for who: String in QuestBook.DIALOGUES:

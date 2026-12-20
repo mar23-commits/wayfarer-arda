@@ -19,7 +19,7 @@ static func kind_of(material_name: String) -> String:
 		return "eyes"
 	if n.contains("teeth") or n.contains("tongue"):
 		return "teeth"
-	if n.contains("hair") or n.contains("short") or n.contains("long") or n.contains("bob") or n.contains("ponytail") or n.contains("braid"):
+	if n.contains("hair") or n.contains("short") or n.contains("long") or n.contains("bob") or n.contains("ponytail") or n.contains("braid") or n.contains("afro"):
 		return "hair"
 	return ""
 
@@ -56,13 +56,13 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.rim_tint = 0.7
 			out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if tints.has("hair"):
-				out.albedo_color = tints["hair"]
+				_tint_hair(out, tints["hair"])
 		"lashes":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 0.7
 			if tints.has("hair") and m.resource_name.to_lower().contains("eyebrow"):
-				out.albedo_color = tints["hair"]
+				_tint_hair(out, tints["hair"])
 		"eyes":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.12
@@ -92,3 +92,35 @@ static func apply(root: Node, tints: Dictionary) -> PackedStringArray:
 				continue
 			mi.set_surface_override_material(s, fix(m, tints))
 	return unknown
+
+## Hair colour. A plain tint multiplies the hair picture, which is brown, so a "grey" tint (equal
+## channels above 1) cannot lighten it: grey hair gets a greyed, lightened copy of the picture.
+static func _tint_hair(m: BaseMaterial3D, c: Color) -> void:
+	if is_grey(c) and m.albedo_texture:
+		m.albedo_texture = greyed(m.albedo_texture)
+		m.albedo_color = Color(1, 1, 1, c.a)
+	else:
+		m.albedo_color = c
+
+static func is_grey(c: Color) -> bool:
+	return c.r > 1.05 and absf(c.r - c.g) < 0.05 and absf(c.g - c.b) < 0.05
+
+static var _greyed_cache := {}
+
+## A grey copy of a hair picture: no colour, lighter, a little less contrast (white-grey strands).
+static func greyed(tex: Texture2D) -> Texture2D:
+	var key := tex.get_rid()
+	if _greyed_cache.has(key):
+		return _greyed_cache[key]
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.adjust_bcs(1.9, 0.8, 0.0)
+	img.generate_mipmaps()
+	var out := ImageTexture.create_from_image(img)
+	_greyed_cache[key] = out
+	return out
