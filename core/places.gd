@@ -13,6 +13,8 @@ static func all() -> Array:
 		{"id": "bree", "name": "Bree", "kind": "town", "pos": WorldLayout.TOWN_CENTRE, "found_within": 260.0},
 		{"id": "west_gate", "name": "the West-gate of Bree", "kind": "gate", "pos": WorldLayout.west_gate(), "found_within": 40.0},
 		{"id": "wolf_den", "name": "the wolves' den", "kind": "danger", "pos": WorldLayout.wolf_den(), "found_within": 45.0},
+		{"id": "archet", "name": "Archet", "kind": "town", "pos": VillagePlan.VILLAGES.archet.centre, "found_within": 110.0},
+		{"id": "staddle", "name": "Staddle", "kind": "town", "pos": VillagePlan.VILLAGES.staddle.centre, "found_within": 100.0},
 		{"id": "chetwood", "name": "the Chetwood", "kind": "wood", "pos": WorldLayout.CHETWOOD_CENTRE, "found_within": 700.0},
 	]
 

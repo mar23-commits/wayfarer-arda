@@ -60,6 +60,7 @@ func _init() -> void:
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
 		"test_the_pony_inside",
+		"test_villages_of_bree_land",
 	]
 	for t in tests:
 		_current = t
@@ -956,6 +957,30 @@ func test_ponies_off_the_tether() -> void:
 	var mi: MeshInstance3D = pony.find_children("*", "MeshInstance3D", true, false)[0]
 	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
 	pony.free()
+
+## Archet and Staddle: outside Bree, off the Road, houses apart and on gentle ground, no trees in
+## the village, a farm at Archet's north edge for the wolves to come to, and both on the compass.
+func test_villages_of_bree_land() -> void:
+	var hm := heights()
+	for id: String in VillagePlan.VILLAGES:
+		var v: Dictionary = VillagePlan.VILLAGES[id]
+		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
+		var hs := VillagePlan.houses(hm, id)
+		check(hs.size() == int(v.houses), "%s has its %d houses (%d)" % [id, v.houses, hs.size()])
+		for i in hs.size():
+			var h: Dictionary = hs[i]
+			check(WorldLayout.road_distance(h.pos) > 10.0, "%s house %d is off the Road" % [id, i])
+			check(TownPlan._slope_under(hm, h) <= 4.0, "%s house %d stands on gentle ground" % [id, i])
+			check(not TownPlan._overlaps(h, hs.slice(0, i)), "%s house %d stands apart" % [id, i])
+			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s house %d" % [id, i])
+			check(TownPlan.door_steps(hm, h).size() <= 2, "%s house %d's door reaches the ground" % [id, i])
+		for c: Vector2 in WorldLayout.CAMPS.values():
+			check(c.distance_to(v.centre) > 250.0, "%s is not beside a ruffians' camp" % id)
+		check(Places.all().any(func(pl): return pl.id == id), "%s is on the compass" % id)
+	var farm := VillagePlan.farm(hm)
+	check(not farm.is_empty(), "Archet has a farm")
+	for h: Dictionary in VillagePlan.houses(hm, "archet"):
+		check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.
