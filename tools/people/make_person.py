@@ -54,7 +54,7 @@ skin = AssetService.find_asset_absolute_path(spec.get("skin", "young_caucasian_m
 HumanService.set_character_skin(skin, basemesh, skin_type="GAMEENGINE")
 rig = HumanService.add_builtin_rig(basemesh, "cmu_mb")
 for subdir, fname, atype in [
-        ("eyes", "low-poly.mhclo", "Eyes"),
+        ("eyes", "high-poly.mhclo", "Eyes"),
         ("eyebrows", spec.get("eyebrows", "eyebrow001") + ".mhclo", "Eyebrows"),
         ("eyelashes", "eyelashes01.mhclo", "Eyelashes"),
         ("teeth", "teeth_base.mhclo", "Teeth"),
@@ -68,7 +68,7 @@ eye_png = os.path.join(os.path.dirname(AssetService.find_asset_absolute_path("br
                        spec.get("eye_color", "brownlight") + "_eye.png")
 if os.path.exists(eye_png):
     for o in list(bpy.data.objects):
-        if "low-poly" in o.name and o.active_material and o.active_material.node_tree:
+        if "high-poly" in o.name and o.active_material and o.active_material.node_tree:
             for nd in o.active_material.node_tree.nodes:
                 if nd.type == "TEX_IMAGE" and nd.image:
                     nd.image = bpy.data.images.load(eye_png)
@@ -557,6 +557,24 @@ if skirts:
 print("SWING", swing)
 
 # ---------------------------------------------------------------- animations (CMU motion capture)
+# ---------------------------------------------------------------- smoother skin, pores and lines
+# One level of subdivision on the body (rounder face, hands and fingers; Godot makes lighter
+# versions for distance), then the skin maps (tools/people/skin_detail.py).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import skin_detail
+if spec.get("smooth", True):
+    sub = export_body.modifiers.new("Smooth", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+    sub.boundary_smooth = "PRESERVE_CORNERS"
+    bpy.context.view_layer.objects.active = export_body
+    bpy.ops.object.modifier_move_to_index(modifier="Smooth", index=0)
+if spec.get("skin_detail", True):
+    kids = ObjectService.get_list_of_children(export_root)
+    eyes_o = next(o for o in kids if o.type == "MESH" and "high-poly" in o.name)
+    teeth_o = next(o for o in kids if o.type == "MESH" and "teeth" in o.name)
+    skin_detail.add(export_body, eyes_o, teeth_o, z_neck, float(spec.get("age", 0.5)), int(spec.get("skin_size", 2048)))
+
 speeds = {}
 if spec.get("animations", True):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -609,7 +627,7 @@ if tex_max:
     for im in bpy.data.images:
         w, h = im.size[:]
         n = im.name.lower()
-        small = tex_max * 2 if spec.get("hair", "short02") in n else tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
+        small = min(2048, tex_max * 2) if n.startswith("skin_") else tex_max * 2 if spec.get("hair", "short02") in n else tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
         if w > 0 and max(w, h) > small:
             k = small / max(w, h)
             im.scale(max(1, int(w * k)), max(1, int(h * k)))
