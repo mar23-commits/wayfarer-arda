@@ -137,12 +137,17 @@ export_root = ExportService.create_character_copy(basemesh, name_suffix="_export
 export_body = ObjectService.find_object_of_type_amongst_nearest_relatives(export_root, "Basemesh")
 
 # ---------------------------------------------------------------- garments
-def material(name, tex, scale=1.0):
+def material(name, tex, scale=1.0, plain=False):
+    """A fabric. `plain`: no colour picture, only the weave's bumps, so the game's tint is the colour."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
+    if plain:
+        bsdf.inputs["Base Color"].default_value = (0.9, 0.9, 0.9, 1.0)
     for kind, sock in [("diff", "Base Color"), ("rough", "Roughness"), ("nor", None)]:
+        if plain and kind == "diff":
+            continue
         path = os.path.join(TEX, tex, f"{tex}_{kind}.jpg")
         if not os.path.exists(path):
             continue
@@ -265,6 +270,159 @@ if hem != "none":
     hem_z = {"thigh": z_knee + 0.16, "knee": z_knee + 0.02, "ankle": z_ankle + 0.06}.get(hem, z_knee + 0.16)
     parts.append(garment("TunicSkirt", "helper-skirt", lambda c: hem_z < c.z < z_waist - 0.012, 0.016, 0.004, tunic_mat, flare=0.45 if hem == "ankle" else 0.2))   # starts under the belt
 
+# ---------------------------------------------------------------- a beard and a tall hat (spec "beard", "hat")
+# Built from simple lofts round the head, riding the head bone: MakeHuman ships neither.
+def head_bone():
+    names = [b.name for b in export_root.data.bones]
+    for n in names:
+        if n.lower() == "head":
+            return n
+    return next((n for n in names if "head" in n.lower()), names[0])
+
+def accessory(name, rings, mat, cap_bottom=True):
+    """A closed loft through rings of points (each ring a list of Vectors), riding the head."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in ring] for ring in rings]
+    n = len(rings[0])
+    for r in range(len(vs) - 1):
+        for k in range(n):
+            bm.faces.new((vs[r][k], vs[r][(k + 1) % n], vs[r + 1][(k + 1) % n], vs[r + 1][k]))
+    bm.faces.new(list(reversed(vs[0])))
+    if cap_bottom:
+        bm.faces.new(vs[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    me.materials.append(mat)
+    vg = o.vertex_groups.new(name=head_bone())
+    vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    o.parent = export_root
+    o.matrix_parent_inverse.identity()
+    o.modifiers.new("Armature", "ARMATURE").object = export_root
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=0.12)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.shade_smooth()
+    return o
+
+def smooth01(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+ref_body = verts_in(ref, "body")
+head_vs = [ref.matrix_world @ v.co for v in ref.data.vertices if v.index in ref_body and v.co.z > z_neck + 0.02 and abs(v.co.x) < 0.11 and abs(v.co.y - J["neck"].y) < 0.16]
+if head_vs and (spec.get("beard") or spec.get("hat")):
+    head_top = max(v.z for v in head_vs)
+    head_cy = sum(v.y for v in head_vs) / len(head_vs)
+    # Face landmarks below the crown (measured on the base head's centre line): nose tip 0.155,
+    # lips 0.195, chin 0.245.
+    nose_z = head_top - 0.158
+    mouth_z = head_top - 0.195
+    chin_z = head_top - 0.245
+    lip = [v for v in head_vs if abs(v.z - mouth_z) < 0.006 and abs(v.x) < 0.012]
+    front_y = min(v.y for v in lip) if lip else head_cy - 0.1
+    if spec.get("beard"):
+        length = float(spec["beard"])
+        all_vs = [ref.matrix_world @ v.co for v in ref.data.vertices if v.index in ref_body]
+        def chest_front(z):
+            row = [v.y for v in all_vs if abs(v.z - z) < 0.02 and abs(v.x) < 0.05]
+            return min(row) if row else head_cy - 0.12
+        def face_r(z, ang):
+            # How far the face reaches from the head's axis in this direction (0 = straight ahead).
+            d = Vector((math.sin(ang), -math.cos(ang)))
+            best = None
+            for v in head_vs:
+                if abs(v.z - z) > 0.007:
+                    continue
+                q = Vector((v.x, v.y - head_cy))
+                if q.length < 1e-4:
+                    continue
+                if q.normalized().dot(d) > 0.985:
+                    r = q.dot(d)
+                    best = r if best is None or r > best else best
+            return best
+        N = 28
+        angs = [k * math.tau / N - math.pi for k in range(N)]   # from straight behind, round the front
+        rings = []
+        # 1) A shell over the jaw: from under the lower lip down to the chin, hugging the face,
+        #    reaching back along the jaw to in front of the ears, hidden inside behind that.
+        shell = 8
+        prev = [0.05] * N
+        for i in range(shell):
+            t = i / (shell - 1)
+            ring = []
+            for k, ang in enumerate(angs):
+                side = abs(ang)
+                # The top edge: under the lower lip in front, rising along the cheeks to the
+                # sideburns, where it meets the hair.
+                top = (mouth_z - 0.01) + 0.075 * smooth01((side - 0.35) / 0.9)
+                z = top + t * ((chin_z - 0.012) - top)
+                fr = face_r(z, ang)
+                fr = prev[k] if fr is None else fr
+                prev[k] = fr
+                cover = smooth01((1.75 - side) / 0.35)          # jaw to the ears; none behind
+                th = -0.002 + 0.022 * smooth01(t * 1.6) + 0.006 * smooth01((side - 0.4) / 0.6) * t
+                lock = 1.0 + 0.25 * math.sin(11 * ang + i * 1.7)
+                r = fr + (th * lock) * cover - 0.012 * (1.0 - cover)
+                ring.append(Vector((math.sin(ang) * r, head_cy - math.cos(ang) * r, z)))
+            rings.append(ring)
+        # 2) Below the chin it gathers and hangs, in front of the throat and chest, thinning
+        #    to an uneven, forked end.
+        last = rings[-1]
+        hang = 12
+        z0 = rings[-1][0].z
+        for i in range(1, hang + 1):
+            t = i / hang
+            z = z0 - t * (length + 0.02)
+            body = (1.0 - t ** 1.5 * 0.8)
+            rx = 0.075 * body
+            depth = 0.055 * (1.0 - t * 0.6)
+            back = min(chest_front(z) - 0.008, front_y + 0.07)
+            fy = back - depth
+            cy = (fy + back) * 0.5
+            ry = depth * 0.5
+            ring = []
+            for k, ang in enumerate(angs):
+                # Locks: deeper clefts further down; the end splits in two points.
+                lock = 1.0 + (0.06 + 0.12 * t) * math.sin(7 * ang + t * 5.0) + 0.05 * math.sin(17 * ang - t * 9.0)
+                tip = -0.035 * t ** 3 * (1.0 - abs(math.sin(ang))) * (0.5 + 0.5 * math.cos(2 * ang)) \
+                      - 0.03 * t ** 3 * abs(math.sin(2 * ang))
+                p = Vector((math.sin(ang) * rx * lock, cy - math.cos(ang) * ry * lock, z + tip))
+                w = smooth01(1.0 - t * 2.5)       # the first rings bend smoothly out of the shell
+                ring.append(last[k].lerp(Vector((p.x, p.y, p.z)), 1.0 - w * 0.5) if i < 3 else p)
+            rings.append(ring)
+        beard_mat = material("garment_beard", "wool_boucle", plain=True)
+        parts.append(accessory("Beard", rings, beard_mat))
+        # The moustache: from under the nose, drooping over the lip corners into the beard.
+        mrings = []
+        mz = nose_z * 0.4 + mouth_z * 0.6
+        for i in range(13):
+            u = (i / 12.0) * 2.0 - 1.0
+            x = u * 0.05
+            z = mz - abs(u) ** 1.5 * 0.045
+            fr = face_r(z, math.asin(max(-0.95, min(0.95, x / 0.07)))) or (head_cy - front_y)
+            y = head_cy - math.sqrt(max(0.0, fr * fr - x * x)) + 0.002
+            r = 0.012 * (1.0 - 0.4 * abs(u)) + 0.003
+            mrings.append([Vector((x, y + math.cos(a) * r * 0.9, z + math.sin(a) * r * 0.7)) for a in [k * math.tau / 10 for k in range(10)]])
+        parts.append(accessory("Moustache", mrings, beard_mat))
+    if spec.get("hat"):
+        brim_z = head_top - 0.065
+        rings = []
+        # The brim: a broad flat ring, then the crown rising to a bent-back point.
+        for (r, dz, back) in [(0.22, -0.006, 0.0), (0.22, 0.006, 0.0), (0.112, 0.012, 0.0), (0.108, 0.09, 0.004), (0.09, 0.18, 0.012),
+                              (0.068, 0.27, 0.025), (0.045, 0.35, 0.045), (0.022, 0.42, 0.07), (0.004, 0.47, 0.1)]:
+            rings.append([Vector((math.sin(a) * r, head_cy + back + math.cos(a) * r, brim_z + dz)) for a in [k * math.tau / 20 for k in range(20)]])
+        rings.reverse()   # from the tip down, capped under the brim
+        parts.append(accessory("Hat", rings, material("garment_hat", "wool_boucle", plain=True)))
+
 # ---------------------------------------------------------------- the body: helpers out, and the parts under the clothes
 for m in list(export_body.modifiers):
     if m.type == "MASK":
@@ -298,10 +456,6 @@ bm.free()
 # Long hair and skirts get chains of extra bones; the game hangs them on springs (they bounce,
 # sway and trail behind when running). Vertices blend from their own bones onto the chains,
 # more so the further down they hang.
-def smooth01(x):
-    x = max(0.0, min(1.0, x))
-    return x * x * (3 - 2 * x)
-
 def add_chains(prefix, parent, chains):
     """chains: list of point lists (world). Makes bones <prefix><letter><n>. Returns bone names per chain."""
     inv = export_root.matrix_world.inverted()

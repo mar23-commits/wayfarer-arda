@@ -38,12 +38,12 @@ func _init() -> void:
 	var full := a.size() > 3 and a[3] == "full"
 	var hands := a.size() > 3 and a[3] == "hands"
 	cam.fov = 30.0 if full else 20.0
-	cam.position = Vector3(0, 1.0, 4.6) if full else Vector3(0, 1.62, 1.35)
+	cam.position = Vector3(0, 1.0, 4.6) if full else Vector3(0, float(OS.get_environment("FACE_Y")) if OS.get_environment("FACE_Y") != "" else 1.62, 1.35)
 	if hands:
 		cam.position = Vector3(0, 1.0, 2.0)
 	root.add_child(cam)
 	await process_frame
-	cam.look_at(Vector3(0, 0.95 if full or hands else 1.6, 0))
+	cam.look_at(Vector3(0, 0.95 if full or hands else (float(OS.get_environment("FACE_Y")) - 0.02 if OS.get_environment("FACE_Y") != "" else 1.6), 0))
 	cam.current = true
 	if a.size() > 4:
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]

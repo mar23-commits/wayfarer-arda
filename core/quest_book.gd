@@ -125,7 +125,44 @@ const QUESTS := {
 			"ferny": {"after_days": 3, "text": "Bill Ferny's gate stands open in the morning, and Ferny is nowhere about. His neighbours say he went south with the squint-eyed man, and good riddance."},
 		},
 	},
+	# Chapter 2: the road east.
+	"grey_rider": {
+		"title": "The Grey Rider",
+		"stages": {
+			"pony": "A grey rider came to the Prancing Pony late tonight, worn from the road and asking after hobbits. He is sitting by the fire.",
+		},
+		"outcomes": {
+			"told_all": "On the night the hobbits left Bree, I told the grey wanderer at the Pony everything: the riders at the gate, the raid, and the Ranger who took the hobbits east. He rode after them before dawn.",
+			"held_back": "On the night the hobbits left Bree, an old man in grey asked me about them at the Pony. I kept what I knew to myself.",
+			"missed": "On the night the hobbits left Bree, an old man in grey sat by the Pony's fire. I left him to his supper and never learned who he was.",
+		},
+		"echoes": {
+			"told_all": {"after_days": 2, "text": "Barliman beckons you over the bar. \"The old gentleman left this for you before he rode off,\" he says, and puts a silver penny in your hand. \"And a word: thank you. He was gone before the cock crowed, on a horse like moonlight.\""},
+			"held_back": {"after_days": 2, "text": "Barliman tells you the old man in grey asked about you before he left, laughed to himself, and paid for your supper. \"Said you had sense,\" Barliman adds, \"though he didn't sound sure it was the useful kind.\""},
+			"missed": {"after_days": 2, "text": "Nob says the old man in the grey cloak sat by the fire half the night, and rode out east before light on a great grey horse. \"Asked who you were,\" Nob says. \"I said you were all right, mostly.\""},
+		},
+	},
+	"spies": {
+		"title": "Spies on the Road",
+		"stages": {
+			"follow": "Ferny's squint-eyed guest is leaving Bree by the South-gate, east along the Road, with a pack on his back. I mean to follow him and see where he goes, without letting him see me: keep well back, and keep low when I am close.",
+			"inn": "He has turned in at the Forsaken Inn, the roofless old inn by the Road, and is sitting at its hearth. If I creep close without being seen, I may learn what he is about.",
+		},
+		"outcomes": {
+			"letter": "I caught the squint-eyed southerner at the Forsaken Inn and made him give up his letter: news of the hobbits for someone in the south, signed F. He went off south without it.",
+			"fled": "The squint-eyed southerner saw me and ran off south into the empty land, and his letter went with him.",
+			"sign": "I watched the squint-eyed southerner unseen at the Forsaken Inn. He chalked a white hand on the old hearthstone, left his letter under it and went off south. I read it, and left it lying where it was.",
+		},
+		"echoes": {
+			"letter": {"after_days": 2, "text": "Bill Ferny stands in his doorway as you pass, and looks at you the way a dog looks at a stick it cannot reach. He says nothing at all."},
+			"fled": {"after_days": 3, "text": "A pedlar coming up from the south tells of a squint-eyed man on the Greenway, walking hard and looking over his shoulder, who would not stop to share a fire."},
+			"sign": {"after_days": 4, "text": "The next time you pass the Forsaken Inn, the chalk hand on the hearthstone has been scrubbed away, and the letter is gone. Someone came for it."},
+		},
+	},
 }
+
+## The southerner's letter, in Bill Ferny's hand.
+const LETTER_TEXT := "The letter reads, in a cramped, blotted hand: \"The halflings left Bree on foot on the 30th, four of them and one pony, east with the Ranger. The one calling himself Underhill is the one. The black riders have been told. Pay the bearer. F.\""
 
 const BOX_GIVEN := [{"give": "strongbox"}, {"quest": "chetwood_thieves", "stage": "have_box"}, {"setFlag": "ulbert_spared"}, {"msg": "Ulbert's men gather their things and melt into the trees."}]
 
@@ -422,6 +459,35 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "\"Have you heard the one about the hobbit who...\" A sharp look from the table stops him in mid-word. \"Never mind,\" he says, and buries his nose in his mug, and comes up smiling anyway.",
 				"options": [{"text": "Farewell."}]},
+		}},
+	"gandalf": {"id": "gandalf", "speaker": "The grey rider",
+		"entries": [{"cond": {"quest": "grey_rider", "done": true}, "node": "after"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "An old man in a long grey cloak sits close to the fire, mud to the knees, a tall pointed hat pushed back on his head. Under bushy brows his eyes are sharp, and not at all old. \"Barliman says you have been in Bree a week and keep your eyes open,\" he says. \"Sit down. I am looking for four hobbits, and I am late. Very late.\"",
+				"options": [{"text": "They left this morning, with the Ranger they call Strider.", "next": "strider"},
+					{"text": "I don't know anything about hobbits.", "next": "held"},
+					{"text": "I'll leave you to your supper.", "effects": [{"setFlag": "met_gandalf"}, {"quest": "grey_rider", "complete": "missed"}]}]},
+			"strider": {"text": "He lets out a long breath, and for a moment he looks very tired and very glad. \"Strider. Then they have better luck than they deserve.\" He leans closer. \"Tell me the rest. What came to Bree before them?\"",
+				"options": [{"text": "Two black riders at the West-gate, asking for Baggins. And the Pony was raided last night.", "next": "all"},
+					{"text": "That is all I know.", "next": "held2"}]},
+			"all": {"text": "His face goes hard as old stone. \"Then they are close on the hobbits' heels, and I am further behind than I feared.\" He is quiet a moment. \"One thing more. Ferny keeps a guest, a squint-eyed man out of the south. If he leaves Bree, I would know where he goes, and to whom he writes. I cannot stay to watch him. Will you?\"",
+				"options": [{"text": "I'll follow him.", "effects": [{"setFlag": "met_gandalf"}, {"setFlag": "gandalf_asked"}, {"quest": "grey_rider", "complete": "told_all"}, {"msg": "\"Good. Keep well back, and keep low. He is no fool, whatever else he is.\""}]},
+					{"text": "That is not my business.", "effects": [{"setFlag": "met_gandalf"}, {"quest": "grey_rider", "complete": "told_all"}]}]},
+			"held": {"text": "\"No?\" He looks at you rather longer than is comfortable, then nods, as if you had answered some other question. \"Wise, perhaps, to be careful whom you talk to. Bree is full of ears tonight. Good night.\"",
+				"options": [{"text": "Good night.", "effects": [{"setFlag": "met_gandalf"}, {"quest": "grey_rider", "complete": "held_back"}]}]},
+			"held2": {"text": "\"Is it?\" He knocks out his pipe against the hearth. \"Well. It is more than I knew when I came in. Good night.\"",
+				"options": [{"text": "Good night.", "effects": [{"setFlag": "met_gandalf"}, {"quest": "grey_rider", "complete": "held_back"}]}]},
+			"after": {"text": "The old man is deep in thought, his pipe gone cold, and only nods to you.",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"spy": {"id": "spy", "speaker": "The squint-eyed southerner",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "He is up off the hearthstone with a knife half drawn, then sees who it is and smiles a thin, sallow smile. \"Following me, were you? On a lonely road like this. That's not very friendly.\"",
+				"options": [{"text": "Give me the letter, and you can walk away.", "next": "give"},
+					{"text": "Run. And don't come back to Bree.", "effects": [{"setFlag": "spy_gone"}, {"quest": "spies", "complete": "fled"}, {"msg": "He looks at your blade, and at the empty Road, and runs: out through the broken wall and away south, his pack bumping on his back."}]}]},
+			"give": {"text": "He weighs you with his squinting eyes, then the knife, then you again. At last he spits, and throws a folded paper at your feet. \"Take it. Much good may it do you.\"",
+				"options": [{"text": "Pick it up.", "effects": [{"give": "spy_letter"}, {"setFlag": "spy_gone"}, {"quest": "spies", "complete": "letter"}, {"msg": LETTER_TEXT}]}]},
 		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],

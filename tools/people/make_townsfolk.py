@@ -153,6 +153,10 @@ STORY = {
                   tunic="green", breeches="brown", hem="knee"),
     "pippin": dict(gender=1.0, age=0.5, kind="hobbit", muscle=0.42, weight=0.68, height=0.0, hair="short03", hair_tint="brown",
                    tunic="madder", breeches="brown", hem="knee"),
+    # Chapter 2. The grey wanderer: an old man, tall and a little bent, in a long grey cloak and a
+    # tall pointed blue hat, with a long white beard and bushy brows (as the books tell it).
+    "gandalf": dict(gender=1.0, age=1.0, kind="man", muscle=0.45, weight=0.4, height=0.72, hair="long01", hair_tint="grey",
+                    tunic="grey", breeches="grey", hem="ankle", beard=0.3, hat=True, hat_dye=(0.38, 0.44, 0.58)),
 }
 story = {}
 for name, p in STORY.items():
@@ -161,6 +165,12 @@ for name, p in STORY.items():
     spec["clothes"]["hem"] = p["hem"]
     if "targets" in p:
         spec["targets"] = p["targets"]
+    if "beard" in p:
+        spec["beard"] = p["beard"]
+        entry["tints"]["beard"] = (0.95, 0.94, 0.9)
+    if p.get("hat"):
+        spec["hat"] = True
+        entry["tints"]["hat"] = p.get("hat_dye", DYES["grey"])
     shade = 0.7 if p.get("dark") else 1.0
     entry["tints"]["tunic"] = tuple(c * shade for c in DYES[p["tunic"]])
     entry["tints"]["breeches"] = tuple(c * shade for c in DYES[p["breeches"]])
