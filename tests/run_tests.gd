@@ -1440,6 +1440,12 @@ func test_people_textures_are_gpu_compressed() -> void:
 			continue
 		n += 1
 		check(int(cfg.get_value("params", "compress/mode", 0)) == 2, "%s is VRAM compressed" % f)
+		# Skin maps stay small (the build must fit in one download): pores come from the shared
+		# tile, so 1024 holds the lines of age and 512 the soft roughness. Only the hero, seen closest, keeps a finer normal map.
+		if f.contains("_skin_rough"):
+			check(int(cfg.get_value("params", "process/size_limit", 0)) == 512, "%s is at most 512 pixels" % f)
+		elif f.contains("_skin_") and not f.begins_with("hero_skin_nor"):
+			check(int(cfg.get_value("params", "process/size_limit", 0)) == 1024, "%s is at most 1024 pixels" % f)
 		if f.contains("_nor."):
 			check(int(cfg.get_value("params", "compress/normal_map", 0)) == 1, "%s imports as a normal map" % f)
 	check(n > 100, "found the people textures (%d)" % n)

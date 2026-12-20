@@ -172,5 +172,5 @@ What was decided and why. Newest first.
   what they saw. If Marcus picks "only heard of", Gandalf leaves before the hero arrives and Barliman
   carries the same talk.
 - People in much more detail (Marcus, 20 Dec 2026: "Characters and people need to be much more
-  detailed"). Recommended on a card, answer pending: three passes, one build each: faces and skin;
+  detailed"). Marcus chose on a card: three passes, one build each: faces and skin;
   layered clothes and gear; strand hair and beards. Skin detail is made in our own tools (CC0).

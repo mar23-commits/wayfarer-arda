@@ -627,7 +627,7 @@ if tex_max:
     for im in bpy.data.images:
         w, h = im.size[:]
         n = im.name.lower()
-        small = min(2048, tex_max * 2) if n.startswith("skin_") else tex_max * 2 if spec.get("hair", "short02") in n else tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
+        small = 512 if n.startswith("skin_rough") else 1024 if n.startswith("skin_") else tex_max * 2 if spec.get("hair", "short02") in n else tex_max // 4 if ("teeth" in n or "eye" in n) else tex_max // 2 if any(k in n for k in ("_diff", "_nor", "_rough")) else tex_max
         if w > 0 and max(w, h) > small:
             k = small / max(w, h)
             im.scale(max(1, int(w * k)), max(1, int(h * k)))
