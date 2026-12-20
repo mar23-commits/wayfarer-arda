@@ -200,8 +200,11 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	if p.x > 2300.0:
 		dens *= 0.35 if p.x < 3400.0 else 0.2
 	dens *= 1.0 - marsh(p)
-	if p.distance_to(WEATHERTOP) < WEATHERTOP_RADIUS * 0.9 or weather_hills_distance(p) < WEATHER_HILLS_WIDTH * 0.6:
-		dens *= 0.15
+	# Weathertop and the Weather Hills are bare: grass and heather, a few thorns, no woods.
+	if p.distance_to(WEATHERTOP) < WEATHERTOP_RADIUS * 1.3:
+		dens = 0.0
+	elif weather_hills_distance(p) < WEATHER_HILLS_WIDTH:
+		dens *= 0.1
 	if river_distance(p) < RIVER_WIDTH:
 		dens = 0.0
 	return dens

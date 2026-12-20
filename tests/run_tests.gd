@@ -170,6 +170,14 @@ func test_chetwood_has_trees() -> void:
 	var cell := Scatter.cell_of(c)
 	var trees := Scatter.cell(hm, mask, cell).filter(func(pl): return Scatter.is_tree(pl.kind))
 	check(trees.size() > 300, "the Chetwood is a real wood (%d trees in its heart)" % trees.size())
+	# Weathertop stands up bare out of the land, a flat crown and no wood on its sides.
+	var w := WorldLayout.WEATHERTOP
+	var top := hm.height(w.x, w.y)
+	var around := hm.height(w.x + 600, w.y + 150)
+	check(top - around > 90.0, "Weathertop stands high over the land (%.0f m)" % (top - around))
+	check(hm.normal(w.x, w.y).y > 0.97, "Weathertop has a flat crown")
+	var bare := Scatter.cell(hm, mask, Scatter.cell_of(w)).filter(func(pl): return Scatter.is_tree(pl.kind) and Vector2(pl.pos.x, pl.pos.z).distance_to(w) < WorldLayout.WEATHERTOP_RADIUS)
+	check(bare.size() <= 2, "Weathertop's sides are bare (%d trees)" % bare.size())
 
 func test_sun_and_clock() -> void:
 	var c := SkyClock.new()
@@ -205,6 +213,28 @@ func test_performance_budgets() -> void:
 	var sun := DirectionalLight3D.new()
 	var vp := SubViewport.new()
 	check(Quality.load_level() >= 0, "quality level loads")
+	# The land grows chapter by chapter, so only the coarsest terrain level is kept everywhere; the
+	# finer ones stream round the camera and their streaming reaches past where each is shown.
+	check(TerrainWorld.STREAMED.size() == TerrainWorld.LODS.size() - 1, "every finer terrain level is streamed")
+	for li in range(TerrainWorld.STREAMED.size()):
+		var st: Dictionary = TerrainWorld.STREAMED[li]
+		check(st.build > TerrainWorld.LODS[li].end and st.free > st.build, "terrain level %d streams in before it shows" % li)
+	# A chunk whose finer level is not built yet shows the next built one from the camera out.
+	var tw := TerrainWorld.new()
+	tw.heights = heights()
+	var c := Vector2i(3, 3)
+	for li in [2, 0]:
+		tw._near[li][c] = tw._add_chunk_instance(c, li, tw._build_arrays(c, TerrainWorld.LODS[li].step))
+		tw._cover(c)
+	check(tw._near[0][c].visibility_range_begin == 0.0, "the finest land shows from the camera")
+	check(tw._near[2][c].visibility_range_begin == TerrainWorld.LODS[0].end, "with the middle level missing, the coarse land takes over where the finest ends")
+	tw._near[0][c].free()
+	tw._near[0].erase(c)
+	tw._cover(c)
+	check(tw._near[2][c].visibility_range_begin == 0.0, "with no finer level built, the coarse land shows from the camera (no holes)")
+	tw.free()
+	var coarse := (TerrainWorld.CHUNK / HeightMap.SPACING / TerrainWorld.LODS[-1].step + 1)
+	check(TerrainWorld.CHUNKS_X * TerrainWorld.CHUNKS_Z * coarse * coarse < 3000000, "the coarse land stays under 3 million vertices")
 	Quality.apply(1, env, sun, vp)
 	check(not env.sdfgi_enabled, "Medium (the default) has no SDFGI")
 	check(vp.scaling_3d_scale < 1.0, "Medium renders below screen size and upscales")

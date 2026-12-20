@@ -246,6 +246,8 @@ func _maybe_screenshot() -> void:
 		walker.yaw = atan2(-to.x, -to.z)
 		walker.body_yaw = walker.yaw
 	terrain.focus = walker.global_position
+	while not terrain.near_ready():   # after a jump, let the land round the new spot build first
+		await get_tree().process_frame
 	var shoot_at := int(args.get("shoot", "-1"))
 	for i in range(int(args.get("wait", "90"))):
 		await get_tree().process_frame

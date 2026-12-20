@@ -80,8 +80,11 @@ func _east_land(p: Vector2) -> float:
 	var add := 0.0
 	var dw := p.distance_to(WorldLayout.WEATHERTOP)
 	if dw < WorldLayout.WEATHERTOP_RADIUS * 2.2:
+		# A steep cone with a flat crown, easing out into a broad foot.
 		var r := maxf(0.0, dw - WorldLayout.WEATHERTOP_SUMMIT) / WorldLayout.WEATHERTOP_RADIUS
-		add += WorldLayout.WEATHERTOP_HEIGHT * exp(-r * r * 2.4)
+		var cone := pow(maxf(0.0, 1.0 - r), 1.45)
+		var foot := exp(-r * r * 1.5) * 0.18
+		add += WorldLayout.WEATHERTOP_HEIGHT * maxf(cone, foot)
 	var dh := WorldLayout.weather_hills_distance(p)
 	if dh < WorldLayout.WEATHER_HILLS_WIDTH * 2.5:
 		var k := dh / WorldLayout.WEATHER_HILLS_WIDTH
