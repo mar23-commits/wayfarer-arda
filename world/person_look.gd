@@ -5,6 +5,8 @@
 class_name PersonLook
 extends RefCounted
 
+const PORES := preload("res://assets/people/skin_pores_nor.png")
+
 ## Kinds of material a person is made of, by name. Any material not matched here is an error
 ## (tests check every person model against this list).
 static func kind_of(material_name: String) -> String:
@@ -15,7 +17,7 @@ static func kind_of(material_name: String) -> String:
 		return "skin"
 	if n.contains("eyebrow") or n.contains("eyelash"):
 		return "lashes"
-	if n.contains("low-poly") or n.contains("eye"):
+	if n.contains("low-poly") or n.contains("high-poly") or n.contains("eye"):
 		return "eyes"
 	if n.contains("teeth") or n.contains("tongue"):
 		return "teeth"
@@ -36,7 +38,14 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 		"skin":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.cull_mode = BaseMaterial3D.CULL_BACK
-			out.roughness = 0.58
+			# The roughness picture (tools/people/skin_detail.py) holds the real values: oily
+			# forehead and nose, wet lips; the value only scales it.
+			out.roughness = 1.0 if out.roughness_texture else 0.58
+			# Pores and the fine net of furrows, tiled through the second UV set (make_pores.py).
+			out.detail_enabled = true
+			out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			out.detail_normal = PORES
+			out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL   # no detail colour: white, so the skin keeps its own
 			out.subsurf_scatter_enabled = true
 			out.subsurf_scatter_skin_mode = true
 			out.subsurf_scatter_strength = 0.35
@@ -64,8 +73,14 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			if tints.has("hair") and m.resource_name.to_lower().contains("eyebrow"):
 				_tint_hair(out, tints["hair"])
 		"eyes":
-			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			out.roughness = 0.12
+			# The high-poly eyes have a clear cornea over the iris, see-through in the picture.
+			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			out.alpha_scissor_threshold = 0.5
+			# A wet eye: a sharp clear-coat highlight over the iris.
+			out.roughness = 0.25
+			out.clearcoat_enabled = true
+			out.clearcoat = 1.0
+			out.clearcoat_roughness = 0.02
 		"teeth":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.3

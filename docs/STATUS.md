@@ -206,6 +206,16 @@
     Road, he runs; unseen, he writes at the ruin's hearth; the hero can take his letter (signed F.,
     naming Underhill), let him flee, or read the sign he leaves on the hearth.
   - `--tale=n` now also turns the calendar to that beat's day (pictures only).
+- More detailed people, pass 1: faces and skin (branch `people-detail`, Marcus asked 20 Dec):
+  - Every body is subdivided once (about 63k triangles; Godot's own LODs lighten it at distance).
+  - `tools/people/skin_detail.py` bakes, for each person on their own body: a normal map with the
+    lines of age where faces fold (forehead, frown, crow's feet, under the eyes, nose to mouth,
+    mouth corners, neck; depth by age), a roughness map (oily forehead and nose, wet lips), and life
+    in the colour (flushed cheeks, nose and ears, shadow under the eyes, mottling, age spots).
+  - Pores and the fine net of skin furrows: a seamless tile (`assets/people/skin_pores_nor.png`,
+    `tools/people/make_pores.py`) laid over the skin as a detail normal through a second UV set.
+  - High-poly eyes with a clear cornea and a wet clear-coat highlight.
+  - Passes 2 (layered clothes and gear) and 3 (strand hair and beards) follow if Marcus agrees.
 - Next steps: the Midgewater (reeds, midges, the lamp); Weathertop (the lights, 3 October).
   Open questions are in the plan doc.
 

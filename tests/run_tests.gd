@@ -415,6 +415,18 @@ func test_people_models_are_complete() -> void:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(s)
 				check(m != null and PersonLook.kind_of(m.resource_name) != "", "%s: material %s has a look rule" % [f, m.resource_name if m else "none"])
+				# Every person's skin has its detail: pores, lines and shine baked on its own body
+				# (skin_detail.py), a second UV set for the pore tile, and it is smoothed.
+				if m != null and PersonLook.kind_of(m.resource_name) == "skin":
+					var bm := m as BaseMaterial3D
+					check(bm.normal_enabled and bm.normal_texture != null, "%s: skin has its normal map" % f)
+					check(bm.roughness_texture != null, "%s: skin has its roughness map" % f)
+					check(mi.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV2, "%s: skin has the pore UV set" % f)
+					check(mi.mesh.surface_get_array_len(s) > 30000, "%s: skin is smoothed (%d points)" % [f, mi.mesh.surface_get_array_len(s)])
+					var look := PersonLook.fix(bm, {})
+					check(look.detail_enabled and look.detail_normal != null and look.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2, "%s: skin gets the pore detail" % f)
+				if m != null and PersonLook.kind_of(m.resource_name) == "eyes":
+					check(m.resource_name.contains("high-poly"), "%s: eyes are the detailed ones" % f)
 		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
 		if skel.size() == 1:
 			var sk: Skeleton3D = skel[0]

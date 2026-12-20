@@ -38,7 +38,7 @@ func _init() -> void:
 	var full := a.size() > 3 and a[3] == "full"
 	var hands := a.size() > 3 and a[3] == "hands"
 	cam.fov = 30.0 if full else 20.0
-	cam.position = Vector3(0, 1.0, 4.6) if full else Vector3(0, float(OS.get_environment("FACE_Y")) if OS.get_environment("FACE_Y") != "" else 1.62, 1.35)
+	cam.position = Vector3(0, 1.0, 4.6) if full else Vector3(0, float(OS.get_environment("FACE_Y")) if OS.get_environment("FACE_Y") != "" else 1.62, float(OS.get_environment("FACE_DIST")) if OS.get_environment("FACE_DIST") != "" else 1.35)
 	if hands:
 		cam.position = Vector3(0, 1.0, 2.0)
 	root.add_child(cam)
