@@ -107,9 +107,20 @@ func test_road_is_gentle() -> void:
 		var b := pts[k + 1]
 		if WorldLayout.rim_distance(a) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
+		if WorldLayout.on_bridge(a) or WorldLayout.on_bridge(b):
+			continue   # on the Last Bridge the Road is the deck, not the ground
 		var grade := absf(hm.height(b.x, b.y) - hm.height(a.x, a.y)) / a.distance_to(b)
 		worst = maxf(worst, grade)
 	check(worst < 0.14, "the Road never climbs steeper than 14%% (worst %.0f%%)" % (worst * 100.0))
+	# The Last Bridge: both ends meet the Road at about the same height, well above the water.
+	var rx := WorldLayout.river_x(WorldLayout.LAST_BRIDGE.y)
+	var ends: Array[float] = []
+	for sx in [-1.0, 1.0]:
+		var e := Vector2(rx + sx * WorldLayout.BRIDGE_HALF_SPAN, WorldLayout.LAST_BRIDGE.y)
+		e = WorldLayout.road_closest(e)[1]
+		ends.append(hm.height(e.x, e.y))
+	check(absf(ends[0] - ends[1]) < 1.5, "the Last Bridge's ends are level (%.1f, %.1f)" % [ends[0], ends[1]])
+	check(minf(ends[0], ends[1]) > WorldLayout.RIVER_LEVEL + 3.0, "the Last Bridge stands well above the water")
 	# Across the Road the surface is level enough to walk and ride.
 	for s in [Vector2(-700, 60), Vector2(800, 260), WorldLayout.west_gate()]:
 		check(hm.normal(s.x, s.y).y > 0.97, "the Road is level across at %s" % s)
@@ -183,7 +194,9 @@ func test_start_on_the_road() -> void:
 func test_world_has_natural_edges() -> void:
 	var hm := heights()
 	var mid := hm.height(0, 0)
-	for p in [Vector2(-2000, 0), Vector2(2000, 0), Vector2(0, -2000), Vector2(0, 2000)]:
+	var lo := WorldLayout.MIN + Vector2(48, 48)
+	var hi := WorldLayout.MAX - Vector2(48, 48)
+	for p in [Vector2(lo.x, 0), Vector2(hi.x, -1200), Vector2(0, lo.y), Vector2(0, hi.y), Vector2(4000, hi.y)]:
 		check(hm.height(p.x, p.y) > mid + 120.0, "the land rises into fells at the rim near %s" % p)
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
@@ -244,6 +257,8 @@ func test_hero_walks_on_the_land() -> void:
 	for k in range(pts.size() - 1):
 		if WorldLayout.rim_distance(pts[k]) < WorldLayout.EDGE_RISE:
 			continue   # the Road leaves the test land over the rim
+		if WorldLayout.on_bridge(pts[k]) or WorldLayout.on_bridge(pts[k + 1]):
+			continue   # the deck carries you over the stream
 		max_step = maxf(max_step, absf(hm.height(pts[k + 1].x, pts[k + 1].y) - hm.height(pts[k].x, pts[k].y)))
 	check(max_step < 0.5, "no step on the Road higher than half a metre (%.2f)" % max_step)
 
@@ -809,7 +824,10 @@ func test_places_and_calendar() -> void:
 	check(Places.newly_found(WorldLayout.wolf_den() + Vector2(10, 0), found).has("wolf_den"), "walking up to the den finds it")
 	check(Places.newly_found(WorldLayout.TOWN_CENTRE, {"bree": true}).has("bree") == false, "a place is found only once")
 	for pl: Dictionary in Places.all():
-		check(pl.kind in ["town", "gate", "danger", "wood", "inn", "camp", "cave", "ruin"], "%s has a marker kind" % pl.id)
+		check(pl.kind in Places.KINDS, "%s has a marker kind" % pl.id)
+	var band_src := FileAccess.get_file_as_string("res://world/compass_band.gd")
+	for kind: String in Places.KINDS:
+		check(band_src.contains('"%s"' % kind), "the compass band draws a %s marker" % kind)
 	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
 	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
 	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")

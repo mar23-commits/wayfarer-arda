@@ -90,6 +90,47 @@ func _marker(kind: String, at: Vector2, shade: float) -> void:
 			draw_line(at + Vector2(0, 2), at + Vector2(0, 10), green, 1.6)
 			draw_circle(at + Vector2(0, -2), 6.0, Color(0.12, 0.23, 0.11, shade))
 			draw_arc(at + Vector2(0, -2), 6.0, 0, TAU, 16, green, 1.6, true)
+		"hill":
+			var pts := PackedVector2Array([at + Vector2(-10, 9), at + Vector2(-3, -6), at + Vector2(1, -2), at + Vector2(4, -7), at + Vector2(10, 9)])
+			draw_colored_polygon(pts, fill)
+			pts.append(pts[0])
+			draw_polyline(pts, line, 1.6, true)
+		"ruin":
+			var pts := PackedVector2Array([at + Vector2(-7, 9), at + Vector2(-7, -6), at + Vector2(-3, -6), at + Vector2(-3, -2), at + Vector2(1, -2), at + Vector2(3, -8), at + Vector2(7, -5), at + Vector2(7, 9)])
+			draw_colored_polygon(pts, fill)
+			pts.append(pts[0])
+			draw_polyline(pts, line, 1.6, true)
+		"marsh":
+			var blue := Color(0.6, 0.74, 0.78, shade)
+			for k in 3:
+				var y := -4.0 + k * 5.0
+				var wave := PackedVector2Array()
+				for i in 9:
+					wave.append(at + Vector2(-9 + i * 2.25, y + sin(i * 1.4) * 1.6))
+				draw_polyline(wave, blue, 1.5, true)
+		"inn":   # a house with a hanging sign
+			var pts := PackedVector2Array([at + Vector2(-8, 9), at + Vector2(-8, 0), at + Vector2(0, -7), at + Vector2(8, 0), at + Vector2(8, 9)])
+			draw_colored_polygon(pts, fill)
+			pts.append(pts[0])
+			draw_polyline(pts, line, 1.6, true)
+			draw_line(at + Vector2(8, 2), at + Vector2(12, 2), line, 1.4)
+			draw_rect(Rect2(at + Vector2(10, 3), Vector2(4, 4)), line, true)
+		"camp":   # a tent
+			var tent := PackedVector2Array([at + Vector2(-9, 9), at + Vector2(0, -7), at + Vector2(9, 9)])
+			draw_colored_polygon(tent, fill)
+			tent.append(tent[0])
+			draw_polyline(tent, line, 1.6, true)
+			draw_line(at + Vector2(0, -7), at + Vector2(0, 9), line, 1.2)
+		"cave":   # a dark mouth in a rock
+			var rock := PackedVector2Array([at + Vector2(-10, 9), at + Vector2(-6, -4), at + Vector2(0, -8), at + Vector2(7, -3), at + Vector2(10, 9)])
+			draw_colored_polygon(rock, fill)
+			rock.append(rock[0])
+			draw_polyline(rock, line, 1.6, true)
+			draw_arc(at + Vector2(0, 9), 4.5, PI, TAU, 10, line, 1.4, true)
+		"bridge":
+			draw_line(at + Vector2(-10, 0), at + Vector2(10, 0), line, 1.8)
+			draw_arc(at + Vector2(-5, 8), 4.0, PI, TAU, 8, line, 1.4, true)
+			draw_arc(at + Vector2(5, 8), 4.0, PI, TAU, 8, line, 1.4, true)
 		"quest":   # the quest you follow: a gold pin
 			var gold := Color(0.94, 0.75, 0.38, shade)
 			var pin := PackedVector2Array()
