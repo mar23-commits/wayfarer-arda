@@ -79,6 +79,8 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(heights, walker, fights)
 	story.sky = sky
+	story.pony.sky = sky
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk]
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -157,6 +159,23 @@ func _maybe_screenshot() -> void:
 		for c in get_children():
 			if c is Solids:
 				c.queue_free()
+	if args.has("squint"):   # --squint=stage: The Squint-eyed Man already at that stage
+		story.state.apply([{"quest": "squint_eyed", "stage": args.squint}])
+	if args.get("place", "") == "pony_door":   # on the step outside the Pony, facing its door
+		walker.global_position = story.pony.outside_point() + Vector3(0, 0.1, 0)
+		walker.yaw = float(story.pony.house.facing)
+		walker.body_yaw = walker.yaw
+	elif args.has("place"):   # --place=ferny_garden: stand 5 m from a story place, looking at it
+		var pp: Vector3 = story.place_pos(args.place)
+		var at := Vector3(pp.x + 3.5, 0, pp.z + 3.5)
+		walker.global_position = Vector3(at.x, heights.height(at.x, at.z) + 0.1, at.z)
+		walker.yaw = atan2(-(pp.x - at.x), -(pp.z - at.z))
+		walker.body_yaw = walker.yaw
+	if args.has("inside"):   # --inside: start in the Pony's common room, just inside the door
+		story.pony.set_in(true)
+		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
+		walker.yaw = story.pony.world_facing(0.0)
+		walker.body_yaw = walker.yaw
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false
@@ -190,11 +209,14 @@ func _maybe_screenshot() -> void:
 		walker.fighter.health = float(args.health)
 	if args.has("folk") or args.has("person"):   # --folk=i or --person=barliman: stand in front of them
 		var p: Node3D = townsfolk.people[int(args.folk)] if args.has("folk") else story._people[args.person]
+		if p.get_parent() == story.pony:
+			story.pony.set_in(true)
 		var fwd := -p.global_transform.basis.z
 		if p is Foe:
 			fwd = Vector3(-sin(p.facing), 0, -cos(p.facing))
 		var at := p.global_position + Vector3(fwd.x, 0, fwd.z).normalized() * 2.2
-		walker.global_position = Vector3(at.x, heights.height(at.x, at.z) + 0.1, at.z)
+		var ground_y := p.global_position.y if story.pony.is_in else heights.height(at.x, at.z)
+		walker.global_position = Vector3(at.x, ground_y + 0.1, at.z)
 		var to := p.global_position - walker.global_position
 		walker.yaw = atan2(-to.x, -to.z)
 		walker.body_yaw = walker.yaw

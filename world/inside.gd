@@ -50,12 +50,7 @@ func enter(hero: Hero) -> void:
 	if is_in:
 		return
 	await _fade_to(1.0)
-	is_in = true
-	visible = true
-	for n in outdoors:
-		n.visible = false
-	if sky:
-		sky.indoors = true
+	set_in(true)
 	var a := world_point(plan.arrive, 0.05)
 	hero.global_position = a
 	hero.velocity = Vector3.ZERO
@@ -70,18 +65,23 @@ func leave(hero: Hero) -> void:
 	if not is_in:
 		return
 	await _fade_to(1.0)
-	is_in = false
-	visible = false
-	for n in outdoors:
-		n.visible = true
-	if sky:
-		sky.indoors = false
+	set_in(false)
 	hero.global_position = outside_point() + Vector3(0, 0.05, 0)
 	hero.velocity = Vector3.ZERO
 	hero.yaw = float(house.facing) + PI      # facing out, away from the door
 	hero.body_yaw = hero.yaw
 	went_out.emit()
 	await _fade_to(0.0)
+
+## Switches between the room and the land at once (no fade, no moving the hero).
+func set_in(v: bool) -> void:
+	is_in = v
+	visible = v
+	for n in outdoors:
+		n.visible = not v
+	if sky:
+		sky.indoors = v
+		sky.update_now()
 
 func _fade_to(a: float) -> void:
 	if _fade == null:
@@ -100,7 +100,7 @@ func _fade_to(a: float) -> void:
 # ------------------------------------------------------------------ building
 
 func _make_materials() -> void:
-	_mats["floor"] = _tex_mat("oak_wood_planks", 0.5, Color(0.75, 0.62, 0.5))
+	_mats["floor"] = _tex_mat("oak_wood_planks", 0.5, Color(0.6, 0.55, 0.5))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.7, Color(0.55, 0.42, 0.32))
 	_mats["dark"] = _tex_mat("oak_wood_planks", 0.7, Color(0.32, 0.24, 0.18))
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33, Color(0.92, 0.86, 0.76))
@@ -112,8 +112,8 @@ func _make_materials() -> void:
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = Color(1.0, 0.75, 0.4)
 	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.62, 0.28)
-	glow.emission_energy_multiplier = 4.0
+	glow.emission = Color(1.0, 0.72, 0.42)
+	glow.emission_energy_multiplier = 1.6
 	_mats["glow"] = glow
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
@@ -263,10 +263,13 @@ func _build_lights() -> void:
 	fire.dps = 0.0
 	add_child(fire)
 	fire.position = Vector3(plan.fire.x, 0.12, plan.fire.y)
+	fire._light.light_energy = 2.0       # a hearth fire in a room: softer than a fire in the open
+	fire._light.omni_range = 7.0
+	fire._smoke.visible = false          # the smoke goes up the chimney
 	for l: Vector2 in plan.lamps:
 		# A lantern hung from the beam over each table.
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.7, 0.4)
+		lamp.light_color = Color(1.0, 0.8, 0.58)
 		lamp.light_energy = 1.4
 		lamp.omni_range = 6.0
 		lamp.omni_attenuation = 1.2

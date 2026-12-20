@@ -118,7 +118,7 @@ STORY = {
     "nob": dict(gender=1.0, age=0.52, kind="hobbit", muscle=0.45, weight=0.7, height=0.0, hair="afro01", hair_tint="brown",
                 tunic="yellow", breeches="brown", hem="knee"),
     # Strider: a tall, lean, weathered Ranger in stained dark green and brown, dark shaggy hair.
-    "strider": dict(gender=1.0, age=0.7, kind="man", muscle=0.72, weight=0.42, height=0.58, hair="short03", hair_tint="darkbrown",
+    "strider": dict(gender=1.0, age=0.8, kind="man", muscle=0.75, weight=0.45, height=0.58, hair="short04", hair_tint="darkbrown",
                     tunic="darkgreen", breeches="brown", hem="knee", dark=True),
     # Bill Ferny: a swarthy, sneering Man of Bree with a house by the South-gate.
     "ferny": dict(gender=1.0, age=0.66, kind="man", muscle=0.55, weight=0.6, height=0.4, hair="short02", hair_tint="black",

@@ -125,7 +125,7 @@ func update_now() -> void:
 		sun.visible = false
 		moon.visible = false
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.42, 0.33, 0.25)
+		env.ambient_light_color = Color(0.4, 0.36, 0.32)
 		env.ambient_light_energy = 0.35
 		env.fog_density = 0.0
 		env.volumetric_fog_density = 0.0

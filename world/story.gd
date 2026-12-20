@@ -12,6 +12,12 @@ var hud: GameHud
 var talk_page: TalkPage
 var sky: SkyRig
 var _people := {}            # story id -> Person
+var pony: Inside             # the Prancing Pony's common room
+var ferny_house: Dictionary
+var _garden := Vector2.ZERO  # behind Ferny's house, where he meets the southerner after dark
+var _in_garden := false
+var _night_pair: Array = []  # Ferny and the southerner in the garden at night
+var _ferny_day: Person
 var _box: Node3D
 var _band_gone := false
 var _in_camp := false
@@ -21,7 +27,9 @@ const CAMP_RADIUS := 14.0
 ## Where quests point on the compass, by quest stage: a place id resolved by place_pos().
 const TARGETS := {
 	"chetwood_thieves": {"start": "wat", "camp_known": "camp", "found_camp": "camp", "have_box": "barliman"},
+	"squint_eyed": {"watch": "ferny_garden", "overheard": "strider", "tell": "strider"},
 }
+const GARDEN_RADIUS := 7.0
 
 func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 	hm = heights
@@ -29,12 +37,27 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 	director = fights
 	var story: Dictionary = _read("res://assets/people/story.json")
 	var inn := TownPlan.inn()
+	# The Pony's common room, entered by its front door. Barliman, Wat, Nob and Strider are inside.
+	pony = Inside.new()
+	add_child(pony)
+	pony.setup(InsidePlan.pony(), inn, hm)
+	for id: String in pony.plan.people:
+		var spot: Dictionary = pony.plan.people[id]
+		_place_person(id, story, pony, pony.world_point(spot.at), pony.world_facing(float(spot.facing)))
 	var door := TownPlan.door_point(inn)
 	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
-	var right := Vector2(cos(inn.facing), -sin(inn.facing))
-	# Barliman stands at the Pony's door; Wat sits it out on the bench to one side, head bandaged.
-	_place_person("barliman", story, door + fwd * 1.8 + right * 1.2, inn.facing)
-	_place_person("wat", story, door + fwd * 1.6 - right * 4.0, inn.facing + 0.5)
+	var enter := Usable.new()
+	enter.verb = "Enter"
+	enter.label = pony.plan.name
+	enter.reach = 2.5
+	add_child(enter)
+	enter.global_position = Vector3(door.x + fwd.x * 0.2, TownPlan.floor_height(hm, inn) + 1.3, door.y + fwd.y * 0.2)
+	enter.on_use = func(by: Node3D) -> void:
+		if by is Hero and not director.any_fighting():
+			pony.enter(by)
+		elif hud:
+			hud.say("Not with a fight on your heels.")
+	_place_ferny(story)
 	# Ulbert's band in the Chetwood clearing, around their fire, ready to talk first.
 	var band: Array = Townsfolk.read_list("res://assets/people/brigands.json")
 	if story.has("ulbert"):
@@ -64,16 +87,20 @@ static func _read(path: String) -> Dictionary:
 	var d: Variant = JSON.parse_string(f.get_as_text())
 	return d if d is Dictionary else {}
 
-func _place_person(id: String, story: Dictionary, at: Vector2, facing: float) -> void:
+## Puts a story person at a world point, facing `facing` (house convention), under `parent`.
+func _place_person(id: String, story: Dictionary, parent: Node3D, at: Vector3, facing: float, talk := true) -> Person:
 	if not story.has(id):
-		return
+		return null
 	var info: Dictionary = story[id]
 	var p := Person.new()
 	p.model_path = info.model
 	p.tints = Townsfolk.to_tints(info.tints)
-	add_child(p)
-	p.global_position = Vector3(at.x, hm.height(at.x, at.y), at.y)
-	p.rotation.y = facing + PI
+	parent.add_child(p)
+	p.scale = Vector3.ONE * float(info.get("scale", 1.0))
+	p.global_position = at
+	p.global_rotation.y = facing + PI
+	if not talk:
+		return p
 	var u := Usable.new()
 	u.verb = "Talk to"
 	u.label = String(QuestBook.DIALOGUES[id].speaker)
@@ -83,6 +110,53 @@ func _place_person(id: String, story: Dictionary, at: Vector2, facing: float) ->
 		_talk(id)
 	p.add_child(u)
 	_people[id] = p
+	return p
+
+## Bill Ferny's house: the one nearest the South-gate. By day he leans in his doorway; after dark
+## he is down at the bottom of his garden with the squint-eyed southerner, talking low.
+func _place_ferny(story: Dictionary) -> void:
+	var gate := WorldLayout.south_gate()
+	var best := INF
+	for h: Dictionary in TownPlan.houses(hm):
+		if h.get("kind", "") in ["inn", "lodge"] or int(h.storeys) > 2:
+			continue
+		var d: float = (h.pos as Vector2).distance_to(gate)
+		if d < best:
+			best = d
+			ferny_house = h
+	if ferny_house.is_empty():
+		return
+	var h := ferny_house
+	var fwd := Vector2(sin(h.facing), cos(h.facing))
+	var right := Vector2(cos(h.facing), -sin(h.facing))
+	var door := TownPlan.door_point(h) + fwd * 1.4
+	_ferny_day = _place_person("ferny", story, self, _ground(door), h.facing)
+	_garden = h.pos - fwd * (float(h.size.y) * 0.5 + 3.0)
+	var a := _garden + right * 0.6
+	var b := _garden - right * 0.6
+	var f2 := _place_person("ferny", story, self, _ground(a), atan2(b.x - a.x, b.y - a.y), false)
+	var s2 := _place_person("southerner", story, self, _ground(b), atan2(a.x - b.x, a.y - b.y), false)
+	_people["southerner"] = s2
+	_night_pair = [f2, s2]
+	# A thick hedge across the bottom of the garden: cover to crouch behind and listen.
+	var hedge := MeshInstance3D.new()
+	var hb := BoxMesh.new()
+	hb.size = Vector3(9.0, 1.7, 1.0)
+	hedge.mesh = hb
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_texture = load("res://assets/textures/leafy_grass/leafy_grass_diff.jpg")
+	leaf.albedo_color = Color(0.45, 0.6, 0.35)
+	leaf.uv1_triplanar = true
+	leaf.uv1_scale = Vector3.ONE * 0.8
+	leaf.roughness = 1.0
+	hedge.material_override = leaf
+	add_child(hedge)
+	var hp := _garden - fwd * 2.2
+	hedge.global_position = _ground(hp) + Vector3(0, 0.75, 0)
+	hedge.global_rotation.y = float(h.facing)
+
+func _ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, hm.height(p.x, p.y), p.y)
 
 ## The camp: a fire ring, a lean-to, and Wat's strongbox by it.
 func _make_camp() -> void:
@@ -151,6 +225,10 @@ func _process(_dt: float) -> void:
 		if inside and not _in_camp:
 			_event("enter", "ulbert_camp")
 		_in_camp = inside
+	_ferny_by_night()
+	# Talks the story opens by itself (what you overhear).
+	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
+		_talk(String(state.talks.pop_front()))
 	# What the story decided about Ulbert's band.
 	if state.flags.has("ulbert_hostile") and not _band_gone:
 		director.make_hostile("ulbert")
@@ -166,6 +244,25 @@ func _process(_dt: float) -> void:
 		state.messages.clear()
 		for e: Dictionary in state.due_echoes():
 			hud.say(String(e.text), 9.0)
+
+## Ferny at his door by day, in his garden with the southerner by night (until you confront them).
+func _ferny_by_night() -> void:
+	if _night_pair.is_empty():
+		return
+	var night := state.is_night()
+	var gone := state.check({"quest": "squint_eyed", "outcome": "confronted"})
+	if _ferny_day:
+		_ferny_day.visible = not night
+	for i in _night_pair.size():
+		var p: Node3D = _night_pair[i]
+		if p:
+			p.visible = night and not gone
+	if hero:
+		var near := Vector2(hero.global_position.x, hero.global_position.z).distance_to(_garden) < GARDEN_RADIUS
+		if near and not _in_garden:
+			state.sneaking = hero.sneaking
+			_event("enter", "ferny_garden")
+		_in_garden = near
 
 ## The quest the compass follows: the first one under way. {title, task, pos} or {}.
 func followed() -> Dictionary:
@@ -187,9 +284,15 @@ func _task(id: String, stage: String) -> String:
 			return "Get Wat's strongbox back"
 		["chetwood_thieves", "have_box"]:
 			return "Bring the strongbox to Barliman"
+		["squint_eyed", "watch"]:
+			return "Listen behind Ferny's house after dark, keeping low"
+		["squint_eyed", "overheard"], ["squint_eyed", "tell"]:
+			return "Tell Strider, or Barliman, what you heard"
 	return ""
 
 func place_pos(place: String) -> Variant:
+	if place == "ferny_garden":
+		return Vector3(_garden.x, 0, _garden.y)
 	if place == "camp":
 		var c := WorldLayout.brigand_camp()
 		return Vector3(c.x, 0, c.y)
