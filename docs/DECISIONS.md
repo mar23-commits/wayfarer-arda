@@ -181,3 +181,6 @@ What was decided and why. Newest first.
 - The Midgewater (20 Dec 2026, with passes 2 and 3): Cobb Fenn, the lamp keeper, is our own (not in
   the books) and never meets the hobbits on page; he only saw them go by. The hero follows two days
   behind, so the canon party is never met in the marsh.
+- Weathertop, 3 October (Marcus: "Go ahead", 20 Dec 2026): the hero sees the flashes only from far
+  off and comes to the crown the morning after, when it is over. The marked stone cannot be taken
+  or moved, because the Ranger reads it on the 6th in the books.

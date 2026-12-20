@@ -72,6 +72,7 @@ func _init() -> void:
 		"test_wolves_can_go_for_nat",
 		"test_hunting_and_the_hearth",
 		"test_the_midgewater",
+		"test_lights_on_weathertop",
 	]
 	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
 	for t in tests:
@@ -1242,7 +1243,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -1653,3 +1654,59 @@ func test_the_midgewater() -> void:
 		outcomes[ending] = true
 	check(outcomes.size() == 2, "both endings reached")
 	check(QuestBook.QUESTS["marsh_lamps"].echoes.size() == 2, "both endings have an echo")
+
+## Weathertop (chapter 2, 3 and 4 October): flashes over the crown on the night of the 3rd, seen
+## only from far off to the west (the hero never joins that fight); the next morning the hero can
+## climb and read the signs, and leaves the marked stone where it lies.
+func test_lights_on_weathertop() -> void:
+	var c := Weathertop.crown()
+	check(Weathertop.in_view(WorldLayout.MIDGEWATER + Vector2(400, 50)), "the hill is in view from the east side of the Midgewater")
+	check(not Weathertop.in_view(c + Vector2(-200, 0)), "not from its own slopes: the hero sees the fight only from far off")
+	check(not Weathertop.in_view(c + Vector2(900, 0)), "nor from past it")
+	check(not Weathertop.in_view(WorldLayout.west_gate()), "nor from Bree")
+	check(Weathertop.on_crown(c) and not Weathertop.on_crown(c + Vector2(80, 0)), "the crown is the ring at the top")
+	var lit := 0
+	var dark_runs := 0
+	var last := -1.0
+	for k in 1200:
+		var f := Weathertop.flash(k * 0.05)
+		check(f >= 0.0 and f <= 1.0, "a flash is between dark and full")
+		lit += 1 if f > 0.05 else 0
+		if f == 0.0 and last > 0.0:
+			dark_runs += 1
+		last = f
+	check(lit > 60 and lit < 700, "the flashes come and go (%d of 1200)" % lit)
+	check(dark_runs > 10, "in bursts, with dark between")
+	check(Weathertop.flash(12.34) == Weathertop.flash(12.34), "the same at the same moment")
+	for k: String in Weathertop.SIGNS:
+		var p := Weathertop.sign_at(k)
+		check(p.distance_to(c) < WorldLayout.WEATHERTOP_SUMMIT or p.distance_to(WorldLayout.WEATHERTOP_DELL) < 20.0, "%s lies on the crown or in the dell" % k)
+	# The tale: the marsh, then a night with the hill in view is the 3rd; the next morning the 4th.
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.MARSH
+	st.flags["weathertop_in_view"] = true
+	check(Tale.next(st, 14.0, false) == Tale.MARSH, "by day nothing is seen")
+	check(Tale.next(st, 22.0, false) == Tale.LIGHTS, "at night the flashes come")
+	st.flags.erase("weathertop_in_view")
+	check(Tale.next(st, 22.0, false) == Tale.MARSH, "but only with the hill in view")
+	st.flags["tale"] = Tale.LIGHTS
+	check(Tale.next(st, 2.0, false) == Tale.LIGHTS, "the night goes on")
+	check(Tale.next(st, 7.0, false) == Tale.SUMMIT, "the next morning it is over")
+	check(Places.date(Tale.DAY[Tale.LIGHTS]) == [3, "October"] and Places.date(Tale.DAY[Tale.SUMMIT]) == [4, "October"], "the 3rd and the 4th of October")
+	# The quest: lights, climb, search, and all three signs in any order.
+	for order: Array in [["wt_scorch", "wt_stone", "wt_prints"], ["wt_prints", "wt_stone", "wt_scorch"], ["wt_stone", "wt_prints", "wt_scorch"]]:
+		var q := QuestState.new(QuestBook.QUESTS)
+		q.apply([{"quest": "weathertop_lights", "stage": "lights"}])
+		q.fire(QuestBook.TRIGGERS, "enter", "weathertop_crown")
+		check(q.check({"quest": "weathertop_lights", "stage": "lights"}), "climbing in the night of the flashes finds nothing yet")
+		q.apply([{"quest": "weathertop_lights", "stage": "climb"}])
+		q.fire(QuestBook.TRIGGERS, "enter", "weathertop_crown")
+		check(q.check({"quest": "weathertop_lights", "stage": "search"}), "on the crown the search begins")
+		for i in order.size():
+			check(Weathertop.next_sign(q.flags) != "", "a sign is still to find")
+			q.fire(QuestBook.TRIGGERS, "pickup", order[i])
+			check(q.check({"quest": "weathertop_lights", "done": true}) == (i == order.size() - 1), "done after all three signs, not before")
+		check(Weathertop.next_sign(q.flags) == "", "all signs found")
+		check(q.quests["weathertop_lights"].outcome == "read_signs", "the signs are read")
+		check(not q.items.has("wt_stone"), "the marked stone is left where it lies")
+	check(QuestBook.QUESTS["weathertop_lights"].echoes.has("read_signs"), "an echo follows")

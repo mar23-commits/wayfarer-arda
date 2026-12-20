@@ -63,6 +63,7 @@ const TARGETS := {
 	"grey_rider": {"pony": "gandalf"},
 	"spies": {"follow": "spy", "inn": "spy"},
 	"marsh_lamps": {"keeper": "fenn", "lamps": "lamp", "back": "fenn"},
+	"weathertop_lights": {"lights": "weathertop", "climb": "weathertop", "search": "wt_sign"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -343,6 +344,13 @@ var _inn_door := Vector2.INF
 var marsh: Midgewater
 
 ## Cobb Fenn on the step of his hut at the Midgewater's edge.
+## Weathertop's signs for the morning of 4 October: shown only while the hero searches the crown.
+func place_weathertop_signs() -> void:
+	var labels := {"wt_scorch": "blackened stones", "wt_stone": "a flat stone with marks on it", "wt_prints": "prints in the dell"}
+	for k: String in Weathertop.SIGNS:
+		var at := Weathertop.sign_at(k)
+		_clue(k, labels[k], _ground(at) + Vector3(0, 0.3, 0), "pickup", "weathertop_lights", "search")
+
 func place_fenn() -> void:
 	if marsh == null:
 		return
@@ -426,6 +434,12 @@ func _tale() -> void:
 		elif b == Tale.MARSH:
 			state.apply([{"msg": "The ground goes soft underfoot, and the midges find you: a thin whining cloud that gets into your eyes and down your collar. Somewhere ahead, smoke rises from a hut on stilts."},
 				{"quest": "marsh_lamps", "stage": "keeper"}])
+		elif b == Tale.LIGHTS:
+			state.apply([{"msg": "Far off to the east, on the top of Weathertop, a white light flares, and is gone; then another, and another. No sound comes across the dark land."},
+				{"quest": "weathertop_lights", "stage": "lights"}])
+		elif b == Tale.SUMMIT:
+			state.apply([{"msg": "Morning. Weathertop stands grey and quiet against the sky. Whatever was fought there in the night is over."},
+				{"quest": "weathertop_lights", "stage": "climb"}])
 	sky.clock.day_cap = Tale.day_cap(Tale.beat(state))
 
 func _canon(dt: float) -> void:
@@ -878,6 +892,12 @@ func _task(id: String, stage: String) -> String:
 			return "Light Cobb Fenn's lamps along the plank way"
 		["marsh_lamps", "back"]:
 			return "Go back to Cobb Fenn"
+		["weathertop_lights", "lights"]:
+			return "Watch the lights on Weathertop; go there by day"
+		["weathertop_lights", "climb"]:
+			return "Climb Weathertop"
+		["weathertop_lights", "search"]:
+			return "Look round the crown of Weathertop, and the dell below"
 		["chetwood_thieves", "start"]:
 			return "Ask Wat Thistlewool at the Pony"
 		["chetwood_thieves", "camp_known"]:
@@ -943,6 +963,14 @@ func place_pos(place: String) -> Variant:
 		if i >= 0:
 			var lp := Marsh.lamp(i)
 			return Vector3(lp.x, 0, lp.y)
+	if place == "weathertop":
+		var wt := Weathertop.crown()
+		return Vector3(wt.x, 0, wt.y)
+	if place == "wt_sign":
+		var k := Weathertop.next_sign(state.flags)
+		if k != "":
+			var sp := Weathertop.sign_at(k)
+			return Vector3(sp.x, 0, sp.y)
 	if place == "spy" and _spy and is_instance_valid(_spy) and _spy.person:
 		return _spy.person.global_position
 	if place == "camp":
