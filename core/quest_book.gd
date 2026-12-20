@@ -72,12 +72,30 @@ const QUESTS := {
 			"cloak": {"after_days": 4, "text": "There are Rangers on the Chetwood path at night now, Nob says, two by two. The man in the dark cloak has not come back."},
 		},
 	},
+	"archet_wolves": {
+		"title": "The Wolves at Archet",
+		"stages": {
+			"go": "Nat Rushlight, a young hunter of Bree, means to stand against the wolves that have come down on the farms round Archet. I said I would go with him to the farm on the north edge of Archet.",
+			"hold": "Wolves are coming in over the fields at the Archet farm. Nat and I must hold it.",
+			"search": "The wolves broke and ran north. Nat and I should look round the farm now that they are gone.",
+			"talk": "The wolves were not hunting Archet. They were fleeing ahead of black riders on the road. I should talk to Nat.",
+		},
+		"outcomes": {
+			"road": "I stood with Nat Rushlight at Archet against the wolves, and he means to take the road with me.",
+			"watch": "I stood with Nat Rushlight at Archet against the wolves, and he went back to watch the Chetwood.",
+		},
+		"echoes": {
+			"road": {"after_days": 2, "text": "Nat Rushlight finds you in Bree with a new bowstring and an old pack. \"Will says I'm a fool,\" he says, grinning. \"Then he gave me his good cloak.\""},
+			"watch": {"after_days": 5, "text": "Word comes from Archet: a Ranger sat down at Nat Rushlight's fire in the Chetwood one night without a word, and the next night another."},
+		},
+	},
 }
 
 const BOX_GIVEN := [{"give": "strongbox"}, {"quest": "chetwood_thieves", "stage": "have_box"}, {"setFlag": "ulbert_spared"}, {"msg": "Ulbert's men gather their things and melt into the trees."}]
 
 const S := "squint_eyed"
 const P := "ponies"
+const W := "archet_wolves"
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
@@ -269,6 +287,27 @@ const DIALOGUES := {
 				"text": "\"Two ponies gone from the stable in Brannock's lane, in the night. A reward for them, sound. Ask Brannock.\"",
 				"options": [{"text": "(Step back)"}]},
 		}},
+	"nat": {"id": "nat", "speaker": "Nat Rushlight",
+		"entries": [{"cond": {"quest": W, "done": true}, "node": "after"},
+			{"cond": {"quest": W, "stage": "talk"}, "node": "riders"},
+			{"cond": {"quest": W, "stage": ["go", "hold", "search"]}, "node": "busy"},
+			{"node": "first"}],
+		"nodes": {
+			"first": {"text": "A lanky young man with a hunting bow, shifting from foot to foot. \"Wolves, out of the North, at the farms round Archet. The Rangers would deal with them, if there were any Rangers about. There are not. So I mean to. Will says I will get myself eaten. Will you come and make sure I do not?\"",
+				"options": [{"text": "Let us go and see.", "effects": [{"quest": W, "stage": "go"}, {"msg": "\"Ha! Then I'll see you at the farm on the north edge of Archet,\" Nat says, and is off up the lane before you can answer."}]},
+					{"text": "Who is Will?", "next": "will"}, {"text": "Farewell."}]},
+			"will": {"text": "\"My brother. He keeps the farm. He thinks a bow is for rabbits and a hunter's place is home by the fire.\" Nat shrugs. \"He may be right. But somebody has to go.\"",
+				"options": [{"text": "Let us go and see.", "effects": [{"quest": W, "stage": "go"}, {"msg": "\"Ha! Then I'll see you at the farm on the north edge of Archet,\" Nat says, and is off up the lane before you can answer."}]}, {"text": "Farewell."}]},
+			"busy": {"text": "Nat has an arrow on the string and his eyes on the fields. \"Not now! Watch the north side. They come in low.\"",
+				"options": [{"text": "Farewell."}]},
+			"riders": {"text": "Nat is shaking, and grinning, and then not grinning. \"Riders,\" he says. \"Black ones. A carter from Combe saw them on the Road two nights ago and nobody believed him.\" He goes quiet. \"And there was a man in a grey cloak on the ridge, the whole time we fought. Watching. He was gone when it was over.\" He looks at you. \"Was he watching the wolves, do you think, or the road?\"",
+				"options": [{"text": "The road.", "next": "decide"}]},
+			"decide": {"text": "\"I could go on looking for them,\" Nat says. \"The Rangers. Or I could come with you, and learn the road properly.\"",
+				"options": [{"text": "Come with me, and learn the road.", "effects": [{"quest": W, "complete": "road"}, {"msg": "Nat tells Will he is going, and Will, to his surprise, embraces him."}]},
+					{"text": "Keep watching the Chetwood. They will come to you.", "effects": [{"quest": W, "complete": "watch"}, {"msg": "Nat nods slowly, and looks east to the dark line of the Chetwood. \"Then that's where I'll be.\""}]}]},
+			"after": {"text": "\"We held it, didn't we? You and me, at Archet.\" Nat grins. \"Will still can't believe it.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -305,4 +344,14 @@ const TRIGGERS := [
 	{"on": "cleared", "key": "pony_thieves", "effects": [{"setFlag": "pony_thieves_down"}]},
 	{"on": "lead", "key": "ponies", "cond": {"quest": P, "done": false}, "effects": [{"setFlag": "ponies_led"}, {"quest": P, "stage": "lead"}]},
 	{"on": "enter", "key": "brannock_stable", "cond": {"all": [{"flag": "ponies_led"}, {"quest": P, "done": false}]}, "effects": [{"clearFlag": "ponies_led"}, {"setFlag": "ponies_home"}, {"quest": P, "stage": "returned"}]},
+	# The Wolves at Archet: two rushes on the farm, then three things to see, then Nat.
+	{"on": "enter", "key": "archet_farm", "cond": {"quest": W, "stage": "go"}, "effects": [{"quest": W, "stage": "hold"}, {"msg": "Grey shapes in the fields, more than you can count, coming in low."}]},
+	{"on": "cleared", "key": "wolves_wave_1", "cond": {"quest": W, "stage": "hold"}, "effects": [{"setFlag": "wolves_wave_1"}, {"msg": "A great warg leads the second rush."}]},
+	{"on": "cleared", "key": "wolves_wave_2", "cond": {"quest": W, "stage": "hold"}, "effects": [{"quest": W, "stage": "search"}, {"msg": "The wolves break and run north, and do not come back."}]},
+	{"on": "pickup", "key": "farm_wolves", "effects": [{"setFlag": "farm_wolves"}, {"msg": "The wolves you killed are thin, and their pads are torn from running. These are not wolves that came down to hunt. These are wolves that ran a long way from something."}]},
+	{"on": "pickup", "key": "farm_hoofprints", "effects": [{"setFlag": "farm_hoofprints"}, {"msg": "Great hoofprints in the soft ground by the well, iron-shod, deep, and no horse of Bree-land made them. The grass round them is withered and grey, as if a frost had touched it and nothing else."}]},
+	{"on": "pickup", "key": "farm_dog", "effects": [{"setFlag": "farm_dog"}, {"msg": "In the barn the farm dog is lying flat in the straw with its ears back, and will not come out for any coaxing. It is looking at the road."}]},
+	{"on": "pickup", "key": "farm_wolves", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_hoofprints"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
+	{"on": "pickup", "key": "farm_hoofprints", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
+	{"on": "pickup", "key": "farm_dog", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_hoofprints"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 ]

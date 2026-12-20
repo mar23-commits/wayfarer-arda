@@ -59,6 +59,7 @@ func _init() -> void:
 		"test_trouble_on_the_archet_road",
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
+		"test_the_wolves_at_archet",
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
 	]
@@ -981,6 +982,39 @@ func test_villages_of_bree_land() -> void:
 	check(not farm.is_empty(), "Archet has a farm")
 	for h: Dictionary in VillagePlan.houses(hm, "archet"):
 		check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+
+## The Wolves at Archet: Nat's ask, arriving at the farm, two rushes held, three things seen in
+## any order, Nat's talk, and both endings with echoes.
+func test_the_wolves_at_archet() -> void:
+	var W := QuestBook.W
+	var outcomes := {}
+	for ending: String in ["road", "watch"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.fire(QuestBook.TRIGGERS, "enter", "archet_farm")
+		check(st.check({"quest": W, "notStarted": true}), "no wolves before Nat asks")
+		_talk(st, "nat", ["Who is Will", "Let us go"] if ending == "road" else ["Let us go"])
+		check(st.check({"quest": W, "stage": "go"}), "off to Archet with Nat")
+		check(Dialogue.new(QuestBook.DIALOGUES["nat"], st).said().contains("Not now"), "Nat is busy while it goes on")
+		st.fire(QuestBook.TRIGGERS, "enter", "archet_farm")
+		check(st.check({"quest": W, "stage": "hold"}), "the wolves come when you reach the farm")
+		st.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_2")
+		check(st.check({"quest": W, "stage": "hold"}) or st.check({"quest": W, "stage": "search"}), "a cleared rush moves the hold on")
+		var st2 := QuestState.new(QuestBook.QUESTS)
+		st2.apply([{"quest": W, "stage": "hold"}])
+		st2.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_1")
+		check(st2.check({"quest": W, "stage": "hold"}) and st2.flags.has("wolves_wave_1"), "after the first rush comes the second")
+		st2.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_2")
+		check(st2.check({"quest": W, "stage": "search"}), "after the second rush, the farm is searched")
+		for k: String in (["farm_dog", "farm_wolves", "farm_hoofprints"] if ending == "road" else ["farm_hoofprints", "farm_dog", "farm_wolves"]):
+			check(st2.check({"quest": W, "stage": "search"}), "still searching")
+			st2.fire(QuestBook.TRIGGERS, "pickup", k)
+		check(st2.check({"quest": W, "stage": "talk"}), "three things seen: talk to Nat")
+		var n := _talk(st2, "nat", ["The road"])
+		_say(n, "Come with me" if ending == "road" else "Keep watching")
+		check(st2.check({"quest": W, "done": true}), "%s ends the quest" % ending)
+		outcomes[st2.quests[W].outcome] = true
+		check(st2.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 2, "both endings reached")
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.

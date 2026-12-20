@@ -29,6 +29,29 @@ func add_pack(parent: Node, model: String, count: int, centre: Vector2, heights:
 		pack.append(w)
 		foes.append(w)
 
+## A rush of wolves already on the hunt (a hold: The Wolves at Archet). `leader_scale` > 1 makes
+## the first of them a great warg: bigger, darker and harder to bring down. Returns the wolves.
+func add_wave(parent: Node, model: String, count: int, centre: Vector2, heights: HeightMap, leader_scale := 1.0) -> Array:
+	hm = heights
+	var made: Array = []
+	for i in count:
+		var w := Wolf.new()
+		var a := TAU * i / count
+		var p := centre + Vector2(cos(a), sin(a)) * 2.5
+		parent.add_child(w)
+		var big := i == 0 and leader_scale > 1.0
+		w.setup(model, heights, Vector3(p.x, heights.height(p.x, p.y), p.y), 200 + pack.size(), pack.size(), Color(0.45, 0.43, 0.42) if big else Color(0.85, 0.82, 0.8))
+		if big:
+			w.scale = Vector3.ONE * leader_scale
+			w.fighter.health_max *= 2.0
+			w.fighter.health = w.fighter.health_max
+		w.alerted = true
+		w.awareness = Awareness.SEEN
+		pack.append(w)
+		foes.append(w)
+		made.append(w)
+	return made
+
 ## A band of men, each a Foe. Returns the foes made. `group` names the band for the story.
 func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightMap, group := "", parley := false) -> Array:
 	hm = heights

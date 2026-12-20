@@ -77,6 +77,7 @@ func _ready() -> void:
 	# Chapter 1: the story's people, Ulbert's band in the Chetwood, and the quests.
 	story = Story.new()
 	add_child(story)
+	story.arrows = arrows
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
@@ -166,7 +167,14 @@ func _maybe_screenshot() -> void:
 			story._lead_ponies(walker)
 	if args.has("squint"):   # --squint=stage: The Squint-eyed Man already at that stage
 		story.state.apply([{"quest": "squint_eyed", "stage": args.squint}])
-	if args.get("place", "") == "pony_door":   # on the step outside the Pony, facing its door
+	if args.has("archet"):   # --archet=stage: The Wolves at Archet at that stage
+		story.state.apply([{"quest": "archet_wolves", "stage": args.archet}])
+	if args.get("place", "") == "farm":   # in the farmyard at Archet, looking north to the fields
+		walker.global_position = story._nat_farm + Vector3(-2.5, 0.1, 3.0)
+		var fld: Vector2 = story._wolf_field()
+		walker.yaw = atan2(-(fld.x - walker.global_position.x), -(fld.y - walker.global_position.z))
+		walker.body_yaw = walker.yaw
+	elif args.get("place", "") == "pony_door":   # on the step outside the Pony, facing its door
 		walker.global_position = story.pony.outside_point() + Vector3(0, 0.1, 0)
 		walker.yaw = float(story.pony.house.facing)
 		walker.body_yaw = walker.yaw

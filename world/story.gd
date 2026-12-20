@@ -21,6 +21,18 @@ var _ferny_day: Person
 var stable: Dictionary       # Brannock's stable (Ponies off the Tether)
 var ponies: Array = []       # the bay and the little grey
 var _thieves_left := 0
+var farm: Dictionary         # the farm at Archet's north edge (The Wolves at Archet)
+var nat: Person
+var _nat_bree := Vector3.ZERO
+var _nat_farm := Vector3.ZERO
+var _waves: Array = []       # the rush of wolves now at the farm
+var _wave_no := 0
+var _nat_cool := 0.0
+var _nat_shot := 0.0
+var _nat_target: Node3D
+var arrows: Arrows
+var _search_clues: Array = []   # [Usable, quest, stage]: shown only while that quest is at that stage
+const WOLF_MODEL := "res://assets/creatures/wolf.glb"
 var _box: Node3D
 var _band_gone := false
 var _in_camp := false
@@ -31,6 +43,7 @@ const CAMP_RADIUS := 14.0
 const TARGETS := {
 	"chetwood_thieves": {"start": "wat", "camp_known": "camp", "found_camp": "camp", "have_box": "barliman"},
 	"squint_eyed": {"watch": "ferny_garden", "overheard": "strider", "tell": "strider"},
+	"archet_wolves": {"go": "farm", "hold": "farm", "search": "farm", "talk": "nat"},
 	"ponies": {"start": "stable", "clues": "brannock", "chase": "pony_camp", "lead": "stable", "returned": "brannock"},
 }
 const GARDEN_RADIUS := 7.0
@@ -63,6 +76,7 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 			hud.say("Not with a fight on your heels.")
 	_place_ferny(story)
 	_place_ponies(story, inn)
+	_place_archet(story, inn)
 	# Ulbert's band in the Chetwood clearing, around their fire, ready to talk first.
 	var band: Array = Townsfolk.read_list("res://assets/people/brigands.json")
 	if story.has("ulbert"):
@@ -207,11 +221,11 @@ func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 	var bp: Vector2 = stable.pos + sf * 3.2 + sr * 1.5
 	_place_person("brannock", story, self, _ground(bp), float(stable.facing))
 	# The three clues.
-	_clue("clue_coin", "something in the straw", base + Vector3(0, 0.05, 0) + _v3(sr * -1.4 + sf * -0.6))
-	_clue("clue_hood", "the stable latch", base + Vector3(0, 1.0, 0) + _v3(sr * 2.8 + sf * 2.0))
+	_clue("clue_coin", "something in the straw", base + Vector3(0, 0.05, 0) + _v3(sr * -1.4 + sf * -0.6), "pickup", "ponies", "start")
+	_clue("clue_hood", "the stable latch", base + Vector3(0, 1.0, 0) + _v3(sr * 2.8 + sf * 2.0), "pickup", "ponies", "start")
 	var to_gate := (WorldLayout.south_gate() - (stable.pos as Vector2)).normalized()
 	var oats: Vector2 = stable.pos + to_gate * 14.0
-	_clue("clue_oats", "oats spilled on the ground", _ground(oats) + Vector3(0, 0.05, 0))
+	_clue("clue_oats", "oats spilled on the ground", _ground(oats) + Vector3(0, 0.05, 0), "pickup", "ponies", "start")
 	# The thieves and the ponies in the Chetwood.
 	var camp := WorldLayout.camp("pony_thieves")
 	var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(0, 3)
@@ -237,19 +251,141 @@ func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 		pony.add_child(lead)
 		lead.on_use = func(by: Node3D) -> void: _lead_ponies(by)
 
+## The Wolves at Archet: Nat by the Pony's door in Bree; the farm at Archet's north edge with a
+## well and a barn. Wolves come over the fields from the north in two rushes once you get there.
+func _place_archet(story: Dictionary, inn: Dictionary) -> void:
+	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
+	var right := Vector2(cos(inn.facing), -sin(inn.facing))
+	_nat_bree = _ground(TownPlan.door_point(inn) + fwd * 2.2 - right * 3.2)
+	nat = _place_person("nat", story, self, _nat_bree, float(inn.facing))
+	if nat:
+		nat.give_bow()
+	farm = VillagePlan.farm(hm)
+	if farm.is_empty():
+		return
+	var ff := Vector2(sin(farm.facing), cos(farm.facing))
+	var fr := Vector2(cos(farm.facing), -sin(farm.facing))
+	var yard: Vector2 = farm.pos + ff * (float(farm.size.y) * 0.5 + 5.0)
+	_nat_farm = _ground(yard + fr * 2.0)
+	# The well: a ring of stones with a little roof.
+	var well_at := yard - fr * 5.0
+	var well := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.75
+	cyl.bottom_radius = 0.8
+	cyl.height = 0.9
+	well.mesh = cyl
+	var stone := StandardMaterial3D.new()
+	stone.albedo_texture = load("res://assets/textures/stacked_stone_wall/stacked_stone_wall_diff.jpg")
+	stone.uv1_triplanar = true
+	stone.uv1_scale = Vector3.ONE * 0.7
+	well.material_override = stone
+	add_child(well)
+	well.global_position = _ground(well_at) + Vector3(0, 0.45, 0)
+	_clue("farm_hoofprints", "hoofprints by the well", _ground(well_at + ff * 1.6) + Vector3(0, 0.05, 0), "pickup", "archet_wolves")
+	# The barn: a big open shed beside the house, the dog inside.
+	var barn_at: Vector2 = farm.pos + fr * (float(farm.size.x) * 0.5 + 5.5)
+	var barn := Node3D.new()
+	add_child(barn)
+	barn.global_position = _ground(barn_at)
+	barn.global_rotation.y = float(farm.facing)
+	for wall: Array in [[Vector3(0, 1.6, -2.4), Vector3(7.0, 3.2, 0.2)], [Vector3(-3.4, 1.6, 0), Vector3(0.2, 3.2, 4.8)], [Vector3(3.4, 1.6, 0), Vector3(0.2, 3.2, 4.8)]]:
+		var w := _prop(wall[1], "wood", Vector3.ZERO, barn, true)
+		w.position = wall[0]
+	var roof := _prop(Vector3(7.6, 0.14, 5.6), "thatch", Vector3.ZERO, barn, true)
+	roof.position = Vector3(0, 3.4, 0.1)
+	roof.rotation.x = deg_to_rad(-10.0)
+	var straw := _prop(Vector3(6.6, 0.06, 4.4), "straw", Vector3.ZERO, barn)
+	straw.position = Vector3(0, 0.03, 0)
+	_clue("farm_dog", "the dog in the barn", _ground(barn_at) + Vector3(0, 0.4, 0), "pickup", "archet_wolves")
+
+## Where the wolves come from: the fields north of the farm.
+func _wolf_field() -> Vector2:
+	return (farm.pos as Vector2) + Vector2(0, -55.0)
+
+func _archet(dt: float) -> void:
+	if farm.is_empty() or nat == null:
+		return
+	var W := "archet_wolves"
+	var q: Dictionary = state.quests.get(W, {})
+	var at_farm: bool = not q.is_empty() and not q.done and q.stage in ["go", "hold", "search", "talk"]
+	var want := _nat_farm if at_farm else _nat_bree
+	if q.get("done", false) and q.get("outcome", "") == "watch":
+		nat.visible = false
+	if nat.global_position.distance_to(want) > 1.0 and not talk_page.is_open():
+		nat.global_position = want
+	if hero == null:
+		return
+	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	if q.get("stage", "") == "go" and hp.distance_to(farm.pos) < 45.0:
+		_event("enter", "archet_farm")
+	if q.get("stage", "") == "hold" and not q.done:
+		if _waves.is_empty():
+			_wave_no += 1
+			if _wave_no == 1:
+				_waves = director.add_wave(get_parent(), WOLF_MODEL, 3, _wolf_field(), hm)
+			else:
+				_waves = director.add_wave(get_parent(), WOLF_MODEL, 3, _wolf_field() + Vector2(25, 0), hm, 1.35)
+			nat.set_bow_out(true)
+		elif _waves.all(func(w): return w.is_down()):
+			var first_dead: Node3D = _waves[0]
+			_waves = []
+			_event("cleared", "wolves_wave_%d" % _wave_no)
+			if _wave_no >= 2:
+				nat.set_bow_out(false)
+				_clue("farm_wolves", "the dead wolves", first_dead.global_position + Vector3(0, 0.3, 0), "pickup", W)
+				return
+		_nat_archery(dt)
+
+## Nat shoots at the nearest wolf of the rush: draw, hold, loose, every few seconds.
+func _nat_archery(dt: float) -> void:
+	_nat_cool -= dt
+	var best: Node3D = null
+	var bd := 35.0
+	for w: Node3D in _waves:
+		if w.is_down():
+			continue
+		var d := w.global_position.distance_to(nat.global_position)
+		if d < bd:
+			bd = d
+			best = w
+	if best == null:
+		return
+	var to := best.global_position - nat.global_position
+	nat.global_rotation.y = atan2(-to.x, -to.z)
+	if _nat_shot > 0.0:
+		_nat_shot -= dt
+		if _nat_shot <= 0.0 and arrows and is_instance_valid(_nat_target) and not _nat_target.is_down():
+			var from := nat.global_position + Vector3(0, 1.5, 0)
+			var aim := _nat_target.global_position + Vector3(0, 0.45, 0)
+			var d := aim - from
+			var flat := Vector2(d.x, d.z).length()
+			var v := Archery.speed(1.0)
+			var dir := (d + Vector3(0, flat * flat * 4.9 / (v * v), 0)).normalized()   # lift for the drop
+			arrows.loose(from + dir * 0.6, dir * v, Archery.damage(0.8), false)
+		return
+	if _nat_cool <= 0.0:
+		_nat_target = best
+		nat.play_action("bow_draw", 1.0)
+		_nat_shot = 0.9
+		_nat_cool = 2.8
+
 func _v3(v: Vector2) -> Vector3:
 	return Vector3(v.x, 0, v.y)
 
-## Something to look at for a quest (a clue): E looks, the quest hears of it, and it is gone.
-func _clue(key: String, label: String, at: Vector3) -> void:
+## Something to look at for a quest (a clue): E looks, the quest hears of it, and it is gone. With
+## `quest`, it only shows while that quest is searching.
+func _clue(key: String, label: String, at: Vector3, on := "pickup", quest := "", stage := "search") -> void:
 	var u := Usable.new()
 	u.verb = "Look at"
 	u.label = label
 	u.reach = 2.5
 	add_child(u)
 	u.global_position = at
+	if quest != "":
+		_search_clues.append([u, quest, stage])
 	u.on_use = func(_by) -> void:
-		_event("pickup", key)
+		_event(on, key)
 		u.queue_free()
 
 func _lead_ponies(by: Node3D) -> void:
@@ -397,6 +533,10 @@ func _process(_dt: float) -> void:
 		_in_camp = inside
 	_ferny_by_night()
 	_ponies_home()
+	_archet(_dt)
+	for c: Array in _search_clues:
+		if is_instance_valid(c[0]):
+			(c[0] as Node3D).visible = state.check({"quest": c[1], "stage": c[2]})
 	# Talks the story opens by itself (what you overhear).
 	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
 		_talk(String(state.talks.pop_front()))
@@ -455,6 +595,14 @@ func _task(id: String, stage: String) -> String:
 			return "Get Wat's strongbox back"
 		["chetwood_thieves", "have_box"]:
 			return "Bring the strongbox to Barliman"
+		["archet_wolves", "go"]:
+			return "Meet Nat at the farm on the north edge of Archet"
+		["archet_wolves", "hold"]:
+			return "Hold the farm against the wolves"
+		["archet_wolves", "search"]:
+			return "Look round the farm now the wolves are gone"
+		["archet_wolves", "talk"]:
+			return "Talk to Nat"
 		["ponies", "start"]:
 			return "Search round Brannock's stable for where the ponies went"
 		["ponies", "clues"]:
@@ -472,6 +620,8 @@ func _task(id: String, stage: String) -> String:
 	return ""
 
 func place_pos(place: String) -> Variant:
+	if place == "farm" and not farm.is_empty():
+		return Vector3(farm.pos.x, 0, farm.pos.y)
 	if place == "stable" and not stable.is_empty():
 		return Vector3(stable.pos.x, 0, stable.pos.y)
 	if place == "pony_camp":
