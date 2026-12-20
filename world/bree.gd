@@ -11,6 +11,13 @@ var _mats := {}
 func setup(heights: HeightMap) -> void:
 	hm = heights
 	_make_materials()
+	_build(TownPlan.houses(hm), true)
+	# The villages of Bree-land (chapter 1): Archet by the Chetwood, Staddle on the hill's slope.
+	for id: String in VillagePlan.VILLAGES:
+		_build(VillagePlan.houses(hm, id), false)
+
+## Builds one settlement's houses as one mesh (so each is culled on its own), solid to walk into.
+func _build(house_list: Array, town: bool) -> void:
 	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plaster := SurfaceTool.new(); plaster.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var thatch := SurfaceTool.new(); thatch.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -20,7 +27,7 @@ func setup(heights: HeightMap) -> void:
 	var smoke_points: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 29
-	for h in TownPlan.houses(hm):
+	for h in house_list:
 		var base := INF
 		var top := -INF
 		for c in TownPlan.corners(h):
@@ -71,7 +78,8 @@ func setup(heights: HeightMap) -> void:
 				var back := xf * Vector3(x, y - 0.5, -d * 0.5 - 0.3)
 				if k % 2 == 0 and hm.height(back.x, back.z) < back.y:   # no windows under the hill
 					_box(glass, xf, Vector3(x, y, -d * 0.5 - 0.02), Vector3(0.8, 1.0, 0.06), 1.0)
-	_hedge_and_gates(wood, walls)
+	if town:
+		_hedge_and_gates(wood, walls)
 	var mesh := ArrayMesh.new()
 	for pair in [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [slate, "slate"], [wood, "wood"], [glass, "glass"]]:
 		var st: SurfaceTool = pair[0]

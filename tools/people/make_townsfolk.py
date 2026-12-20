@@ -129,6 +129,9 @@ STORY = {
     # Brannock, who buys and sells ponies: broad, weathered, straw in his hair.
     "brannock": dict(gender=1.0, age=0.72, kind="man", muscle=0.7, weight=0.75, height=0.35, hair="short02", hair_tint="chestnut",
                      tunic="ochre", breeches="brown", hem="thigh"),
+    # Nat Rushlight: a lanky young hunter of Bree with a bow, eager and nervous.
+    "nat": dict(gender=1.0, age=0.5, kind="man", muscle=0.5, weight=0.35, height=0.52, hair="short03", hair_tint="brown",
+                tunic="green", breeches="brown", hem="thigh"),
 }
 story = {}
 for name, p in STORY.items():

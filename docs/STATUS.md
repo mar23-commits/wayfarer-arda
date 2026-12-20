@@ -119,6 +119,13 @@
 - Shot args: `--inside`, `--place=pony_door|ferny_garden|stable|pony_camp`, `--squint=stage`,
   `--ponies=stage`, `--person=strider|nob|brannock|...`.
 
+## Chapter 1, step 3 (branch `chapter1-step3-archet`)
+- Archet and Staddle (`core/village_plan.gd`, built by `world/bree.gd`, on the compass).
+- The Wolves at Archet (`QuestBook` "archet_wolves"): Nat Rushlight by the Pony's door; the farm
+  at Archet's north edge with a well and a barn; two rushes of wolves from the north
+  (`FightDirector.add_wave`), Nat shooting; three things to see; Nat's choice.
+- Shot args: `--archet=stage`, `--place=farm`.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

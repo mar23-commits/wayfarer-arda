@@ -59,7 +59,9 @@ func _init() -> void:
 		"test_trouble_on_the_archet_road",
 		"test_the_squint_eyed_man",
 		"test_ponies_off_the_tether",
+		"test_the_wolves_at_archet",
 		"test_the_pony_inside",
+		"test_villages_of_bree_land",
 	]
 	for t in tests:
 		_current = t
@@ -956,6 +958,63 @@ func test_ponies_off_the_tether() -> void:
 	var mi: MeshInstance3D = pony.find_children("*", "MeshInstance3D", true, false)[0]
 	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
 	pony.free()
+
+## Archet and Staddle: outside Bree, off the Road, houses apart and on gentle ground, no trees in
+## the village, a farm at Archet's north edge for the wolves to come to, and both on the compass.
+func test_villages_of_bree_land() -> void:
+	var hm := heights()
+	for id: String in VillagePlan.VILLAGES:
+		var v: Dictionary = VillagePlan.VILLAGES[id]
+		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
+		var hs := VillagePlan.houses(hm, id)
+		check(hs.size() == int(v.houses), "%s has its %d houses (%d)" % [id, v.houses, hs.size()])
+		for i in hs.size():
+			var h: Dictionary = hs[i]
+			check(WorldLayout.road_distance(h.pos) > 10.0, "%s house %d is off the Road" % [id, i])
+			check(TownPlan._slope_under(hm, h) <= 4.0, "%s house %d stands on gentle ground" % [id, i])
+			check(not TownPlan._overlaps(h, hs.slice(0, i)), "%s house %d stands apart" % [id, i])
+			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s house %d" % [id, i])
+			check(TownPlan.door_steps(hm, h).size() <= 2, "%s house %d's door reaches the ground" % [id, i])
+		for c: Vector2 in WorldLayout.CAMPS.values():
+			check(c.distance_to(v.centre) > 250.0, "%s is not beside a ruffians' camp" % id)
+		check(Places.all().any(func(pl): return pl.id == id), "%s is on the compass" % id)
+	var farm := VillagePlan.farm(hm)
+	check(not farm.is_empty(), "Archet has a farm")
+	for h: Dictionary in VillagePlan.houses(hm, "archet"):
+		check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+
+## The Wolves at Archet: Nat's ask, arriving at the farm, two rushes held, three things seen in
+## any order, Nat's talk, and both endings with echoes.
+func test_the_wolves_at_archet() -> void:
+	var W := QuestBook.W
+	var outcomes := {}
+	for ending: String in ["road", "watch"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.fire(QuestBook.TRIGGERS, "enter", "archet_farm")
+		check(st.check({"quest": W, "notStarted": true}), "no wolves before Nat asks")
+		_talk(st, "nat", ["Who is Will", "Let us go"] if ending == "road" else ["Let us go"])
+		check(st.check({"quest": W, "stage": "go"}), "off to Archet with Nat")
+		check(Dialogue.new(QuestBook.DIALOGUES["nat"], st).said().contains("Not now"), "Nat is busy while it goes on")
+		st.fire(QuestBook.TRIGGERS, "enter", "archet_farm")
+		check(st.check({"quest": W, "stage": "hold"}), "the wolves come when you reach the farm")
+		st.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_2")
+		check(st.check({"quest": W, "stage": "hold"}) or st.check({"quest": W, "stage": "search"}), "a cleared rush moves the hold on")
+		var st2 := QuestState.new(QuestBook.QUESTS)
+		st2.apply([{"quest": W, "stage": "hold"}])
+		st2.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_1")
+		check(st2.check({"quest": W, "stage": "hold"}) and st2.flags.has("wolves_wave_1"), "after the first rush comes the second")
+		st2.fire(QuestBook.TRIGGERS, "cleared", "wolves_wave_2")
+		check(st2.check({"quest": W, "stage": "search"}), "after the second rush, the farm is searched")
+		for k: String in (["farm_dog", "farm_wolves", "farm_hoofprints"] if ending == "road" else ["farm_hoofprints", "farm_dog", "farm_wolves"]):
+			check(st2.check({"quest": W, "stage": "search"}), "still searching")
+			st2.fire(QuestBook.TRIGGERS, "pickup", k)
+		check(st2.check({"quest": W, "stage": "talk"}), "three things seen: talk to Nat")
+		var n := _talk(st2, "nat", ["The road"])
+		_say(n, "Come with me" if ending == "road" else "Keep watching")
+		check(st2.check({"quest": W, "done": true}), "%s ends the quest" % ending)
+		outcomes[st2.quests[W].outcome] = true
+		check(st2.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 2, "both endings reached")
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.
