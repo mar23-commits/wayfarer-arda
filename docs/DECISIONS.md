@@ -145,3 +145,13 @@ What was decided and why. Newest first.
     (`core/prey.gd`: one wolf on him at a time, no flitting between targets). Brought down, Nat lies
     wounded until the rush is over and then gets up (flag `nat_wounded`); he never dies in
     chapter 1, so the quest's endings are unchanged.
+- Hunting and the hearth (Marcus chose it after chapter 1, 20 Dec 2026; design as posted to him):
+  - Red deer on the open land, wild boar in the Chetwood (`core/quarry.gd`); never in or near Bree,
+    the villages, the Road, the camps or the wolf den. Herds come into the world near the hero
+    and a hunted herd is thinner until the next day.
+  - Beasts scent you all round (sneaking shortens it); deer always run; a boar charges when it is
+    hurt or you come within 4 m, gores, backs off, and runs once badly hurt.
+  - Downed beasts lie on their side (the sources' death and leap moves broke the joint rules, so
+    they were dropped); E dresses them for meat and a hide. E at any fire or hearth cooks all raw
+    meat; Q eats the best meal: it heals and leaves you fed (breath comes back 1.6x) for minutes.
+  - Models: Grab3D's rigged red deer stag and wild boar (CC0). No rigged CC0 hare yet: hares wait.
