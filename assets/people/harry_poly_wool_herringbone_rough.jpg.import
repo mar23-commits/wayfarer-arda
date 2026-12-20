@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://otfvocx53sl8"
-path="res://.godot/imported/harry_poly_wool_herringbone_rough.jpg-3b2795fed9c332d91d4c634d6461cdcd.ctex"
+path.s3tc="res://.godot/imported/harry_poly_wool_herringbone_rough.jpg-3b2795fed9c332d91d4c634d6461cdcd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d2eda9bd66e398e77eca72ea0a0d1dc7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/harry_poly_wool_herringbone_rough.jpg"
-dest_files=["res://.godot/imported/harry_poly_wool_herringbone_rough.jpg-3b2795fed9c332d91d4c634d6461cdcd.ctex"]
+dest_files=["res://.godot/imported/harry_poly_wool_herringbone_rough.jpg-3b2795fed9c332d91d4c634d6461cdcd.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

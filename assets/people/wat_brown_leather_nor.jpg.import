@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0cbpq3kvpv05"
-path="res://.godot/imported/wat_brown_leather_nor.jpg-264ec714b9eacf1ae5fbe7fb066c8b95.ctex"
+path.s3tc="res://.godot/imported/wat_brown_leather_nor.jpg-264ec714b9eacf1ae5fbe7fb066c8b95.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5700b538cf7b430fa267dd4a68c59448"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/wat_brown_leather_nor.jpg"
-dest_files=["res://.godot/imported/wat_brown_leather_nor.jpg-264ec714b9eacf1ae5fbe7fb066c8b95.ctex"]
+dest_files=["res://.godot/imported/wat_brown_leather_nor.jpg-264ec714b9eacf1ae5fbe7fb066c8b95.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

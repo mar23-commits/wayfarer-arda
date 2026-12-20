@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqfmw7ylvb0sj"
-path="res://.godot/imported/barliman_fabric_leather_02_rough.jpg-9a6ae3742d6d11e915f056211324a5e9.ctex"
+path.s3tc="res://.godot/imported/barliman_fabric_leather_02_rough.jpg-9a6ae3742d6d11e915f056211324a5e9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b8d9f8a9c7638db29e61a0f526195e76"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/barliman_fabric_leather_02_rough.jpg"
-dest_files=["res://.godot/imported/barliman_fabric_leather_02_rough.jpg-9a6ae3742d6d11e915f056211324a5e9.ctex"]
+dest_files=["res://.godot/imported/barliman_fabric_leather_02_rough.jpg-9a6ae3742d6d11e915f056211324a5e9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bshw15bcmqlac"
-path="res://.godot/imported/ostler_young_lightskinned_male_diffuse.png-77acdb5a077cefb0b58560700c9b1100.ctex"
+path.s3tc="res://.godot/imported/ostler_young_lightskinned_male_diffuse.png-77acdb5a077cefb0b58560700c9b1100.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e04f7d3e5988f6ccf474d600c197ae78"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/ostler_young_lightskinned_male_diffuse.png"
-dest_files=["res://.godot/imported/ostler_young_lightskinned_male_diffuse.png-77acdb5a077cefb0b58560700c9b1100.ctex"]
+dest_files=["res://.godot/imported/ostler_young_lightskinned_male_diffuse.png-77acdb5a077cefb0b58560700c9b1100.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

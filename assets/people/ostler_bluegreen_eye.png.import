@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfi30geocbv17"
-path="res://.godot/imported/ostler_bluegreen_eye.png-dc93e32ab12e35ec408b15c8d1097e27.ctex"
+path.s3tc="res://.godot/imported/ostler_bluegreen_eye.png-dc93e32ab12e35ec408b15c8d1097e27.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c8c2478104a55a1ef509e43927ce56d6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/ostler_bluegreen_eye.png"
-dest_files=["res://.godot/imported/ostler_bluegreen_eye.png-dc93e32ab12e35ec408b15c8d1097e27.ctex"]
+dest_files=["res://.godot/imported/ostler_bluegreen_eye.png-dc93e32ab12e35ec408b15c8d1097e27.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

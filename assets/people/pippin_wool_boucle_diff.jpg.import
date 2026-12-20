@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1l17te7h3wit"
-path="res://.godot/imported/pippin_wool_boucle_diff.jpg-2282986fcc9715fd0fd5bb8af35cf215.ctex"
+path.s3tc="res://.godot/imported/pippin_wool_boucle_diff.jpg-2282986fcc9715fd0fd5bb8af35cf215.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0a5ddfb62972dbdc4d124f46ef694e90"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/pippin_wool_boucle_diff.jpg"
-dest_files=["res://.godot/imported/pippin_wool_boucle_diff.jpg-2282986fcc9715fd0fd5bb8af35cf215.ctex"]
+dest_files=["res://.godot/imported/pippin_wool_boucle_diff.jpg-2282986fcc9715fd0fd5bb8af35cf215.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

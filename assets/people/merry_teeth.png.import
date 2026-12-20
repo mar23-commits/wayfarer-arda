@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq81p1gts4ijq"
-path="res://.godot/imported/merry_teeth.png-01bb789ab5cff76694fd7f5772daa15b.ctex"
+path.s3tc="res://.godot/imported/merry_teeth.png-01bb789ab5cff76694fd7f5772daa15b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0c0fb939ed6a55feae3a2c5bf104eeb3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/merry_teeth.png"
-dest_files=["res://.godot/imported/merry_teeth.png-01bb789ab5cff76694fd7f5772daa15b.ctex"]
+dest_files=["res://.godot/imported/merry_teeth.png-01bb789ab5cff76694fd7f5772daa15b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

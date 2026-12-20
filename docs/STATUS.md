@@ -134,6 +134,7 @@
   Chetwood road, the hobbits leaving with Strider and a thin pony.
 - The four hobbits in the Pony from the 29th at dusk until the raid.
 - Shot args: `--day=N` (272 = 29 September).
+- Build size: people textures VRAM-compressed, rough maps 1024 px; step 4 zip is 410 MB.
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

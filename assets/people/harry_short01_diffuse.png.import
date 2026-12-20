@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwll73q5kgta4"
-path="res://.godot/imported/harry_short01_diffuse.png-a9a9f966a2ea78224711e412b9eb8ca3.ctex"
+path.s3tc="res://.godot/imported/harry_short01_diffuse.png-a9a9f966a2ea78224711e412b9eb8ca3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6d41c36857fc300b6692779db805843c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/harry_short01_diffuse.png"
-dest_files=["res://.godot/imported/harry_short01_diffuse.png-a9a9f966a2ea78224711e412b9eb8ca3.ctex"]
+dest_files=["res://.godot/imported/harry_short01_diffuse.png-a9a9f966a2ea78224711e412b9eb8ca3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

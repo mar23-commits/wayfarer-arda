@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyqdfd7wnbyd1"
-path="res://.godot/imported/sam_grey_eye.png-e3a4232bd668b9fa4e6690734464e190.ctex"
+path.s3tc="res://.godot/imported/sam_grey_eye.png-e3a4232bd668b9fa4e6690734464e190.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ab9d4b1fc18d8ccec2a941cadf709b6f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/sam_grey_eye.png"
-dest_files=["res://.godot/imported/sam_grey_eye.png-e3a4232bd668b9fa4e6690734464e190.ctex"]
+dest_files=["res://.godot/imported/sam_grey_eye.png-e3a4232bd668b9fa4e6690734464e190.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

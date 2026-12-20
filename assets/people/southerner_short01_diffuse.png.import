@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu43c22yff7oj"
-path="res://.godot/imported/southerner_short01_diffuse.png-b0cc508ea9a23ae663117679a19f65d6.ctex"
+path.s3tc="res://.godot/imported/southerner_short01_diffuse.png-b0cc508ea9a23ae663117679a19f65d6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6d41c36857fc300b6692779db805843c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/southerner_short01_diffuse.png"
-dest_files=["res://.godot/imported/southerner_short01_diffuse.png-b0cc508ea9a23ae663117679a19f65d6.ctex"]
+dest_files=["res://.godot/imported/southerner_short01_diffuse.png-b0cc508ea9a23ae663117679a19f65d6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

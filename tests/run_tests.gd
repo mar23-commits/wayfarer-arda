@@ -65,6 +65,7 @@ func _init() -> void:
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
+		"test_people_textures_are_gpu_compressed",
 	]
 	for t in tests:
 		_current = t
@@ -1201,3 +1202,22 @@ func test_trouble_on_the_archet_road() -> void:
 		check(outcomes.has(o), "every ending can be reached: %s" % o)
 		check(QuestBook.QUESTS[QuestBook.Q].echoes.has(o), "every ending has an echo: %s" % o)
 	check(st.journal().size() == 1 and st.journal()[0].done, "the journal lists the quest as done")
+
+
+# The Windows build has to fit the shared folder (about 500 MB per file). People
+# textures saved lossless doubled it, so every texture under assets/people must be
+# imported GPU-compressed (VRAM), and every normal map as a normal map.
+func test_people_textures_are_gpu_compressed() -> void:
+	var dir := "res://assets/people/"
+	var n := 0
+	for f in DirAccess.get_files_at(dir):
+		if not f.ends_with(".import") or f.ends_with(".glb.import"):
+			continue
+		var cfg := ConfigFile.new()
+		if cfg.load(dir + f) != OK or cfg.get_value("remap", "importer", "") != "texture":
+			continue
+		n += 1
+		check(int(cfg.get_value("params", "compress/mode", 0)) == 2, "%s is VRAM compressed" % f)
+		if f.contains("_nor."):
+			check(int(cfg.get_value("params", "compress/normal_map", 0)) == 1, "%s imports as a normal map" % f)
+	check(n > 100, "found the people textures (%d)" % n)

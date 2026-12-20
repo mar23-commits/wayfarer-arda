@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://67e3wfxd63rq"
-path="res://.godot/imported/merry_wool_boucle_rough.jpg-e3cc82a44f5e8fc42c90b6cfebc5aad3.ctex"
+path.s3tc="res://.godot/imported/merry_wool_boucle_rough.jpg-e3cc82a44f5e8fc42c90b6cfebc5aad3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "24cda2496a66d59738b5329516c557e9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/merry_wool_boucle_rough.jpg"
-dest_files=["res://.godot/imported/merry_wool_boucle_rough.jpg-e3cc82a44f5e8fc42c90b6cfebc5aad3.ctex"]
+dest_files=["res://.godot/imported/merry_wool_boucle_rough.jpg-e3cc82a44f5e8fc42c90b6cfebc5aad3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

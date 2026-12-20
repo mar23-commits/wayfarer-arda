@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4fti1m5avl3g"
-path="res://.godot/imported/nat_fabric_leather_02_rough.jpg-c9d0c20adb07df38271f18cef6284c54.ctex"
+path.s3tc="res://.godot/imported/nat_fabric_leather_02_rough.jpg-c9d0c20adb07df38271f18cef6284c54.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b8d9f8a9c7638db29e61a0f526195e76"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/nat_fabric_leather_02_rough.jpg"
-dest_files=["res://.godot/imported/nat_fabric_leather_02_rough.jpg-c9d0c20adb07df38271f18cef6284c54.ctex"]
+dest_files=["res://.godot/imported/nat_fabric_leather_02_rough.jpg-c9d0c20adb07df38271f18cef6284c54.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

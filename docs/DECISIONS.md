@@ -130,3 +130,7 @@ What was decided and why. Newest first.
   - The hobbits' own lines are new writing; nothing is quoted from the books.
   - Mr Underhill's quest from the old game (the night in the parlour) is left out of this
     chapter's six; it can come in later.
+- Build size (Claude, 20 Dec 2026): textures of people are imported GPU-compressed (VRAM,
+  normal maps as normal maps) and the land's roughness maps are capped at 1024 px. The zip went
+  from 530 MB to 410 MB, under the shared folder's 500 MB limit. A test checks every people
+  texture import; after building a new person, set `compress/mode=2` in its `.import` files.

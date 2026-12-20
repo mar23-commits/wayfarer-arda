@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6vupw474q18a"
-path="res://.godot/imported/townsfolk_04_middleage_lightskinned_female_diffuse.png-63331dc96fc030c9219b37c06fadea02.ctex"
+path.s3tc="res://.godot/imported/townsfolk_04_middleage_lightskinned_female_diffuse.png-63331dc96fc030c9219b37c06fadea02.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "320d08498bf7a9c5269a229ed228207e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/townsfolk_04_middleage_lightskinned_female_diffuse.png"
-dest_files=["res://.godot/imported/townsfolk_04_middleage_lightskinned_female_diffuse.png-63331dc96fc030c9219b37c06fadea02.ctex"]
+dest_files=["res://.godot/imported/townsfolk_04_middleage_lightskinned_female_diffuse.png-63331dc96fc030c9219b37c06fadea02.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csdyhlx0iy6t2"
-path="res://.godot/imported/southerner_wool_boucle_rough.jpg-6733cc8bdab0201bc4a36d1b5f6b6513.ctex"
+path.s3tc="res://.godot/imported/southerner_wool_boucle_rough.jpg-6733cc8bdab0201bc4a36d1b5f6b6513.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "24cda2496a66d59738b5329516c557e9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/southerner_wool_boucle_rough.jpg"
-dest_files=["res://.godot/imported/southerner_wool_boucle_rough.jpg-6733cc8bdab0201bc4a36d1b5f6b6513.ctex"]
+dest_files=["res://.godot/imported/southerner_wool_boucle_rough.jpg-6733cc8bdab0201bc4a36d1b5f6b6513.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

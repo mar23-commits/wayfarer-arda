@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnwcv4rfbrm2e"
-path="res://.godot/imported/frodo_green_eye.png-d728a280b4f719ba4a1e00afb38d6042.ctex"
+path.s3tc="res://.godot/imported/frodo_green_eye.png-d728a280b4f719ba4a1e00afb38d6042.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "733e298855d6af12084bc024e8985195"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/frodo_green_eye.png"
-dest_files=["res://.godot/imported/frodo_green_eye.png-d728a280b4f719ba4a1e00afb38d6042.ctex"]
+dest_files=["res://.godot/imported/frodo_green_eye.png-d728a280b4f719ba4a1e00afb38d6042.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

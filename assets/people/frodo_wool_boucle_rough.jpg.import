@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfb1edtdb7i8q"
-path="res://.godot/imported/frodo_wool_boucle_rough.jpg-0c4d9f85d0214832a911283a3b26b252.ctex"
+path.s3tc="res://.godot/imported/frodo_wool_boucle_rough.jpg-0c4d9f85d0214832a911283a3b26b252.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "24cda2496a66d59738b5329516c557e9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/frodo_wool_boucle_rough.jpg"
-dest_files=["res://.godot/imported/frodo_wool_boucle_rough.jpg-0c4d9f85d0214832a911283a3b26b252.ctex"]
+dest_files=["res://.godot/imported/frodo_wool_boucle_rough.jpg-0c4d9f85d0214832a911283a3b26b252.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

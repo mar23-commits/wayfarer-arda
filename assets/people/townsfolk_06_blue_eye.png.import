@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kl7th4pid024"
-path="res://.godot/imported/townsfolk_06_blue_eye.png-ac33523b733644db0b2b35c76d94a340.ctex"
+path.s3tc="res://.godot/imported/townsfolk_06_blue_eye.png-ac33523b733644db0b2b35c76d94a340.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0812848e629a186ee59e6565f6d7e560"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/townsfolk_06_blue_eye.png"
-dest_files=["res://.godot/imported/townsfolk_06_blue_eye.png-ac33523b733644db0b2b35c76d94a340.ctex"]
+dest_files=["res://.godot/imported/townsfolk_06_blue_eye.png-ac33523b733644db0b2b35c76d94a340.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

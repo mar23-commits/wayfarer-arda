@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1k3guwq40hmg"
-path="res://.godot/imported/merry_poly_wool_herringbone_diff.jpg-556ba41a4d8778f6ca798889e546056a.ctex"
+path.s3tc="res://.godot/imported/merry_poly_wool_herringbone_diff.jpg-556ba41a4d8778f6ca798889e546056a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7cd6067ed889600cda72ee02937b0847"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/merry_poly_wool_herringbone_diff.jpg"
-dest_files=["res://.godot/imported/merry_poly_wool_herringbone_diff.jpg-556ba41a4d8778f6ca798889e546056a.ctex"]
+dest_files=["res://.godot/imported/merry_poly_wool_herringbone_diff.jpg-556ba41a4d8778f6ca798889e546056a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

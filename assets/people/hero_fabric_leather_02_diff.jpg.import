@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gngmoh1jxv6e"
-path="res://.godot/imported/hero_fabric_leather_02_diff.jpg-03bf290240eb3f01216a5d05bd3ec918.ctex"
+path.s3tc="res://.godot/imported/hero_fabric_leather_02_diff.jpg-03bf290240eb3f01216a5d05bd3ec918.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b6af82d031fdbaf3af5b7883c8462596"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/hero_fabric_leather_02_diff.jpg"
-dest_files=["res://.godot/imported/hero_fabric_leather_02_diff.jpg-03bf290240eb3f01216a5d05bd3ec918.ctex"]
+dest_files=["res://.godot/imported/hero_fabric_leather_02_diff.jpg-03bf290240eb3f01216a5d05bd3ec918.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

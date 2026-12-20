@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://02f7bmq6sp6u"
-path="res://.godot/imported/wat_blue_eye.png-2f045c299be12d9bf94a0d5e0937ecbc.ctex"
+path.s3tc="res://.godot/imported/wat_blue_eye.png-2f045c299be12d9bf94a0d5e0937ecbc.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0812848e629a186ee59e6565f6d7e560"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/wat_blue_eye.png"
-dest_files=["res://.godot/imported/wat_blue_eye.png-2f045c299be12d9bf94a0d5e0937ecbc.ctex"]
+dest_files=["res://.godot/imported/wat_blue_eye.png-2f045c299be12d9bf94a0d5e0937ecbc.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
