@@ -6,7 +6,7 @@ class_name Pony
 extends Node3D
 
 const MODEL := "res://assets/creatures/pony.glb"
-const SIZE := 0.82          # the horse is 1.5 m at the withers; a Bree pony about 1.25 m
+const SIZE := 0.74          # the horse is about 1.6 m at the withers; a Bree pony about 1.2 m
 const WALK := 1.6 * SIZE    # m/s the walk clip covers at speed 1 (scaled with the body)
 const CANTER := 4.6 * SIZE
 const FOLLOW := 2.6         # how far behind its leader it walks
@@ -29,12 +29,11 @@ func setup(heights: HeightMap, at: Vector2, face: float, colour := Color(1, 1, 1
 	facing = face
 	global_position = Vector3(at.x, hm.height(at.x, at.y), at.y)
 	rotation.y = facing
+	_apply_tint()
 
-func _ready() -> void:
-	_model = (load(MODEL) as PackedScene).instantiate()
-	_model.rotation.y = PI       # the model faces +Z after export; the game's forward is -Z
-	_model.scale = Vector3.ONE * SIZE
-	add_child(_model)
+func _apply_tint() -> void:
+	if _model == null:
+		return
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
@@ -43,6 +42,13 @@ func _ready() -> void:
 				c.albedo_color = tint
 				c.metallic = 0.0
 				mi.set_surface_override_material(i, c)
+
+func _ready() -> void:
+	_model = (load(MODEL) as PackedScene).instantiate()
+	_model.rotation.y = PI       # the model faces +Z after export; the game's forward is -Z
+	_model.scale = Vector3.ONE * SIZE
+	add_child(_model)
+	_apply_tint()
 	var found := _model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		_ap = found[0]

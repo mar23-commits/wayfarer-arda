@@ -43,3 +43,10 @@ block, dodge, flinch) are posed by hand in `tools/people/fight_moves.py`.
 ## Made in code for this game
 
 Terrain, trees and their leaves, grass, sky, clouds, the buildings of Bree and the sword.
+
+## Grab3D (CC0) — https://grab3d.com/models/animals/arabian-horse/
+
+The ponies (`assets/creatures/pony.glb`) are Grab3D's rigged "Arabian Horse" (CC0 1.0), with its
+own skeleton and moves (idle, walk, canter, run, jump). Like the wolf, Grab3D says its models are
+AI-assisted (image-to-3D, then cleaned up in Blender), so this asset counts as AI-assisted too. We
+thinned it to 30k triangles and scaled it to a pony (`tools/creatures/make_pony.py`, `world/pony.gd`).

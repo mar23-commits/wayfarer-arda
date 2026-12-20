@@ -159,6 +159,11 @@ func _maybe_screenshot() -> void:
 		for c in get_children():
 			if c is Solids:
 				c.queue_free()
+	if args.has("ponies"):   # --ponies=stage: Ponies off the Tether at that stage (lead: thieves down, ponies led)
+		story.state.apply([{"quest": "ponies", "stage": args.ponies}])
+		if args.ponies == "lead":
+			story.state.flags["pony_thieves_down"] = true
+			story._lead_ponies(walker)
 	if args.has("squint"):   # --squint=stage: The Squint-eyed Man already at that stage
 		story.state.apply([{"quest": "squint_eyed", "stage": args.squint}])
 	if args.get("place", "") == "pony_door":   # on the step outside the Pony, facing its door

@@ -99,3 +99,16 @@ What was decided and why. Newest first.
 - Ulbert's intimidation option has a visible threshold, not a roll: it shows once you have cut
   down one of his men.
 - Quest and talk content is data (conditions and effects), as in the old game.
+- Step 2 (Claude's choices while Marcus slept, to be checked by him):
+  - The Pony's common room is the first inside. Insides are data (`core/inside_plan.gd`) built
+    deep under their house (`InsidePlan.DEPTH`); going in hides the land and switches the sky to
+    indoor light. Barliman, Wat, Nob and Strider are inside; Barliman stands behind the bar.
+  - Nobody sits yet (no sitting moves): Strider stands in the dim corner by the hearth.
+  - The Squint-eyed Man starts with Nob (as in the plan); overhearing needs night and sneaking,
+    no dice. Ferny's house is the house nearest the South-gate, with a hedge at the garden's foot.
+  - Ponies off the Tether: Brannock (from the old game's ending text) has a new stable shed on a
+    free plot between the Pony and the South-gate; the notice is on a post by the Pony's door
+    (Bree has no Moot Hall yet). The thieves camp on the south-west edge of the Chetwood.
+  - The ponies are Grab3D's CC0 rigged Arabian horse scaled to 1.25 m (a bay and a grey). Its
+    own walk and canter were checked on clip sheets for the joints (knees bend back, hocks
+    forward); a horse anatomy table for the joint report is still to come.

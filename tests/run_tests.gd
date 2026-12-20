@@ -938,6 +938,24 @@ func test_ponies_off_the_tether() -> void:
 		outcomes[st.quests[P].outcome] = true
 		check(st.echoes.size() == 1, "%s has an echo" % ending)
 	check(outcomes.size() == 3, "all three endings reached (%s)" % [outcomes.keys()])
+	# Brannock's stable stands on a free plot in Bree, touching no house and off the Road.
+	var hm := heights()
+	var houses := TownPlan.houses(hm)
+	var near := (TownPlan.inn().pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
+	var st2 := TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), houses)
+	check(not st2.is_empty(), "there is room for Brannock's stable")
+	check(not TownPlan._overlaps(st2, houses) and TownPlan._fits_inside(st2), "the stable touches no house and stays inside the dike, off the Road")
+	check(WorldLayout.is_inside_town(st2.pos), "the stable is in Bree")
+	check(ResourceLoader.exists(Pony.MODEL), "the pony model exists")
+	# A pony's coat takes its colour whether set before or after it enters the world (the bay was grey).
+	var pony := Pony.new()
+	get_root().add_child(pony)
+	if not pony.is_node_ready():
+		pony._ready()
+	pony.setup(hm, Vector2(0, 0), 0.0, Color(0.62, 0.42, 0.3))
+	var mi: MeshInstance3D = pony.find_children("*", "MeshInstance3D", true, false)[0]
+	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
+	pony.free()
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.
