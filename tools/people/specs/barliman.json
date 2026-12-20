@@ -1,6 +1,6 @@
 {
  "gender": 1.0,
- "age": 0.86,
+ "age": 0.9,
  "muscle": 0.4,
  "weight": 1.0,
  "height": 0.25,
@@ -19,5 +19,11 @@
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
   "hem": "knee"
+ },
+ "targets": {
+  "stomach/stomach-pregnant-incr.target.gz": 0.4,
+  "torso/measure-waist-circ-incr.target.gz": 0.8,
+  "torso/torso-scale-horiz-incr.target.gz": 0.25,
+  "neck/neck-scale-horiz-incr.target.gz": 0.4
  }
 }
