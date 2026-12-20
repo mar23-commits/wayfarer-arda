@@ -114,6 +114,21 @@ STORY = {
     # Ulbert: a big, scarred southerner who leads the ruffians in the Chetwood.
     "ulbert": dict(gender=1.0, age=0.66, kind="man", muscle=0.9, weight=0.7, height=0.62, hair="short01", hair_tint="black",
                    tunic="brown", breeches="grey", hem="thigh", dark=True),
+    # Nob, the Pony's hobbit servant: quick, curly-haired, always running about.
+    "nob": dict(gender=1.0, age=0.52, kind="hobbit", muscle=0.45, weight=0.7, height=0.0, hair="afro01", hair_tint="brown",
+                tunic="yellow", breeches="brown", hem="knee"),
+    # Strider: a tall, lean, weathered Ranger in stained dark green and brown, dark shaggy hair.
+    "strider": dict(gender=1.0, age=0.8, kind="man", muscle=0.75, weight=0.45, height=0.58, hair="short04", hair_tint="darkbrown",
+                    tunic="darkgreen", breeches="brown", hem="knee", dark=True),
+    # Bill Ferny: a swarthy, sneering Man of Bree with a house by the South-gate.
+    "ferny": dict(gender=1.0, age=0.66, kind="man", muscle=0.55, weight=0.6, height=0.4, hair="short02", hair_tint="black",
+                  tunic="brown", breeches="grey", hem="thigh", dark=True),
+    # The squint-eyed southerner: sallow, slant-eyed, in a grey travel coat.
+    "southerner": dict(gender=1.0, age=0.6, kind="man", muscle=0.5, weight=0.45, height=0.45, hair="short01", hair_tint="black",
+                       tunic="grey", breeches="grey", hem="knee", dark=True),
+    # Brannock, who buys and sells ponies: broad, weathered, straw in his hair.
+    "brannock": dict(gender=1.0, age=0.72, kind="man", muscle=0.7, weight=0.75, height=0.35, hair="short02", hair_tint="chestnut",
+                     tunic="ochre", breeches="brown", hem="thigh"),
 }
 story = {}
 for name, p in STORY.items():

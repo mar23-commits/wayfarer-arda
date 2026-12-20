@@ -55,9 +55,18 @@ static func start_position() -> Vector2:
 
 ## Where the ruffians camp (chapter 1, Trouble on the Archet Road): an old woodcutters' clearing
 ## inside the Chetwood, east of Bree, about a kilometre from the town and away from the Road.
-const CAMP_CLEARING := 16.0      # metres kept free of trees round the camp
+## Every camp in the wild (chapter 1): Ulbert's ruffians, and Ferny's friends holding stolen
+## ponies (Ponies off the Tether) on the south-west edge of the Chetwood. Each is a level clearing.
+const CAMP_CLEARING := 16.0      # metres kept free of trees round a camp
+const CAMPS := {
+	"ulbert": Vector2(900.0, -560.0),
+	"pony_thieves": Vector2(700.0, 80.0),
+}
+static func camp(id: String) -> Vector2:
+	return CAMPS[id]
+
 static func brigand_camp() -> Vector2:
-	return Vector2(900.0, -560.0)
+	return CAMPS["ulbert"]
 
 ## A wolf pack's den in the wild west of the start, away from Bree (the brigands lie east, toward
 ## the town): a traveller who goes the other way, or strays off the Road there, meets the pack.

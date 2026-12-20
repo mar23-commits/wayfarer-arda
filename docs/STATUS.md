@@ -106,6 +106,19 @@
 - The old game's text was read from its live site (the repo `vighardt/Wayfarer` is not reachable
   from here yet).
 
+## Chapter 1, step 2 (branch `chapter1-step2-pony`)
+- The Pony's common room (`core/inside_plan.gd`, `world/inside.gd`): E on the front door goes in,
+  E on the inside door comes out. Hearth with fire, bar, tables, benches, barrels, lanterns.
+- Inside: Barliman (grey hair now really grey: `PersonLook.greyed`), Wat, Nob, Strider.
+- The Squint-eyed Man (`QuestBook` "squint_eyed"): Nob's tip; behind Ferny's house at night,
+  sneaking, you overhear; tell Strider or Barliman, confront them, or keep quiet. Ferny stands in
+  his doorway by day.
+- Ponies off the Tether (`QuestBook` "ponies"): the notice by the Pony's door, Brannock at his
+  stable, three clues (straw, latch, oats towards the South-gate), Ferny's friends with the bay
+  and the grey at `WorldLayout.camp("pony_thieves")`, lead the ponies home (`world/pony.gd`).
+- Shot args: `--inside`, `--place=pony_door|ferny_garden|stable|pony_camp`, `--squint=stage`,
+  `--ponies=stage`, `--person=strider|nob|brannock|...`.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

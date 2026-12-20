@@ -56,6 +56,24 @@ static func inn() -> Dictionary:
 	return {"pos": pos, "size": size, "facing": _facing_to(pos, cp), "storeys": 3, "roof": "slate", "kind": "inn"}
 
 ## Facing angle (rotation about +Y) so the front (local +Z) looks from p toward target.
+## A free building plot near `near`: not touching any house, inside the dike, off the Road, on
+## gentle ground. Searches outward in rings. Returns a house-like dict, facing the Road.
+static func free_spot(hm: HeightMap, near: Vector2, size: Vector2, others: Array, kind := "stable") -> Dictionary:
+	for ring in range(0, 40):
+		var r := ring * 3.0
+		var n := maxi(1, ring * 6)
+		for k in n:
+			var a := TAU * k / n
+			var p := near + Vector2(cos(a), sin(a)) * r
+			var cp: Vector2 = WorldLayout.road_closest(p)[1]
+			var h := {"pos": p, "size": size, "facing": _facing_to(p, cp), "storeys": 1, "roof": "thatch", "kind": kind}
+			if _overlaps(h, others) or not _fits_inside(h):
+				continue
+			if hm and _slope_under(hm, h) > 2.5:
+				continue
+			return h
+	return {}
+
 static func _facing_to(p: Vector2, target: Vector2) -> float:
 	var d := target - p
 	return atan2(d.x, d.y)

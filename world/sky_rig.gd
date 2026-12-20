@@ -8,6 +8,8 @@ var env: Environment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
+const FOG := 0.00045
+var indoors := false     # inside a building: no sun or moon, a dim warm room light, no fog
 var moon_phase := 0.62   # waxing gibbous: in the books the moon was growing when the hobbits reached Bree
 
 func _ready() -> void:
@@ -49,7 +51,7 @@ func _ready() -> void:
 	env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.00045
+	env.fog_density = FOG
 	env.fog_aerial_perspective = 0.65
 	env.fog_sky_affect = 0.25
 	env.volumetric_fog_enabled = true
@@ -119,6 +121,18 @@ func update_now() -> void:
 	var dawn_mist := 1.0 - clampf(absf(clock.hour - 6.5) / 2.0, 0.0, 1.0)
 	env.volumetric_fog_density = 0.003 + dawn_mist * 0.012
 	env.tonemap_exposure = lerpf(1.6, 1.0, day)
+	if indoors:
+		sun.visible = false
+		moon.visible = false
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.4, 0.36, 0.32)
+		env.ambient_light_energy = 0.35
+		env.fog_density = 0.0
+		env.volumetric_fog_density = 0.0
+		env.tonemap_exposure = 1.25
+	else:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.fog_density = FOG
 
 func _point(light: DirectionalLight3D, dir: Vector3) -> void:
 	if dir.length() < 0.001:

@@ -35,6 +35,7 @@ func _init() -> void:
 		"test_people_models_are_complete",
 		"test_first_person_sees_from_the_eyes",
 		"test_hud_lines_never_run_off_the_screen",
+		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
@@ -56,6 +57,9 @@ func _init() -> void:
 		"test_brigands_kick_a_guard_open",
 		"test_dialogue_rules",
 		"test_trouble_on_the_archet_road",
+		"test_the_squint_eyed_man",
+		"test_ponies_off_the_tether",
+		"test_the_pony_inside",
 	]
 	for t in tests:
 		_current = t
@@ -342,6 +346,21 @@ func test_hud_lines_never_run_off_the_screen() -> void:
 		check(l.anchor_left >= 0.1 and l.anchor_right <= 0.9, "HUD line keeps clear of the sides")
 	hud.free()
 
+## Old people's hair is grey: a grey tint over the brown hair picture must give grey strands,
+## not brown ones (Barliman looked brown-haired).
+func test_grey_hair_is_grey() -> void:
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.45, 0.3, 0.2, 1.0))
+	var m := StandardMaterial3D.new()
+	m.resource_name = "short02"
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	var out := PersonLook.fix(m, {"hair": Color(1.2, 1.2, 1.2)})
+	var px := out.albedo_texture.get_image().get_pixel(1, 1)
+	check(px.s < 0.08, "grey hair has no colour left (saturation %.2f)" % px.s)
+	check(px.v > 0.45, "grey hair is lighter than the brown picture (%.2f)" % px.v)
+	var brown := PersonLook.fix(m, {"hair": Color(0.75, 0.6, 0.48)})
+	check(brown.albedo_texture == m.albedo_texture, "other hair colours keep the picture and tint it")
+
 ## First person looks out of the hero's own eyes: at head height, in front of the head joint,
 ## facing the way the body faces, with the head hidden (so the body below can be seen).
 func test_first_person_sees_from_the_eyes() -> void:
@@ -507,22 +526,26 @@ func test_foes_take_turns() -> void:
 	check(turns.request(4), "a foe that pressed long gives way")
 	check(turns.pressing_count() <= FightTurns.MAX_PRESSING, "still never more than two")
 
-func test_brigands_wait_by_the_road() -> void:  # now: the ruffians camp in the Chetwood
-	var camp := WorldLayout.brigand_camp()
-	check(not WorldLayout.is_inside_town(camp), "the ruffians camp outside Bree")
-	check(WorldLayout.forest_density(camp, 0.5) > 0.0, "their camp is in the Chetwood")
-	check(WorldLayout.road_distance(camp) > 60.0, "away from the Road")
-	var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
-	check(d > 600.0 and d < 1500.0, "about a kilometre from Bree (%.0f m)" % d)
-	check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "a clearing with no trees in it")
+func test_brigands_wait_by_the_road() -> void:  # now: every camp lies in the Chetwood
 	var hm := heights()
-	var lo := INF
-	var hi := -INF
-	for k in 8:
-		var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
-		lo = minf(lo, hm.height(q.x, q.y))
-		hi = maxf(hi, hm.height(q.x, q.y))
-	check(hi - lo < 4.0, "the clearing is fairly level (%.1f m)" % (hi - lo))
+	for id: String in WorldLayout.CAMPS:
+		var camp := WorldLayout.camp(id)
+		check(not WorldLayout.is_inside_town(camp), "%s camp is outside Bree" % id)
+		check(WorldLayout.forest_density(camp, 0.5) > 0.0, "%s camp is in the Chetwood" % id)
+		check(WorldLayout.road_distance(camp) > 60.0, "%s camp is away from the Road" % id)
+		var d := camp.distance_to(WorldLayout.TOWN_CENTRE)
+		check(d > 600.0 and d < 1500.0, "%s camp is about a kilometre from Bree (%.0f m)" % [id, d])
+		check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(camp + Vector2(10, 0)), "%s camp is a clearing with no trees in it" % id)
+		var lo := INF
+		var hi := -INF
+		for k in 8:
+			var q := camp + Vector2(cos(k * TAU / 8.0), sin(k * TAU / 8.0)) * 10.0
+			lo = minf(lo, hm.height(q.x, q.y))
+			hi = maxf(hi, hm.height(q.x, q.y))
+		check(hi - lo < 4.0, "%s clearing is fairly level (%.1f m)" % [id, hi - lo])
+		for other: String in WorldLayout.CAMPS:
+			if other != id:
+				check(camp.distance_to(WorldLayout.camp(other)) > 200.0, "%s and %s camps lie apart" % [id, other])
 	var list := Townsfolk.read_list("res://assets/people/brigands.json")
 	check(list.size() >= 3, "a band of at least three")
 	for e: Dictionary in list:
@@ -835,6 +858,128 @@ func _talk(st: QuestState, who: String, lines: Array) -> Dialogue:
 	for l in lines:
 		_say(d, l)
 	return d
+
+## The Squint-eyed Man (chapter 1): Nob's tip, overhearing at night only when keeping low,
+## and all four endings, each with its echo.
+func test_the_squint_eyed_man() -> void:
+	var S := QuestBook.S
+	var outcomes := {}
+	var tells := {"told_strider": "strider", "told_barliman": "barliman"}
+	for ending: String in ["told_strider", "told_barliman", "confronted", "silent"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.time = 272.5   # noon, 29 September
+		_talk(st, "barliman", ["Farewell"])      # meet him first, so he greets you "again" later
+		_talk(st, "nob", ["Ferny and the southerner", "Where do Ferny"])
+		check(st.check({"quest": S, "stage": "watch"}), "Nob tells you where they meet")
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.check({"quest": S, "stage": "watch"}) and st.talks.is_empty(), "nothing to hear by day")
+		st.time = 272.0 + 22.0 / 24.0
+		st.sneaking = false
+		st.messages.clear()
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.talks.is_empty() and st.messages.size() == 1, "loud steps: they fall silent, and you are told to keep low")
+		st.sneaking = true
+		st.fire(QuestBook.TRIGGERS, "enter", "ferny_garden")
+		check(st.check({"quest": S, "stage": "overheard"}) and st.talks == ["overhear"], "keeping low at night, you overhear them")
+		var o := Dialogue.new(QuestBook.DIALOGUES["overhear"], st)
+		check(o.said().contains("Baggins"), "you hear who the Riders want")
+		match ending:
+			"confronted":
+				_say(o, "confront")
+			"silent":
+				_say(o, "forget")
+			_:
+				_say(o, "Slip away quietly")
+				check(st.check({"quest": S, "stage": "tell"}), "you slip away to tell someone")
+				if ending == "told_strider":
+					_talk(st, "strider", ["Farewell"])
+					_talk(st, "strider", ["overheard Ferny", "I will"])
+				else:
+					_talk(st, "barliman", ["overheard Ferny"])
+		check(st.check({"quest": S, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[S].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 4, "all four endings reached (%s)" % [outcomes.keys()])
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": S, "complete": "confronted"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["ferny"], st2).said().contains("not forgotten"), "Ferny remembers being confronted")
+
+## Ponies off the Tether: the notice, Brannock, three clues in any order, the thieves, leading
+## the ponies home, and all three endings with their echoes.
+func test_ponies_off_the_tether() -> void:
+	var P := QuestBook.P
+	var outcomes := {}
+	for ending: String in ["home", "rangers", "cloak"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		_talk(st, "pony_notice", [])
+		check(st.check({"flag": "read_pony_notice"}), "the notice is read")
+		_talk(st, "brannock", ["read your notice", "I will find them"])
+		check(st.check({"quest": P, "stage": "start"}), "Brannock starts the search")
+		var order := ["clue_hood", "clue_oats", "clue_coin"] if ending == "home" else ["clue_coin", "clue_hood", "clue_oats"]
+		for i in order.size():
+			check(st.check({"quest": P, "stage": "start"}), "still searching before clue %d" % (i + 1))
+			st.fire(QuestBook.TRIGGERS, "pickup", order[i])
+		check(st.check({"quest": P, "stage": "clues"}), "three clues point to the Chetwood")
+		check(st.check({"hasItem": "southern_coin"}), "the southern coin is kept")
+		_talk(st, "brannock", ["Wait, and see" if ending == "cloak" else "Now, while"])
+		check(st.check({"quest": P, "stage": "chase"}), "off after the ponies")
+		st.fire(QuestBook.TRIGGERS, "cleared", "pony_thieves")
+		st.fire(QuestBook.TRIGGERS, "enter", "brannock_stable")
+		check(st.check({"quest": P, "stage": "chase"}), "no ponies, no homecoming")
+		st.fire(QuestBook.TRIGGERS, "lead", "ponies")
+		check(st.check({"quest": P, "stage": "lead"}), "leading the ponies")
+		st.fire(QuestBook.TRIGGERS, "enter", "brannock_stable")
+		check(st.check({"quest": P, "stage": "returned"}), "the ponies are home")
+		var b := Dialogue.new(QuestBook.DIALOGUES["brannock"], st)
+		var has_cloak: bool = b.options().any(func(o): return String(o.text).contains("dark cloak"))
+		check(has_cloak == (ending == "cloak"), "only those who waited can ask about the man in the dark cloak")
+		_say(b, {"home": "Keep them close", "rangers": "Lend them", "cloak": "dark cloak"}[ending])
+		check(st.check({"quest": P, "done": true}), "%s ends the quest" % ending)
+		outcomes[st.quests[P].outcome] = true
+		check(st.echoes.size() == 1, "%s has an echo" % ending)
+	check(outcomes.size() == 3, "all three endings reached (%s)" % [outcomes.keys()])
+	# Brannock's stable stands on a free plot in Bree, touching no house and off the Road.
+	var hm := heights()
+	var houses := TownPlan.houses(hm)
+	var near := (TownPlan.inn().pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
+	var st2 := TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), houses)
+	check(not st2.is_empty(), "there is room for Brannock's stable")
+	check(not TownPlan._overlaps(st2, houses) and TownPlan._fits_inside(st2), "the stable touches no house and stays inside the dike, off the Road")
+	check(WorldLayout.is_inside_town(st2.pos), "the stable is in Bree")
+	check(ResourceLoader.exists(Pony.MODEL), "the pony model exists")
+	# A pony's coat takes its colour whether set before or after it enters the world (the bay was grey).
+	var pony := Pony.new()
+	get_root().add_child(pony)
+	if not pony.is_node_ready():
+		pony._ready()
+	pony.setup(hm, Vector2(0, 0), 0.0, Color(0.62, 0.42, 0.3))
+	var mi: MeshInstance3D = pony.find_children("*", "MeshInstance3D", true, false)[0]
+	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
+	pony.free()
+
+## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
+## every person standing free and reachable from the door.
+func test_the_pony_inside() -> void:
+	var plan := InsidePlan.pony()
+	var half := Vector2(plan.size.x, plan.size.z) * 0.5
+	var things: Array = plan.things
+	for i in things.size():
+		var a: Dictionary = things[i]
+		var ah := Vector2(a.size.x, a.size.z) * 0.5
+		check(absf(a.at.x) + ah.x <= half.x + 0.01 and absf(a.at.y) + ah.y <= half.y + 0.01, "%s %d is inside the walls" % [a.kind, i])
+		for j in range(i + 1, things.size()):
+			var b: Dictionary = things[j]
+			var bh := Vector2(b.size.x, b.size.z) * 0.5
+			var overlap: bool = absf(a.at.x - b.at.x) < ah.x + bh.x - 0.01 and absf(a.at.y - b.at.y) < ah.y + bh.y - 0.01
+			check(not overlap, "%s %d and %s %d do not overlap" % [a.kind, i, b.kind, j])
+	check(not InsidePlan.blocked(plan, plan.arrive), "you arrive standing free inside the door")
+	check(absf(plan.door.y - half.y) < 0.01, "the door is in the front wall")
+	for who: String in plan.people:
+		var p: Dictionary = plan.people[who]
+		check(not InsidePlan.blocked(plan, p.at), "%s stands free" % who)
+		check(InsidePlan.reachable(plan, plan.arrive, p.at), "%s can be reached from the door" % who)
+		check(QuestBook.DIALOGUES.has(who), "%s has a talk" % who)
+	check(InsidePlan.DEPTH < -200.0, "insides lie far below the land")
 
 func test_dialogue_rules() -> void:
 	for who: String in QuestBook.DIALOGUES:

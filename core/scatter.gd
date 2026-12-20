@@ -22,8 +22,9 @@ static func is_kept_clear(p: Vector2) -> bool:
 		return true
 	if WorldLayout.town_ellipse(p) < 1.12:
 		return true
-	if p.distance_to(WorldLayout.brigand_camp()) < WorldLayout.CAMP_CLEARING:
-		return true
+	for c: Vector2 in WorldLayout.CAMPS.values():
+		if p.distance_to(c) < WorldLayout.CAMP_CLEARING:
+			return true
 	return false
 
 static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:

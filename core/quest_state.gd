@@ -17,6 +17,8 @@ var items := {}                    # item id -> count
 var gold := 0
 var time := 272.0                  # day of year + hour/24 (272 = 29 September)
 var messages: Array = []           # what effects said, for the screen
+var talks: Array = []               # talks the story should open now (startDialogue)
+var sneaking := false               # the hero keeps low (set by the world before firing triggers)
 var echoes: Array = []             # [{quest, outcome, at, text}] waiting for their day
 
 func _init(quest_book: Dictionary = {}) -> void:
@@ -60,11 +62,20 @@ func check(c: Variant) -> bool:
 		return int(items.get(d.hasItem, 0)) > 0
 	if d.has("minGold"):
 		return gold >= int(d.minGold)
+	if d.has("night"):
+		return is_night() == bool(d.night)
+	if d.has("sneaking"):
+		return sneaking == bool(d.sneaking)
 	if d.has("before"):
 		return time < float(d.before)
 	if d.has("after"):
 		return time >= float(d.after)
 	return true
+
+## Night in Bree: from dusk (20:00) to the first light (05:30).
+func is_night() -> bool:
+	var hour := fposmod(time, 1.0) * 24.0
+	return hour >= 20.0 or hour < 5.5
 
 ## Applies effects in order.
 func apply(effects: Array) -> void:
@@ -87,6 +98,8 @@ func apply(effects: Array) -> void:
 			gold = maxi(0, gold + int(e.gold))
 		elif e.has("msg"):
 			messages.append(String(e.msg))
+		elif e.has("startDialogue"):
+			talks.append(String(e.startDialogue))
 
 func _set_stage(id: String, stage: String) -> void:
 	var q: Dictionary = quests.get(id, {})
