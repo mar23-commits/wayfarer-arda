@@ -227,12 +227,20 @@ func test_performance_budgets() -> void:
 		tw._near[li][c] = tw._add_chunk_instance(c, li, tw._build_arrays(c, TerrainWorld.LODS[li].step))
 		tw._cover(c)
 	check(tw._near[0][c].visibility_range_begin == 0.0, "the finest land shows from the camera")
+	check(tw._near[0][c].visibility_range_end_margin == 0.0 and tw._near[2][c].visibility_range_begin_margin == 0.0, "terrain levels hand over with no margin, so no square of land can drop out")
 	check(tw._near[2][c].visibility_range_begin == TerrainWorld.LODS[0].end, "with the middle level missing, the coarse land takes over where the finest ends")
 	tw._near[0][c].free()
 	tw._near[0].erase(c)
 	tw._cover(c)
 	check(tw._near[2][c].visibility_range_begin == 0.0, "with no finer level built, the coarse land shows from the camera (no holes)")
 	tw.free()
+	# The same rule for everything drawn in levels: no visibility margins anywhere in world/.
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd"):
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			var rx := RegEx.create_from_string("visibility_range_(begin|end)_margin\\s*=\\s*([0-9.]+)")
+			for m in rx.search_all(src):
+				check(float(m.get_string(2)) == 0.0, "%s hands over levels with no margin" % f)
 	var coarse := (TerrainWorld.CHUNK / HeightMap.SPACING / TerrainWorld.LODS[-1].step + 1)
 	check(TerrainWorld.CHUNKS_X * TerrainWorld.CHUNKS_Z * coarse * coarse < 3000000, "the coarse land stays under 3 million vertices")
 	Quality.apply(1, env, sun, vp)

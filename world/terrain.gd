@@ -140,8 +140,10 @@ func _add_chunk_instance(c: Vector2i, li: int, arr: Array) -> MeshInstance3D:
 	var lod: Dictionary = LODS[li]
 	mi.visibility_range_begin = lod.begin if li == 0 else 0.0   # _cover sets it once finer levels come
 	mi.visibility_range_end = lod.end
-	mi.visibility_range_begin_margin = 20.0
-	mi.visibility_range_end_margin = 20.0
+	# No margins: a margin gives each level its own hysteresis, and a chunk near the hand-over
+	# distance could then be hidden at both levels at once (seen as a missing square of land).
+	mi.visibility_range_begin_margin = 0.0
+	mi.visibility_range_end_margin = 0.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if li <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
