@@ -46,17 +46,24 @@ static func pick(speed: float, sneaking: bool, air_time: float, current: String,
 			pick_i = i
 	return have[pick_i]
 
-## The real clip name to play ("sneak_still" is the sneak clip held still).
-static func clip_of(choice: String) -> String:
-	return "sneak" if choice == "sneak_still" else choice
+## The real clip name to play: "sneak_still" is its own low crouch where the model has one, else
+## the sneak clip held nearly still.
+static func clip_of(choice: String, speeds := {}) -> String:
+	if choice == "sneak_still" and not speeds.has("sneak_still"):
+		return "sneak"
+	return choice
 
 ## Playback rate so the feet keep pace with the ground.
+const STILL_RATE := 0.03
+
 static func rate(choice: String, speed: float, speeds: Dictionary) -> float:
 	match choice:
 		"idle":
 			return 1.0
 		"sneak_still":
-			return 0.0
+			# Never quite 0: a stopped player also stops the blend into the crouch, and the body
+			# would stay standing (Marcus, 20 Dec: the first-person view did not come down).
+			return 1.0 if speeds.has("sneak_still") else STILL_RATE
 		"jump":
 			return JUMP_RATE
 	var natural := float(speeds.get(choice, 0.0))

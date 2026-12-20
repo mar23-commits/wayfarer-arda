@@ -64,6 +64,8 @@ const TARGETS := {
 	"spies": {"follow": "spy", "inn": "spy"},
 	"marsh_lamps": {"keeper": "fenn", "lamps": "lamp", "back": "fenn"},
 	"weathertop_lights": {"lights": "weathertop", "climb": "weathertop", "search": "wt_sign"},
+	"dell_night": {"morning": "dell", "search": "dell_sign"},
+	"last_bridge": {"held": "bridge", "stone": "bridge_stone"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -351,6 +353,12 @@ func place_weathertop_signs() -> void:
 		var at := Weathertop.sign_at(k)
 		_clue(k, labels[k], _ground(at) + Vector3(0, 0.3, 0), "pickup", "weathertop_lights", "search")
 
+## The dell's signs for the morning of 7 October.
+func place_dell_signs() -> void:
+	var labels := {"dell_brands": "half-burnt brands", "dell_prints": "prints leading east", "dell_withered": "withered grass on the lip"}
+	for k: String in Weathertop.DELL_SIGNS:
+		_clue(k, labels[k], _ground(Weathertop.dell_sign_at(k)) + Vector3(0, 0.3, 0), "pickup", "dell_night", "search")
+
 func place_fenn() -> void:
 	if marsh == null:
 		return
@@ -437,6 +445,16 @@ func _tale() -> void:
 		elif b == Tale.LIGHTS:
 			state.apply([{"msg": "Far off to the east, on the top of Weathertop, a white light flares, and is gone; then another, and another. No sound comes across the dark land."},
 				{"quest": "weathertop_lights", "stage": "lights"}])
+		elif b == Tale.DELL_NIGHT:
+			state.apply([{"msg": "Dusk. Below Weathertop's north-west side a thin thread of smoke goes up from the dell, and a little fire winks there. Someone has made camp."},
+				{"quest": "dell_night", "stage": "fire"}])
+		elif b == Tale.DELL_MORNING:
+			state.apply([{"msg": "Grey morning. No smoke rises from the dell now."}, {"quest": "dell_night", "stage": "morning"}])
+		elif b == Tale.BRIDGE_HELD:
+			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
+				{"quest": "last_bridge", "stage": "held"}])
+		elif b == Tale.WHITE_RIDER:
+			state.apply([{"msg": "Away east, beyond the river, something white and bright is coming down the Road, very fast."}])
 		elif b == Tale.SUMMIT:
 			state.apply([{"msg": "Morning. Weathertop stands grey and quiet against the sky. Whatever was fought there in the night is over."},
 				{"quest": "weathertop_lights", "stage": "climb"}])
@@ -892,6 +910,16 @@ func _task(id: String, stage: String) -> String:
 			return "Light Cobb Fenn's lamps along the plank way"
 		["marsh_lamps", "back"]:
 			return "Go back to Cobb Fenn"
+		["dell_night", "fire"]:
+			return "Watch the camp in the dell from a distance"
+		["dell_night", "morning"]:
+			return "Go down to the dell under Weathertop"
+		["dell_night", "search"]:
+			return "Look round the empty camp in the dell"
+		["last_bridge", "held"]:
+			return "Watch the black riders on the Last Bridge from afar"
+		["last_bridge", "stone"]:
+			return "See what the rider in white left on the bridge"
 		["weathertop_lights", "lights"]:
 			return "Watch the lights on Weathertop; go there by day"
 		["weathertop_lights", "climb"]:
@@ -963,6 +991,20 @@ func place_pos(place: String) -> Variant:
 		if i >= 0:
 			var lp := Marsh.lamp(i)
 			return Vector3(lp.x, 0, lp.y)
+	if place == "dell":
+		var dl := Weathertop.dell()
+		return Vector3(dl.x, 0, dl.y)
+	if place == "dell_sign":
+		var dk := Weathertop.next_dell_sign(state.flags)
+		if dk != "":
+			var dp := Weathertop.dell_sign_at(dk)
+			return Vector3(dp.x, 0, dp.y)
+	if place == "bridge":
+		var lb := LastBridge.centre()
+		return Vector3(lb.x, 0, lb.y)
+	if place == "bridge_stone":
+		var bs := LastBridge.stone_at()
+		return Vector3(bs.x, 0, bs.y)
 	if place == "weathertop":
 		var wt := Weathertop.crown()
 		return Vector3(wt.x, 0, wt.y)

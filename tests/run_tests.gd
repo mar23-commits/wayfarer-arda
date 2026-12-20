@@ -73,6 +73,11 @@ func _init() -> void:
 		"test_hunting_and_the_hearth",
 		"test_the_midgewater",
 		"test_lights_on_weathertop",
+		"test_the_dell_under_weathertop",
+		"test_the_last_bridge",
+		"test_crouching_lowers_the_eyes",
+		"test_everyone_looks_different",
+		"test_canon_people_look_as_described",
 	]
 	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
 	for t in tests:
@@ -410,7 +415,7 @@ func test_people_models_are_complete() -> void:
 		check(aps.size() == 1, "%s has an animation player" % f)
 		if aps.size() == 1:
 			var ap: AnimationPlayer = aps[0]
-			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim", "kick"]:
+			for clip in ["idle", "walk", "jog", "run", "sprint", "sneak", "sneak_still", "jump", "guard", "attack_quick", "attack_power", "block", "hit", "dodge", "stagger", "fall", "bow_hold", "bow_draw", "bow_aim", "kick"]:
 				check(ap.has_animation(clip), "%s has the %s clip" % [f, clip])
 				if ap.has_animation(clip):
 					check(ap.get_animation(clip).length > 0.4, "%s: %s clip is long enough" % [f, clip])
@@ -1243,7 +1248,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -1710,3 +1715,243 @@ func test_lights_on_weathertop() -> void:
 		check(q.quests["weathertop_lights"].outcome == "read_signs", "the signs are read")
 		check(not q.items.has("wt_stone"), "the marked stone is left where it lies")
 	check(QuestBook.QUESTS["weathertop_lights"].echoes.has("read_signs"), "an echo follows")
+
+## Crouching lowers the eyes (Marcus, 20 Dec 2026: in first person the view did not come down).
+## A crouch, still or moving, must actually bring the body down; a held clip that never blends in
+## left the hero standing. Rule: no gait plays at rate 0, and the crouch brings the eyes down.
+func test_crouching_lowers_the_eyes() -> void:
+	for c: String in ["idle", "sneak_still", "sneak", "walk"]:
+		check(Gait.rate(c, 0.0, SPEEDS) > 0.0 and Gait.rate(c, 0.0, {"sneak_still": 0.0, "sneak": 0.9}) > 0.0, "%s never plays at rate 0 (a stopped player stops its blend too)" % c)
+	check(Gait.clip_of("sneak_still", {"sneak_still": 0.0}) == "sneak_still", "a model's own crouch is used")
+	check(Gait.clip_of("sneak_still", {}) == "sneak", "else the sneak clip, held nearly still")
+	# On the real hero model: the crouch's hips come well down from the idle's (the eyes ride on them).
+	var model := (load("res://assets/people/hero.glb") as PackedScene).instantiate()
+	var ap := model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var hips := {}
+	for clip: String in ["idle", "sneak_still", "sneak"]:
+		var key := ""
+		for lib in ap.get_animation_library_list():
+			var k := "%s/%s" % [lib, clip] if lib != "" else clip
+			if ap.has_animation(k):
+				key = k
+		check(key != "", "the hero has a %s clip" % clip)
+		if key == "":
+			continue
+		var an := ap.get_animation(key)
+		var lowest := INF
+		for tr in an.get_track_count():
+			if an.track_get_type(tr) == Animation.TYPE_POSITION_3D and String(an.track_get_path(tr)).ends_with(":Hips"):
+				for k in 8:
+					lowest = minf(lowest, an.position_track_interpolate(tr, an.length * k / 8.0).y)
+		hips[clip] = lowest
+	if hips.size() == 3:
+		var drop: float = hips.idle - hips.sneak_still
+		check(drop > 0.0, "crouching still brings the hips (and the eyes) down (%.2f in the model's units)" % drop)
+		check(hips.sneak_still < hips.sneak, "lower still than creeping")
+	model.free()
+
+func _specs() -> Dictionary:
+	var out := {}
+	for f in DirAccess.get_files_at("res://tools/people/specs"):
+		if f.ends_with(".json"):
+			out[f.get_basename()] = JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/" + f))
+	return out
+
+func _looks() -> Dictionary:
+	var out := {}
+	for j in ["townsfolk", "brigands"]:
+		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/%s.json" % j)):
+			out[e.name] = e
+	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for k: String in st:
+		out[k] = st[k]
+	return out
+
+## Everyone looks different (Marcus, 20 Dec 2026: "each person should look completely different").
+## Every face has its own shape on many axes, far from every other face; and no two people share
+## more than four of hair style, hair colour, facial hair, complexion, eye colour and baldness.
+func test_everyone_looks_different() -> void:
+	var specs := _specs()
+	var looks := _looks()
+	var names := specs.keys()
+	names.sort()
+	for n: String in names:
+		check((specs[n].get("targets", {}) as Dictionary).size() >= 50, "%s has a face of their own" % n)
+	var feat := func(n: String) -> Array:
+		var sp: Dictionary = specs[n]
+		var c: Dictionary = sp.get("complexion", {})
+		var facial := "beard" if sp.get("beard", 0.0) else "moustache" if sp.get("moustache", false) else "stubble" if c.get("stubble", 0.0) else "clean"
+		var hair = looks[n].tints.hair if looks.has(n) else []
+		return [sp.hair, str(hair), facial, str(c.get("tint", [])), sp.get("eye_color", ""), sp.get("bald", "")]
+	for i in names.size():
+		for j in range(i + 1, names.size()):
+			var a: Dictionary = specs[names[i]].get("targets", {})
+			var b: Dictionary = specs[names[j]].get("targets", {})
+			var d := 0.0
+			for k: String in a:
+				d += absf(float(a[k]) - float(b.get(k, 0.0)))
+			for k: String in b:
+				if not a.has(k):
+					d += absf(float(b[k]))
+			check(d > 12.0, "%s and %s have different faces (%.1f)" % [names[i], names[j], d])
+			var fa: Array = feat.call(names[i])
+			var fb: Array = feat.call(names[j])
+			var same := 0
+			for k in fa.size():
+				same += 1 if fa[k] == fb[k] else 0
+			check(same <= 4, "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
+
+## The people of the books look as the books describe them (Marcus, 20 Dec 2026).
+func test_canon_people_look_as_described() -> void:
+	var sp := _specs()
+	var lk := _looks()
+	var t := func(n: String, target: String) -> float:
+		return float((sp[n].targets as Dictionary).get(target + ".target.gz", 0.0))
+	check(sp.barliman.get("bald", "") == "crown" and sp.barliman.weight >= 0.9 and sp.barliman.height < 0.4, "Barliman: short, fat and bald")
+	check(float(sp.barliman.complexion.ruddy) > 1.5, "with a red face")
+	check(sp.strider.height > 0.5 and sp.strider.weight < 0.5 and sp.strider.eye_color == "grey", "Strider: tall, lean, grey-eyed")
+	check(sp.strider.hair == "long01" and lk.strider.tints.hair[0] < 0.7, "with shaggy dark hair (flecked with grey)")
+	check(sp.gandalf.age >= 1.0 and float(sp.gandalf.beard) >= 0.25 and lk.gandalf.tints.beard[0] > 0.9 and sp.gandalf.get("hat", false), "Gandalf: old, a long white beard, a tall hat")
+	check(t.call("frodo", "chin/chin-cleft-incr") > 0.5, "Frodo has a cleft chin")
+	check(lk.frodo.scale > lk.sam.scale, "and is taller than some")
+	check(t.call("southerner", "eyes/l-eye-height2-decr") > 0.6 and sp.southerner.complexion.tint[2] < 0.8, "the southerner is squint-eyed and sallow")
+	check(sp.ferny.complexion.tint[0] < 0.8, "Bill Ferny is swarthy")
+	check(lk.ostler.scale < 0.9 and sp.ostler.clothes.boots == "none", "Bob the ostler is a hobbit")
+	for n: String in ["frodo", "sam", "merry", "pippin", "nob", "ostler"]:
+		check(not sp[n].has("beard") and not sp[n].has("moustache") and not sp[n].complexion.has("stubble"), "%s, a hobbit, has no beard" % n)
+		check(t.call(n, "ears/l-ear-shape-pointed") > 0.3, "%s's ears are a little pointed" % n)
+
+## The dell under Weathertop (chapter 2, 6 and 7 October): the camp's fire at dusk, five black shapes
+## up the slopes to its lip, fire, and away; the hero is held back by dread, never in that fight.
+## Next morning the camp is empty and its signs can be read; two endings.
+func test_the_dell_under_weathertop() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.SUMMIT
+	st.flags["near_weathertop"] = true
+	check(Tale.next(st, 19.0, false) == Tale.SUMMIT, "not before the hill's signs are read")
+	st.apply([{"quest": "weathertop_lights", "stage": "search"}, {"quest": "weathertop_lights", "complete": "read_signs"}])
+	check(Tale.next(st, 12.0, false) == Tale.SUMMIT, "nor by day")
+	check(Tale.next(st, 19.0, false) == Tale.DELL_NIGHT, "at dusk near the hill: the camp in the dell")
+	st.flags.erase("near_weathertop")
+	check(Tale.next(st, 19.0, false) == Tale.SUMMIT, "but only near the hill")
+	st.flags["tale"] = Tale.DELL_NIGHT
+	check(Tale.next(st, 23.0, false) == Tale.DELL_NIGHT and Tale.next(st, 8.0, false) == Tale.DELL_MORNING, "the night, then the morning")
+	check(Places.date(Tale.DAY[Tale.DELL_NIGHT]) == [6, "October"] and Places.date(Tale.DAY[Tale.DELL_MORNING]) == [7, "October"], "the 6th and the 7th")
+	# The shapes: far out at first, up to the lip, a moment in, then gone far away.
+	var lip_t := Weathertop.APPROACH + Weathertop.STAND * 0.5
+	var end_t := Weathertop.APPROACH + Weathertop.STAND + Weathertop.FLARE + Weathertop.FLEE
+	for i in Weathertop.WRAITHS:
+		check(Weathertop.wraith_at(i, 0.0).distance_to(Weathertop.dell()) > 150.0, "shape %d is first seen far out" % i)
+		check(absf(Weathertop.wraith_at(i, lip_t).distance_to(Weathertop.dell()) - Weathertop.LIP) < 0.5, "shape %d stands on the lip" % i)
+		check(Weathertop.wraith_at(i, end_t).distance_to(Weathertop.dell()) > 250.0, "shape %d is gone far away" % i)
+		var prev := Weathertop.wraith_at(i, 0.0)
+		var fastest := 0.0
+		for k in range(1, int(end_t * 4.0)):
+			var q := Weathertop.wraith_at(i, k * 0.25)
+			fastest = maxf(fastest, q.distance_to(prev) / 0.25)
+			prev = q
+		check(fastest < 9.0, "shape %d never jumps (%.1f m/s at most)" % [i, fastest])
+		for j in range(i + 1, Weathertop.WRAITHS):
+			check(Weathertop.wraith_at(i, lip_t).distance_to(Weathertop.wraith_at(j, lip_t)) > 2.0, "shapes %d and %d do not stand in each other" % [i, j])
+	for ph: String in ["approach", "stand", "flare", "flee"]:
+		check(Weathertop.night_phase({"approach": 10.0, "stand": lip_t, "flare": Weathertop.APPROACH + Weathertop.STAND + 1.0, "flee": end_t - 1.0}[ph]) == ph, "the night goes through %s" % ph)
+	check(Weathertop.night_phase(end_t + 1.0) == "gone", "and they are gone")
+	# Dread: none far off or when they are gone; holds the hero fast near the dell.
+	var near := Weathertop.dell() + Vector2(-100, 0)
+	check(Weathertop.dread(near, lip_t) == 1.0, "near the dell the dread holds the hero fast")
+	check(Weathertop.dread(Weathertop.dell() + Vector2(-400, 0), lip_t) == 0.0, "far off there is none")
+	check(Weathertop.dread(near, end_t + 1.0) == 0.0 and Weathertop.dread(near, -1.0) == 0.0, "nor before they come or after they go")
+	var mid := Weathertop.dread(Weathertop.dell() + Vector2(-230, 0), lip_t)
+	check(mid > 0.2 and mid < 0.8, "it grows as the hero comes nearer (%.2f)" % mid)
+	var hero_src := FileAccess.get_file_as_string("res://world/hero.gd")
+	check(hero_src.contains("(1.0 - 0.88 * dread)"), "the dread slows the hero's own legs")
+	# The morning: both endings, the signs in any order.
+	for felt: bool in [false, true]:
+		var q := QuestState.new(QuestBook.QUESTS)
+		q.apply([{"quest": "dell_night", "stage": "fire"}])
+		if felt:
+			q.flags["felt_dread"] = true
+		q.fire(QuestBook.TRIGGERS, "enter", "weathertop_dell")
+		check(q.check({"quest": "dell_night", "stage": "fire"}), "the dell is not searched while the camp is there")
+		q.apply([{"quest": "dell_night", "stage": "morning"}])
+		q.fire(QuestBook.TRIGGERS, "enter", "weathertop_dell")
+		check(q.check({"quest": "dell_night", "stage": "search"}), "in the morning the search begins")
+		for k: String in ["dell_withered", "dell_brands", "dell_prints"]:
+			check(Weathertop.dell_sign_at(k).distance_to(Weathertop.dell()) < 25.0, "%s is in the dell" % k)
+			check(not q.check({"quest": "dell_night", "done": true}), "not done before every sign")
+			q.fire(QuestBook.TRIGGERS, "pickup", k)
+		check(q.check({"quest": "dell_night", "done": true}) and q.quests["dell_night"].outcome == ("dread" if felt else "watched"), "the ending follows the dread (%s)" % felt)
+
+## The Last Bridge (8 to 11 October): three black riders hold it and a dread keeps the hero back;
+## the white rider of the Elves comes from the east, they fly west before him, he lays the stone
+## and rides after them. The hero only watches, then looks at the stone and leaves it.
+func test_the_last_bridge() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.DELL_MORNING
+	st.flags["bridge_in_view"] = true
+	check(Tale.next(st, 10.0, false) == Tale.DELL_MORNING, "not before the empty camp is read")
+	st.apply([{"quest": "dell_night", "stage": "search"}, {"quest": "dell_night", "complete": "watched"}])
+	check(Tale.next(st, 10.0, false) == Tale.BRIDGE_HELD, "then, in sight of the bridge: the riders hold it")
+	st.flags.erase("bridge_in_view")
+	check(Tale.next(st, 10.0, false) == Tale.DELL_MORNING, "but only in sight of it")
+	st.flags["tale"] = Tale.BRIDGE_HELD
+	st.flags["bridge_in_view"] = true
+	check(Tale.next(st, 10.0, false) == Tale.BRIDGE_HELD, "not the same day: a night must pass")
+	st.flags["bridge_waited"] = true
+	check(Tale.next(st, 20.0, false) == Tale.BRIDGE_HELD, "nor at night")
+	check(Tale.next(st, 10.0, false) == Tale.WHITE_RIDER, "the next day, watching: the white rider")
+	st.flags.erase("bridge_in_view")
+	check(Tale.next(st, 10.0, false) == Tale.BRIDGE_HELD, "only while the hero watches")
+	check(Places.date(Tale.DAY[Tale.BRIDGE_HELD]) == [8, "October"] and Places.date(Tale.DAY[Tale.WHITE_RIDER]) == [11, "October"], "the 8th and the 11th")
+	# The bridge itself: on the Road, over the river.
+	var c := LastBridge.centre()
+	check(WorldLayout.on_bridge(c), "the bridge's middle is on the deck")
+	check(WorldLayout.river_distance(LastBridge.stone_at()) < 6.0 and WorldLayout.on_bridge(LastBridge.stone_at()), "the stone lies on the deck over the stream")
+	for i in LastBridge.RIDERS:
+		check(LastBridge.rider_post(i).distance_to(c) < 15.0, "rider %d keeps the bridge" % i)
+		for j in range(i + 1, LastBridge.RIDERS):
+			check(LastBridge.rider_post(i).distance_to(LastBridge.rider_post(j)) > 2.0, "riders %d and %d do not stand in each other" % [i, j])
+	check(LastBridge.in_view(c + Vector2(-800, 0)) and not LastBridge.in_view(c + Vector2(-1500, 0)), "seen from the Road west of it, not from far off")
+	# Dread while they hold it: fast near, none far.
+	check(LastBridge.dread(c + Vector2(-60, 0), true) == 1.0, "near the bridge the dread holds the hero fast")
+	check(LastBridge.dread(c + Vector2(-400, 0), true) == 0.0, "far off there is none")
+	check(LastBridge.dread(c + Vector2(-60, 0), false) == 0.0, "nor once they are gone")
+	# The 11th: he comes from the east; they fly west and off the Road; he halts, then follows.
+	var end_t := LastBridge.GALLOP + LastBridge.HALT + LastBridge.BACK
+	check(LastBridge.white_rider_at(0.0).x > c.x + 300.0, "the white rider is first seen far down the Road to the east")
+	check(LastBridge.white_rider_at(LastBridge.GALLOP + 1.0).distance_to(c) < 3.0, "he halts on the bridge")
+	check(LastBridge.white_rider_at(end_t).x < c.x - 150.0, "then rides away west after them (canon: he pursued them westward)")
+	for ph: String in ["gallop", "halt", "pursue"]:
+		check(LastBridge.phase({"gallop": 5.0, "halt": LastBridge.GALLOP + 1.0, "pursue": end_t - 1.0}[ph]) == ph, "the 11th goes through %s" % ph)
+	check(LastBridge.phase(end_t + 1.0) == "gone" and LastBridge.phase(-1.0) == "waiting", "before and after")
+	for i in LastBridge.RIDERS:
+		check(LastBridge.rider_at(i, 0.0) == LastBridge.rider_post(i), "rider %d holds the bridge until he comes" % i)
+		var gone := LastBridge.rider_at(i, LastBridge.GALLOP * 0.7 + LastBridge.ROUT)
+		check(gone.x < c.x - 150.0 and gone.distance_to(c) > 250.0, "rider %d flies west, far away" % i)
+		check(LastBridge.rider_at(i, LastBridge.GALLOP * 0.7).distance_to(LastBridge.white_rider_at(LastBridge.GALLOP * 0.7)) > 30.0, "rider %d is gone before he reaches them" % i)
+	for path: String in ["white", "black0", "black1", "black2"]:
+		var prev := LastBridge.white_rider_at(0.0) if path == "white" else LastBridge.rider_at(int(path.right(1)), 0.0)
+		var fastest := 0.0
+		for k in range(1, int(end_t * 4.0)):
+			var q := LastBridge.white_rider_at(k * 0.25) if path == "white" else LastBridge.rider_at(int(path.right(1)), k * 0.25)
+			fastest = maxf(fastest, q.distance_to(prev) / 0.25)
+			prev = q
+		check(fastest < 32.0, "%s never jumps: no faster than a galloping horse (%.1f m/s at most)" % [path, fastest])
+	# The stone: only once he has laid it, looked at and left.
+	var q := QuestState.new(QuestBook.QUESTS)
+	q.apply([{"quest": "last_bridge", "stage": "held"}])
+	q.fire(QuestBook.TRIGGERS, "pickup", "bridge_stone")
+	check(not q.check({"quest": "last_bridge", "done": true}), "no stone before he lays it")
+	q.apply([{"quest": "last_bridge", "stage": "stone"}])
+	q.fire(QuestBook.TRIGGERS, "pickup", "bridge_stone")
+	check(q.check({"quest": "last_bridge", "done": true}) and q.quests["last_bridge"].outcome == "token", "looked at, and left lying")
+	check(q.items.is_empty(), "the hero does not take it: it is for the Ranger")
+	var src := FileAccess.get_file_as_string("res://world/last_bridge_riders.gd")
+	check(src.contains("dread_from[\"last_bridge\"]") and FileAccess.get_file_as_string("res://world/weathertop_night.gd").contains("dread_from[\"weathertop\"]"), "each dread is its own: neither clears the other")
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(story.has("glorfindel") and story.has("wraith"), "the white rider and the black riders have their people")
+	if story.has("glorfindel"):
+		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/glorfindel.json"))
+		var hair: Array = story.glorfindel.tints.hair
+		check(hair[0] > 1.0 and hair[0] > hair[2] * 1.5, "his hair is of shining gold")
+		check(not spec.has("beard") and not spec.has("moustache"), "an Elf: no beard")

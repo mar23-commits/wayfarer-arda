@@ -48,6 +48,16 @@ func _init() -> void:
 	root.add_child(cam)
 	await process_frame
 	cam.look_at(Vector3(0, 0.95 if full or hands else (float(OS.get_environment("FACE_Y")) - 0.02 if OS.get_environment("FACE_Y") != "" else 1.6), 0))
+	if not full and not hands and OS.get_environment("FACE_Y") == "":
+		# Frame the face wherever it is (hobbits, tall Men): from the head bone.
+		var sks := model.find_children("*", "Skeleton3D", true, false)
+		if not sks.is_empty():
+			var sk := sks[0] as Skeleton3D
+			var hb := sk.find_bone("Head")
+			if hb >= 0:
+				var fy := (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y + 0.02
+				cam.position.y = fy + 0.02
+				cam.look_at(Vector3(0, fy, 0))
 	cam.current = true
 	if a.size() > 4:
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]

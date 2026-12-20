@@ -124,6 +124,19 @@ func _ready() -> void:
 	wt.setup(heights, walker, story.state, sky)
 	wt.on_crown_entered = func() -> void: story._event("enter", "weathertop_crown")
 	story.place_weathertop_signs()
+	# The night of 6 October: the camp in the dell and the five black shapes; the empty camp after.
+	var wn := WeathertopNight.new()
+	add_child(wn)
+	wn.setup(heights, walker, story.state, sky, story._story_info)
+	wn.hud = hud
+	wn.on_dell_entered = func() -> void: story._event("enter", "weathertop_dell")
+	story.place_dell_signs()
+	# 8 to 11 October: the black riders on the Last Bridge; the white rider; the stone he leaves.
+	var lb := LastBridgeRiders.new()
+	add_child(lb)
+	lb.setup(heights, walker, story.state, sky, story._story_info)
+	lb.hud = hud
+	lb.on_stone = func() -> void: story._event("pickup", "bridge_stone")
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -217,6 +230,10 @@ func _maybe_screenshot() -> void:
 		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
 		walker.yaw = story.pony.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("dread"):   # --dread=seconds: the black shapes at Weathertop start this far on (pictures)
+		WeathertopNight.start_at = float(args.dread)
+	if args.has("white"):   # --white=seconds: the white rider at the Last Bridge starts this far on (pictures)
+		LastBridgeRiders.start_at = float(args.white)
 	if args.has("flash"):   # --flash: Weathertop's flashes held bright, for pictures of the night of 3 October
 		WeathertopLights.held = true
 	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)

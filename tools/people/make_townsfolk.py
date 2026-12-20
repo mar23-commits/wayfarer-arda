@@ -16,13 +16,131 @@ DYES = {   # natural dyes on wool and linen
     "undyed": (0.86, 0.8, 0.68), "russet": (0.62, 0.36, 0.26), "ochre": (0.74, 0.6, 0.34),
     "green": (0.46, 0.52, 0.34), "woad": (0.4, 0.47, 0.58), "brown": (0.47, 0.37, 0.28),
     "grey": (0.58, 0.57, 0.53), "madder": (0.66, 0.3, 0.27), "yellow": (0.85, 0.74, 0.36),
-    "darkgreen": (0.3, 0.38, 0.26),
+    "darkgreen": (0.3, 0.38, 0.26), "white": (0.93, 0.92, 0.88),
 }
 HAIR = {   # multiplied over the hair picture
     "brown": (0.75, 0.6, 0.48), "darkbrown": (0.45, 0.36, 0.3), "chestnut": (0.72, 0.5, 0.36),
     "fair": (1.15, 1.0, 0.8), "grey": (1.2, 1.2, 1.2), "black": (0.3, 0.27, 0.25),
+    "auburn": (0.85, 0.45, 0.3), "ginger": (1.05, 0.58, 0.32), "sandy": (1.05, 0.88, 0.62),
+    "flaxen": (1.25, 1.12, 0.85), "saltpepper": (0.82, 0.8, 0.78), "white": (1.45, 1.42, 1.38),
+    "darkgrey": (0.62, 0.6, 0.58), "mousy": (0.82, 0.72, 0.6), "goldbrown": (0.92, 0.7, 0.46),
+    "grizzled": (0.58, 0.52, 0.48), "gold": (1.35, 1.1, 0.62),
 }
-EYES = ["brown", "brownlight", "grey", "green", "blue", "bluegreen"]
+EYES = ["brownlight", "grey", "green", "blue", "bluegreen", "lightblue", "deepblue", "brownlight"]
+
+# ---------------------------------------------------------------- faces and bodies
+# Each person gets their own face from MakeHuman's face targets (CC0): one draw on each of these
+# axes, pairs of opposite targets ("decr"/"incr" or two directions); left and right sides alike,
+# with a touch of difference. SIGMA is how far faces stray from MakeHuman's average one.
+SIGMA = 0.5
+FACE_AXES = [
+    ("head/head-fat-decr", "head/head-fat-incr"),
+    ("head/head-scale-horiz-decr", "head/head-scale-horiz-incr"),
+    ("head/head-scale-vert-decr", "head/head-scale-vert-incr"),
+    ("head/head-scale-depth-decr", "head/head-scale-depth-incr"),
+    ("head/head-back-scale-depth-decr", "head/head-back-scale-depth-incr"),
+    ("forehead/forehead-scale-vert-decr", "forehead/forehead-scale-vert-incr"),
+    ("forehead/forehead-trans-backward", "forehead/forehead-trans-forward"),
+    ("forehead/forehead-temple-decr", "forehead/forehead-temple-incr"),
+    ("forehead/forehead-nubian-decr", "forehead/forehead-nubian-incr"),
+    ("eyebrows/eyebrows-angle-down", "eyebrows/eyebrows-angle-up"),
+    ("eyebrows/eyebrows-trans-down", "eyebrows/eyebrows-trans-up"),
+    ("eyebrows/eyebrows-trans-backward", "eyebrows/eyebrows-trans-forward"),
+    ("eyes/{s}-eye-scale-decr", "eyes/{s}-eye-scale-incr"),
+    ("eyes/{s}-eye-trans-in", "eyes/{s}-eye-trans-out"),
+    ("eyes/{s}-eye-trans-down", "eyes/{s}-eye-trans-up"),
+    ("eyes/{s}-eye-height2-decr", "eyes/{s}-eye-height2-incr"),
+    ("eyes/{s}-eye-corner1-down", "eyes/{s}-eye-corner1-up"),
+    ("eyes/{s}-eye-corner2-down", "eyes/{s}-eye-corner2-up"),
+    ("eyes/{s}-eye-bag-decr", "eyes/{s}-eye-bag-incr"),
+    ("eyes/{s}-eye-eyefold-down", "eyes/{s}-eye-eyefold-up"),
+    ("eyes/{s}-eye-push1-in", "eyes/{s}-eye-push1-out"),
+    ("nose/nose-scale-horiz-decr", "nose/nose-scale-horiz-incr"),
+    ("nose/nose-scale-vert-decr", "nose/nose-scale-vert-incr"),
+    ("nose/nose-scale-depth-decr", "nose/nose-scale-depth-incr"),
+    ("nose/nose-hump-decr", "nose/nose-hump-incr"),
+    ("nose/nose-point-width-decr", "nose/nose-point-width-incr"),
+    ("nose/nose-point-down", "nose/nose-point-up"),
+    ("nose/nose-nostrils-width-decr", "nose/nose-nostrils-width-incr"),
+    ("nose/nose-flaring-decr", "nose/nose-flaring-incr"),
+    ("nose/nose-curve-concave", "nose/nose-curve-convex"),
+    ("nose/nose-greek-decr", "nose/nose-greek-incr"),
+    ("nose/nose-volume-decr", "nose/nose-volume-incr"),
+    ("nose/nose-trans-down", "nose/nose-trans-up"),
+    ("mouth/mouth-scale-horiz-decr", "mouth/mouth-scale-horiz-incr"),
+    ("mouth/mouth-scale-vert-decr", "mouth/mouth-scale-vert-incr"),
+    ("mouth/mouth-lowerlip-volume-decr", "mouth/mouth-lowerlip-volume-incr"),
+    ("mouth/mouth-upperlip-volume-decr", "mouth/mouth-upperlip-volume-incr"),
+    ("mouth/mouth-angles-down", "mouth/mouth-angles-up"),
+    ("mouth/mouth-trans-backward", "mouth/mouth-trans-forward"),
+    ("mouth/mouth-cupidsbow-decr", "mouth/mouth-cupidsbow-incr"),
+    ("mouth/mouth-philtrum-volume-decr", "mouth/mouth-philtrum-volume-incr"),
+    ("chin/chin-width-decr", "chin/chin-width-incr"),
+    ("chin/chin-height-decr", "chin/chin-height-incr"),
+    ("chin/chin-prominent-decr", "chin/chin-prominent-incr"),
+    ("chin/chin-prognathism-decr", "chin/chin-prognathism-incr"),
+    ("chin/chin-bones-decr", "chin/chin-bones-incr"),
+    ("chin/chin-cleft-decr", "chin/chin-cleft-incr"),
+    ("cheek/{s}-cheek-bones-decr", "cheek/{s}-cheek-bones-incr"),
+    ("cheek/{s}-cheek-volume-decr", "cheek/{s}-cheek-volume-incr"),
+    ("cheek/{s}-cheek-inner-decr", "cheek/{s}-cheek-inner-incr"),
+    ("cheek/{s}-cheek-trans-down", "cheek/{s}-cheek-trans-up"),
+    ("ears/{s}-ear-scale-decr", "ears/{s}-ear-scale-incr"),
+    ("ears/{s}-ear-wing-decr", "ears/{s}-ear-wing-incr"),
+    ("ears/{s}-ear-lobe-decr", "ears/{s}-ear-lobe-incr"),
+    ("ears/{s}-ear-trans-down", "ears/{s}-ear-trans-up"),
+    ("ears/{s}-ear-rot-backward", "ears/{s}-ear-rot-forward"),
+    ("neck/neck-scale-horiz-decr", "neck/neck-scale-horiz-incr"),
+    ("neck/measure-neck-height-decr", "neck/measure-neck-height-incr"),
+]
+HEAD_SHAPES = ["oval", "round", "square", "rectangular", "triangular", "invertedtriangular", "diamond"]
+BODY_AXES = [
+    ("torso/measure-shoulder-dist-decr", "torso/measure-shoulder-dist-incr"),
+    ("torso/torso-vshape-decr", "torso/torso-vshape-incr"),
+    ("torso/torso-scale-depth-decr", "torso/torso-scale-depth-incr"),
+    ("hip/hip-scale-horiz-decr", "hip/hip-scale-horiz-incr"),
+    ("stomach/stomach-pregnant-decr", "stomach/stomach-pregnant-incr"),
+    ("legs/measure-upperleg-height-decr", "legs/measure-upperleg-height-incr"),
+    ("arms/measure-upperarm-length-decr", "arms/measure-upperarm-length-incr"),
+]
+
+def face(r, set_=None, sigma=SIGMA):
+    """A face of its own: {target path: weight}. `set_` fixes axes by the name of either end
+    (e.g. {"nose-hump-incr": 0.8}) and the head shape ("head": "round"), for people the books
+    describe."""
+    set_ = dict(set_ or {})
+    out = {}
+    def put(neg, pos, v):
+        if abs(v) < 0.04:
+            return
+        path = pos if v > 0 else neg
+        for side in (["l", "r"] if "{s}" in path else [None]):
+            p = path.format(s=side) if side else path
+            out[p + ".target.gz"] = round(min(1.0, abs(v) * (1.0 + (r.uniform(-0.08, 0.08) if side else 0.0))), 3)
+    for neg, pos in FACE_AXES + BODY_AXES:
+        v = max(-1.0, min(1.0, r.gauss(0.0, sigma * (0.6 if (neg, pos) in BODY_AXES else 1.0))))
+        for end, sign in ((pos, 1.0), (neg, -1.0)):
+            key = end.split("/")[1].replace("{s}-", "")
+            if key in set_:
+                v = sign * set_.pop(key)
+        put(neg, pos, v)
+    shape = set_.pop("head", r.choice(HEAD_SHAPES))
+    out["head/head-%s.target.gz" % shape] = round(r.uniform(0.45, 0.9), 3)
+    assert not set_, "unknown face settings %s" % set_
+    return out
+
+# Complexions: an overall tint over the MakeHuman skin, and how the face colours.
+COMPLEXIONS = {
+    "fair":      dict(tint=(1.04, 1.02, 1.01), ruddy=0.6),
+    "pale":      dict(tint=(1.06, 1.04, 1.05), ruddy=0.2),
+    "ruddy":     dict(tint=(1.02, 0.96, 0.94), ruddy=1.6),
+    "weathered": dict(tint=(0.9, 0.82, 0.74), ruddy=0.9),
+    "tanned":    dict(tint=(0.86, 0.76, 0.66), ruddy=0.5),
+    "olive":     dict(tint=(0.88, 0.82, 0.7), ruddy=0.3),
+    "sallow":    dict(tint=(0.94, 0.9, 0.74), ruddy=0.0),
+    "swarthy":   dict(tint=(0.72, 0.62, 0.52), ruddy=0.3),
+    "freckled":  dict(tint=(1.04, 1.0, 0.98), ruddy=0.8, freckles=0.8),
+}
 
 def dress(spec, entry, role, name, **over):
     """Layers and gear by trade: a shirt under every tunic, a woven hem band, and by chance or by
@@ -64,10 +182,16 @@ def person(name, gender, age, kind):
     male = gender > 0.5
     hobbit = kind == "hobbit"
     if hobbit:
-        hair = rng.choice(["afro01", "short04", "short03"] if male else ["afro01", "bob02", "braid01"])
+        hair = rng.choice(["afro01", "afro01", "short04", "short03"] if male else ["afro01", "bob02", "braid01", "ponytail01"])
     else:
-        hair = rng.choice(["short01", "short02", "short03", "short04"] if male else ["long01", "bob01", "braid01", "ponytail01", "bob02"])
-    hair_tint = "grey" if old else rng.choice(["brown", "brown", "darkbrown", "chestnut"] if hobbit else ["brown", "brown", "darkbrown", "chestnut", "fair", "black"])
+        hair = rng.choice(["short01", "short02", "short03", "short04", "long01", "afro01"] if male else ["long01", "bob01", "braid01", "ponytail01", "bob02"])
+    if old:
+        hair_tint = rng.choice(["grey", "white", "saltpepper", "darkgrey"])
+    elif mid:
+        hair_tint = rng.choice(["saltpepper", "brown", "darkbrown", "mousy", "auburn", "sandy", "black"])
+    else:
+        hair_tint = rng.choice(["brown", "darkbrown", "chestnut", "goldbrown", "sandy", "auburn"] if hobbit else
+                               ["brown", "darkbrown", "chestnut", "fair", "black", "auburn", "ginger", "sandy", "flaxen", "mousy"])
     spec = {
         "gender": gender, "age": age,
         "muscle": rng.uniform(0.4, 0.55) if hobbit else rng.uniform(0.45, 0.75),
@@ -76,6 +200,11 @@ def person(name, gender, age, kind):
         "proportions": rng.uniform(0.3, 0.6),
         "caucasian": 1.0, "african": 0.0, "asian": 0.0,
         "skin": skin, "hair": hair, "eyebrows": "eyebrow%03d" % rng.randint(1, 12),
+        "targets": face(random.Random("face-" + name)),
+        "complexion": dict(COMPLEXIONS[rng.choice(["fair", "ruddy", "weathered", "freckled", "tanned", "pale", "olive", "ruddy", "weathered"]
+                                                  if not hobbit else ["fair", "ruddy", "freckled", "ruddy", "tanned"])]),
+        "hair_len": round(rng.uniform(0.7, 1.0) if hair in ("long01", "bob01", "bob02", "ponytail01", "braid01") else rng.uniform(0.7, 1.5), 2),
+        "seed": rng.randint(1, 9999),
         "eye_color": rng.choice(EYES),
         "texture_size": 1024,
         "clothes": {
@@ -86,6 +215,22 @@ def person(name, gender, age, kind):
             "hem": ("knee" if hobbit else rng.choice(["thigh", "knee"])) if male else "ankle",
         },
     }
+    if male and not hobbit:   # Men of Bree: a beard, a moustache, stubble or a clean chin
+        facial = rng.choice(["full", "short", "short", "moustache", "stubble", "stubble", "clean"])
+        if facial in ("full", "short"):
+            spec["beard"] = round(rng.uniform(0.08, 0.2) if facial == "full" else rng.uniform(0.0, 0.04), 3)
+        elif facial == "moustache":
+            spec["moustache"] = True
+            spec["moustache_droop"] = round(rng.uniform(0.01, 0.05), 3)
+        if facial != "clean":
+            spec["complexion"]["stubble"] = round(rng.uniform(0.35, 0.8), 2)
+        if old or (mid and rng.random() < 0.35):
+            spec["bald"] = rng.choice(["crown", "receding"]) if rng.random() < 0.6 else None
+            if not spec["bald"]:
+                del spec["bald"]
+    if hobbit:   # hobbits' ears are a little pointed (as the books say), and they have no beards
+        spec["targets"]["ears/l-ear-shape-pointed.target.gz"] = 0.5
+        spec["targets"]["ears/r-ear-shape-pointed.target.gz"] = 0.5
     if hobbit:
         tunic = rng.choice(["yellow", "green", "madder", "ochre", "woad"])
     else:
@@ -98,7 +243,7 @@ def person(name, gender, age, kind):
         "name": name, "kind": kind, "female": not male, "model": f"res://assets/people/{name}.glb",
         "scale": 0.78 if hobbit else 1.0,   # MakeHuman's shortest adult is about 1.3 m; hobbits end up near 1.05 m
         "tints": {"tunic": DYES[tunic], "breeches": DYES[breeches], "boots": (0.9, 0.85, 0.8),
-                  "belt": (0.75, 0.68, 0.6), "hair": HAIR[hair_tint]},
+                  "belt": (0.75, 0.68, 0.6), "hair": HAIR[hair_tint], "beard": tuple(c * 0.85 for c in HAIR[hair_tint])},
     }
     return spec, entry
 
@@ -212,24 +357,159 @@ STORY = {
     "fenn": dict(gender=1.0, age=0.92, kind="man", muscle=0.5, weight=0.35, height=0.4, hair="short01", hair_tint="grey",
                  tunic="brown", breeches="brown", hem="knee",
                  gear=dict(cloak="wool_boucle", hood="down", tint_cloak=(0.42, 0.4, 0.31), pouch=True, knife=True)),
+    # A Black Rider on foot, as they came up Weathertop: tall, in black, hooded to the ground. The
+    # game shows no face under the hood (world/wraith.gd).
+    "wraith": dict(gender=1.0, age=0.7, kind="man", muscle=0.5, weight=0.4, height=0.66, hair="short01", hair_tint="black",
+                   tunic="brown", breeches="grey", hem="ankle",
+                   gear=dict(cloak="wool_boucle", hood="up", cloak_len="ankle", tint_cloak=(0.03, 0.03, 0.035),
+                             tint_tunic=(0.04, 0.04, 0.045), tint_breeches=(0.04, 0.04, 0.045), tint_trim=(0.03, 0.03, 0.03),
+                             tint_shirt=(0.05, 0.05, 0.05), tint_belt=(0.05, 0.05, 0.05), tint_boots=(0.05, 0.05, 0.05))),
+    # The rider of the Elves who comes to the Last Bridge on 11 October: tall and straight, his hair
+    # of shining gold, his face fair and young; all in white and pale grey on a white horse.
+    "glorfindel": dict(gender=1.0, age=0.5, kind="man", muscle=0.65, weight=0.35, height=0.62, hair="long01", hair_tint="gold",
+                       tunic="white", breeches="grey", hem="knee",
+                       gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.86, 0.87, 0.86),
+                                 tint_trim=(0.85, 0.75, 0.45), tint_belt=(0.75, 0.68, 0.5), tint_boots=(0.62, 0.6, 0.56))),
 }
+# How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
+# people should look as they are described), in our own words; the rest are our own people.
+# face: settings of the face axes (see face()); complexion: a COMPLEXIONS name or its own dict.
+LOOKS = {
+    # Short and fat, with a bald head and a red face.
+    "barliman": dict(face={"head": "round", "head-fat-incr": 0.9, "cheek-volume-incr": 0.8, "chin-width-incr": 0.6,
+                           "neck-scale-horiz-incr": 0.7, "nose-volume-incr": 0.5, "nose-point-width-incr": 0.5,
+                           "eye-scale-decr": 0.2, "mouth-scale-horiz-incr": 0.3, "measure-neck-height-decr": 0.6},
+                     complexion=dict(tint=(1.03, 0.93, 0.9), ruddy=2.2), bald="crown", hair_tint="grey", facial="clean",
+                     more={"neck/neck-double-incr.target.gz": 0.8}),
+    # Tall and lean; shaggy dark hair flecked with grey; a pale, stern, weather-worn face; keen grey eyes.
+    "strider": dict(face={"head": "rectangular", "head-fat-decr": 0.6, "cheek-bones-incr": 0.7, "cheek-volume-decr": 0.6,
+                          "chin-prominent-incr": 0.5, "chin-height-incr": 0.3, "nose-scale-vert-incr": 0.5, "nose-hump-incr": 0.35,
+                          "eyebrows-trans-down": 0.45, "eyebrows-angle-down": 0.3, "eye-height2-decr": 0.35, "eye-push1-in": 0.4,
+                          "mouth-angles-down": 0.25, "mouth-upperlip-volume-decr": 0.3},
+                    complexion=dict(tint=(1.0, 0.95, 0.9), ruddy=0.25, stubble=0.3), hair="long01", hair_len=0.75,
+                    hair_tint="grizzled", eye_color="grey", facial="clean"),
+    # Old and tall, a long white beard, bushy brows standing out, deep-set eyes, a long nose.
+    "gandalf": dict(face={"head": "oval", "head-fat-decr": 0.5, "nose-scale-vert-incr": 0.6, "nose-point-down": 0.4,
+                          "nose-hump-incr": 0.4, "eye-push1-in": 0.6, "eyebrows-trans-forward": 0.6, "eyebrows-angle-down": 0.25,
+                          "cheek-volume-decr": 0.5, "eye-bag-incr": 0.6},
+                    complexion="weathered", hair_tint="white", eye_color="grey", eyebrows="eyebrow010", facial="full", beard=0.3),
+    # Taller than some hobbits and fairer than most, with a cleft chin and a bright eye.
+    "frodo": dict(face={"head": "oval", "chin-cleft-incr": 0.9, "eye-scale-incr": 0.4, "eye-height2-incr": 0.3,
+                        "head-fat-decr": 0.2, "nose-scale-horiz-decr": 0.3, "cheek-bones-incr": 0.3},
+                  complexion="fair", hair_tint="darkbrown", eye_color="bluegreen", scale=0.8),
+    # Stout, brown curly hair, a broad round face browned by the garden.
+    "sam": dict(face={"head": "round", "head-fat-incr": 0.6, "cheek-volume-incr": 0.6, "nose-volume-incr": 0.5,
+                      "nose-point-width-incr": 0.5, "mouth-scale-horiz-incr": 0.4, "eye-scale-decr": 0.2, "chin-width-incr": 0.4},
+                complexion="tanned", hair="afro01", hair_tint="brown", eye_color="brownlight"),
+    "merry": dict(face={"head": "square", "chin-width-incr": 0.5, "nose-hump-incr": 0.3, "eyebrows-trans-down": 0.2,
+                        "mouth-angles-up": 0.4, "cheek-bones-incr": 0.4},
+                  complexion="ruddy", hair_tint="goldbrown", eye_color="green"),
+    # The youngest: slighter, a boyish face.
+    "pippin": dict(face={"head": "invertedtriangular", "head-fat-decr": 0.3, "eye-scale-incr": 0.5, "nose-scale-vert-decr": 0.4,
+                         "nose-point-up": 0.5, "chin-height-decr": 0.4, "mouth-angles-up": 0.5, "eyebrows-trans-up": 0.3},
+                   complexion="freckled", hair="afro01", hair_tint="sandy", eye_color="blue", weight=0.55),
+    # Swarthy and sneering.
+    "ferny": dict(face={"head": "triangular", "mouth-angles-down": 0.7, "eyebrows-angle-down": 0.5, "eye-height2-decr": 0.5,
+                        "nose-hump-incr": 0.6, "nose-scale-vert-incr": 0.4, "cheek-volume-decr": 0.5, "chin-prominent-incr": 0.4,
+                        "mouth-upperlip-volume-decr": 0.5},
+                  complexion="swarthy", facial="stubble", hair_tint="black"),
+    # Squint-eyed, sallow and ill-favoured.
+    "southerner": dict(face={"head": "diamond", "eye-height2-decr": 0.9, "eye-corner1-up": 0.6, "eye-corner2-up": 0.5,
+                             "eye-scale-decr": 0.4, "eye-trans-in": 0.4, "cheek-bones-incr": 0.8, "cheek-volume-decr": 0.7,
+                             "chin-prominent-decr": 0.5, "nose-scale-horiz-incr": 0.5, "nose-flaring-incr": 0.6,
+                             "mouth-scale-horiz-incr": 0.4, "ear-wing-incr": 0.7},
+                       complexion="sallow", facial="moustache", hair_tint="black"),
+    # Our own people (the old game's and ours): each made unlike the rest.
+    "wat": dict(face={"head": "square", "nose-scale-horiz-incr": 0.4, "chin-width-incr": 0.5}, complexion="weathered",
+                facial="full", beard=0.08),
+    "ulbert": dict(face={"head": "square", "head-fat-incr": 0.3, "chin-prognathism-incr": 0.6, "nose-greek-decr": 0.6,
+                         "nose-scale-horiz-incr": 0.6, "eyebrows-trans-down": 0.6, "forehead-nubian-incr": 0.5},
+                   complexion="olive", facial="short", bald="receding"),
+    "nob": dict(face={"head": "round", "eye-scale-incr": 0.4, "nose-point-up": 0.5, "mouth-scale-horiz-incr": 0.3},
+                complexion="ruddy", hair_curl=True, hair_len=1.3, hair_tint="mousy"),
+    "brannock": dict(face={"head": "rectangular", "nose-hump-incr": 0.5, "ear-wing-incr": 0.6, "chin-height-incr": 0.4},
+                     complexion="weathered", facial="full", beard=0.12, hair_tint="auburn"),
+    "nat": dict(face={"head": "oval", "head-fat-decr": 0.5, "ear-wing-incr": 0.5, "eye-scale-incr": 0.3, "nose-scale-vert-incr": 0.4,
+                      "chin-height-incr": 0.3},
+                complexion="freckled", facial="clean", hair_tint="ginger"),
+    "harry": dict(face={"head": "invertedtriangular", "eyebrows-angle-up": 0.5, "eye-scale-decr": 0.3, "mouth-angles-down": 0.4,
+                        "nose-point-down": 0.5, "nose-scale-vert-incr": 0.5},
+                  complexion="pale", facial="moustache", hair_tint="mousy"),
+    # Bob, the Pony's ostler, is a hobbit in the books.
+    "ostler": dict(face={"head": "square", "nose-volume-incr": 0.5, "cheek-volume-incr": 0.4, "eyebrows-trans-down": 0.3},
+                   complexion="ruddy", hair="afro01", hair_tint="chestnut", kind="hobbit"),
+    # An Elf: ageless and fair, with keen bright eyes, no beard, ears a little leaf-shaped.
+    "glorfindel": dict(face={"head": "oval", "head-fat-decr": 0.6, "cheek-bones-incr": 0.6, "chin-prominent-incr": 0.3,
+                             "nose-scale-horiz-decr": 0.4, "eye-scale-incr": 0.3, "eyebrows-angle-up": 0.2},
+                       more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                       complexion=dict(tint=(1.04, 1.0, 0.97)), hair_len=1.0, eye_color="lightblue", facial="clean"),
+    # No face is seen under the hood; nothing grows there.
+    "wraith": dict(facial="clean"),
+    "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
+                       "nose-point-down": 0.6, "eye-bag-incr": 0.8, "ear-scale-incr": 0.6},
+                 complexion=dict(tint=(0.9, 0.84, 0.76), ruddy=1.0, stubble=0.7), facial="stubble", hair_tint="white", hair_len=1.4),
+}
+
 story = {}
 for name, p in STORY.items():
+    look = LOOKS.get(name, {})
+    if look.get("kind"):
+        p = dict(p, kind=look["kind"], height=0.0, hem="knee")
     spec, entry = person(name, p["gender"], p["age"], p["kind"])
-    spec.update({"muscle": p["muscle"], "weight": p["weight"], "height": p["height"], "hair": p["hair"]})
+    spec.update({"muscle": p["muscle"], "weight": look.get("weight", p["weight"]), "height": p["height"], "hair": look.get("hair", p["hair"])})
     spec["clothes"]["hem"] = p["hem"]
-    if "targets" in p:
-        spec["targets"] = p["targets"]
+    if p["kind"] == "hobbit":
+        spec["clothes"]["boots"] = "none"
+    spec["targets"] = face(random.Random("face-" + name), look.get("face"))
+    if p["kind"] == "hobbit":
+        spec["targets"]["ears/l-ear-shape-pointed.target.gz"] = 0.5
+        spec["targets"]["ears/r-ear-shape-pointed.target.gz"] = 0.5
+    spec["targets"].update(p.get("targets", {}))
+    spec["targets"].update(look.get("more", {}))
+    c = look.get("complexion")
+    if c is not None:
+        keep = spec["complexion"].get("stubble")
+        spec["complexion"] = dict(COMPLEXIONS[c]) if isinstance(c, str) else dict(c)
+        if keep and "stubble" not in spec["complexion"] and look.get("facial") not in ("clean",):
+            spec["complexion"]["stubble"] = keep
+    facial = look.get("facial")
+    if facial and facial != "keep":
+        for k in ("beard", "moustache", "moustache_droop"):
+            spec.pop(k, None)
+        if facial in ("full", "short"):
+            spec["beard"] = look.get("beard", 0.12 if facial == "full" else 0.02)
+        elif facial == "moustache":
+            spec["moustache"] = True
+            spec["moustache_droop"] = 0.035
+        if facial == "clean":
+            spec["complexion"].pop("stubble", None)
+        elif "stubble" not in spec["complexion"]:
+            spec["complexion"]["stubble"] = 0.55
+    if p["kind"] == "hobbit":
+        for k in ("beard", "moustache", "moustache_droop"):
+            spec.pop(k, None)
+        spec["complexion"].pop("stubble", None)
+    spec.pop("bald", None)
+    if look.get("bald"):
+        spec["bald"] = look["bald"]
+    for k in ("eye_color", "eyebrows", "hair_len", "hair_curl"):
+        if k in look:
+            spec[k] = look[k]
+    if "scale" in look:
+        entry["scale"] = look["scale"]
     if "beard" in p:
         spec["beard"] = p["beard"]
         entry["tints"]["beard"] = (0.95, 0.94, 0.9)
+    hair_tint = look.get("hair_tint", p["hair_tint"])
     if p.get("hat"):
         spec["hat"] = True
         entry["tints"]["hat"] = p.get("hat_dye", DYES["grey"])
     shade = 0.7 if p.get("dark") else 1.0
     entry["tints"]["tunic"] = tuple(c * shade for c in DYES[p["tunic"]])
     entry["tints"]["breeches"] = tuple(c * shade for c in DYES[p["breeches"]])
-    entry["tints"]["hair"] = HAIR[p["hair_tint"]]
+    entry["tints"]["hair"] = HAIR[hair_tint]
+    if "beard" not in p:
+        entry["tints"]["beard"] = tuple(c * 0.85 for c in HAIR[hair_tint])
     entry["kind"] = "story"
     dress(spec, entry, "story", name, **p.get("gear", {}))
     with open(os.path.join(SPECS, name + ".json"), "w") as f:
@@ -238,3 +518,45 @@ for name, p in STORY.items():
 with open(os.path.join(ROOT, "assets", "people", "story.json"), "w") as f:
     json.dump(story, f, indent=1)
 print("wrote", len(story), "story people")
+
+# No two people alike at a glance: besides the face, no two share more than four of hair style,
+# hair colour, facial hair, complexion, eye colour and baldness. Where two townsfolk or brigands
+# do, the later one gets other eyes and another complexion (its own random numbers, so nobody
+# else changes). Story people keep the looks the books give them.
+def features(spec, entry):
+    c = spec.get("complexion", {})
+    facial = "beard" if spec.get("beard") else "moustache" if spec.get("moustache") else "stubble" if c.get("stubble") else "clean"
+    return [spec["hair"], tuple(entry["tints"]["hair"]), facial, tuple(c.get("tint", ())), spec.get("eye_color"), spec.get("bald")]
+
+def make_distinct():
+    everyone = []
+    for e in list(story.values()) + people + brigands:
+        everyone.append((e, json.load(open(os.path.join(SPECS, e["name"] + ".json")))))
+    for i, (e, sp) in enumerate(everyone):
+        if e["kind"] == "story":
+            continue
+        r = random.Random("distinct-" + e["name"])
+        for _ in range(20):
+            clash = [o["name"] for o, osp in everyone[:i] if sum(a == b for a, b in zip(features(sp, e), features(osp, o))) > 4]
+            if not clash:
+                break
+            sp["eye_color"] = r.choice(EYES)
+            stub = sp["complexion"].get("stubble")
+            sp["complexion"] = dict(COMPLEXIONS[r.choice(list(COMPLEXIONS))])
+            if stub:
+                sp["complexion"]["stubble"] = stub
+        with open(os.path.join(SPECS, e["name"] + ".json"), "w") as f:
+            json.dump(sp, f, indent=1)
+
+make_distinct()
+
+# The hero: a face of their own too (a little nearer the middle than the townsfolk's), weathered
+# from the road, a few days' stubble. The rest of hero.json is kept as written.
+hero_path = os.path.join(SPECS, "hero.json")
+hero = json.load(open(hero_path))
+hero["targets"] = face(random.Random("face-hero"), {"head": "oval", "chin-prominent-incr": 0.35, "cheek-bones-incr": 0.35,
+                                                    "nose-hump-incr": 0.2}, sigma=0.3)
+hero["complexion"] = dict(COMPLEXIONS["weathered"], stubble=0.45)
+with open(hero_path, "w") as f:
+    json.dump(hero, f, indent=1)
+print("hero face", len(hero["targets"]), "targets")

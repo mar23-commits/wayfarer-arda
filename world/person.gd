@@ -179,7 +179,7 @@ func _anim_key(clip: String) -> String:
 	return ""
 
 func _play(c: String, blend: float, rate: float) -> void:
-	var key := _anim_key(Gait.clip_of(c))
+	var key := _anim_key(Gait.clip_of(c, speeds))
 	if key == "":
 		return
 	if _player.current_animation != key or c == "jump" and choice != "jump":
@@ -223,6 +223,9 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 		action = ""
 	if stance == "block":
 		_play("block", 0.12, 1.0)
+		return
+	if stance == "ride":   # on horseback: the seat, rocking with the horse's stride (speed: its rate)
+		_play("ride", BLEND, maxf(speed, 0.05))
 		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
 	if stance == "guard" and c == "idle":

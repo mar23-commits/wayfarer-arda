@@ -65,6 +65,23 @@ CROUCH = pose(twist=0, bend=28, hips_drop=0.28, blade=n((0.6, F), (0.6, U)),
               RightUpLeg=n((0.7, D), (0.6, F)), RightLeg=n((1, D), (0.6, B)),
               RightArm=n((0.7, D), (0.5, F), (0.3, R)), RightForeArm=n((0.7, F), (0.5, U)))
 
+# Crouching still while sneaking: low on bent knees, the back bent forward, hands loose before the
+# knees, so the eyes come down well below a standing man's (the first-person view goes with them).
+SNEAK_HOLD = pose(twist=0, bend=30, hips_drop=0.3, blade=n((0.6, F), (0.6, U)),
+                  LeftUpLeg=n((0.5, D), (0.85, F), (0.08, L)), LeftLeg=n((1, D), (0.32, B)),
+                  RightUpLeg=n((0.55, D), (0.75, F), (0.08, R)), RightLeg=n((1, D), (0.4, B)),
+                  LeftArm=n((0.8, D), (0.5, F), (0.15, L)), LeftForeArm=n((0.6, D), (0.75, F), (0.1, R)),
+                  RightArm=n((0.8, D), (0.5, F), (0.15, R)), RightForeArm=n((0.6, D), (0.75, F), (0.1, L)))
+
+# Sitting a horse at the gallop: thighs forward and apart round the horse's barrel, knees bent
+# with the shins hanging down and a little back (the knee only flexes), hands low in front on
+# the reins, the body rocking a little with the stride. The game sets the rider on the saddle.
+RIDE = pose(twist=0, bend=6, hips_drop=0.0,
+            LeftUpLeg=n((0.55, F), (0.75, D), (0.35, L)), LeftLeg=n((1, D), (0.3, B), (0.08, L)),
+            RightUpLeg=n((0.55, F), (0.75, D), (0.35, R)), RightLeg=n((1, D), (0.3, B), (0.08, R)),
+            LeftArm=n((0.9, D), (0.35, F), (0.1, L)), LeftForeArm=n((0.45, D), (0.9, F), (0.15, R)),
+            RightArm=n((0.9, D), (0.35, F), (0.1, R)), RightForeArm=n((0.45, D), (0.9, F), (0.15, L)))
+
 # A brigand's front kick with the rear (right) leg to break a guard: the knee comes up first
 # (chamber), then the shin snaps out until the leg is nearly straight; the body leans back to
 # balance on the bent left leg. The knee only ever flexes (the shin stays below the thigh's line).
@@ -93,6 +110,8 @@ MOVES = {
     "hit": ([(0.0, GUARD), (0.12, FLINCH), (0.5, GUARD)], False),
     "dodge": ([(0.0, GUARD), (0.1, CROUCH), (0.42, CROUCH), (0.6, GUARD)], False),
     "kick": ([(0.0, GUARD), (0.3, KICK_CHAMBER), (0.42, KICK_OUT), (0.56, KICK_CHAMBER), (0.9, GUARD)], False),
+    "sneak_still": ([(0.0, SNEAK_HOLD), (1.6, pose(SNEAK_HOLD, bend=33, hips_drop=0.31)), (3.2, SNEAK_HOLD)], True),
+    "ride": ([(0.0, RIDE), (0.3, pose(RIDE, bend=12)), (0.6, RIDE)], True),
     "bow_hold": ([(0.0, BOW_HOLD), (1.5, pose(BOW_HOLD, twist=16, bend=3)), (3.0, BOW_HOLD)], True),
     "bow_draw": ([(0.0, BOW_HOLD), (0.35, pose(BOW_AIM, RightForeArm=n((0.3, L), (0.9, F), (0.2, U)), RightArm=n((0.6, R), (0.6, F), (0.3, D)))), (0.9, BOW_AIM)], False),
     "bow_aim": ([(0.0, BOW_AIM), (1.5, pose(BOW_AIM, twist=47, bend=-1)), (3.0, BOW_AIM)], True),

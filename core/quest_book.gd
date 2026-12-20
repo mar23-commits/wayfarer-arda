@@ -175,6 +175,35 @@ const QUESTS := {
 			"left": {"after_days": 3, "text": "Coming back past the Midgewater, you see no light in the marsh at all, and no smoke from the hut on stilts."},
 		},
 	},
+	"dell_night": {
+		"title": "The Dell under Weathertop",
+		"stages": {
+			"fire": "At dusk, a little fire in the dell under Weathertop's north-west side. Someone has made camp there. Whoever they are, they will not thank a stranger for walking in on them in the dark.",
+			"morning": "Something happened in the dell in the night. It is light now. I should go down and look.",
+			"search": "The dell under Weathertop. I should look round for what the night left.",
+		},
+		"outcomes": {
+			"watched": "From the slopes I saw five black shapes come up out of the dark to the lip of the dell where the little fire burned, and stand there; then a flare of fire, a cry, and they were gone. In the morning the camp was empty: half-burnt brands thrown wide, the prints of little bare feet, a laden pony and a man's boots going east, and the grass withered where the shapes had stood.",
+			"dread": "I tried to go down to the fire in the dell when the black shapes came, and could not: a cold dread took the strength from my legs and the breath from me. In the morning the camp was empty: half-burnt brands thrown wide, the prints of little bare feet, a laden pony and a man's boots going east, and the grass withered where the shapes had stood.",
+		},
+		"echoes": {
+			"watched": {"after_days": 2, "text": "A traveller from the east says he passed a party on the Road beyond Weathertop: a tall Ranger leading a pony, and a little one riding it who looked like death, with three more walking at his side."},
+			"dread": {"after_days": 2, "text": "Some nights you wake with a cold hand on your heart, and lie listening for a cry that does not come."},
+		},
+	},
+	"last_bridge": {
+		"title": "The Last Bridge",
+		"stages": {
+			"held": "Three black riders sit their horses on the Last Bridge, still as stones, facing west down the Road. Nobody will cross the Hoarwell while they are there, and I cannot make myself go near them. I can only watch from afar, and wait.",
+			"stone": "The rider in white stopped on the bridge a moment before he rode after the black riders. I should go and see what he left there.",
+		},
+		"outcomes": {
+			"token": "A rider of the Elves came down the Road from the east on a white horse, shining as if a light were in him, and the black riders broke before him and fled west into the wild, and he went after them. In the middle of the Last Bridge he had left a pale green stone, laid where only someone looking would find it. It was not meant for me. I left it where it lay.",
+		},
+		"echoes": {
+			"token": {"after_days": 2, "text": "Word comes down the Road that a tall Ranger and four little ones crossed the Last Bridge, and soon after turned off the Road, north into the wooded hills."},
+		},
+	},
 	"weathertop_lights": {
 		"title": "Lights on Weathertop",
 		"stages": {
@@ -581,6 +610,18 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "farm_wolves", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_hoofprints"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_hoofprints", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_dog"}]}, "effects": [{"quest": W, "stage": "talk"}]},
 	{"on": "pickup", "key": "farm_dog", "cond": {"all": [{"quest": W, "stage": "search"}, {"flag": "farm_wolves"}, {"flag": "farm_hoofprints"}]}, "effects": [{"quest": W, "stage": "talk"}]},
+	{"on": "enter", "key": "weathertop_dell", "cond": {"quest": "dell_night", "stage": "morning"}, "effects": [{"quest": "dell_night", "stage": "search"}]},
+	{"on": "pickup", "key": "dell_brands", "effects": [{"setFlag": "dell_brands"}, {"msg": "The fire has been thrown wide: half-burnt brands lie all about the dell, some flung up the slope, as if someone had swung burning wood at something in the dark."}]},
+	{"on": "pickup", "key": "dell_prints", "effects": [{"setFlag": "dell_prints"}, {"msg": "Leading out of the dell to the east: the prints of small bare feet, three of them, a pony's hooves pressed deep as if it carried someone, and a man's long boots. They went carefully, and not fast."}]},
+	{"on": "pickup", "key": "dell_withered", "effects": [{"setFlag": "dell_withered"}, {"msg": "On the dell's lip the grass is withered and grey in five patches, each the size of a man's tread, as if a frost had lain there and nowhere else."}]},
+	{"on": "pickup", "key": "dell_brands", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_prints"}, {"flag": "dell_withered"}, {"flag": "felt_dread", "not": true}]}, "effects": [{"quest": "dell_night", "complete": "watched"}]},
+	{"on": "pickup", "key": "dell_brands", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_prints"}, {"flag": "dell_withered"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
+	{"on": "pickup", "key": "dell_prints", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_withered"}, {"flag": "felt_dread", "not": true}]}, "effects": [{"quest": "dell_night", "complete": "watched"}]},
+	{"on": "pickup", "key": "dell_prints", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_withered"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
+	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread", "not": true}]}, "effects": [{"quest": "dell_night", "complete": "watched"}]},
+	{"on": "pickup", "key": "dell_withered", "cond": {"all": [{"quest": "dell_night", "stage": "search"}, {"flag": "dell_brands"}, {"flag": "dell_prints"}, {"flag": "felt_dread"}]}, "effects": [{"quest": "dell_night", "complete": "dread"}]},
+	{"on": "pickup", "key": "bridge_stone", "cond": {"quest": "last_bridge", "stage": "stone"}, "effects": [{"quest": "last_bridge", "complete": "token"},
+		{"msg": "In the middle of the bridge, pressed into the gap between two stones of the deck, lies a pale green stone, clear as water: a beryl, an elf-stone. Someone set it there for someone else to find. You leave it lying."}]},
 	{"on": "enter", "key": "weathertop_crown", "cond": {"quest": "weathertop_lights", "stage": "climb"}, "effects": [{"quest": "weathertop_lights", "stage": "search"}]},
 	{"on": "pickup", "key": "wt_scorch", "effects": [{"setFlag": "wt_scorch"}, {"msg": "Inside the ring the grass is burned off in a wide black ring, and the stones round it are cracked and blackened, as if by lightning, or fire hotter than any camp fire."}]},
 	{"on": "pickup", "key": "wt_stone", "effects": [{"setFlag": "wt_stone"}, {"msg": "On the flat stone someone has scratched marks, fresh and pale on the weathered grey: a sign like a letter of the old Elvish hand, and beside it three short strokes. It is not meant for you. You leave it as it lies."}]},
