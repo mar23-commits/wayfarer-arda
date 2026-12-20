@@ -67,6 +67,7 @@ func _init() -> void:
 		"test_villages_of_bree_land",
 		"test_people_textures_are_gpu_compressed",
 		"test_wolves_can_go_for_nat",
+		"test_hunting_and_the_hearth",
 	]
 	for t in tests:
 		_current = t
@@ -1253,3 +1254,71 @@ func test_wolves_can_go_for_nat() -> void:
 	check(not f.receive(Fighter.Blow.QUICK, 9.0).hit, "a fallen Nat is not bitten again")
 	# The whole fight (wolves running in, one going for Nat, the bites) needs a running scene
 	# tree: godot --headless --path . --script res://tools/ally_fight_check.gd
+
+
+## Hunting and the hearth (Marcus chose it after chapter 1): deer on the open land and boar in the
+## Chetwood, never in Bree, the villages, by the Road or at the camps; they scent you later when
+## you sneak; only a boar turns on you; dressing, cooking and eating.
+func test_hunting_and_the_hearth() -> void:
+	var hs := Quarry.herds()
+	check(hs == Quarry.herds(), "the herds are the same every game")
+	var kinds := {}
+	for h: Dictionary in hs:
+		var p: Vector2 = h.pos
+		kinds[h.kind] = int(kinds.get(h.kind, 0)) + 1
+		check(WorldLayout.town_ellipse(p) > 1.8 and not VillagePlan.near_village(p), "%s is away from Bree and the villages" % h.id)
+		check(WorldLayout.road_distance(p) >= 60.0, "%s is off the Road" % h.id)
+		for c: Vector2 in WorldLayout.CAMPS.values():
+			check(p.distance_to(c) >= 120.0, "%s is away from the camps" % h.id)
+		if h.kind == "boar":
+			check(p.distance_to(WorldLayout.CHETWOOD_CENTRE) < WorldLayout.CHETWOOD_RADIUS, "%s roots in the Chetwood" % h.id)
+	check(int(kinds.get("deer", 0)) >= 6 and int(kinds.get("boar", 0)) >= 3, "deer and boar both live in Bree-land %s" % kinds)
+	check(Quarry.kind_at(WorldLayout.TOWN_CENTRE) == "", "no game in Bree")
+	# Noticing: from 20 m a walking hunter is scented, a sneaking one is not.
+	var a := 0.0
+	var b := 0.0
+	for i in 60:
+		a = Quarry.notice("deer", a, 0.1, Vector2(20, 0), false)
+		b = Quarry.notice("deer", b, 0.1, Vector2(20, 0), true)
+	check(a >= Awareness.SEEN and b == 0.0, "sneaking keeps you unscented at 20 m (%.2f / %.2f)" % [a, b])
+	check(not Quarry.turns_on_you("deer", true, 1.0), "a deer never turns on you")
+	check(Quarry.turns_on_you("boar", true, 20.0) and Quarry.turns_on_you("boar", false, 2.0), "a hurt or cornered boar charges")
+	check(not Quarry.turns_on_you("boar", false, 15.0), "an unhurt boar with room runs")
+	var away := Quarry.flee_dir(Vector2(600, -500), Vector2(590, -500))
+	check(away.x > 0.5, "a beast runs away from you")
+	var into_town := Quarry.flee_dir(WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0), WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0 - 10.0))
+	check(absf(into_town.x) > 0.3, "a beast fleeing toward Bree veers aside (%s)" % into_town)
+	# Dressing, cooking, eating.
+	var bag := {}
+	for k: String in Quarry.gives("deer"):
+		bag[k] = int(bag.get(k, 0)) + int(Quarry.gives("deer")[k])
+	for k: String in Quarry.gives("boar"):
+		bag[k] = int(bag.get(k, 0)) + int(Quarry.gives("boar")[k])
+	check(bag.venison == 2 and bag.deer_hide == 1 and bag.boar_meat == 2, "a deer and a boar give meat and hides")
+	var made := Quarry.cook(bag)
+	check(made == {"roast_venison": 2, "roast_boar": 2} and not bag.has("venison") and bag.deer_hide == 1, "a hearth cooks the meat and leaves the hides")
+	check(Quarry.cook(bag).is_empty(), "nothing raw left to cook")
+	check(Quarry.best_meal(bag) == "roast_boar", "the most filling meal is eaten first")
+	var meal := Quarry.eat(bag, "roast_boar")
+	check(float(meal.heal) > 0.0 and float(meal.fed) > 0.0 and bag.roast_boar == 1, "a meal heals and feeds, and is gone")
+	check(Quarry.list_words({"venison": 2, "deer_hide": 1}) == "two haunches of venison and a deer hide", "the bag reads well")
+	var f := Fighter.new()
+	f.breath = 0.0
+	f.update(0.9)
+	f.update(1.0)
+	var plain := f.breath
+	var g := Fighter.new()
+	g.breath = 0.0
+	g.breath_regen = Quarry.FED_BREATH
+	g.update(0.9)
+	g.update(1.0)
+	check(g.breath > plain * 1.4, "fed, breath comes back faster (%.0f vs %.0f)" % [g.breath, plain])
+	# Every fire and hearth offers cooking.
+	var fire := Fire.new()
+	fire._ready()
+	var found := false
+	for c in fire.get_children():
+		if c is Usable and c.verb == "Cook at":
+			found = true
+	check(found, "a fire offers E to cook")
+	fire.free()

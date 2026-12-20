@@ -108,6 +108,9 @@ func any_fighting() -> bool:
 ## Allies who fight beside the hero (Nat at the Archet farm): wolves may go for them instead.
 ## Each is {node: Node3D, fighter: Fighter}. ally_hit(node, fell) tells the story.
 signal ally_hit(node: Node3D, fell: bool)
+## Game to hunt (world/herds.gd): not foes (no compass marks, no fight bars), but blades and
+## arrows reach them, and a boar's charge reaches you.
+var game: Array = []
 var allies: Array = []
 
 func add_ally(node: Node3D, f: Fighter) -> void:
@@ -172,6 +175,15 @@ func _physics_process(dt: float) -> void:
 		else:
 			f.think(dt, hero, hero.fighter, hero.sneaking, turns, band)
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	var quiet: float = hero.quiet() if hero.has_method("quiet") else 1.0
+	for g in game:
+		if is_instance_valid(g) and g.is_inside_tree():
+			g.think(dt, hero, hero.sneaking, quiet)
+			if g.gore_ready(hp):
+				var gr: Dictionary = hero.fighter.receive(Fighter.Blow.QUICK, g.fighter.weapon_damage)
+				if gr.attacker_staggers:
+					g.fighter.stagger()
+				hero.on_received(gr)
 	# The hero's blade.
 	if hero.fighter.strike_ready():
 		var fwd := Vector2(-sin(hero.body_yaw), -cos(hero.body_yaw))
@@ -183,6 +195,9 @@ func _physics_process(dt: float) -> void:
 				if r.attacker_staggers:
 					hero.on_staggered()
 				f.react(r)
+		for g in game:
+			if is_instance_valid(g) and not g.is_down() and Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3):
+				g.react(g.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not g.alerted and hero.sneaking))
 	# The foes' blades.
 	for f in foes:
 		if f is Wolf:
