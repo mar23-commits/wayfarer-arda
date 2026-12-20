@@ -160,3 +160,9 @@ What was decided and why. Newest first.
   Bridge). Weathertop is bare and steep with a ring of stones on its flat crown; the Midgewater
   lies north-east of the Chetwood's end; the Forsaken Inn is a ruin by the Road. Finer terrain
   detail streams round the camera so the land can keep growing chapter by chapter.
+- The tale waits for the player (Marcus, 20 Dec 2026): time does not move the main story on; it
+  moves only when the player does. Dates matter little; the calendar shows the canon day of each
+  story moment, and never runs past the next one on its own.
+- The world follows canon geography (Marcus, 20 Dec 2026): hills, rivers, downs and woods where
+  the books put them, and no mountains where there are none. The Road is a medieval road: winding,
+  rutted, uneven, grass-grown out in the empty lands.
