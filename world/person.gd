@@ -14,6 +14,10 @@ const ONE_SHOT := ["jump", "attack_quick", "attack_power", "hit", "dodge", "stag
 	"breeches": Color(0.55, 0.47, 0.38),  # brown wool
 	"boots": Color(0.9, 0.85, 0.8),
 	"belt": Color(0.75, 0.68, 0.6),
+	"cloak": Color(0.36, 0.34, 0.27),     # a traveller's cloak, weathered grey-brown
+	"trim": Color(0.42, 0.33, 0.24),
+	"shirt": Color(0.86, 0.82, 0.72),
+	"pouch": Color(0.8, 0.72, 0.62),
 }
 
 var speeds := {}           # clip -> natural speed in m/s, from the .anim.json beside the model
@@ -80,6 +84,7 @@ func _ready() -> void:
 const SPRING := {
 	"Hair": {"stiffness": 0.9, "drag": 0.35, "gravity": 0.6, "radius": 0.03},
 	"Skirt": {"stiffness": 4.0, "drag": 0.7, "gravity": 0.8, "radius": 0.05},
+	"Cloak": {"stiffness": 2.5, "drag": 0.6, "gravity": 0.9, "radius": 0.07},
 }
 
 static func spring_chains(sk: Skeleton3D) -> Array:
@@ -116,9 +121,9 @@ func _add_springs(sk: Skeleton3D) -> void:
 		sim.set_drag(i, cfg.drag)
 		sim.set_gravity(i, cfg.gravity)
 		sim.set_radius(i, cfg.radius)
-		if c[0] == "Skirt":
+		if c[0] == "Skirt" or c[0] == "Cloak":
 			has_skirt = true
-	# The legs push the skirt; the head and shoulders keep hair outside the body.
+	# The legs push the skirt and the cloak; the head and shoulders keep hair outside the body.
 	var colliders := [["LeftUpLeg", 0.085, 0.42], ["RightUpLeg", 0.085, 0.42], ["LeftLeg", 0.065, 0.42], ["RightLeg", 0.065, 0.42]] if has_skirt else []
 	colliders += [["Spine1", 0.13, 0.32], ["Head", 0.1, 0.12]]
 	for c: Array in colliders:

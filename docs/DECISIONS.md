@@ -174,3 +174,10 @@ What was decided and why. Newest first.
 - People in much more detail (Marcus, 20 Dec 2026: "Characters and people need to be much more
   detailed"). Marcus chose on a card: three passes, one build each: faces and skin;
   layered clothes and gear; strand hair and beards. Skin detail is made in our own tools (CC0).
+- People, passes 2 and 3 (Marcus, 20 Dec 2026: "go ahead with the next two phases and the next step
+  together"). Cloth, hair, eyes and teeth use shared pictures laid on in Godot, so the build stays
+  under the shared folder's 500 MB per file; only skin maps are per person. Cloaks are part of each
+  person's model, made from their own body.
+- The Midgewater (20 Dec 2026, with passes 2 and 3): Cobb Fenn, the lamp keeper, is our own (not in
+  the books) and never meets the hobbits on page; he only saw them go by. The hero follows two days
+  behind, so the canon party is never met in the marsh.

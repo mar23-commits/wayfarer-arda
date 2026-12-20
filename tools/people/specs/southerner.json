@@ -18,6 +18,9 @@
   "breeches": "wool_boucle",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
-  "hem": "knee"
+  "hem": "knee",
+  "cloak": "poly_wool_herringbone",
+  "hood": "down",
+  "pouch": true
  }
 }

@@ -219,8 +219,34 @@
     build fits the shared folder's 500 MB per file. The zip must be made with `zip -9` now (510 MB);
     passes 2 and 3 need room found (e.g. smaller crowd textures) before they add more.
   - Passes 2 (layered clothes and gear) and 3 (strand hair and beards) follow (Marcus chose all three).
-- Next steps: the Midgewater (reeds, midges, the lamp); Weathertop (the lights, 3 October).
-  Open questions are in the plan doc.
+- More detailed people, passes 2 and 3 (branch `people-gear-hair-marsh`, Marcus: "go ahead with
+  the next two phases and the next step together"):
+  - Room first: cloth, hair, eye and teeth pictures are shared by everyone. Garments carry only a
+    material name (`<part>~<fabric>`); `world/person_look.gd` lays the CC0 fabric textures from
+    `assets/textures/` and the shared MakeHuman pictures from `assets/people/shared/` on in Godot.
+    Over 500 per-person textures went; only each person's own skin maps stay.
+  - Layered clothes: shirt collar and cuffs under the tunic, trim on the skirt's hem, aprons,
+    folds in the cloth (elbows, waist, knees, boot tops, skirt), belt buckle in metal, pouch, knife.
+  - Cloaks lofted from each body (knee or ankle length, hood down or up), weighted to the body
+    and swinging on six spring chains; they hang on the legs' colliders. Who wears what is in
+    `make_townsfolk.py` (`dress`): Strider's long hooded cloak, Gandalf's grey ankle cloak,
+    the hobbits' travelling cloaks, the hero's wool cloak with the hood down.
+  - Strand hair: hundreds of thin hair cards grown over each hairstyle and beard, with a strand
+    picture made by `tools/people/make_strands.py`, drawn with alpha to coverage.
+  - Tests: each person has collar, cuffs, buckle and hair cards; a cloak in the spec means a Cloak
+    mesh and its spring chains; every picture is found; people textures are skin only.
+- The Midgewater (chapter 2, 2 October), same branch:
+  - `core/marsh.gd` (rules) and `world/midgewater.gd`: reed beds over the wet ground, an old plank
+    way winding through the marsh between pools, Cobb Fenn's hut on stilts at the south-west edge,
+    three lamp posts beside the planks, and midges round the hero in the marsh.
+  - Off the planks the mud slows you (down to 0.6); the midges slow your breath (0.55) unless a lit
+    lamp's smoke or a fire keeps them off.
+  - Quest "Lamps in the Midgewater": Cobb Fenn (not in the books, an old fowler) gives tallow with
+    bog myrtle; light his three lamps and he tells you of the Ranger and four little folk going
+    east two days ahead. Or leave them dark. Both endings have echoes.
+  - The tale: coming into the marsh after the grey rider's morning is the 2nd of October.
+  - Tests: `test_the_midgewater`. `ONLY=test_name` runs one test.
+- Next step: Weathertop (the lights, 3 October).
 
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.

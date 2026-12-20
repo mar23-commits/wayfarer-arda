@@ -13,6 +13,8 @@ static func kind_of(material_name: String) -> String:
 	var n := material_name.to_lower()
 	if n.begins_with("garment_"):
 		return "cloth"
+	if n.begins_with("metal_"):
+		return "metal"
 	if n.ends_with(".body"):
 		return "skin"
 	if n.contains("eyebrow") or n.contains("eyelash"):
@@ -27,13 +29,42 @@ static func kind_of(material_name: String) -> String:
 
 ## Which garment a cloth material is ("garment_tunic" -> "tunic").
 static func garment_of(material_name: String) -> String:
-	return material_name.to_lower().trim_prefix("garment_")
+	return material_name.to_lower().trim_prefix("garment_").get_slice("~", 0)
+
+## Pictures are shared, not carried by each model (tools/people/make_person.py names them after
+## "~"): a garment's fabric from assets/textures/<fabric>/, anything else from assets/people/shared/.
+static var _tex_cache := {}
+
+static func _tex(path: String) -> Texture2D:
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[path]
+
+static func fabric(name: String, map: String) -> Texture2D:
+	return _tex("res://assets/textures/%s/%s_%s.jpg" % [name, name, map])
+
+static func shared(stem: String) -> Texture2D:
+	return _tex("res://assets/people/shared/%s.png" % stem)
+
+static func _lay_pictures(out: BaseMaterial3D, material_name: String, kind: String) -> void:
+	var bits := material_name.split("~")
+	if bits.size() < 2:
+		return
+	if kind == "cloth":
+		if not (bits.size() > 2 and bits[2] == "plain"):
+			out.albedo_texture = fabric(bits[1], "diff")
+		out.normal_enabled = true
+		out.normal_texture = fabric(bits[1], "nor")
+		out.roughness_texture = fabric(bits[1], "rough")
+	elif kind != "skin":
+		out.albedo_texture = shared(bits[1])
 
 ## Returns a fixed copy of `m`. `tints` maps garment name -> Color that multiplies its fabric.
 static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 	var out := m.duplicate() as BaseMaterial3D
 	out.metallic = 0.0
 	out.metallic_specular = 0.5
+	_lay_pictures(out, m.resource_name, kind_of(m.resource_name))
 	match kind_of(m.resource_name):
 		"skin":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -51,6 +82,11 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.subsurf_scatter_strength = 0.35
 		"hair":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			if m.resource_name.to_lower().begins_with("hair_cards"):
+				# Hundreds of crossing cards: cut out sharply (no sorting), edges smoothed by MSAA.
+				out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				out.alpha_scissor_threshold = 0.35
+				out.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 0.62
 			out.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
@@ -84,6 +120,12 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 		"teeth":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.3
+		"metal":
+			# Iron fittings: dark, worn, with a soft shine.
+			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out.metallic = 0.9
+			out.roughness = 0.45
+			out.albedo_color = tints.get("metal", Color(0.42, 0.4, 0.37))
 		"cloth":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -92,6 +134,20 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			if tints.has(g):
 				out.albedo_color = tints[g]
 	return out
+
+## A person's own colours from the people lists (story, townsfolk, brigands), or {} if not listed.
+static func tints_of(who: String) -> Dictionary:
+	for list in ["story", "townsfolk", "brigands"]:
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/%s.json" % list))
+		var entries: Array = data.values() if data is Dictionary else data
+		for e: Dictionary in entries:
+			if e.get("name", "") == who:
+				var out := {}
+				for k in e.tints:
+					var c: Array = e.tints[k]
+					out[k] = Color(c[0], c[1], c[2])
+				return out
+	return {}
 
 ## Applies `fix` to every surface of every mesh under `root`. Returns names it did not know.
 static func apply(root: Node, tints: Dictionary) -> PackedStringArray:

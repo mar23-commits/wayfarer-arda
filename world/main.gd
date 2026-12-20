@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var marsh: Midgewater
 var horizon: Horizon
 var townsfolk: Townsfolk
 var fights: FightDirector
@@ -90,7 +91,7 @@ func _ready() -> void:
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east, horizon]
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east, horizon]   # (the marsh is added once built)
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -110,6 +111,13 @@ func _ready() -> void:
 	add_child(herds)
 	herds.setup(heights, walker, fights, story.state)
 	herds.hud = hud
+	# Chapter 2: the Midgewater's reeds, plank way, lamps and midges; Cobb Fenn on his step.
+	marsh = Midgewater.new()
+	add_child(marsh)
+	marsh.setup(heights, walker, story.state)
+	story.marsh = marsh
+	story.place_fenn()
+	story.pony.outdoors.append(marsh)
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)

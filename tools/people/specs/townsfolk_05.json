@@ -18,6 +18,7 @@
   "breeches": "rough_linen",
   "boots": "brown_leather",
   "belt": "fabric_leather_02",
-  "hem": "ankle"
+  "hem": "ankle",
+  "pouch": true
  }
 }

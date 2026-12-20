@@ -23,6 +23,7 @@ var yaw := 0.0          # camera yaw
 var pitch := -0.1
 var zoom := DEFAULT_ZOOM
 var sneaking := false
+var ground_factor := 1.0   # soft ground slows walking (the Midgewater off its plank way: core/marsh.gd)
 var flying := false     # test tool: F flies over the land (not part of the game)
 var cam: Camera3D
 var hm: HeightMap
@@ -257,6 +258,7 @@ func _physics_process(dt: float) -> void:
 	var dir := HeroMotion.move_direction(input, yaw)
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
+	spd *= ground_factor
 	if _drawing:
 		spd = minf(spd, HeroMotion.WALK * 0.45)
 	var horiz := dir * spd
