@@ -625,7 +625,7 @@ func test_wolves_den_in_the_wild() -> void:
 ## every elbow, knee, wrist, ankle and neck (and a wolf's elbows, wrists, stifles and hocks) must
 ## bend only the way a real joint can (core/anatomy.gd).
 func test_joints_bend_anatomically() -> void:
-	var models: Array = ["res://assets/creatures/wolf.glb"]
+	var models: Array = ["res://assets/creatures/wolf.glb", "res://assets/creatures/pony.glb"]
 	for f in DirAccess.get_files_at("res://assets/people"):
 		if f.ends_with(".glb"):
 			models.append("res://assets/people/" + f)
@@ -633,9 +633,9 @@ func test_joints_bend_anatomically() -> void:
 		var model := (load(path) as PackedScene).instantiate()
 		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-		var wolf := skel.find_bone("Hock.L") >= 0
-		var hinges: Array = Anatomy.WOLF_HINGES if wolf else Anatomy.HUMAN_HINGES
-		var balls: Array = Anatomy.WOLF_BALLS if wolf else Anatomy.HUMAN_BALLS
+		var tables := Anatomy.tables_for(skel)
+		var hinges: Array = tables[0]
+		var balls: Array = tables[1]
 		var s := PoseSampler.new(skel)
 		var bad := []
 		for name in ap.get_animation_list():
@@ -657,6 +657,9 @@ func test_joints_bend_anatomically() -> void:
 	var elbow: Array = Anatomy.HUMAN_HINGES[0]
 	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
 	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")
+	var carpus: Array = Anatomy.HORSE_HINGES[8]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, -0.7).normalized(), down, fwd, carpus[3]), carpus), "a horse's knee folds back")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.94, 0.34).normalized(), down, fwd, carpus[3]), carpus), "a horse's knee never bows forward")
 
 func test_sneaking_and_being_seen() -> void:
 	var fwd := Vector2(0, -1)

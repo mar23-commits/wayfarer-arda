@@ -62,7 +62,11 @@ func _init() -> void:
 		var img := get_root().get_texture().get_image()
 		img.convert(Image.FORMAT_RGB8)
 		var w := img.get_width() / 2
-		var part := img.get_region(Rect2i(w / 2, 0, w, img.get_height()))
+		var x0 := w / 2
+		if a[0].contains("pony"):   # a horse is long: keep the whole frame
+			w = img.get_width()
+			x0 = 0
+		var part := img.get_region(Rect2i(x0, 0, w, img.get_height()))
 		if sheet == null:
 			sheet = Image.create(w * times.size(), img.get_height(), false, Image.FORMAT_RGB8)
 		sheet.blit_rect(part, Rect2i(0, 0, w, img.get_height()), Vector2i(i * w, 0))
