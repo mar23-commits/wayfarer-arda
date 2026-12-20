@@ -149,6 +149,12 @@
 - `tools/hunt_check.gd` runs a deer and a boar with a live tree; `tools/creatures/make_beast.py`.
 - Still to do: hares; hides have no use yet (trade or crafting later); butchering has no animation.
 
+## Chapter 2 (branch `chapter2-land`), started 20 Dec
+- Plan: Claude Doc "Wayfarer: Arda, chapter 2 plan (the road east)"; the land-size card is open.
+- The land is a rectangle (`WorldLayout.MIN`, `EXTENT`, `rim_distance`); still 4 x 4 km until the
+  card is answered. `HeightMap.RES_X/RES_Z`, `GroundMask.RES_X/RES_Z`, `Scatter.cell_count()` is a Vector2i.
+- Canon fix: the raid is in the small hours of 30 September (Tale of Years), not 1 October.
+
 ## Next
 - Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
 - Marcus judges the look of stage 1.

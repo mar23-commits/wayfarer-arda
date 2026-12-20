@@ -1032,10 +1032,10 @@ func test_the_canon_days() -> void:
 		check(order[i] < order[i + 1], "canon day %d comes before %d" % [i, i + 1])
 	check(Places.date(int(CanonDays.START)) == [25, "September"], "the hero comes to Bree on 25 September")
 	check(Places.date(int(CanonDays.HOBBITS_ARRIVE)) == [29, "September"], "the hobbits come on the 29th")
-	check(Places.date(int(CanonDays.RAID)) == [1, "October"], "the raid is in the small hours of 1 October")
+	check(Places.date(int(CanonDays.RAID)) == [30, "September"], "the raid is in the small hours of 30 September, the night after the hobbits come")
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
 	check(QuestState.new().time == CanonDays.START, "the quests start on the hero's first day")
-	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.5) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
+	check(CanonDays.hobbits_here(CanonDays.HOBBITS_ARRIVE + 0.1) and not CanonDays.hobbits_here(CanonDays.RAID + 0.1), "the hobbits are at the Pony from their arrival until the raid")
 
 ## Strangers on the Road: only from the 28th and before the hobbits come; Harry, Strider, the
 ## watch at dusk, Barliman's letter, and the three endings with echoes.

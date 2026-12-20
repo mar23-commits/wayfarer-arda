@@ -123,7 +123,7 @@ What was decided and why. Newest first.
 - Step 4 (Claude's choices while Marcus slept; the start date is on a card for Marcus):
   - The hero comes to Bree on 25 September (`core/canon_days.gd`); the 30-minute day keeps
     running and the main tale's moments come on their day: riders at the gate on the 28th, four
-    hobbits on the 29th at dusk, the raid in the small hours of 1 October, the hobbits leaving
+    hobbits on the 29th at dusk, the raid in the small hours of 30 September (corrected from 1 October to match the Tale of Years), the hobbits leaving
     with Strider at mid-morning.
   - The Riders are never seen up close in chapter 1: at dusk at the West-gate a black horse
     stands far down the Road for a few seconds and is gone.
