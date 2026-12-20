@@ -106,8 +106,13 @@ print("wrote", len(brigands), "brigand specs")
 # Written after the others so their random picks do not change anyone else.
 STORY = {
     # The landlord of the Pony: short, fat, bald and red-faced, in an apron.
-    "barliman": dict(gender=1.0, age=0.86, kind="man", muscle=0.4, weight=1.0, height=0.25, hair="short02", hair_tint="grey",
-                     tunic="undyed", breeches="brown", hem="knee"),
+    "barliman": dict(gender=1.0, age=0.9, kind="man", muscle=0.4, weight=1.0, height=0.25, hair="short02", hair_tint="grey",
+                     tunic="undyed", breeches="brown", hem="knee",
+                     # a landlord's belly and a broad waist, beyond what the weight slider gives
+                     targets={"stomach/stomach-pregnant-incr.target.gz": 0.4,
+                              "torso/measure-waist-circ-incr.target.gz": 0.8,
+                              "torso/torso-scale-horiz-incr.target.gz": 0.25,
+                              "neck/neck-scale-horiz-incr.target.gz": 0.4}),
     # Wat Thistlewool, a carter from Archet, a bandage round his head.
     "wat": dict(gender=1.0, age=0.62, kind="man", muscle=0.65, weight=0.65, height=0.45, hair="short04", hair_tint="chestnut",
                 tunic="russet", breeches="brown", hem="thigh"),
@@ -154,6 +159,8 @@ for name, p in STORY.items():
     spec, entry = person(name, p["gender"], p["age"], p["kind"])
     spec.update({"muscle": p["muscle"], "weight": p["weight"], "height": p["height"], "hair": p["hair"]})
     spec["clothes"]["hem"] = p["hem"]
+    if "targets" in p:
+        spec["targets"] = p["targets"]
     shade = 0.7 if p.get("dark") else 1.0
     entry["tints"]["tunic"] = tuple(c * shade for c in DYES[p["tunic"]])
     entry["tints"]["breeches"] = tuple(c * shade for c in DYES[p["breeches"]])

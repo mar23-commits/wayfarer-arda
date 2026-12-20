@@ -30,6 +30,29 @@ const WOLF_HINGES := [
 	["Shin.L", "Hock.L", "HindPaw.L", 1, -10.0, 135.0, 15.0],
 	["Shin.R", "Hock.R", "HindPaw.R", 1, -10.0, 135.0, 15.0],
 ]
+## A horse (the ponies): the stifle points forward and bends back, never straight; the hock
+## points back and bends forward, never straight; the front elbow bends forward; the knee
+## (carpus) folds back only and locks straight under weight; the fetlocks sink past straight
+## when the hoof takes the weight and fold back when it lifts. Measured on the pony's own moves
+## after tools/creatures/make_pony.py straightened its front knees.
+const HORSE_HINGES := [
+	["rearUpr.L", "rearLwr.L", "rearHorselink.L", -1, -30.0, 120.0, 20.0],
+	["rearUpr.R", "rearLwr.R", "rearHorselink.R", -1, -30.0, 120.0, 20.0],
+	["rearLwr.L", "rearHorselink.L", "rearLeg.L_04", 1, -5.0, 120.0, 20.0],
+	["rearLwr.R", "rearHorselink.R", "rearLeg.R_04", 1, -5.0, 120.0, 20.0],
+	["rearHorselink.L", "rearLeg.L_04", "rearFoot.L", -1, 70.0, 120.0, 20.0],
+	["rearHorselink.R", "rearLeg.R_04", "rearFoot.R", -1, 70.0, 120.0, 20.0],
+	["frontUpr.L", "frontLwr.L", "frontLeg.L_04", 1, 25.0, 120.0, 25.0],
+	["frontUpr.R", "frontLwr.R", "frontLeg.R_04", 1, 25.0, 120.0, 25.0],
+	["frontLwr.L", "frontLeg.L_04", "frontHorselink.L", -1, 8.0, 140.0, 15.0],
+	["frontLwr.R", "frontLeg.R_04", "frontHorselink.R", -1, 8.0, 140.0, 15.0],
+	["frontLeg.L_04", "frontHorselink.L", "frontFoot.L", -1, 70.0, 120.0, 20.0],
+	["frontLeg.R_04", "frontHorselink.R", "frontFoot.R", -1, 70.0, 120.0, 20.0],
+]
+const HORSE_BALLS := [
+	["neck_06", "head", "", 60.0],
+]
+
 ## Ball joints and spines: [parent bone, bone, end bone, most turn from rest].
 const HUMAN_BALLS := [
 	["LeftForeArm", "LeftHand", "LeftHandMiddle1", 85.0],
@@ -69,3 +92,11 @@ static func hinge_ok(reading: Vector2, joint: Array) -> bool:
 ## How far a ball joint has turned from rest, in degrees (directions in the parent's frame).
 static func turn(d0: Vector3, d: Vector3) -> float:
 	return rad_to_deg(d0.normalized().angle_to(d.normalized()))
+
+## The hinge and ball tables for a skeleton, told apart by their bone names.
+static func tables_for(skel: Skeleton3D) -> Array:
+	if skel.find_bone("rearHorselink.L") >= 0:
+		return [HORSE_HINGES, HORSE_BALLS]
+	if skel.find_bone("Hock.L") >= 0:
+		return [WOLF_HINGES, WOLF_BALLS]
+	return [HUMAN_HINGES, HUMAN_BALLS]

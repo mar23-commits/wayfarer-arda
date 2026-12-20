@@ -66,6 +66,7 @@ func _init() -> void:
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
 		"test_people_textures_are_gpu_compressed",
+		"test_wolves_can_go_for_nat",
 	]
 	for t in tests:
 		_current = t
@@ -625,7 +626,7 @@ func test_wolves_den_in_the_wild() -> void:
 ## every elbow, knee, wrist, ankle and neck (and a wolf's elbows, wrists, stifles and hocks) must
 ## bend only the way a real joint can (core/anatomy.gd).
 func test_joints_bend_anatomically() -> void:
-	var models: Array = ["res://assets/creatures/wolf.glb"]
+	var models: Array = ["res://assets/creatures/wolf.glb", "res://assets/creatures/pony.glb"]
 	for f in DirAccess.get_files_at("res://assets/people"):
 		if f.ends_with(".glb"):
 			models.append("res://assets/people/" + f)
@@ -633,9 +634,9 @@ func test_joints_bend_anatomically() -> void:
 		var model := (load(path) as PackedScene).instantiate()
 		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-		var wolf := skel.find_bone("Hock.L") >= 0
-		var hinges: Array = Anatomy.WOLF_HINGES if wolf else Anatomy.HUMAN_HINGES
-		var balls: Array = Anatomy.WOLF_BALLS if wolf else Anatomy.HUMAN_BALLS
+		var tables := Anatomy.tables_for(skel)
+		var hinges: Array = tables[0]
+		var balls: Array = tables[1]
 		var s := PoseSampler.new(skel)
 		var bad := []
 		for name in ap.get_animation_list():
@@ -657,6 +658,9 @@ func test_joints_bend_anatomically() -> void:
 	var elbow: Array = Anatomy.HUMAN_HINGES[0]
 	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, 0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow bends forward")
 	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.5, -0.86).normalized(), down, fwd, elbow[3]), elbow), "an elbow never bends back")
+	var carpus: Array = Anatomy.HORSE_HINGES[8]
+	check(Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.7, -0.7).normalized(), down, fwd, carpus[3]), carpus), "a horse's knee folds back")
+	check(not Anatomy.hinge_ok(Anatomy.hinge(down, Vector3(0, -0.94, 0.34).normalized(), down, fwd, carpus[3]), carpus), "a horse's knee never bows forward")
 
 func test_sneaking_and_being_seen() -> void:
 	var fwd := Vector2(0, -1)
@@ -1221,3 +1225,31 @@ func test_people_textures_are_gpu_compressed() -> void:
 		if f.contains("_nor."):
 			check(int(cfg.get_value("params", "compress/normal_map", 0)) == 1, "%s imports as a normal map" % f)
 	check(n > 100, "found the people textures (%d)" % n)
+
+
+## Nat fights beside you at the Archet farm and the wolves may go for him: the nearest one standing,
+## no wolf flitting between the two, one wolf on him at a time, and never a fallen man.
+func test_wolves_can_go_for_nat() -> void:
+	var hero := Vector2(0, 0)
+	var nat := Vector2(10, 0)
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, true]], Prey.HERO, [0]) == 0, "a wolf beside Nat goes for Nat")
+	check(Prey.pick(Vector2(1, 1), hero, [[nat, true]], Prey.HERO, [0]) == Prey.HERO, "a wolf beside the hero stays on the hero")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, false]], Prey.HERO, [0]) == Prey.HERO, "a fallen Nat is left alone")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, false]], 0, [0]) == Prey.HERO, "a wolf on Nat turns to the hero once he falls")
+	check(Prey.pick(Vector2(9, 1), hero, [[nat, true]], Prey.HERO, [1]) == Prey.HERO, "only one wolf at a time on Nat")
+	check(Prey.pick(Vector2(4, 0), hero, [[nat, true]], Prey.HERO, [0]) == Prey.HERO, "a wolf keeps to the hero unless Nat is clearly nearer")
+	check(Prey.pick(Vector2(6, 0), hero, [[nat, true]], 0, [0]) == 0, "and keeps to Nat the same way")
+	check(Prey.pick(Vector2(-3, 0), hero, [[nat, true]], 0, [0]) == Prey.HERO, "but turns when the hero is much nearer")
+	# Bitten until he falls; a fighter at no health is down, and then takes no more.
+	var f := Fighter.new()
+	f.health = 60.0
+	f.health_max = 60.0
+	var bites := 0
+	while f.act != Fighter.Act.DOWN and bites < 50:
+		f.receive(Fighter.Blow.QUICK, 9.0)
+		f.update(2.0)
+		bites += 1
+	check(f.act == Fighter.Act.DOWN and bites >= 3, "Nat takes a few bites before he falls (%d)" % bites)
+	check(not f.receive(Fighter.Blow.QUICK, 9.0).hit, "a fallen Nat is not bitten again")
+	# The whole fight (wolves running in, one going for Nat, the bites) needs a running scene
+	# tree: godot --headless --path . --script res://tools/ally_fight_check.gd
