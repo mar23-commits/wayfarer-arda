@@ -179,7 +179,7 @@ func _anim_key(clip: String) -> String:
 	return ""
 
 func _play(c: String, blend: float, rate: float) -> void:
-	var key := _anim_key(Gait.clip_of(c))
+	var key := _anim_key(Gait.clip_of(c, speeds))
 	if key == "":
 		return
 	if _player.current_animation != key or c == "jump" and choice != "jump":

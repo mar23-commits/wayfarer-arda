@@ -251,7 +251,7 @@ def _detail_uv(body, pos, covered, size):
     print("SKIN detail uv scale", round(k, 1))
 
 
-def _colour(nt, bsdf, covered, P, N, marks, age, size):
+def _colour(nt, bsdf, covered, P, N, marks, age, size, look=None):
     """Life in the skin colour: flushed cheeks, nose and ears, darker under the eyes, a faint
     mottling, and age spots on the old. Multiplied into the MakeHuman colour picture."""
     links = bsdf.inputs["Base Color"].links
@@ -283,6 +283,25 @@ def _colour(nt, bsdf, covered, P, N, marks, age, size):
     mul *= (1.0 + 0.02 * tone[:, None] * np.array([1.0, -0.2, -1.0], dtype=np.float32))
     mul *= 1.0 - np.clip(flush, 0, 1.2)[:, None] * np.array([-0.02, 0.07, 0.08], dtype=np.float32)
     mul *= 1.0 - np.clip(under, 0, 1)[:, None] * np.array([0.06, 0.09, 0.05], dtype=np.float32) * (0.6 + 0.6 * w)
+    # Each person's own complexion (spec "complexion"): an overall tint (pale, ruddy, tanned,
+    # sallow, weathered), how much the cheeks and nose flush, freckles, and the shadow of a shaved
+    # or stubbled beard on the jaw and upper lip.
+    look = look or {}
+    if "tint" in look:
+        mul *= np.array(look["tint"], dtype=np.float32)[None, :]
+    if look.get("ruddy"):
+        mul *= 1.0 - np.clip(flush, 0, 1.2)[:, None] * np.array([-0.03, 0.08, 0.09], dtype=np.float32) * float(look["ruddy"])
+    if look.get("freckles"):
+        fk = np.exp(-(voronoi_f1(P, 0.006, 61) / 0.0012) ** 2) * (value_noise(P, 0.01, 63) > -0.2)
+        zone = head * front * np.exp(-((z - nz) / 0.035) ** 2) + 0.35 * _ss(marks["neck_z"] - 0.25, marks["neck_z"] - 0.05, z)
+        mul *= 1.0 - (fk * np.clip(zone, 0, 1) * float(look["freckles"]))[:, None] * np.array([0.12, 0.2, 0.28], dtype=np.float32)
+    if look.get("stubble"):
+        jaw = head * _ss(marks["neck_z"] + 0.0, marks["neck_z"] + 0.03, z) * (1.0 - _ss(nz - 0.012, nz - 0.004, z))
+        jaw *= _ss(0.0, 0.3, -N[:, 1] + 0.6)                          # the face and jaw, not the back of the neck
+        lips = np.exp(-((x / 0.026) ** 2 + ((z - mz) / 0.009) ** 2))
+        jaw *= np.clip(1.0 - 1.4 * lips, 0, 1)
+        grain = 0.75 + 0.25 * value_noise(P, 0.0015, 67)
+        mul *= 1.0 - (np.clip(jaw, 0, 1) * grain * float(look["stubble"]))[:, None] * np.array([0.32, 0.34, 0.33], dtype=np.float32)
     if w > 0.3:
         spots = np.exp(-(voronoi_f1(P, 0.018, 51) / 0.0025) ** 2) * (value_noise(P, 0.04, 53) > 0.1)
         mul *= 1.0 - (spots * (w - 0.3) / 0.7)[:, None] * np.array([0.12, 0.18, 0.26], dtype=np.float32)
@@ -310,7 +329,7 @@ def landmarks(body, eyes, teeth, z_neck):
     return {"eye_x": ex, "eye_z": ez, "mouth_z": mz, "nose_z": nose.z, "chin_z": mz - 0.045, "neck_z": z_neck}
 
 
-def add(body, eyes, teeth, z_neck, age, size=2048):
+def add(body, eyes, teeth, z_neck, age, size=2048, look=None):
     """Bakes the skin normal and roughness maps for `body` and wires them into its skin material."""
     mat = body.active_material
     nt = mat.node_tree
@@ -349,7 +368,7 @@ def add(body, eyes, teeth, z_neck, age, size=2048):
     for im in (pos_im, n_im):
         bpy.data.images.remove(im)
 
-    _colour(nt, bsdf, covered, P, N, marks, age, size)
+    _colour(nt, bsdf, covered, P, N, marks, age, size, look)
     _detail_uv(body, pp[:, :, :3], covered & (pp[:, :, 2] > marks["neck_z"] + 0.03), size)
 
     nimg = nt.nodes.new("ShaderNodeTexImage")

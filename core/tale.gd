@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -20,6 +20,8 @@ const DAY := [
 	CanonDays.SEPT + 32,   # MARSH: 2 October; the hobbits and the Ranger are in the Midgewater
 	CanonDays.SEPT + 33,   # LIGHTS: the night of 3 October; flashes over Weathertop
 	CanonDays.SEPT + 34,   # SUMMIT: 4 October; the morning after, the hill is quiet
+	CanonDays.SEPT + 36,   # DELL_NIGHT: 6 October; the Ranger and the hobbits camp in the dell, and are attacked
+	CanonDays.SEPT + 37,   # DELL_MORNING: 7 October; they have gone on
 ]
 
 static func beat(state: QuestState) -> int:
@@ -72,6 +74,14 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# The next morning the flashes are over.
 			if hour >= 6.0 and hour < 12.0:
 				return SUMMIT
+		SUMMIT:
+			# Once the hero has read the hill's signs, the next evening near the hill is the 6th:
+			# smoke from the dell. (The tale waits for the hero, so the 5th passes unremarked.)
+			if state.check({"quest": "weathertop_lights", "done": true}) and state.flags.has("near_weathertop") and hour >= 18.0:
+				return DELL_NIGHT
+		DELL_NIGHT:
+			if hour >= 6.0 and hour < 12.0:
+				return DELL_MORNING
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
