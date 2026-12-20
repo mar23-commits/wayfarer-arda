@@ -120,3 +120,13 @@ What was decided and why. Newest first.
     with his bow while you hold; he cannot be hurt yet (no allies in the fight system).
   - "Nat takes the road with you" is an ending flag for now: companions wait for Marcus's answer
     on the plan's companion question.
+- Step 4 (Claude's choices while Marcus slept; the start date is on a card for Marcus):
+  - The hero comes to Bree on 25 September (`core/canon_days.gd`); the 30-minute day keeps
+    running and the main tale's moments come on their day: riders at the gate on the 28th, four
+    hobbits on the 29th at dusk, the raid in the small hours of 1 October, the hobbits leaving
+    with Strider at mid-morning.
+  - The Riders are never seen up close in chapter 1: at dusk at the West-gate a black horse
+    stands far down the Road for a few seconds and is gone.
+  - The hobbits' own lines are new writing; nothing is quoted from the books.
+  - Mr Underhill's quest from the old game (the night in the parlour) is left out of this
+    chapter's six; it can come in later.
