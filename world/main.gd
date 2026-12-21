@@ -149,6 +149,11 @@ func _ready() -> void:
 	add_child(riv)
 	riv.setup(heights, sky)
 	story.place_rivendell_folk()
+	# 24 and 25 October: the little one wakes; the Council, which the hero is never at.
+	var cd := CouncilDays.new()
+	add_child(cd)
+	cd.setup(walker, story.state, sky, story)
+	cd.hud = hud
 	# 20 October: the flight to the Ford of Bruinen, and the flood.
 	var ff := FordFlightWorld.new()
 	add_child(ff)

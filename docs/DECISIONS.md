@@ -206,3 +206,7 @@ What was decided and why. Newest first.
 - Rivendell (21 Dec 2026, night): the hero comes as a guest of the house and its gardens after the
   Ford (the recommended choice while Marcus's answer is pending). The Elves are unnamed people of
   the house; Elrond and the canon heroes are not met here yet.
+- The Council of Elrond (21 Dec 2026, night): the hero is never at it and is kept to the gardens
+  by an Elf of the house. Bilbo talks with the hero as a host to a guest from Bree. Boromir is
+  drawn beardless; Gimli's eyes and the Dwarves' clothes are our own choice (the books say little).
+  Elrond's hair is darker than the other Elves' ("raven" tint).

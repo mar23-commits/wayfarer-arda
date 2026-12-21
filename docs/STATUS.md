@@ -321,5 +321,13 @@
   terraces, lamps, a narrow stone bridge without a rail and three waterfalls. Windows glow at
   night. Three Elves of the house (`elf_1` to `elf_3`); one welcomes the hero after the Ford.
   Quest "Rivendell", ending "guest". Test `test_rivendell`. Pictures: `--tale=15` near (8000,-560).
-- Next step: the days in Rivendell up to the Council (25 October), seen only as a guest: the hero
-  is never at the Council and never joins the Company.
+- The days before the Council (`core/council.gd`, `world/council_days.gd`): after a night in
+  the valley as a guest, 24 October: the little one has woken; the hobbits, Bilbo and the wizard
+  and the Ranger are on the terrace by day, and Bilbo can be talked to (quest "Many Meetings").
+  A feast that night. 25 October: the Council sits on the porch all morning (Elrond, Gandalf,
+  Glorfindel, Legolas, Gimli, Gloin, Boromir, Strider, Bilbo, Frodo); the Elf of the house keeps
+  the steps and the hero is put back to the gardens. At noon it breaks up (quest "The Council",
+  ending "over"). New people: bilbo, elrond, boromir, gloin, gimli, legolas.
+  Test `test_the_council_of_elrond`. Pictures: `--tale=16` (terrace), `--tale=17 --hour=10`.
+- Next step: the two months in Rivendell until the Company sets out (25 December): scouts going
+  out and coming back; the hero is never one of the Company.

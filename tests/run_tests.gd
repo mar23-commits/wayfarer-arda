@@ -78,6 +78,7 @@ func _init() -> void:
 		"test_the_stone_trolls",
 		"test_the_ford_of_bruinen",
 		"test_rivendell",
+		"test_the_council_of_elrond",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -1251,7 +1252,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -1823,6 +1824,17 @@ func test_canon_people_look_as_described() -> void:
 	for n: String in ["frodo", "sam", "merry", "pippin", "nob", "ostler"]:
 		check(not sp[n].has("beard") and not sp[n].has("moustache") and not sp[n].complexion.has("stubble"), "%s, a hobbit, has no beard" % n)
 		check(t.call(n, "ears/l-ear-shape-pointed") > 0.3, "%s's ears are a little pointed" % n)
+	# Rivendell: Bilbo very old and white-haired; Elrond ageless and dark-haired, grey-eyed; Boromir
+	# tall and dark-haired, grey-eyed; Gloin old, his long beard white; the Dwarves short and broad;
+	# the Elves beardless.
+	check(sp.bilbo.age >= 1.0 and lk.bilbo.tints.hair[0] > 1.3 and lk.bilbo.scale < 0.9, "Bilbo: a very old hobbit, white-haired")
+	check(lk.elrond.tints.hair[0] < 0.5 and sp.elrond.eye_color == "grey" and sp.elrond.height > 0.6, "Elrond: tall, dark hair, grey eyes")
+	check(lk.boromir.tints.hair[0] < 0.5 and sp.boromir.eye_color == "grey" and sp.boromir.height > 0.55, "Boromir: tall, dark-haired, grey-eyed")
+	check(float(sp.gloin.beard) >= 0.25 and lk.gloin.tints.beard[0] > 0.9 and lk.gloin.tints.tunic[0] > 0.85, "Gloin: a long white beard, white garments")
+	for n: String in ["gloin", "gimli"]:
+		check(lk[n].scale < 0.85 and sp[n].muscle >= 0.9 and sp[n].has("beard"), "%s, a Dwarf, is short, broad and bearded" % n)
+	for n: String in ["elrond", "legolas", "glorfindel", "elf_1", "elf_2", "elf_3"]:
+		check(not sp[n].has("beard") and not sp[n].complexion.has("stubble"), "%s, an Elf, has no beard" % n)
 
 ## The dell under Weathertop (chapter 2, 6 and 7 October): the camp's fire at dusk, five black shapes
 ## up the slopes to its lip, fire, and away; the hero is held back by dread, never in that fight.
@@ -2076,6 +2088,66 @@ func test_the_ford_of_bruinen() -> void:
 
 ## Rivendell: a deep hidden valley of the Loudwater in high moors north-east of the Ford, the house
 ## on a level shelf above the east bank, reached up the valley's floor; the hero a guest.
+## The days at Rivendell before the Council: the little one wakes (24 October) and the Council
+## meets (25 October). The hero is a guest, never at the Council: kept to the gardens.
+func test_the_council_of_elrond() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.FORD
+	st.flags["in_rivendell"] = true
+	st.flags["rivendell_night"] = true
+	check(Tale.next(st, 9.0, false) == Tale.FORD, "not before the hero is a guest of the house")
+	st.apply([{"quest": "rivendell", "stage": "seek"}, {"quest": "rivendell", "complete": "guest"}])
+	check(Tale.next(st, 9.0, false) == Tale.WAKING, "the morning after a night in the valley: he has woken")
+	check(Tale.next(st, 15.0, false) == Tale.FORD, "in the morning only")
+	st.flags.erase("rivendell_night")
+	check(Tale.next(st, 9.0, false) == Tale.FORD, "only after a night there")
+	st.flags["rivendell_night"] = true
+	st.flags.erase("in_rivendell")
+	check(Tale.next(st, 9.0, false) == Tale.FORD, "only in the valley")
+	st.flags["in_rivendell"] = true
+	st.flags["tale"] = Tale.WAKING
+	st.flags["feast_night"] = true
+	check(Tale.next(st, 7.0, false) == Tale.WAKING, "not before the hero has met the old hobbit")
+	var d := Dialogue.new(QuestBook.DIALOGUES["bilbo"], st)
+	var steps := 0
+	while not st.check({"quest": "many_meetings", "done": true}) and steps < 6:
+		var opts: Array = d.options()
+		check(not opts.is_empty(), "the old hobbit always has something to say")
+		if opts.is_empty():
+			break
+		d.choose(int(opts[0].index))
+		steps += 1
+	check(st.check({"quest": "many_meetings", "done": true}), "talking with the old hobbit ends Many Meetings")
+	check(Tale.next(st, 7.0, false) == Tale.COUNCIL, "the morning after the feast: the Council")
+	check(Places.date(Tale.DAY[Tale.WAKING]) == [24, "October"] and Places.date(Tale.DAY[Tale.COUNCIL]) == [25, "October"], "the 24th and the 25th")
+	# The ring on the porch: everyone on the porch, apart, inside the kept ground.
+	for i in Council.SEATED.size():
+		var a := Council.seat(i)
+		check(absf(a.x) < 11.5 and a.z > 6.3 and a.z < 10.3, "%s sits on the porch" % Council.SEATED[i])
+		check(Vector2(a.x - Council.RING_CENTRE.x, a.z - Council.RING_CENTRE.z).length() < Council.KEEP_OUT - 1.0, "%s sits within the kept ground" % Council.SEATED[i])
+		for j in range(i + 1, Council.SEATED.size()):
+			check(a.distance_to(Council.seat(j)) > 1.1, "%s and %s have room" % [Council.SEATED[i], Council.SEATED[j]])
+	check(Council.seat(0).z < Council.RING_CENTRE.z - 1.0 and absf(Council.seat(0).x) < 0.1, "Elrond at the middle of the back")
+	check(not "sam" in Council.SEATED and not "hero" in Council.SEATED, "neither Sam (who was not bidden) nor the hero sits at it")
+	# The hero is put back to the edge of the kept ground, and nowhere else.
+	var near := Council.keep_out(Vector3(1.0, 0.1, 12.0))
+	check(absf(Vector2(near.x, near.z - Council.RING_CENTRE.z).length() - Council.KEEP_OUT) < 0.01, "too near: put back to the edge")
+	check(Council.keep_out(Vector3(0.0, 0.1, 20.0)) == Vector3(0.0, 0.1, 20.0), "the front of the terrace is the gardens: left alone")
+	check(Council.sitting(9.0) and not Council.sitting(14.0), "it sits through the morning, and is over by the afternoon")
+	for id: String in Council.ABOUT:
+		var at: Vector3 = Council.ABOUT[id][0]
+		check(at.z > 12.0 and at.z < 21.0 and absf(at.x) < 19.5, "%s is about the terrace" % id)
+	st.flags["tale"] = Tale.COUNCIL
+	st.apply([{"quest": "the_council", "stage": "wait"}])
+	var e := Dialogue.new(QuestBook.DIALOGUES["elf_1"], st)
+	check(e.said().contains("bidden"), "the Elf at the steps does not let the hero up")
+	st.apply([{"quest": "the_council", "complete": "over"}])
+	check(st.check({"quest": "the_council", "done": true}), "the Council is over")
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for id: String in ["bilbo", "elrond", "boromir", "gloin", "gimli", "legolas"]:
+		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)
+	check(QuestBook.DIALOGUES.has("bilbo"), "the old hobbit can be talked to")
+
 func test_rivendell() -> void:
 	var hm := heights()
 	var h := WorldLayout.RIVENDELL_HOUSE

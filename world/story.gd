@@ -69,6 +69,8 @@ const TARGETS := {
 	"three_trolls": {"trail": "troll_sign", "clearing": "troll_sign"},
 	"the_ford": {"watch": "ford"},
 	"rivendell": {"seek": "elf_1"},
+	"many_meetings": {"gardens": "bilbo"},
+	"the_council": {"wait": "rivendell_gardens"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -945,6 +947,10 @@ func _task(id: String, stage: String) -> String:
 			return "Look round the empty camp in the dell"
 		["rivendell", "seek"]:
 			return "Go up the Loudwater to the hidden valley"
+		["many_meetings", "gardens"]:
+			return "Pass the time of day on the terrace"
+		["the_council", "wait"]:
+			return "Keep to the gardens until the Council is over"
 		["the_ford", "watch"]:
 			return "Keep clear of the Road and watch the Ford"
 		["three_trolls", "watch"]:
@@ -1036,6 +1042,8 @@ func place_pos(place: String) -> Variant:
 		if dk != "":
 			var dp := Weathertop.dell_sign_at(dk)
 			return Vector3(dp.x, 0, dp.y)
+	if place == "rivendell_gardens":
+		return Rivendell.frame() * Vector3(0.0, 0.0, 19.0)
 	if place == "ford":
 		var fd := WorldLayout.ford()
 		return Vector3(fd.x, 0, fd.y)

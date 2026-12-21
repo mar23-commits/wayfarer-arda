@@ -25,6 +25,7 @@ HAIR = {   # multiplied over the hair picture
     "flaxen": (1.25, 1.12, 0.85), "saltpepper": (0.82, 0.8, 0.78), "white": (1.45, 1.42, 1.38),
     "darkgrey": (0.62, 0.6, 0.58), "mousy": (0.82, 0.72, 0.6), "goldbrown": (0.92, 0.7, 0.46),
     "grizzled": (0.58, 0.52, 0.48), "gold": (1.35, 1.1, 0.62),
+    "raven": (0.22, 0.21, 0.23),
 }
 EYES = ["brownlight", "grey", "green", "blue", "bluegreen", "lightblue", "deepblue", "brownlight"]
 
@@ -386,6 +387,36 @@ STORY = {
     "elf_3": dict(gender=1.0, age=0.5, kind="man", muscle=0.6, weight=0.35, height=0.62, hair="long01", hair_tint="flaxen",
                   tunic="green", breeches="grey", hem="knee",
                   gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.55, 0.6, 0.52))),
+    # The days at Rivendell before the Council (our own words for what the books tell).
+    # Bilbo: a little old hobbit now, thin and lined, his hair gone white.
+    "bilbo": dict(gender=1.0, age=1.0, kind="hobbit", muscle=0.3, weight=0.45, height=0.0, hair="short03", hair_tint="white",
+                  tunic="madder", breeches="brown", hem="knee",
+                  gear=dict(pouch=True, tint_trim=(0.8, 0.7, 0.45))),
+    # Elrond: tall, his face ageless, neither old nor young, dark hair, grey eyes, in grey robes.
+    "elrond": dict(gender=1.0, age=0.6, kind="man", muscle=0.55, weight=0.4, height=0.66, hair="long01", hair_tint="black",
+                   tunic="grey", breeches="grey", hem="ankle",
+                   gear=dict(cloak="wool_boucle", hood="down", cloak_len="ankle", tint_cloak=(0.5, 0.52, 0.56),
+                             tint_trim=(0.82, 0.82, 0.86), tint_belt=(0.75, 0.75, 0.78))),
+    # Boromir: a tall Man from the South, fair and noble of face, dark-haired and grey-eyed,
+    # proud and stern, richly dressed, a great horn at his side.
+    "boromir": dict(gender=1.0, age=0.66, kind="man", muscle=0.85, weight=0.55, height=0.62, hair="short04", hair_tint="darkbrown",
+                    tunic="madder", breeches="grey", hem="knee",
+                    gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.22, 0.24, 0.28),
+                              tint_trim=(0.82, 0.8, 0.78), tint_belt=(0.5, 0.36, 0.24), knife=True)),
+    # Gloin: an old Dwarf, short and broad, his long forked beard white as his white garments,
+    # a belt of silver.
+    "gloin": dict(gender=1.0, age=0.95, kind="man", muscle=0.9, weight=0.85, height=0.0, hair="short02", hair_tint="white",
+                  tunic="white", breeches="grey", hem="knee", beard=0.32,
+                  gear=dict(tunic="poly_wool_herringbone", tint_belt=(0.78, 0.78, 0.8), tint_trim=(0.8, 0.8, 0.82), tint_boots=(0.4, 0.32, 0.26))),
+    # Gimli, his son: a younger Dwarf, short, broad and strong, dark-bearded.
+    "gimli": dict(gender=1.0, age=0.7, kind="man", muscle=1.0, weight=0.8, height=0.0, hair="short04", hair_tint="darkbrown",
+                  tunic="brown", breeches="grey", hem="knee",
+                  gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.38, 0.3, 0.24), tint_belt=(0.55, 0.45, 0.3))),
+    # Legolas: an Elf of the North, from the woods, in green and brown.
+    "legolas": dict(gender=1.0, age=0.5, kind="man", muscle=0.6, weight=0.3, height=0.6, hair="long01", hair_tint="darkbrown",
+                    tunic="green", breeches="brown", hem="knee",
+                    gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.42, 0.36, 0.26),
+                              tint_boots=(0.4, 0.32, 0.24))),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -480,6 +511,34 @@ LOOKS = {
                   complexion=dict(tint=(1.0, 0.97, 0.93)), eye_color="lightblue", facial="clean"),
     # No face is seen under the hood; nothing grows there.
     "wraith": dict(facial="clean"),
+    # A very old hobbit: a thin, lined face, deep-set eyes, white hair.
+    "bilbo": dict(face={"head": "oval", "head-fat-decr": 0.5, "cheek-volume-decr": 0.7, "eye-bag-incr": 0.8, "eye-push1-in": 0.4,
+                        "nose-scale-vert-incr": 0.4, "nose-point-down": 0.4, "mouth-angles-up": 0.3, "chin-prominent-incr": 0.3},
+                  complexion=dict(tint=(1.0, 0.95, 0.9), ruddy=0.7), hair_tint="white", eye_color="brownlight"),
+    # Ageless, neither old nor young; a calm, strong face, dark hair, grey eyes.
+    "elrond": dict(face={"head": "rectangular", "head-fat-decr": 0.5, "cheek-bones-incr": 0.6, "chin-height-incr": 0.3,
+                         "nose-scale-vert-incr": 0.3, "eyebrows-trans-down": 0.2, "mouth-angles-down": 0.1},
+                   more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                   complexion=dict(tint=(1.0, 0.97, 0.94)), eye_color="grey", facial="clean", hair_len=1.1, hair_tint="raven"),
+    # Fair and noble of face, proud and stern; grey-eyed.
+    "boromir": dict(face={"head": "square", "chin-width-incr": 0.6, "chin-prominent-incr": 0.5, "cheek-bones-incr": 0.5,
+                          "nose-scale-vert-incr": 0.4, "nose-greek-incr": 0.5, "eyebrows-trans-down": 0.3, "mouth-angles-down": 0.3,
+                          "neck-scale-horiz-incr": 0.5},
+                    complexion=dict(tint=(1.0, 0.94, 0.88), ruddy=0.6), eye_color="grey", facial="clean"),
+    # An old Dwarf: broad face, a big nose, heavy brows, a long white beard.
+    "gloin": dict(face={"head": "square", "head-fat-incr": 0.4, "nose-volume-incr": 0.8, "nose-scale-horiz-incr": 0.6,
+                        "nose-point-width-incr": 0.6, "eyebrows-trans-forward": 0.6, "eyebrows-angle-down": 0.3, "eye-bag-incr": 0.6,
+                        "cheek-volume-incr": 0.4, "neck-scale-horiz-incr": 0.8},
+                  complexion="ruddy", facial="full", beard=0.32, hair_tint="white", eye_color="brownlight", scale=0.8),
+    # A younger Dwarf: broad and strong-jawed, a heavy brow, a thick dark beard.
+    "gimli": dict(face={"head": "rectangular", "head-fat-incr": 0.2, "nose-volume-incr": 0.6, "nose-hump-incr": 0.5,
+                        "eyebrows-trans-forward": 0.5, "eyebrows-trans-down": 0.4, "chin-width-incr": 0.6, "neck-scale-horiz-incr": 0.9},
+                  complexion="weathered", facial="full", beard=0.22, eye_color="deepblue", scale=0.8),
+    # An Elf of the woods: young and keen, a narrow face, bright eyes.
+    "legolas": dict(face={"head": "invertedtriangular", "head-fat-decr": 0.6, "cheek-bones-incr": 0.5, "eye-scale-incr": 0.3,
+                          "nose-scale-horiz-decr": 0.5, "chin-height-decr": 0.2, "mouth-angles-up": 0.2},
+                    more={"ears/l-ear-shape-pointed.target.gz": 0.35, "ears/r-ear-shape-pointed.target.gz": 0.35},
+                    complexion=dict(tint=(1.0, 0.96, 0.92)), eye_color="green", facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
                        "nose-point-down": 0.6, "eye-bag-incr": 0.8, "ear-scale-incr": 0.6},
                  complexion=dict(tint=(0.9, 0.84, 0.76), ruddy=1.0, stubble=0.7), facial="stubble", hair_tint="white", hair_len=1.4),
