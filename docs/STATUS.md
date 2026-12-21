@@ -376,4 +376,8 @@
 - The journey west can pass as a rest: once word has come, the Elf of the house offers it; the hero
   wakes on the Road just east of the Brandywine Bridge, four weeks on (`ShirePlan.journey_end`,
   `WorldLayout.road_at`). Walking it is still possible.
+- Hobbit-hole fronts (`ShirePlan.hole_layout`): the great warrens (Great Smials, Brandy Hall, the
+  Town Hole) have tall stone fronts with round doors spread over them and windows spaced evenly
+  between, mirrored about the middle; small holes have round windows in the face beside the door.
+  Chimney pots smoke (`Bree.add_smoke`, shared with Bree). Test `test_hole_windows_sit_in_their_faces`.
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.

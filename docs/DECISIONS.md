@@ -234,3 +234,6 @@ What was decided and why. Newest first.
   books have them go off with the ruffians); after the new year Ferny is gone from Bree. The
   landlord of the Green Dragon and the young Took are our own, unnamed in the books. Sharkey is
   not named before the autumn of 3019.
+- Hobbit-hole windows (21 Dec 2026): every window sits on a stone front or in the hill's face,
+  never on a door, and the great fronts are mirrored about the middle. A rule test checks every
+  hole, so a new hole cannot break it.
