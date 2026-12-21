@@ -380,4 +380,8 @@
   Town Hole) have tall stone fronts with round doors spread over them and windows spaced evenly
   between, mirrored about the middle; small holes have round windows in the face beside the door.
   Chimney pots smoke (`Bree.add_smoke`, shared with Bree). Test `test_hole_windows_sit_in_their_faces`.
+- Out by day, home by night (`TownsfolkPlan.with_hours`): every townsperson in Bree and the Shire
+  has their own hours (out from 6 to 8.30, home from 18.30 to 21); one in five who stand about stays
+  out until 23.30. They go in or come out only when the hero is 30 m off. Test
+  `test_folk_go_home_at_night`.
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.

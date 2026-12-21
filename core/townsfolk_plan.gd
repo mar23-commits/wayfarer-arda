@@ -63,6 +63,28 @@ static func plan(people: Array, houses: Array) -> Array:
 				"facing": float(s[1]) + rng.randf_range(-0.6, 0.6)})
 	return out
 
+## Out by day, home by night: each person gets the hours they are about (rise 6 to 8.5, home 18.5
+## to 21), seeded by their place in the list so it never changes between runs. One in five of those
+## who stand about is a night owl, out until 23.30 (by the inn, at a gate, on a bench). Every crowd
+## goes through this, so no one walks the lanes at three in the morning.
+const OWL_UNTIL := 23.5
+static func with_hours(plan: Array) -> Array:
+	for k in plan.size():
+		var e: Dictionary = plan[k]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7919 * (int(e.person) + 1) + 13
+		var rise := rng.randf_range(6.0, 8.5)
+		var home := rng.randf_range(18.5, 21.0)
+		if e.mode == "stand" and k % 5 == 2:
+			home = OWL_UNTIL
+		e["out"] = Vector2(rise, home)
+	return plan
+
+## Is this person about at this hour (0 to 24)?
+static func is_out(e: Dictionary, hour: float) -> bool:
+	var o: Vector2 = e.get("out", Vector2(0.0, 24.0))
+	return hour >= o.x and hour < o.y
+
 ## Length of a path in metres.
 static func path_length(path: PackedVector2Array) -> float:
 	var l := 0.0

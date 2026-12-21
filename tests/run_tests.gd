@@ -38,6 +38,7 @@ func _init() -> void:
 		"test_hud_lines_never_run_off_the_screen",
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
+		"test_folk_go_home_at_night",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
 		"test_fight_rolls_and_breath",
@@ -565,6 +566,50 @@ func test_first_person_sees_from_the_eyes() -> void:
 	p.first_person = false
 	check(not p._hider.active, "third person shows the head")
 	holder.free()
+
+## Out by day, home by night, in every crowd (Bree's and the Shire's): nobody about at 3 in the
+## morning, nearly everyone at noon, a few night owls (never walkers) still out at 22.30, and the
+## crowd node really hides those at home.
+func test_folk_go_home_at_night() -> void:
+	var hm := heights()
+	var bree_list := Townsfolk.read_manifest()
+	var shire_list := Townsfolk.read_list("res://assets/people/shirefolk.json")
+	var crowds := {
+		"Bree": TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))),
+		"the Shire": TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size())),
+	}
+	var owls := 0
+	for where: String in crowds:
+		var plan: Array = crowds[where]
+		var noon := 0
+		for e: Dictionary in plan:
+			check(e.has("out"), "%s: everyone has hours" % where)
+			check(not TownsfolkPlan.is_out(e, 3.0), "%s: nobody about at 3 in the morning" % where)
+			check(not TownsfolkPlan.is_out(e, 5.5), "%s: nobody about before dawn" % where)
+			noon += int(TownsfolkPlan.is_out(e, 12.0))
+			if TownsfolkPlan.is_out(e, 22.5):
+				owls += 1
+				check(e.mode == "stand", "%s: only those who stand about stay out late" % where)
+		check(noon == plan.size(), "%s: everyone is about at noon" % where)
+		var again := TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))) if where == "Bree" else TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
+		check(again.map(func(e): return e.out) == plan.map(func(e): return e.out), "%s: the hours are the same every run" % where)
+	check(owls >= 1, "a night owl or two (%d)" % owls)
+	# The crowd node: at 2 in the morning, everyone is hidden; at noon, the near ones show.
+	var hero := Node3D.new()
+	get_root().add_child(hero)
+	hero.position = Vector3(WorldLayout.TOWN_CENTRE.x, 0.0, WorldLayout.TOWN_CENTRE.y)
+	var t := Townsfolk.new()
+	get_root().add_child(t)
+	t.setup(hm, TownPlan.houses(hm), hero)
+	t.hour = 2.0
+	t._physics_process(0.016)
+	check(t.people.all(func(p): return not p.visible), "at 2 in the morning Bree's lanes are empty")
+	t._settle_all = true
+	t.hour = 12.0
+	t._physics_process(0.016)
+	check(t.people.any(func(p): return p.visible), "at noon the townsfolk are back")
+	t.free()
+	hero.free()
 
 ## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
 ## where there is room (never inside a house, never two on one spot).
