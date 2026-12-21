@@ -488,3 +488,20 @@ static func gate_hut() -> Vector2:
 	var g := bridge_gate()
 	var along: Vector2 = g[1]
 	return (g[0] as Vector2) - along * 6.0 + Vector2(along.y, -along.x) * (WorldLayout.ROAD_WIDTH * 0.5 + 4.5)
+
+# ---------------------------------------------------------------- Word to Buckland (Tale.MARISH)
+
+## Where Farmer Maggot stands: out from his door at Bamfurlong. [pos, yaw of the way he faces]
+static func maggot_spot(hm: HeightMap) -> Array:
+	var farm := cottages(hm, "bamfurlong")
+	if farm.is_empty():
+		return [VILLAGES.bamfurlong.centre, 0.0]
+	var h: Dictionary = farm[0]
+	var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+	var spot: Vector2 = (h.pos as Vector2) + fwd * ((h.size as Vector2).y * 0.5 + 3.0)
+	return [spot, atan2(fwd.x, fwd.y)]
+
+## The Men watching Maggot's farm: a camp out on the lane towards Stock.
+static func watchers_camp(hm: HeightMap) -> Vector2:
+	var m: Vector2 = maggot_spot(hm)[0]
+	return m + (VILLAGES.stock.centre - VILLAGES.bamfurlong.centre).normalized() * 42.0

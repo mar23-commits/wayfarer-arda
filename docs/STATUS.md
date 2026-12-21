@@ -393,6 +393,12 @@
   shut), a hut, two keepers (`gate_men`) who hail a hero coming up to the bar. Pay 2 ("paid") or
   fight: one down and the other runs ("forced"); the bar swings up. Test `test_the_bridge_gate`.
   Picture flag `--quest=lockholes:done:sneaked` completes a quest for pictures.
+- Word to Buckland (beat MARISH, early March 3019): after the Lockholes the young Took gives the
+  hero the Thain's letter for the Master of Buckland, to go by Farmer Maggot (`ShirePlan.maggot_spot`).
+  Coming within 120 m of Bamfurlong turns the calendar; two of the Chief's Men sit by a fire on the
+  lane from Stock (`ShirePlan.watchers_camp`), dozing at night. Reach Maggot unseen ("unseen"), be
+  seen and tell them a tale of mushrooms ("seen"), or fight (one down, the other runs: "fought").
+  Test `test_word_to_buckland`.
 - Hobbit-hole windows have glazing bars and a warmer, lower glow at night (they read as lamps before).
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container

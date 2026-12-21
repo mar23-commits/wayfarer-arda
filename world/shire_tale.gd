@@ -13,6 +13,8 @@
 ## fought. The Mayor will not come out (the Men would take it out on the town).
 ## After that, the Chief's gate on the Brandywine Bridge: a bar across the Road, a hut, two Men;
 ## pay their toll or fight (the one left standing runs).
+## Early March 3019 (Tale.MARISH): the Thain's letter to Farmer Maggot, past two Men camped on his
+## lane watching the farm: unseen (by night, low, or round by the fields), seen, or fought.
 class_name ShireTale
 extends Node3D
 
@@ -48,6 +50,12 @@ var _keepers: Array = []
 var _keepers_hostile := false
 var _keepers_routed := false
 var _gate_hailed := false
+const WATCH := "watchers"
+var _watchers: Array = []
+var _watch_fire: Node3D
+var _watch_hailed := false
+var _watch_hostile := false
+var _watch_routed := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -131,6 +139,7 @@ func _process(_dt: float) -> void:
 	_bounds(_dt, st, hp)
 	_lockholes(st, hp)
 	_bridge_gate(st, hp)
+	_marish(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -390,6 +399,74 @@ func _bridge_gate(st: QuestState, hp: Vector2) -> void:
 		_keepers_routed = true
 		story.director.rout(GATE)
 		st.fire(QuestBook.TRIGGERS, "cleared", GATE)
+
+## Two of the Chief's Men by a fire on Maggot's lane, watching his gate (from the tale's MARISH beat
+## until the letter is given).
+func _marish(st: QuestState, hp: Vector2) -> void:
+	var mspot: Vector2 = ShirePlan.maggot_spot(hm)[0]
+	if hp.distance_to(mspot) < 120.0:
+		st.flags["near_bamfurlong"] = true
+	else:
+		st.flags.erase("near_bamfurlong")
+	var on := st.check({"quest": "word_buckland", "stage": "watch"})
+	if on and _watchers.is_empty() and not _watch_routed:
+		var camp := ShirePlan.watchers_camp(hm)
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(0, 2)
+		_watchers = story.director.add_band(get_parent(), band, camp, hm, WATCH, true)
+		for f: Foe in _watchers:
+			var to := mspot - f.ground_pos()
+			f.facing = atan2(-to.x, -to.y)     # watching the farm
+			var u := Usable.new()
+			u.verb = "Talk to"
+			u.label = "the Man by the fire"
+			u.position.y = 1.6
+			u.reach = 4.0
+			u.on_use = func(by: Node3D) -> void:
+				if not _watch_hostile and not f.is_down():
+					Usable.face_for_talk(f, by)
+					story.talk_to("watcher")
+			f.add_child(u)
+		var fire := Fire.new()
+		fire.radius = 0.4
+		fire.burn = 1.0e9
+		fire.dps = 0.0
+		add_child(fire)
+		fire.global_position = Vector3(camp.x, hm.height(camp.x, camp.y), camp.y)
+		_watch_fire = fire
+	if _watchers.is_empty():
+		return
+	if not on and not st.check({"quest": "word_buckland", "done": true}):
+		return
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var night := hour >= 20.5 or hour < 5.5
+	var seen := false
+	for f: Foe in _watchers:
+		if not is_instance_valid(f) or f.is_down():
+			continue
+		if not f.alerted:
+			f.dozing = night
+		if f.alerted:
+			seen = true
+	if on and seen:
+		st.flags["watch_saw"] = true
+	# The one by the fire calls out to a hero he has seen coming up the lane.
+	var first: Foe = _watchers[0] if is_instance_valid(_watchers[0]) else null
+	if on and seen and not _watch_hailed and not _watch_hostile and first and not first.is_down() and hp.distance_to(first.ground_pos()) < 14.0 and story.talk_page and not story.talk_page.is_open():
+		_watch_hailed = true
+		Usable.face_for_talk(first, hero)
+		story.talk_to("watcher")
+	if not _watch_hostile:
+		for f: Foe in _watchers:
+			if is_instance_valid(f) and f.fighter.health < f.fighter.health_max:
+				st.fire(QuestBook.TRIGGERS, "struck", WATCH)
+				break
+	if not _watch_hostile and st.flags.has("watch_hostile"):
+		_watch_hostile = true
+		story.director.make_hostile(WATCH)
+	if _watch_hostile and not _watch_routed and _watchers.any(func(f): return not is_instance_valid(f) or f.is_down()):
+		_watch_routed = true
+		story.director.rout(WATCH)
+		st.fire(QuestBook.TRIGGERS, "cleared", WATCH)
 
 ## An iron grating over the Lockholes' round door, and the guard's stool.
 func _build_lockholes() -> void:

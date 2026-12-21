@@ -255,3 +255,5 @@ What was decided and why. Newest first.
 - The gate on the Brandywine Bridge (21 Dec 2026, same option): the books have the Men's gate on
   the Bridge by November 3019 without a date; we build it after the Lockholes (February). The
   hero gets through, but the gate stands.
+- Word to Buckland (21 Dec 2026, same option): Tookland and Buckland holding out is from the books;
+  the Thain's letter, Maggot carrying it and the watchers on his lane are our own.

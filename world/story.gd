@@ -76,6 +76,7 @@ const TARGETS := {
 	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
 	"lockholes": {"go": "lockholes", "door": "lockholes"},
 	"bridge_gate": {"gate": "bridge_gate"},
+	"word_buckland": {"maggot": "maggot", "watch": "maggot"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -397,14 +398,10 @@ func place_fenn() -> void:
 
 ## Farmer Maggot at his gate at Bamfurlong, in the Marish.
 func place_maggot() -> void:
-	var farm := ShirePlan.cottages(hm, "bamfurlong")
-	if farm.is_empty():
-		return
-	var h: Dictionary = farm[0]
-	var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
-	var spot: Vector2 = (h.pos as Vector2) + fwd * ((h.size as Vector2).y * 0.5 + 3.0)
+	var ms := ShirePlan.maggot_spot(hm)
+	var spot: Vector2 = ms[0]
 	# Facing out from his door, as one standing at his gate looks out at the lane.
-	_place_person("maggot", _story_info, self, Vector3(spot.x, hm.height(spot.x, spot.y), spot.y), atan2(-fwd.x, -fwd.y) + PI)
+	_place_person("maggot", _story_info, self, Vector3(spot.x, hm.height(spot.x, spot.y), spot.y), float(ms[1]))
 
 ## The barrow with the fallen door-stone (core/fallen_barrow.gd): its doorway on the downs, and the
 ## passage and chamber inside, entered by day only. Inside: the bier and the gold on it.
@@ -574,6 +571,9 @@ func _tale() -> void:
 		elif b == Tale.LOCKHOLES:
 			state.apply([{"msg": "Michel Delving is quiet under the White Downs, too quiet for a market town. Doors are shut, and at the end of the row of holes one of the Chief's Men sits on a stool by an iron grating."},
 				{"quest": "lockholes", "stage": "door"}])
+		elif b == Tale.MARISH:
+			state.apply([{"msg": "Spring is coming in the Marish: the fields are wet and green, and the rooks are building. Out on the lane from Stock a thin smoke goes up where two of the Chief's Men sit by a fire, watching Farmer Maggot's gate."},
+				{"quest": "word_buckland", "stage": "watch"}])
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
@@ -1041,6 +1041,10 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["word_buckland", "maggot"]:
+			return "Take the Thain's letter to Farmer Maggot at Bamfurlong"
+		["word_buckland", "watch"]:
+			return "Get the letter to Farmer Maggot past the Men watching his farm"
 		["bridge_gate", "gate"]:
 			return "Get past the Chief's gate on the Brandywine Bridge"
 		["lockholes", "go"]:
