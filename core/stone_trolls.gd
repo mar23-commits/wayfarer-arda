@@ -14,14 +14,16 @@ const TROLLS := [
 	{"at": Vector2(3.5, -3.5), "yaw": -0.5, "pose": "stand"},
 	{"at": Vector2(5.0, 4.0), "yaw": -2.2, "pose": "stand"},
 ]
-const SIZE := 2.4              # times a man's size: about four metres and more
+const SIZE := 3.0              # times a man's size: five metres and more
 const NEST_ON := 1             # the troll with the bird's nest behind its ear
 
 ## The party on the 13th: walking pace, and when the Ranger stoops on the bridge.
 const PACE := 1.35             # m/s
 const START_BACK := 420.0      # they are first seen this far west of the bridge, on the Road
 const STOOP := 3.5             # seconds he stoops on the bridge
-const TURN_OFF := Vector2(5860.0, 150.0)   # where they leave the Road, north into the hills
+## Where they leave the Road, north into the hills.
+static func turn_off() -> Vector2:
+	return WorldLayout.road_closest(Vector2(5860.0, 150.0))[1]
 const WARY := 30.0             # nearer than this, the Ranger turns and looks hard at the hero
 
 static func centre() -> Vector2:
@@ -33,7 +35,7 @@ static func troll_at(i: int) -> Vector2:
 ## The trail north from the Road to the clearing: how the party went, winding up the hills.
 static func trail() -> Array:
 	var c := centre()
-	var t := TURN_OFF
+	var t := turn_off()
 	return [t, t + Vector2(90.0, -170.0), Vector2(6080.0, -330.0), Vector2(6290.0, -420.0), Vector2(6400.0, -590.0), c + Vector2(-22.0, 6.0)]
 
 ## Signs along the trail and in the clearing, to look at.
@@ -70,7 +72,7 @@ static func party_path() -> Array:
 		pts.append(WorldLayout.road_closest(start.lerp(c, k / 12.0))[1])
 	pts.append(c)
 	for k in range(1, 9):
-		pts.append(WorldLayout.road_closest(c.lerp(TURN_OFF, k / 8.0))[1])
+		pts.append(WorldLayout.road_closest(c.lerp(turn_off(), k / 8.0))[1])
 	var tr := trail()
 	for k in range(1, tr.size()):
 		pts.append(tr[k])
@@ -121,4 +123,4 @@ static func stone_taken(pts: Array, t: float) -> bool:
 
 ## Once they are up the trail out of sight: gone.
 static func party_gone(pts: Array, t: float) -> bool:
-	return leader_s(pts, t) >= path_length(pts) - 1.0 or leader_s(pts, t) > bridge_s(pts) + TURN_OFF.distance_to(LastBridge.centre()) + 260.0
+	return leader_s(pts, t) >= path_length(pts) - 1.0 or leader_s(pts, t) > bridge_s(pts) + turn_off().distance_to(LastBridge.centre()) + 260.0

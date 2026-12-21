@@ -68,7 +68,7 @@ func _country(p: Vector2) -> float:
 	if tr > 0.0:
 		# The Road threads a valley through them, with cuttings and banks (as the books have it).
 		var pass_k := smoothstep(30.0, 220.0, WorldLayout.road_distance(p))
-		add += tr * (18.0 + pass_k * 37.0 + absf(_ridge.get_noise_2d(p.x * 1.6, p.y * 1.6)) * 85.0 * pass_k)
+		add += tr * (22.0 + pass_k * 42.0 + _troll_hills(p) * pass_k)
 	# East of the Trollshaws the land falls away toward the Loudwater, rising to the far east
 	# into the first foothills of the Misty Mountains.
 	add += smoothstep(7400.0, 8200.0, p.x) * (10.0 + absf(_ridge.get_noise_2d(p.x, p.y)) * 30.0) * smoothstep(40.0, 260.0, WorldLayout.road_distance(p))
@@ -85,6 +85,12 @@ func _country(p: Vector2) -> float:
 		add -= 16.0 * (1.0 - smoothstep(0.55, 1.4, dv))
 	return add
 
+## The Trollshaws' hills: steep but rounded, close-set, with wooded valleys between (no crags).
+func _troll_hills(p: Vector2) -> float:
+	var n := _mid.get_noise_2d(p.x * 0.85 + 4100.0, p.y * 0.85) * 0.5 + 0.5
+	var m := _broad.get_noise_2d(p.x * 4.0, p.y * 4.0) * 0.5 + 0.5
+	return smoothstep(0.25, 0.85, n) * 46.0 + m * 14.0
+
 var _clearing_add := NAN
 ## How much the hills add at the trolls' clearing (its floor is laid level at that).
 func _clearing_floor() -> float:
@@ -92,7 +98,7 @@ func _clearing_floor() -> float:
 		var c := WorldLayout.TROLL_CLEARING
 		var tr := WorldLayout.trollshaws(c)
 		var pass_k := smoothstep(30.0, 220.0, WorldLayout.road_distance(c))
-		_clearing_add = tr * (18.0 + pass_k * 37.0 + absf(_ridge.get_noise_2d(c.x * 1.6, c.y * 1.6)) * 85.0 * pass_k) * 0.85
+		_clearing_add = tr * (22.0 + pass_k * 42.0 + _troll_hills(c) * pass_k) * 0.9
 	return _clearing_add
 
 ## The full height, with small bumps and hollows, flattened along the Road and inside the town.
@@ -117,7 +123,9 @@ func height(x: float, z: float) -> float:
 		var half_w := WorldLayout.road_half_width(cp)
 		# The Road keeps to the lie of the land: it rides over the long swells and dips, smoothing
 		# only the small bumps (an old road worn into the ground, not a levelled highway).
-		var road_h := smooth_height(cp.x, cp.y, 0.6) + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
+		# Averaged over a few metres round about, so no short pitch is steeper than a cart can take.
+		var road_h := (smooth_height(cp.x, cp.y, 0.6) * 2.0 + smooth_height(cp.x + 26.0, cp.y, 0.6) + smooth_height(cp.x - 26.0, cp.y, 0.6)
+			+ smooth_height(cp.x, cp.y + 26.0, 0.6) + smooth_height(cp.x, cp.y - 26.0, 0.6)) / 6.0 + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
 		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 12.0, rd)
 		h = lerpf(h, road_h, k)
 	return _wet_land(p, h)

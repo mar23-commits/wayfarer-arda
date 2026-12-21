@@ -342,7 +342,7 @@ static func downs(p: Vector2, centre: Vector2, radii: Vector2) -> float:
 
 ## 0..1: how far into the Trollshaws p lies.
 static func trollshaws(p: Vector2) -> float:
-	return smoothstep(TROLLSHAWS_X - 150.0, TROLLSHAWS_X + 450.0, p.x) * (1.0 - smoothstep(TROLLSHAWS_END - 300.0, TROLLSHAWS_END + 300.0, p.x))
+	return smoothstep(TROLLSHAWS_X - 150.0, TROLLSHAWS_X + 450.0, p.x) * (1.0 - smoothstep(TROLLSHAWS_END - 500.0, TROLLSHAWS_END + 500.0, p.x))
 
 static func weather_hills_distance(p: Vector2) -> float:
 	var best := INF

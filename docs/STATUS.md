@@ -292,10 +292,17 @@
   at the stone and leaves it (it is the Ranger's token). Quest "The Last Bridge", ending "token".
   Riders sit their horses with a hand-posed "ride" clip. Test `test_the_last_bridge`.
   Pictures: `--tale=12` (held) or `--tale=13 --white=20` (the white rider, 20 s on).
-- Next step: off the Road north into the Trollshaws (the Ranger's party turns north on the 13th;
-  the hero follows behind) - the stone trolls.
-
-## Next
-- Marcus is happy with the land (19 Dec). First build ran at 6 fps; second build adds quality levels.
-- Marcus judges the look of stage 1.
-- Stage 2: the hero controller and camera from the spec (section 8).
+- The land runs on east to x = 8192 (EXTENT 10240 x 4096): the Road winds on through the
+  Trollshaws' steep, rounded, wooded hills (`TerrainHeight._troll_hills`), then the land falls
+  toward the Loudwater and rises into the first foothills.
+- 13 October (`core/stone_trolls.gd`, `world/trollshaws.gd`): after the stone is laid and a night
+  has passed, in sight of the bridge by day: the Ranger leads the pony with Frodo riding it, Sam,
+  Merry and Pippin walking, down the Road from the west; on the bridge he stoops and takes up the
+  stone; past the bridge they turn north off the Road into the hills. Come within 30 m and the
+  Ranger looks hard at you and they go on quicker; no talk. Picture flag `--party=seconds`.
+- The three trolls: a clearing up in the hills (`WorldLayout.TROLL_CLEARING`), three trolls of
+  stone (the "troll" person, 2.4 times size, posed and frozen, all one rock material), one
+  stooping and two standing, an old bird's nest behind one's ear; after the party has gone by, the
+  ashes of their small fire. Quest "The Three Trolls" (watch, trail, clearing; ending "stone").
+  Test `test_the_stone_trolls`.
+- Next step: the Road on to the Ford of Bruinen (the Loudwater), toward Rivendell.

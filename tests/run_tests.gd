@@ -75,6 +75,7 @@ func _init() -> void:
 		"test_lights_on_weathertop",
 		"test_the_dell_under_weathertop",
 		"test_the_last_bridge",
+		"test_the_stone_trolls",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -1248,7 +1249,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -1962,3 +1963,67 @@ func test_the_last_bridge() -> void:
 		var hair: Array = story.glorfindel.tints.hair
 		check(hair[0] > 1.0 and hair[0] > hair[2] * 1.5, "his hair is of shining gold")
 		check(not spec.has("beard") and not spec.has("moustache"), "an Elf: no beard")
+
+## The 13th and the Trollshaws: the party crosses the bridge and the Ranger takes up the stone;
+## they leave the Road north; the hero follows days behind to the three trolls of stone.
+func test_the_stone_trolls() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.WHITE_RIDER
+	st.flags["bridge_in_view"] = true
+	st.flags["stone_night"] = true
+	check(Tale.next(st, 10.0, false) == Tale.WHITE_RIDER, "not before the hero has seen the stone")
+	st.apply([{"quest": "last_bridge", "stage": "stone"}, {"quest": "last_bridge", "complete": "token"}])
+	check(Tale.next(st, 10.0, false) == Tale.PARTY_CROSSES, "then, the next day in sight of the bridge: the party")
+	check(Tale.next(st, 20.0, false) == Tale.WHITE_RIDER, "by day only")
+	st.flags.erase("stone_night")
+	check(Tale.next(st, 10.0, false) == Tale.WHITE_RIDER, "a night must pass first")
+	check(Places.date(Tale.DAY[Tale.PARTY_CROSSES]) == [13, "October"], "the 13th")
+	# The party's way: from the west down the Road, over the bridge, off north to the hills.
+	var pts := StoneTrolls.party_path()
+	var c := LastBridge.centre()
+	check((pts[0] as Vector2).x < c.x - 300.0, "they come from the west")
+	check(WorldLayout.road_distance(pts[0]) < 2.0 and WorldLayout.road_distance(StoneTrolls.turn_off()) < 2.0, "along the Road to the turn-off")
+	check((pts[pts.size() - 1] as Vector2).y < StoneTrolls.turn_off().y - 300.0, "and away north into the hills")
+	var reach := StoneTrolls.bridge_s(pts) / StoneTrolls.PACE
+	check(is_equal_approx(StoneTrolls.leader_s(pts, reach + 1.0), StoneTrolls.bridge_s(pts)) and StoneTrolls.stooping(pts, reach + 1.0), "the Ranger halts on the bridge and stoops")
+	check(StoneTrolls.along_path(pts, StoneTrolls.bridge_s(pts)).distance_to(LastBridge.stone_at()) < 1.5, "right by the stone")
+	check(not StoneTrolls.stone_taken(pts, reach - 1.0) and StoneTrolls.stone_taken(pts, reach + StoneTrolls.STOOP), "he takes it up (the hero never does)")
+	check(not StoneTrolls.party_gone(pts, reach) and StoneTrolls.party_gone(pts, 2000.0), "then they go on out of sight")
+	var prev := StoneTrolls.along_path(pts, 0.0)
+	var fastest := 0.0
+	for k in range(1, 4000):
+		var q := StoneTrolls.along_path(pts, StoneTrolls.leader_s(pts, k * 0.25))
+		fastest = maxf(fastest, q.distance_to(prev) / 0.25)
+		prev = q
+	check(fastest < 2.0, "they walk, never jump (%.2f m/s at most)" % fastest)
+	# The clearing: in the Trollshaws, off the Road, clear of trees, level.
+	var tc := StoneTrolls.centre()
+	check(WorldLayout.trollshaws(tc) > 0.9 and WorldLayout.road_distance(tc) > 400.0, "the clearing is up in the hills, well off the Road")
+	check(WorldLayout.forest_density(tc, 0.9) == 0.0 and Scatter.is_kept_clear(tc), "no trees in the clearing")
+	check(WorldLayout.forest_density(tc + Vector2(80, 40), 0.9) > 0.3, "woods round about")
+	var th := TerrainHeight.new()
+	var lo := INF
+	var hi := -INF
+	for i in StoneTrolls.TROLLS.size():
+		var y := th.height(StoneTrolls.troll_at(i).x, StoneTrolls.troll_at(i).y)
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+		check(StoneTrolls.troll_at(i).distance_to(tc) < WorldLayout.TROLL_CLEARING_RADIUS * 0.6, "troll %d stands in the clearing" % i)
+	check(hi - lo < 1.5, "the clearing's floor is near level (%.2f m)" % (hi - lo))
+	var poses := StoneTrolls.TROLLS.map(func(t: Dictionary) -> String: return t.pose)
+	check(poses.count("stoop") == 1 and poses.count("stand") == 2, "one stooping, two standing (as the books have it)")
+	check(StoneTrolls.SIZE * 1.8 > 3.5, "trolls stand far taller than a man")
+	# The quest: the trail, then the clearing; the signs in any order.
+	var q := QuestState.new(QuestBook.QUESTS)
+	q.apply([{"quest": "three_trolls", "stage": "watch"}])
+	q.fire(QuestBook.TRIGGERS, "enter", "trail_start")
+	check(q.check({"quest": "three_trolls", "stage": "trail"}), "after they go, their trail")
+	q.fire(QuestBook.TRIGGERS, "enter", "troll_clearing")
+	check(q.check({"quest": "three_trolls", "stage": "clearing"}), "up to the clearing")
+	for k: String in ["troll_fire", "troll_nest", "troll_stoop"]:
+		check(not q.check({"quest": "three_trolls", "done": true}), "not done before every sign")
+		q.fire(QuestBook.TRIGGERS, "pickup", k)
+	check(q.check({"quest": "three_trolls", "done": true}) and q.quests["three_trolls"].outcome == "stone", "the three trolls seen")
+	check(ResourceLoader.exists("res://assets/people/troll.glb"), "the troll model is built")
+	var tw := FileAccess.get_file_as_string("res://world/trollshaws.gd")
+	check(tw.contains("material_override = stone") and tw.contains("ap.pause()"), "the trolls are stone, and never move")
