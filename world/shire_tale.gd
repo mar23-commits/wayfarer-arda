@@ -11,6 +11,8 @@
 ## 17 February 3019 (Tale.LOCKHOLES): the Mayor shut in the Lockholes at Michel Delving; the Green
 ## Dragon's basket through the grating, past the guard: unseen while he dozes at night, bought, or
 ## fought. The Mayor will not come out (the Men would take it out on the town).
+## After that, the Chief's gate on the Brandywine Bridge: a bar across the Road, a hut, two Men;
+## pay their toll or fight (the one left standing runs).
 class_name ShireTale
 extends Node3D
 
@@ -38,6 +40,14 @@ const MEN := "bounds_men"
 const GUARD := "lock_guard"
 var _guard: Foe
 var _guard_hostile := false
+const GATE := "gate_men"
+var _gate: Node3D             # posts, bar and hut; shown once the Men have built it
+var _bar_pivot: Node3D
+var _bar_block: CollisionShape3D
+var _keepers: Array = []
+var _keepers_hostile := false
+var _keepers_routed := false
+var _gate_hailed := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -52,6 +62,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 		_took.give_bow()
 	_build_bounds()
 	_build_lockholes()
+	_build_gate()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -119,6 +130,7 @@ func _process(_dt: float) -> void:
 
 	_bounds(_dt, st, hp)
 	_lockholes(st, hp)
+	_bridge_gate(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -227,6 +239,157 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 		if _took_bow and leader != null:
 			_took_bow.loose_at(leader.global_position - Vector3(ShirePlan.bounds_out().x * 0.8, 0.0, ShirePlan.bounds_out().y * 0.8))
 		story.director.rout(MEN)
+
+## The Chief's gate at the west end of the Brandywine Bridge: two posts, a bar that swings up,
+## and a rough hut beside the Road. Hidden until the Men have built it (after the Lockholes).
+func _build_gate() -> void:
+	var g := ShirePlan.bridge_gate()
+	var at: Vector2 = g[0]
+	var along: Vector2 = g[1]
+	var side := Vector2(along.y, -along.x)
+	var yaw := atan2(along.x, along.y)
+	var y := hm.height(at.x, at.y)
+	_gate = Node3D.new()
+	_gate.name = "BridgeGate"
+	add_child(_gate)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.32, 0.24, 0.16)
+	wood.roughness = 0.95
+	var half := WorldLayout.ROAD_WIDTH * 0.5 + 0.6
+	for s_: float in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.3, 2.2, 0.3)
+		post.mesh = pm
+		post.material_override = wood
+		_gate.add_child(post)
+		var pp := at + side * half * s_
+		post.global_position = Vector3(pp.x, hm.height(pp.x, pp.y) + 1.1, pp.y)
+		post.global_rotation.y = yaw
+	# The bar pivots on the left post; spikes along its top.
+	_bar_pivot = Node3D.new()
+	_gate.add_child(_bar_pivot)
+	var pivot := at - side * half
+	_bar_pivot.global_position = Vector3(pivot.x, hm.height(pivot.x, pivot.y) + 1.1, pivot.y)
+	_bar_pivot.global_rotation.y = yaw
+	var bar := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(half * 2.0, 0.18, 0.18)
+	bar.mesh = bm
+	bar.material_override = wood
+	bar.position = Vector3(half, 0.0, 0.0)    # the bar runs across the Road along the pivot's +x (the side)
+	_bar_pivot.add_child(bar)
+	for k in 7:
+		var spike := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.0
+		sm.bottom_radius = 0.05
+		sm.height = 0.35
+		spike.mesh = sm
+		spike.material_override = wood
+		spike.position = Vector3(0.4 + k * (half * 2.0 - 0.8) / 6.0, 0.25, 0.0)
+		_bar_pivot.add_child(spike)
+	var body := StaticBody3D.new()
+	_bar_block = CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(half * 2.0, 3.0, 0.6)
+	_bar_block.shape = bs
+	body.add_child(_bar_block)
+	_gate.add_child(body)
+	body.global_position = Vector3(at.x, y + 1.0, at.y)
+	body.global_rotation.y = yaw
+	# The hut: rough planks under a turf roof.
+	var hp := ShirePlan.gate_hut()
+	var hy := hm.height(hp.x, hp.y)
+	var hut := MeshInstance3D.new()
+	var hm_ := BoxMesh.new()
+	hm_.size = Vector3(3.2, 2.2, 2.6)
+	hut.mesh = hm_
+	hut.material_override = wood
+	_gate.add_child(hut)
+	hut.global_position = Vector3(hp.x, hy + 1.0, hp.y)
+	hut.global_rotation.y = yaw
+	var roof := MeshInstance3D.new()
+	var rm := PrismMesh.new()
+	rm.size = Vector3(3.8, 1.1, 3.1)
+	roof.mesh = rm
+	var turf := StandardMaterial3D.new()
+	turf.albedo_color = Color(0.3, 0.33, 0.2)
+	turf.roughness = 1.0
+	roof.material_override = turf
+	_gate.add_child(roof)
+	roof.global_position = Vector3(hp.x, hy + 2.65, hp.y)
+	roof.global_rotation.y = yaw
+	var hut_body := StaticBody3D.new()
+	var hcs := CollisionShape3D.new()
+	var hbs := BoxShape3D.new()
+	hbs.size = hm_.size
+	hcs.shape = hbs
+	hut_body.add_child(hcs)
+	_gate.add_child(hut_body)
+	hut_body.global_position = hut.global_position
+	hut_body.global_rotation.y = yaw
+	_gate.visible = false
+	_bar_block.disabled = true
+
+## The gate: built after the Lockholes; its keepers hail the hero; paid, or forced.
+func _bridge_gate(st: QuestState, hp: Vector2) -> void:
+	if _gate == null:
+		return
+	var built := st.check({"quest": "lockholes", "done": true})
+	_gate.visible = built
+	var open := st.flags.has("gate_open")
+	_bar_block.disabled = not built or open
+	_bar_pivot.rotation.z = lerpf(_bar_pivot.rotation.z, 1.35 if open else 0.0, 0.05)
+	if not built:
+		return
+	var at: Vector2 = ShirePlan.bridge_gate()[0]
+	var d := hp.distance_to(at)
+	if d < 45.0 and st.check({"quest": "bridge_gate", "notStarted": true}):
+		st.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	if _keepers.is_empty() and not _keepers_routed:
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(2, 4)
+		_keepers = story.director.add_band(get_parent(), band, at, hm, GATE, true)
+		var spots := ShirePlan.gate_men()
+		var along: Vector2 = ShirePlan.bridge_gate()[1]
+		for i in _keepers.size():
+			var f: Foe = _keepers[i]
+			var p: Vector2 = spots[i % spots.size()]
+			f.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+			f.facing = atan2(along.x, along.y)    # looking west, into the Shire
+			var u := Usable.new()
+			u.verb = "Talk to"
+			u.label = "the Man at the gate"
+			u.position.y = 1.6
+			u.reach = 4.0
+			u.on_use = func(by: Node3D) -> void:
+				if not _keepers_hostile and not f.is_down():
+					Usable.face_for_talk(f, by)
+					story.talk_to("gate_keeper")
+			f.add_child(u)
+	if _keepers.is_empty():
+		return
+	# They hail a hero who comes up to the bar while it is shut (again after the hero goes off).
+	if d > 30.0:
+		_gate_hailed = false
+	var first: Foe = _keepers[0] if is_instance_valid(_keepers[0]) else null
+	if not open and not _keepers_hostile and not _gate_hailed and d < 11.0 and first and not first.is_down() and story.talk_page and not story.talk_page.is_open():
+		_gate_hailed = true
+		Usable.face_for_talk(first, hero)
+		story.talk_to("gate_keeper")
+	if not _keepers_hostile:
+		for f: Foe in _keepers:
+			if is_instance_valid(f) and f.fighter.health < f.fighter.health_max:
+				st.fire(QuestBook.TRIGGERS, "struck", GATE)
+				break
+	if not _keepers_hostile and st.flags.has("gate_hostile"):
+		_keepers_hostile = true
+		story.director.make_hostile(GATE)
+	# One down, and the other runs off towards Hobbiton.
+	if _keepers_hostile and not _keepers_routed and _keepers.any(func(f): return not is_instance_valid(f) or f.is_down()):
+		_keepers_routed = true
+		story.director.rout(GATE)
+		st.fire(QuestBook.TRIGGERS, "cleared", GATE)
 
 ## An iron grating over the Lockholes' round door, and the guard's stool.
 func _build_lockholes() -> void:

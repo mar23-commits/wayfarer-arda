@@ -462,3 +462,29 @@ static func lockholes() -> Dictionary:
 ## door's side the hero comes along).
 static func lock_guard_spot() -> Vector2:
 	return before_door(lockholes(), 3.2, -2.6)
+
+# ---------------------------------------------------------------- the Bridge gate (after the Lockholes)
+
+## The Chief's Men's gate at the west end of the Brandywine Bridge: [centre on the Road, unit way
+## along the Road out of the Shire (east, over the bridge)].
+static func bridge_gate() -> Array:
+	var c := WorldLayout.brandywine_bridge()
+	var rx := WorldLayout.brandywine_x(c.y)
+	var west: Vector2 = WorldLayout.road_closest(Vector2(rx - WorldLayout.BRANDYWINE_BRIDGE_HALF, c.y))[1]
+	var east: Vector2 = WorldLayout.road_closest(Vector2(rx + WorldLayout.BRANDYWINE_BRIDGE_HALF, c.y))[1]
+	var along := (east - west).normalized()
+	return [west - along * 6.0, along]
+
+## Where the gatekeepers stand: on the Shire side of the bar, either side of the Road.
+static func gate_men() -> Array:
+	var g := bridge_gate()
+	var at: Vector2 = g[0]
+	var along: Vector2 = g[1]
+	var side := Vector2(along.y, -along.x)
+	return [at - along * 2.5 + side * 2.2, at - along * 2.5 - side * 2.4]
+
+## The gatekeepers' hut: beside the Road on the Shire side, off the carriageway.
+static func gate_hut() -> Vector2:
+	var g := bridge_gate()
+	var along: Vector2 = g[1]
+	return (g[0] as Vector2) - along * 6.0 + Vector2(along.y, -along.x) * (WorldLayout.ROAD_WIDTH * 0.5 + 4.5)

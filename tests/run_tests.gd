@@ -91,6 +91,7 @@ func _init() -> void:
 		"test_the_gatherers",
 		"test_the_thains_bounds",
 		"test_the_lockholes",
+		"test_the_bridge_gate",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -2733,6 +2734,41 @@ func test_the_lockholes() -> void:
 	var at_grating := ShirePlan.before_door(h, 1.2)
 	check(g.distance_to(at_grating) > Awareness.CLOSE + 0.5, "the grating can be reached without walking into him")
 	check(absf(hm.height(g.x, g.y) - hm.height(h.pos.x, h.pos.y)) < 0.6, "on the level yard")
+
+## After the Lockholes the Chief's Men gate the Brandywine Bridge: pay the toll, or fight (one
+## down and the other runs). The gate stands on the Road at the bridge's Shire end.
+func test_the_bridge_gate() -> void:
+	for path: Array in [["paid", ["To Bree", "Pay 2"]], ["paid", ["Who gave", "To Bree", "Pay 2"]], ["forced", ["Open the gate", "Draw"]], ["forced", ["To Bree", "Open the gate", "Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.gold = 3
+		st.apply([{"quest": "bridge_gate", "stage": "gate"}])
+		_talk(st, "gate_keeper", path[1])
+		if path[0] == "forced":
+			check(st.flags.has("gate_hostile") and not st.flags.has("gate_open"), "they fight for their gate")
+			st.fire(QuestBook.TRIGGERS, "cleared", "gate_men")
+		else:
+			check(st.gold == 1, "two pennies' toll")
+		check(st.flags.has("gate_open") and st.check({"quest": "bridge_gate", "outcome": path[0]}), "through the gate: %s" % path[0])
+		check(st.echoes.size() == 1, "%s has an echo" % path[0])
+		check(Dialogue.new(QuestBook.DIALOGUES["gate_keeper"], st).node_id == "open", "the gate stays open")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	poor.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	var d := _talk(poor, "gate_keeper", ["To Bree"])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 2")), "no toll paid without the money")
+	var struck := QuestState.new(QuestBook.QUESTS)
+	struck.fire(QuestBook.TRIGGERS, "struck", "gate_men")
+	check(struck.flags.has("gate_hostile"), "striking a keeper starts the fight")
+	for stage: String in QuestBook.QUESTS["bridge_gate"].stages:
+		check(Story.TARGETS["bridge_gate"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var g := ShirePlan.bridge_gate()
+	var at: Vector2 = g[0]
+	check(WorldLayout.road_distance(at) < 1.0, "the gate stands on the Road")
+	check(at.x < WorldLayout.brandywine_x(at.y) - WorldLayout.BRANDYWINE_WIDTH * 0.5, "on the Shire side of the river")
+	check(at.distance_to(WorldLayout.brandywine_bridge()) < WorldLayout.BRANDYWINE_BRIDGE_HALF + 12.0, "at the bridge's end")
+	check(WorldLayout.road_distance(ShirePlan.gate_hut()) > WorldLayout.ROAD_WIDTH * 0.5 + 1.0, "the hut stands off the Road")
+	var hm := heights()
+	for p: Vector2 in ShirePlan.gate_men():
+		check(absf(hm.height(p.x, p.y) - hm.height(at.x, at.y)) < 1.0, "the keepers stand by the bar, not down the bank")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

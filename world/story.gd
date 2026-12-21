@@ -75,6 +75,7 @@ const TARGETS := {
 	"fallen_door": {"seek": "fallen_barrow", "inside": "barrow_gold"},
 	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
 	"lockholes": {"go": "lockholes", "door": "lockholes"},
+	"bridge_gate": {"gate": "bridge_gate"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -1040,6 +1041,8 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["bridge_gate", "gate"]:
+			return "Get past the Chief's gate on the Brandywine Bridge"
 		["lockholes", "go"]:
 			return "Take the basket to the Lockholes at Michel Delving"
 		["lockholes", "door"]:
@@ -1212,6 +1215,9 @@ func _shire_place(place: String) -> Variant:
 		"great_smials":
 			var tk := ShirePlan.took_spot()
 			return Vector3(tk.x, 0, tk.y)
+		"bridge_gate":
+			var bg: Vector2 = ShirePlan.bridge_gate()[0]
+			return Vector3(bg.x, 0, bg.y)
 		"lockholes":
 			var lk := ShirePlan.before_door(ShirePlan.lockholes(), 2.0)
 			return Vector3(lk.x, 0, lk.y)

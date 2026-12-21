@@ -24,7 +24,7 @@ func setup(heights: HeightMap) -> void:
 	window_mat = StandardMaterial3D.new()
 	window_mat.albedo_color = Color(0.12, 0.12, 0.1)
 	window_mat.emission_enabled = true
-	window_mat.emission = Color(1.0, 0.72, 0.4)
+	window_mat.emission = Color(1.0, 0.6, 0.28)
 	window_mat.emission_energy_multiplier = 0.0
 	for h: Dictionary in ShirePlan.holes():
 		_build_hole(h)
@@ -34,7 +34,7 @@ func setup(heights: HeightMap) -> void:
 	_build_ferry()
 
 func set_night(amount: float) -> void:
-	window_mat.emission_energy_multiplier = amount * 2.2
+	window_mat.emission_energy_multiplier = amount * 1.3   # warm, not a white blaze under the glow
 
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
 var _flower_mats := {}
@@ -179,6 +179,11 @@ func _build_hole(h: Dictionary) -> void:
 	for wpos: Vector2 in lay.windows:
 		_disc(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
 		_disc(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
+		# Glazing bars: a cross over the glass, so a lit window reads as a window and not a lamp.
+		for bar_size: Vector3 in [Vector3(0.06, 0.84, 0.05), Vector3(0.84, 0.06, 0.05)]:
+			var bar := BoxMesh.new()
+			bar.size = bar_size
+			_mesh(bar, _mats["wood"], xf * Transform3D(Basis(), Vector3(wpos.x, wpos.y, win_z + 0.07)))
 	# A garden: flower beds either side of the door and stepping stones down the yard.
 	if not big:
 		var bed_x := front_w * 0.5 + 0.9

@@ -294,6 +294,20 @@ const QUESTS := {
 			"fought": {"after_days": 2, "text": "Word goes round the Shire that the Chief's Men have put three on the door of the Lockholes now, and that they go about Michel Delving in fours."},
 		},
 	},
+	"bridge_gate": {
+		"title": "The Gate on the Bridge",
+		"stages": {
+			"gate": "The Chief's Men have put a gate across the Road at the west end of the Brandywine Bridge, with a hut beside it and two of them keeping it. Nobody goes in or out of the Shire by the Road now without their leave.",
+		},
+		"outcomes": {
+			"paid": "I paid the Chief's toll at the Brandywine Bridge, two pennies and a lie about my business, and they lifted their bar and let me by. The Shire has a gate on it now, and Men to keep it.",
+			"forced": "The keepers of the Chief's gate on the Brandywine Bridge would not let me by, and we fought. The one left standing ran off along the Road towards Hobbiton. The bar is up, for now; there will be others on it soon enough.",
+		},
+		"echoes": {
+			"paid": {"after_days": 3, "text": "A carter on the Road says the Chief's Men have a list at the Bridge gate now, of who goes in and out of the Shire, and when."},
+			"forced": {"after_days": 3, "text": "A carter on the Road says there are four Men on the Bridge gate now, and they search every cart to the bottom."},
+		},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -847,6 +861,24 @@ const DIALOGUES := {
 			"after": {"text": "\"Go on,\" the voice behind the grating whispers. \"And thank you.\"",
 				"options": [{"text": "(Go)"}]},
 		}},
+	"gate_keeper": {"id": "gate_keeper", "speaker": "A Man at the Bridge gate",
+		"entries": [{"cond": {"flag": "gate_open"}, "node": "open"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "A big Man in a leather jerkin steps into the Road with a cudgel over his shoulder, and the other leans on the bar and grins. \"Gate's shut. Chief's orders: nobody in or out of the Shire without leave. Where are you going, and what for?\"",
+				"options": [{"text": "To Bree, on my own business.", "next": "toll"},
+					{"text": "Who gave Lotho leave to shut the Road?", "next": "who"},
+					{"text": "Open the gate.", "next": "fight"}]},
+			"who": {"text": "\"Mister Lotho, to you, or the Chief.\" He spits in the Road. \"He's master here. Him, and them as works for him. Now: where are you going?\"",
+				"options": [{"text": "To Bree, on my own business.", "next": "toll"}, {"text": "Open the gate.", "next": "fight"}]},
+			"toll": {"text": "\"Own business costs two pennies,\" the Man says. \"Toll. For the upkeep of the gate.\" The other laughs.",
+				"options": [{"text": "Here. (Pay 2)", "cond": {"minGold": 2}, "effects": [{"gold": -2}, {"setFlag": "gate_open"}, {"quest": "bridge_gate", "complete": "paid"}, {"msg": "They take your money and haul the bar up, and watch you all the way across the bridge."}]},
+					{"text": "Open the gate.", "next": "fight"},
+					{"text": "Not today."}]},
+			"fight": {"text": "\"Or what?\" the Man says, and swings the cudgel down off his shoulder. The other comes away from the bar, drawing.",
+				"options": [{"text": "(Draw)", "effects": [{"setFlag": "gate_hostile"}]}]},
+			"open": {"text": "\"Go on, then,\" the Man at the gate says sourly.",
+				"options": [{"text": "(Go)"}]},
+		}},
 	"gatherers": {"id": "gatherers", "speaker": "Bill Ferny",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -990,6 +1022,9 @@ const TRIGGERS := [
 	# The Lockholes: the guard struck (the fight is on) or down.
 	{"on": "struck", "key": "lock_guard", "effects": [{"setFlag": "lock_hostile"}]},
 	{"on": "kill", "key": "lock_guard_man", "effects": [{"setFlag": "lock_guard_down"}]},
+	# The Bridge gate: struck, or a keeper down (the other runs).
+	{"on": "struck", "key": "gate_men", "effects": [{"setFlag": "gate_hostile"}]},
+	{"on": "cleared", "key": "gate_men", "cond": {"quest": "bridge_gate", "stage": "gate"}, "effects": [{"setFlag": "gate_open"}, {"quest": "bridge_gate", "complete": "forced"}]},
 	{"on": "pickup", "key": "stores_1", "effects": [{"setFlag": "stores_1"}, {"msg": "A sack of meal, heavy as a hobbit. You carry it round the back of the Green Dragon and down the cellar steps."}]},
 	{"on": "pickup", "key": "stores_2", "effects": [{"setFlag": "stores_2"}, {"msg": "Another sack of meal, down into the dark under the inn, behind the old barrels."}]},
 	{"on": "pickup", "key": "stores_3", "effects": [{"setFlag": "stores_3"}, {"msg": "A side of bacon in a cloth. It goes down into the cellar with the meal."}]},
