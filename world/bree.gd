@@ -242,7 +242,9 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 static func add_smoke(parent: Node, points: Array) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Lit by the sun and moon like everything else, so smoke is grey by day and dark at night
+	# (unshaded, it glowed white in the dark).
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	var tex := NoiseTexture2D.new()

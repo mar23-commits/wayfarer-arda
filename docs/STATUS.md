@@ -404,8 +404,11 @@
   the young Took it ends the errand (10 pennies from the Thain). Checked in `test_word_to_buckland`.
 - Dozing guards (Lockholes, Maggot's lane) sit hunched in the low crouch until roused (`Foe.dozing`).
 - Open question: pictures made here (lavapipe, 1920x1080) sometimes show one to four soft white
-  blobs near the ground or in the air, in winter scenes from 21 Dec. Not particles, not foe glints,
-  not window glass (checked); may be this software renderer only. Check on a real GPU.
+  blobs near the ground or in the air, in winter scenes from 21 Dec. They sit in the same places in
+  repeated runs; not chimney smoke, not foe glints, not hole windows (each ruled out by a picture
+  with it changed); nothing solid is drawn there. Perhaps a NaN pixel spread by glow on this
+  software renderer. Check on a real GPU.
+- Chimney smoke takes the light (`Bree.add_smoke`, per-vertex shading): grey by day, dark at night.
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
   (github.com/godotengine/godot/releases/download/4.7-stable/). Run one picture at a time (memory).
