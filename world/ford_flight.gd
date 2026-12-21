@@ -160,7 +160,7 @@ func _process(dt: float) -> void:
 			_say("flood", "Down the river a flood comes foaming, its crests like white horses charging; behind the riders on the bank there is fire. The water takes them all.")
 		if FordFlight.done(_t):
 			_free()
-			state.apply([{"quest": "the_ford", "complete": "flood"}])
+			state.apply([{"quest": "the_ford", "complete": "flood"}, {"quest": "rivendell", "stage": "seek"}])
 	if "dread_from" in hero:
 		hero.dread_from["ford"] = d
 	if d > 0.05:

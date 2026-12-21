@@ -33,6 +33,8 @@ static func is_kept_clear(p: Vector2) -> bool:
 		return true
 	if p.distance_to(WorldLayout.TROLL_CLEARING) < WorldLayout.TROLL_CLEARING_RADIUS:
 		return true
+	if p.distance_to(WorldLayout.RIVENDELL_HOUSE) < WorldLayout.RIVENDELL_SHELF + 12.0:
+		return true
 	for c: Vector2 in WorldLayout.CAMPS.values():
 		if p.distance_to(c) < WorldLayout.CAMP_CLEARING:
 			return true

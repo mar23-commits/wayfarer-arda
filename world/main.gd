@@ -144,6 +144,11 @@ func _ready() -> void:
 	tw.hud = hud
 	tw.on_event = func(on: String, key: String) -> void: story._event(on, key)
 	story.place_troll_signs()
+	# Rivendell: the house of Elrond in its hidden valley, and the Elves of the house.
+	var riv := Rivendell.new()
+	add_child(riv)
+	riv.setup(heights, sky)
+	story.place_rivendell_folk()
 	# 20 October: the flight to the Ford of Bruinen, and the flood.
 	var ff := FordFlightWorld.new()
 	add_child(ff)

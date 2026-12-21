@@ -112,6 +112,12 @@ const LOUDWATER_LEVEL := 26.0
 const LOUDWATER_VALLEY := 320.0
 const FORD_REACH := 26.0        # along the Road either side of the Ford, the banks come down gently
 
+## Rivendell: a deep, hidden valley of the Loudwater cut into high moorland north-east of the
+## Ford; the house of Elrond on a shelf above the east bank.
+const RIVENDELL_HIGH := Vector2(8010.0, -780.0)   # the middle of the high land round the valley
+const RIVENDELL_HOUSE := Vector2(8082.0, -590.0)
+const RIVENDELL_SHELF := 24.0                       # the shelf's radius
+
 ## The Chetwood lies east and north-east of the hill.
 const CHETWOOD_CENTRE := Vector2(1200.0, -900.0)
 const CHETWOOD_RADIUS := 1100.0
@@ -335,6 +341,10 @@ static func loudwater_distance(p: Vector2) -> float:
 
 ## The Ford: where the Road crosses the Loudwater.
 static var _ford := Vector2.INF
+## How much the valley is Rivendell's gorge here (0 down by the Ford, 1 among the high moors).
+static func rivendell_gorge(p: Vector2) -> float:
+	return 1.0 - smoothstep(330.0, 650.0, p.distance_to(RIVENDELL_HIGH))
+
 static func ford() -> Vector2:
 	if _ford == Vector2.INF:
 		var best := INF
@@ -416,6 +426,6 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	if river_distance(p) < RIVER_WIDTH or loudwater_distance(p) < LOUDWATER_WIDTH:
 		dens = 0.0
-	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0:
+	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0:
 		dens = 0.0
 	return dens
