@@ -606,3 +606,64 @@ static func rules_board(hm: HeightMap) -> Array:
 	var fwd := Vector2(sin(f), cos(f))
 	var right := Vector2(cos(f), -sin(f))
 	return [(c.pos as Vector2) + fwd * ((c.size as Vector2).y * 0.5 + 2.2) - right * 3.4, f]
+
+const MILL_SITE_SIZE := Vector2(12.0, 9.0)   # the new mill's footings: along the Water, depth
+static var _mill_site_cache := {}
+
+## Hobbiton's old mill by the Water (one of the village's cottages, kind "mill").
+static func old_mill(hm: HeightMap) -> Dictionary:
+	for c: Dictionary in cottages(hm, "hobbiton"):
+		if c.kind == "mill":
+			return c
+	return {}
+
+## The Chief's new mill (Tale.MILL): its footings by the Water a little up or down stream of the
+## old mill, as far from the stream as the old one, on level ground clear of the village's houses
+## and holes and off the lanes. {pos, size, facing (towards the Water)}
+static func mill_site(hm: HeightMap) -> Dictionary:
+	if not _mill_site_cache.is_empty() and hm:
+		return _mill_site_cache
+	var mill := old_mill(hm)
+	var p0: Vector2 = mill.pos
+	var to_w := (_water_bank(p0, 0.0) - p0).normalized()
+	var along := Vector2(to_w.y, -to_w.x)
+	var houses := cottages(hm, "hobbiton")
+	var holes_here := holes().filter(func(hh): return hh.village == "hobbiton")
+	var out := {}
+	for d: float in [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0]:
+		for sd: float in [1.0, -1.0]:
+			var p := _water_bank(p0 + along * d * sd, 10.5)
+			var h := {"pos": p, "size": MILL_SITE_SIZE, "facing": _face_water(p)}
+			if TownPlan._overlaps(h, houses):
+				continue
+			if holes_here.any(func(hh): return p.distance_to(hh.pos) < float(hh.width) + 12.0):
+				continue
+			if WorldLayout.road_distance(p) < 14.0:
+				continue
+			if hm and TownPlan._slope_under(hm, h) > 2.5:
+				continue
+			out = h
+			break
+		if not out.is_empty():
+			break
+	if out.is_empty():
+		var p := _water_bank(p0 + along * 20.0, 10.5)
+		out = {"pos": p, "size": MILL_SITE_SIZE, "facing": _face_water(p)}
+	if hm:
+		_mill_site_cache = out
+	return out
+
+## A spot by the site, `out` metres back from its landward side (away from the Water) and `side`
+## metres to its right.
+static func by_mill_site(s: Dictionary, out: float, side := 0.0) -> Vector2:
+	var f := float(s.facing)
+	var fwd := Vector2(sin(f), cos(f))
+	return (s.pos as Vector2) - fwd * ((s.size as Vector2).y * 0.5 + out) + Vector2(cos(f), -sin(f)) * side
+
+## The rubble-heap of the old mill's outbuildings, behind the site, and the date-stone on it.
+static func mill_rubble(s: Dictionary) -> Vector2:
+	return by_mill_site(s, 4.0, -3.5)
+
+## Where Ted Sandyman stands, by a stack of new timber beside the rubble.
+static func ted_spot(s: Dictionary) -> Vector2:
+	return by_mill_site(s, 4.5, 0.5)

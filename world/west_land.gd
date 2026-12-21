@@ -120,7 +120,7 @@ func _build_bridge() -> void:
 	var west: Vector2 = WorldLayout.road_closest(Vector2(rx - half, c.y))[1]
 	var east: Vector2 = WorldLayout.road_closest(Vector2(rx + half, c.y))[1]
 	var deck_y := maxf(hm.height(west.x, west.y), hm.height(east.x, east.y)) + 0.1
-	StoneBridge.build(self, west, east, deck_y, WorldLayout.BRANDYWINE_LEVEL, _mats["stone"], _mats["old_stone"], 7.5)
+	StoneBridge.build(self, west, east, deck_y, WorldLayout.BRANDYWINE_LEVEL, _mats["stone"], _mats["old_stone"], 7.5, WorldLayout.BRANDYWINE_WIDTH * 0.5)
 
 ## The High Hay: a great hedge running south along Buckland's east side, tall and thick, with one
 ## gate where a path goes into the Old Forest. Unseen walls in it keep the hero to the gate.

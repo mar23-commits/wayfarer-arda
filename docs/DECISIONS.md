@@ -268,3 +268,10 @@ What was decided and why. Newest first.
 - Houses (21 Dec 2026): Men's houses in Bree, Archet and Combe; hobbits' lower cottages in the
   Shire, Buckland and Staddle (Staddle is a hobbit village in the books). Doors and shutters are
   painted in plain country colours; no house is built from another game's models.
+- The old mill's stone (21 Dec 2026, Marcus: "go ahead with both"): Lotho pulling down the old mill
+  at Hobbiton for a bigger new one, and Ted Sandyman working it, are from the books (which give no
+  day); we put the building in April 3019, with the new mill beside the old one (the old one still
+  stands for now). The date-stone, the names on it, the landlord's grandfather and Ted's are our own.
+  Ted is a hobbit and is never fought.
+- Bridges (21 Dec 2026): stone road bridges have their arches over the water only, with solid
+  approach walls over dry land, so no arch is half buried in a bank (rule in `StoneBridge.build`).

@@ -137,7 +137,7 @@ func _build_last_bridge() -> void:
 	var half_span := WorldLayout.BRIDGE_HALF_SPAN
 	var west := Vector2(rx - half_span, WorldLayout.road_closest(Vector2(rx - half_span, c.y))[1].y)
 	var east := Vector2(rx + half_span, WorldLayout.road_closest(Vector2(rx + half_span, c.y))[1].y)
-	StoneBridge.build(self, west, east, maxf(_ground(west), _ground(east)) + 0.1, WorldLayout.RIVER_LEVEL, _mats["stone"], _mats["old_stone"])
+	StoneBridge.build(self, west, east, maxf(_ground(west), _ground(east)) + 0.1, WorldLayout.RIVER_LEVEL, _mats["stone"], _mats["old_stone"], 7.0, WorldLayout.RIVER_WIDTH * 0.5)
 
 func _build_forsaken_inn() -> void:
 	var c := WorldLayout.FORSAKEN_INN

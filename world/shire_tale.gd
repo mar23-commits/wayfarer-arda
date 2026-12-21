@@ -20,6 +20,10 @@
 ## 6 April 3019 (Tale.RULES): three Shirriffs with feathers in their caps stop the hero on the Road
 ## at Frogmorton for breaking the Chief's Rules: talked round, fined, or walked past (they are
 ## hobbits, not the Chief's Men, and never fight). A notice board of the Rules at the Floating Log.
+## 24 April 3019 (Tale.MILL): the Chief's new mill going up beside the old one at Hobbiton; the old
+## mill's date-stone out of the rubble for the landlord of the Green Dragon: Ted Sandyman, who is to
+## run the new mill, lets it go when he finds his grandfather's name on it, or sells it; or it is
+## taken by night, when the site is empty. Nobody fights: Ted is a hobbit.
 class_name ShireTale
 extends Node3D
 
@@ -71,6 +75,13 @@ var _shed_hailed := false
 var _shirriffs: Array = []
 var _shirriff_hailed := false
 var _board: Node3D
+var _site: Dictionary
+var _site_root: Node3D
+var _date_stone: Node3D
+var _ted: Person
+var _ted_hailed := false
+const TED_FROM := 8.0          # Ted Sandyman sits by the site from morning...
+const TED_TO := 19.0           # ... till the evening; by night the site is empty
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -88,6 +99,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_gate()
 	_build_shed()
 	_build_board()
+	_build_mill_site()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -159,6 +171,7 @@ func _process(_dt: float) -> void:
 	_marish(st, hp)
 	_sowing(st, hp)
 	_rules(st, hp)
+	_mill(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1018,3 +1031,210 @@ func _rules(st: QuestState, hp: Vector2) -> void:
 		_shirriff_hailed = true
 		Usable.face_for_talk(_shirriffs[0], hero)
 		story.talk_to("shirriff")
+
+func _stone(tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var p := "res://assets/textures/stacked_stone_wall/stacked_stone_wall"
+	m.albedo_texture = load(p + "_diff.jpg")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(p + "_nor.jpg")
+	m.roughness_texture = load(p + "_rough.jpg")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.5
+	return m
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+func _boxm(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+## The Chief's new mill going up beside the old one (shown from the tale's MILL beat): stone
+## footings, a raw frame of new timber taller than the old mill, scaffold poles and planks, a
+## stack of timber where Ted Sandyman sits, and the rubble of the old outbuildings with the
+## old mill's date-stone on it.
+func _build_mill_site() -> void:
+	_site = ShirePlan.mill_site(hm)
+	if _site.is_empty():
+		return
+	var at: Vector2 = _site.pos
+	var size: Vector2 = _site.size
+	var f := float(_site.facing)
+	var y := hm.height(at.x, at.y)
+	for c: Vector2 in TownPlan.corners(_site):
+		y = minf(y, hm.height(c.x, c.y))
+	_site_root = Node3D.new()
+	_site_root.name = "MillSite"
+	add_child(_site_root)
+	_site_root.global_position = Vector3(at.x, y, at.y)
+	_site_root.global_rotation.y = f
+	var footing_mat := _stone(Color(0.95, 0.9, 0.82))
+	var raw := _planks(Color(0.84, 0.8, 0.72))    # new-sawn timber, pale
+	var old_mat := _stone(Color(1.0, 0.98, 0.95))   # broken grey stone of the old outbuildings
+	# Footings: a stone platform, a step above the ground, with the stumps of new walls on it.
+	var top := 0.5
+	_part(_site_root, _boxm(Vector3(size.x, 1.5, size.y)), footing_mat, Vector3(0, top - 0.75, 0))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(size.x, 1.5, size.y)
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = Vector3(0, top - 0.75, 0)
+	_site_root.add_child(body)
+	var hx := size.x * 0.5 - 0.35
+	var hz := size.y * 0.5 - 0.35
+	for sd: float in [-1.0, 1.0]:
+		# The long walls, built up unevenly; a gap for the door on the landward side.
+		if sd > 0.0:
+			_part(_site_root, _boxm(Vector3(size.x - 0.7, 1.6, 0.6)), footing_mat, Vector3(0, top + 0.8, hz))
+		else:
+			for k: float in [-1.0, 1.0]:
+				_part(_site_root, _boxm(Vector3(size.x * 0.5 - 1.4, 1.0 + (0.6 if k > 0.0 else 0.0), 0.6)), footing_mat, Vector3(k * (size.x * 0.25 + 0.35), top + (0.8 if k > 0.0 else 0.5), -hz))
+		_part(_site_root, _boxm(Vector3(0.6, 0.9, size.y - 0.7)), footing_mat, Vector3(sd * hx, top + 0.45, 0))
+	# The frame: posts round the walls, tie beams at the eaves, two trusses for the roof.
+	const POST_H := 7.5
+	var xs := [-hx, -hx * 0.33, hx * 0.33, hx]
+	for x: float in xs:
+		for z: float in [-hz, hz]:
+			_part(_site_root, _boxm(Vector3(0.28, POST_H, 0.28)), raw, Vector3(x, top + POST_H * 0.5, z))
+		_part(_site_root, _boxm(Vector3(0.24, 0.3, size.y)), raw, Vector3(x, top + POST_H, 0))
+	for z: float in [-hz, hz]:
+		_part(_site_root, _boxm(Vector3(size.x, 0.3, 0.24)), raw, Vector3(0, top + POST_H, z))
+		_part(_site_root, _boxm(Vector3(size.x, 0.22, 0.2)), raw, Vector3(0, top + POST_H * 0.5, z))
+	var rise := 3.2
+	var rafter := sqrt(hz * hz + rise * rise)
+	var pitch := atan2(rise, hz)
+	for x: float in [-hx, hx]:
+		for sd: float in [-1.0, 1.0]:
+			_part(_site_root, _boxm(Vector3(0.2, 0.24, rafter)), raw, Vector3(x, top + POST_H + rise * 0.5, sd * hz * 0.5), Vector3(sd * pitch, 0, 0))
+		_part(_site_root, _boxm(Vector3(0.18, rise, 0.18)), raw, Vector3(x, top + POST_H + rise * 0.5, 0))
+	_part(_site_root, _boxm(Vector3(size.x + 0.4, 0.26, 0.26)), raw, Vector3(0, top + POST_H + rise, 0))
+	# Scaffold on the landward side: poles and two runs of planks.
+	for x: float in [-hx, 0.0, hx]:
+		_part(_site_root, _boxm(Vector3(0.14, POST_H + 1.0, 0.14)), raw, Vector3(x, top + (POST_H + 1.0) * 0.5 - 0.3, -hz - 1.3))
+	for h: float in [2.6, 5.2]:
+		_part(_site_root, _boxm(Vector3(size.x, 0.06, 0.9)), raw, Vector3(0, top + h, -hz - 0.9))
+		_part(_site_root, _boxm(Vector3(size.x, 0.08, 0.08)), raw, Vector3(0, top + h + 0.9, -hz - 1.3))
+	# A stack of new timber; Ted Sandyman stands by it, on the side folk come from.
+	var tp := ShirePlan.ted_spot(_site)
+	var ty := hm.height(tp.x, tp.y)
+	var stack := Node3D.new()
+	_site_root.add_child(stack)
+	stack.global_position = Vector3(tp.x, ty, tp.y)
+	stack.global_rotation.y = f
+	for row in 3:
+		for k in 4 - row:
+			var beam := CylinderMesh.new()
+			beam.top_radius = 0.16
+			beam.bottom_radius = 0.16
+			beam.height = 4.2
+			beam.radial_segments = 8
+			_part(stack, beam, raw, Vector3(0, 0.16 + row * 0.28, 0.45 + k * 0.32 + row * 0.16), Vector3(0, 0, PI * 0.5))
+	# The rubble of the old outbuildings, and the date-stone on it.
+	var rp := ShirePlan.mill_rubble(_site)
+	var ry := hm.height(rp.x, rp.y)
+	var heap := Node3D.new()
+	add_child(heap)
+	heap.global_position = Vector3(rp.x, ry, rp.y)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3019
+	for i in 22:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 1.8
+		var sz := Vector3(rng.randf_range(0.35, 0.7), rng.randf_range(0.2, 0.4), rng.randf_range(0.25, 0.5))
+		var hgt := (1.0 - r / 1.8) * 0.9 + sz.y * 0.3
+		_part(heap, _boxm(sz), old_mat, Vector3(cos(a) * r, hgt, sin(a) * r), Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)))
+	var bit := StaticBody3D.new()
+	var bcs := CollisionShape3D.new()
+	var sph := CylinderShape3D.new()
+	sph.radius = 1.6
+	sph.height = 1.0
+	bcs.shape = sph
+	bit.add_child(bcs)
+	bit.position = Vector3(0, 0.3, 0)
+	heap.add_child(bit)
+	_date_stone = Node3D.new()
+	heap.add_child(_date_stone)
+	_date_stone.position = Vector3(0, 0.95, 0)
+	_date_stone.global_rotation.y = f + PI   # its face towards the site, where folk come from
+	var face := _part(_date_stone, _boxm(Vector3(0.95, 0.42, 0.16)), _stone(Color(1.15, 1.08, 0.95)), Vector3.ZERO, Vector3(-0.9, 0, 0.08))
+	# The cut letters: four dark lines under a year, worn shallow.
+	var cut := StandardMaterial3D.new()
+	cut.albedo_color = Color(0.2, 0.18, 0.16)
+	cut.roughness = 1.0
+	for k in 5:
+		var w := 0.36 if k == 0 else 0.62 - (k % 2) * 0.12
+		_part(face, _boxm(Vector3(w, 0.035, 0.01)), cut, Vector3(0, 0.14 - k * 0.07, 0.081))
+	var u := Usable.new()
+	u.verb = "Take"
+	u.label = "the old date-stone"
+	u.reach = 3.2
+	_date_stone.add_child(u)
+	u.on_use = func(_by: Node3D) -> void:
+		_take_date_stone()
+	_site_root.visible = false
+	heap.visible = false
+	_site_root.set_meta("heap", heap)
+
+## Taking the stone: Ted, if he is there and has not let it go, gets up to stop the hero.
+func _take_date_stone() -> void:
+	var st: QuestState = story.state
+	if not st.check({"quest": "old_mill", "stage": "go"}):
+		if story.hud:
+			story.hud.say("A worn stone out of the old mill, cut with a year and four names.")
+		return
+	if _ted and is_instance_valid(_ted):
+		Usable.face_for_talk(_ted, hero)
+		story.talk_to("ted")
+		return
+	st.apply([{"give": "date_stone"}, {"quest": "old_mill", "stage": "back"},
+		{"msg": "Nobody about but an owl. The stone is heavier than it looks; you get it up onto your shoulder, and the rubble shifts and clatters behind you, loud in the dark."}])
+
+## The new mill's site: shown from the MILL beat; Ted Sandyman sits by it by day, and calls out to
+## a hero who comes near while the stone is still wanted.
+func _mill(st: QuestState, hp: Vector2) -> void:
+	if _site.is_empty():
+		return
+	var at: Vector2 = _site.pos
+	var d := hp.distance_to(at)
+	if d < 45.0:
+		st.flags["near_mill"] = true
+	else:
+		st.flags.erase("near_mill")
+	var shown := Tale.beat(st) >= Tale.MILL
+	_site_root.visible = shown
+	(_site_root.get_meta("heap") as Node3D).visible = shown
+	_date_stone.visible = shown and st.check({"quest": "old_mill", "stage": "go"})
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var day := hour >= TED_FROM and hour < TED_TO
+	var want := shown and day
+	if want and _ted == null and (d > 40.0 or not _seen(at)):
+		var tp := ShirePlan.ted_spot(_site)
+		var toward := hp - tp
+		_ted = story.place_shire_person("ted", Vector3(tp.x, hm.height(tp.x, tp.y), tp.y), atan2(toward.x, toward.y))
+	elif not want and _ted and (d > 40.0 or not _seen(at)):
+		_ted.queue_free()
+		_ted = null
+	if _ted and st.check({"quest": "old_mill", "stage": "go"}) and not _ted_hailed \
+			and hp.distance_to(ShirePlan.ted_spot(_site)) < 8.0 and story.talk_page and not story.talk_page.is_open():
+		_ted_hailed = true
+		Usable.face_for_talk(_ted, hero)
+		story.talk_to("ted")
+
+## Whether a spot is in the camera's view (people come and go only out of sight).
+func _seen(p: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return false
+	return cam.is_position_in_frustum(Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y))
