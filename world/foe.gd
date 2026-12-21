@@ -35,6 +35,11 @@ var quest_key := ""
 ## A foe who will talk first: they watch you with hands on their weapons, and only fight once the
 ## story says so (or once you strike one of them).
 var parley := false
+## A spot to walk to while unaware of the hero (a band coming up a lane); INF for none.
+var goal := Vector2.INF
+## A routed foe runs from the hero, blade away, and is taken out of the world once far off.
+var fleeing := false
+const FLEE_GONE := 70.0
 signal fell(key: String)
 
 func setup(model: String, tints: Dictionary, heights: HeightMap, at: Vector3, foe_id: int) -> void:
@@ -91,6 +96,9 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
+	if fleeing:
+		_flee(dt, to_hero)
+		return
 	if not alerted:
 		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, false, hero.quiet() if hero.has_method("quiet") else 1.0)
 		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
@@ -135,6 +143,10 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	else:
 		mind = Mind.IDLE
 		turns.release(id)
+		if not alerted and goal != Vector2.INF and ground_pos().distance_to(goal) > 0.6:
+			move = (goal - ground_pos()).normalized()
+			want_speed = WALK
+			facing = HeroMotion.turn_toward(facing, atan2(-move.x, -move.y), 4.0, dt)
 		if alerted and hero_fighter.act == Fighter.Act.DOWN:
 			alerted = false
 			awareness = 0.0
@@ -163,6 +175,27 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		var k := 1.0 + 1.5 * sin(fighter.t * 12.0)
 		_glint.scale = Vector3.ONE * k
 	person.animate(dt, step.length() / maxf(dt, 0.001), false, true)
+
+## Routed: run from the hero with the blade put away.
+func _flee(dt: float, to_hero: Vector2) -> void:
+	mind = Mind.IDLE
+	alerted = false
+	parley = false
+	person.set_drawn(false)
+	var away := -to_hero.normalized() if to_hero.length() > 0.01 else forward()
+	facing = HeroMotion.turn_toward(facing, atan2(-away.x, -away.y), 6.0, dt)
+	_speed = move_toward(_speed, RUN, dt * 8.0)
+	var step := forward() * _speed * dt
+	position.x += step.x
+	position.z += step.y
+	position.y = hm.height(position.x, position.z)
+	person.rotation.y = facing
+	_glint.visible = false
+	person.animate(dt, _speed, false, true)
+
+## Whether a routed foe has run far enough to be taken out of the world.
+func fled_from(hero_at: Vector2) -> bool:
+	return fleeing and hero_at.distance_to(ground_pos()) > FLEE_GONE
 
 func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 	# Raise the guard against a blow that is coming, sometimes.

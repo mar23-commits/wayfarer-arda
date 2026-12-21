@@ -27,9 +27,7 @@ var _nat_bree := Vector3.ZERO
 var _nat_farm := Vector3.ZERO
 var _waves: Array = []       # the rush of wolves now at the farm
 var _wave_no := 0
-var _nat_cool := 0.0
-var _nat_shot := 0.0
-var _nat_target: Node3D
+var _nat_bow: AllyArcher
 ## Nat can be bitten while he holds the farm with you. Brought down, he lies wounded until the
 ## wolves are gone and then gets up: he never dies in chapter 1 (flag "nat_wounded").
 const NAT_HEALTH := 60.0
@@ -74,6 +72,7 @@ const TARGETS := {
 	"the_company": {"winter": "elf_1", "watch": "rivendell_gardens"},
 	"word_west": {"go_west": "brandywine_bridge"},
 	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
+	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -500,6 +499,9 @@ func _tale() -> void:
 		elif b == Tale.RUFFIANS:
 			state.apply([{"msg": "The Shire lies bare and grey under the winter sky. The few hobbits about look at you sidelong and hurry indoors, and nobody wishes you good morning."},
 				{"quest": "word_west", "complete": "come"}, {"quest": "gatherers", "stage": "inn"}])
+		elif b == Tale.BOUNDS:
+			state.apply([{"msg": "Dusk comes down cold and still over the bounds. The young Took is crouched behind the hedge with his bow across his knees. \"Nobody's come up from Bywater all day,\" he says softly. \"That's what worries me.\""},
+				{"quest": "thain_bounds", "stage": "wait"}])
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
@@ -677,47 +679,22 @@ func _archet(dt: float) -> void:
 				return
 		_nat_archery(dt)
 
-## Nat shoots at the nearest wolf of the rush: draw, hold, loose, every few seconds.
+## Nat shoots at the nearest wolf of the rush (world/ally_archer.gd).
 func _nat_archery(dt: float) -> void:
 	if nat_fighter and nat_fighter.act == Fighter.Act.DOWN:
 		return
-	_nat_cool -= dt
-	var best: Node3D = null
-	var bd := 35.0
-	for w: Node3D in _waves:
-		if w.is_down():
-			continue
-		var d := w.global_position.distance_to(nat.global_position)
-		if d < bd:
-			bd = d
-			best = w
-	if best == null:
-		return
-	var to := best.global_position - nat.global_position
-	nat.global_rotation.y = atan2(-to.x, -to.z)
-	if _nat_shot > 0.0:
-		_nat_shot -= dt
-		if _nat_shot <= 0.0 and arrows and is_instance_valid(_nat_target) and not _nat_target.is_down():
-			var from := nat.global_position + Vector3(0, 1.5, 0)
-			var aim := _nat_target.global_position + Vector3(0, 0.45, 0)
-			var d := aim - from
-			var flat := Vector2(d.x, d.z).length()
-			var v := Archery.speed(1.0)
-			var dir := (d + Vector3(0, flat * flat * 4.9 / (v * v), 0)).normalized()   # lift for the drop
-			arrows.loose(from + dir * 0.6, dir * v, Archery.damage(0.8), false)
-		return
-	if _nat_cool <= 0.0:
-		_nat_target = best
-		nat.play_action("bow_draw", 1.0)
-		_nat_shot = 0.9
-		_nat_cool = 2.8
+	if _nat_bow == null:
+		_nat_bow = AllyArcher.new(nat, arrows)
+	_nat_bow.arrows = arrows
+	_nat_bow.step(dt, _waves)
 
 func _on_ally_hit(node: Node3D, fell: bool) -> void:
 	if node != nat:
 		return
 	if fell:
 		state.flags["nat_wounded"] = true
-		_nat_shot = 0.0
+		if _nat_bow:
+			_nat_bow.stop()
 		nat.play_action("fall", 1.0, 0.1, true)
 		hud.say("Nat goes down under a wolf, his bow in the grass.", 4.0)
 		director.remove_ally(nat)
@@ -991,6 +968,14 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["thain_bounds", "post"]:
+			return "Be at the bounds-stone on the Bywater lane before dark"
+		["thain_bounds", "wait"]:
+			return "Keep watch with the young Took"
+		["thain_bounds", "men"]:
+			return "Face the Chief's Men at the bounds-stone"
+		["thain_bounds", "fight"]:
+			return "Drive the Chief's Men back down the lane"
 		["gatherers", "thain"]:
 			return "Carry word to the Great Smials in Tuckborough"
 		["the_ford", "watch"]:
@@ -1142,4 +1127,10 @@ func _shire_place(place: String) -> Variant:
 		"great_smials":
 			var tk := ShirePlan.took_spot()
 			return Vector3(tk.x, 0, tk.y)
+		"bounds_stone":
+			var bs := ShirePlan.bounds_stone()
+			return Vector3(bs.x, 0, bs.y)
+		"bounds_men":
+			var mh := ShirePlan.men_halt()
+			return Vector3(mh.x, 0, mh.y)
 	return null

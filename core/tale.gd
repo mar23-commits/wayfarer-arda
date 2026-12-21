@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -30,6 +30,7 @@ const DAY := [
 	CanonDays.SEPT + 55,   # COUNCIL: 25 October; the Council of Elrond meets on the porch
 	CanonDays.SEPT + 116,  # COMPANY: 25 December; the Company sets out from Rivendell at dusk
 	CanonDays.SEPT + 146,  # RUFFIANS: 24 January 3019; the Chief's Men are in the Shire, gathering
+	CanonDays.SEPT + 155,  # BOUNDS: 2 February 3019; a night's watch on the bounds of Tookland
 ]
 
 static func beat(state: QuestState) -> int:
@@ -129,6 +130,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# into the Shire by day (the month between passes on the road): the Chief's Men.
 			if state.check({"quest": "the_company", "done": true}) and state.flags.has("in_shire") and hour >= 8.0 and hour < 16.0:
 				return RUFFIANS
+		RUFFIANS:
+			# Once the hero has said they will stand a night with the Took's watch, coming to the
+			# bounds-stone at dusk (the days between pass unremarked): the night of the watch.
+			if state.check({"quest": "thain_bounds", "stage": "post"}) and state.flags.has("near_bounds") and (hour >= 15.5 or hour < 3.0):
+				return BOUNDS
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
