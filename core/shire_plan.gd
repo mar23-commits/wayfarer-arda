@@ -78,7 +78,7 @@ static func holes() -> Array:
 		out.append({"pos": c + (v[1] as Vector2), "facing": float(v[2]), "width": 6.0, "door": Color(0.55, 0.4, 0.22), "kind": "hole", "doors": 1, "windows": 2, "village": v[0]})
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
-	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 14, "village": "bucklebury"})
+	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 16, "village": "bucklebury"})
 	# The Great Smials: dug into the hillside above Tuckborough, looking south.
 	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
 	return out
@@ -121,32 +121,45 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 	var ring := door_r + (0.5 if big else 0.6)    # the stone ring round each door
 	for row in rows:
 		var y := 1.55 + row * 2.4
-		# Every free place along the row (clear of the doors' rings and inside the front or face),
-		# then as many as the hole has, spread evenly over them.
-		var free: Array = []
-		var xs: Array = []
-		if big:
-			var x0 := -front_w * 0.5 + WINDOW_R + 0.3
-			while x0 <= front_w * 0.5 - WINDOW_R - 0.3:
-				xs.append(x0)
-				x0 += WINDOW_R * 2.0 + 0.5
-		else:   # small holes: out either side of the door's stone ring
+		if not big:   # small holes: out either side of the door's stone ring
 			for k in per:
-				xs.append((-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3))
-		for x: float in xs:
-			var p := Vector2(x, y)
-			if doors.any(func(dx): return p.distance_to(Vector2(dx, door_r + 0.05)) < ring + WINDOW_R + 0.1):
+				var p := Vector2((-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3), y)
+				if absf(p.x) <= (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0))):
+					windows.append(p)
+			continue
+		if y + WINDOW_R > front_h:
+			continue
+		# A great front: the stretches of wall between the doors' rings (on the door row), the
+		# windows shared out over them by their length and spaced evenly along each.
+		var half := minf(front_w * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
+		var cuts: Array = [[-half, half]]
+		for dx: float in doors:
+			var reach := sqrt(maxf(0.0, pow(ring + WINDOW_R + 0.15, 2.0) - pow(y - (door_r + 0.05), 2.0)))
+			if reach <= 0.0:
 				continue
-			if big and y + WINDOW_R > front_h:
-				continue
-			if absf(x) > (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0))):
-				continue
-			free.append(p)
-		if free.size() <= per:
-			windows.append_array(free)
-		else:
-			for k in per:
-				windows.append(free[int(round((k + 0.5) * free.size() / float(per) - 0.5))])
+			var next: Array = []
+			for c: Array in cuts:
+				if dx + reach <= float(c[0]) or dx - reach >= float(c[1]):
+					next.append(c)
+					continue
+				if dx - reach > float(c[0]):
+					next.append([c[0], dx - reach])
+				if dx + reach < float(c[1]):
+					next.append([dx + reach, c[1]])
+			cuts = next
+		var total := 0.0
+		for c: Array in cuts:
+			total += float(c[1]) - float(c[0])
+		var left := per
+		for ci in cuts.size():
+			var c: Array = cuts[ci]
+			var length := float(c[1]) - float(c[0])
+			var n := left if ci == cuts.size() - 1 else mini(left, int(round(per * length / maxf(total, 0.01))))
+			n = mini(n, int(length / (WINDOW_R * 2.0 + 0.6)) + 1)
+			left -= n
+			for k in n:
+				var x := lerpf(float(c[0]), float(c[1]), 0.5) if n == 1 else lerpf(float(c[0]), float(c[1]), float(k) / (n - 1))
+				windows.append(Vector2(x, y))
 	return {"front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each

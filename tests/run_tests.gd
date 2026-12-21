@@ -2496,6 +2496,8 @@ func test_hole_windows_sit_in_their_faces() -> void:
 		var wins: Array = lay.windows
 		check(wins.size() == int(h.windows), "%s gets every window it is planned with (%d of %d)" % [h.kind, wins.size(), int(h.windows)])
 		check((lay.doors as Array).size() == int(h.doors), "%s has its doors" % h.kind)
+		for w0: Vector2 in wins:   # the fronts are symmetric: so are their windows
+			check(wins.any(func(o: Vector2): return o.distance_to(Vector2(-w0.x, w0.y)) < 0.05), "%s: windows mirror about the middle" % h.kind)
 		for i in wins.size():
 			var w: Vector2 = wins[i]
 			var r := ShirePlan.WINDOW_R
