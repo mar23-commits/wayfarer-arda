@@ -109,7 +109,7 @@ func _build_site(s: Dictionary) -> void:
 	var p: Vector2 = s.pos
 	var kind := String(s.kind)
 	var room := float(s.room)
-	if kind != "milestone" and rise(hm, p, room * 0.6) > STEEP * (2.0 if kind in ["tower", "keep", "cairn"] else 1.0):
+	if kind != "milestone" and not kind in WildPlaces.IN_WATER and rise(hm, p, room * 0.6) > STEEP * (2.0 if kind in ["tower", "keep", "cairn"] else 1.0):
 		skipped += 1
 		return
 	_rng.seed = hash(String(s.id))
@@ -124,6 +124,8 @@ func _build_site(s: Dictionary) -> void:
 		var a := TAU * k / 6.0
 		var q := p + Vector2(cos(a), sin(a)) * room * 0.4
 		y = minf(y, hm.height(q.x, q.y))
+	if kind == "old_bridge":
+		y = WorldLayout.RIVER_LEVEL + 0.8   # the old deck meets the top of the banks
 	root.position = Vector3(p.x, y, p.y)
 	root.rotation.y = float(s.facing)
 	match kind:
@@ -137,6 +139,7 @@ func _build_site(s: Dictionary) -> void:
 		"hut_ruin": _hut_ruin()
 		"lean_to": _lean_to()
 		"milestone": _milestone()
+		"old_bridge": _old_bridge()
 	var far := SEE_BIG if kind in ["tower", "keep", "steading", "shack", "fold"] else SEE_SMALL
 	for m: String in _st:
 		var st: SurfaceTool = _st[m]   # boxes and cylinders bring their own normals and tangents
@@ -155,7 +158,7 @@ func _build_site(s: Dictionary) -> void:
 			cs.transform = sh[0]
 			body.add_child(cs)
 		root.add_child(body)
-	if kind in ["tower", "keep", "steading", "hut_ruin"]:
+	if kind in ["tower", "keep", "steading", "hut_ruin", "old_bridge"]:
 		_search(root, s)
 	built += 1
 
@@ -402,6 +405,48 @@ func _lean_to() -> void:
 		var a := TAU * k / 9.0
 		_box("stone", Vector3(cos(a) * 0.55, 0.1, 2.6 + sin(a) * 0.55), Vector3(0.25, 0.2, 0.2), Vector3(0, a, 0))
 	_cyl("ash", Vector3(0, 0.02, 2.6), 0.45, 0.04, Vector3.ZERO, 10)
+
+## The ruin of an older bridge over the Hoarwell, from before the Last Bridge was built: its
+## western abutment standing with half an arch still springing from it, one pier with the stump
+## of the next arch, a pier broken off just above the water, another only a heap in the stream,
+## and the eastern abutment fallen low. Built from the water's surface (y 0), x across the stream.
+func _old_bridge() -> void:
+	var w := 5.0           # the old road's width, along the stream
+	var bed := -3.2
+	# The western abutment, standing high, and the eastern, fallen low.
+	_box("stone", Vector3(-23.0, (bed + 4.6) * 0.5, 0), Vector3(10.0, 4.6 - bed, w + 0.6), Vector3.ZERO, true)
+	for sd: float in [-1.0, 1.0]:   # wing walls holding back the bank
+		_box("stone", Vector3(-24.5, (bed + 4.2) * 0.5, sd * (w * 0.5 + 1.4)), Vector3(7.0, 4.2 - bed, 0.9), Vector3(0, sd * 0.35, 0), true)
+	for k in 4:
+		var h := _rng.randf_range(0.4, 1.3)
+		_box("stone", Vector3(-24.0 + k * 1.6, 4.6 + h * 0.5, _rng.randf_range(-1.0, 1.0)), Vector3(1.5, h, w - 1.2), Vector3.ZERO, true)
+	_box("stone", Vector3(23.0, (bed + 3.6) * 0.5, 0), Vector3(9.0, 3.6 - bed, w + 0.4), Vector3.ZERO, true)
+	_box("stone", Vector3(19.4, (bed + 2.2) * 0.5, 0.4), Vector3(2.2, 2.2 - bed, w - 0.6), Vector3(0, 0, -0.12), true)
+	_rubble(Vector2(23.5, 0.0), 2.6, 6)
+	# The first pier, standing to the deck, and the second, broken off over the water.
+	_box("stone", Vector3(-8.0, (bed + 4.4) * 0.5, 0), Vector3(2.2, 4.4 - bed, w), Vector3.ZERO, true)
+	_box("stone", Vector3(3.0, (bed + 0.9) * 0.5, 0), Vector3(2.2, 0.9 - bed, w), Vector3.ZERO, true)
+	for sd: float in [-1.0, 1.0]:   # cutwaters on the standing pier
+		_box("stone", Vector3(-8.0, (bed + 2.0) * 0.5, sd * w * 0.5), Vector3(1.55, 2.0 - bed, 1.55), Vector3(0, PI * 0.25, 0))
+	# The arch between the abutment and the first pier: a ring of dressed stones, most of it fallen;
+	# the half from the abutment still stands, and a stump on the pier's side.
+	var c := Vector2(-13.55, 0.6)
+	var r := 4.45
+	var n := 14
+	for k in n:
+		var a := PI - PI * (k + 0.5) / n
+		if k > 6 and k < 12:
+			continue   # the fallen crown
+		var q := c + Vector2(cos(a), sin(a)) * (r + 0.35)
+		_box("dressed", Vector3(q.x, q.y, 0), Vector3(0.7, 1.0, w), Vector3(0, 0, a - PI * 0.5), true)
+	# Spandrel walling over the standing half, up to the old deck.
+	_box("stone", Vector3(-16.8, 3.6, 0), Vector3(2.4, 2.0, w), Vector3.ZERO, true)
+	_box("stone", Vector3(-14.9, 4.5, 0), Vector3(1.4, 0.6, w), Vector3.ZERO, true)
+	# The third pier, only a heap in the stream; and fallen arch stones on the bed.
+	_rubble(Vector2(12.0, 0.0), 2.4, 10)
+	for k in 8:
+		var q := Vector2(_rng.randf_range(-12.0, 8.0), _rng.randf_range(-3.5, 3.5))
+		_box("dressed", Vector3(q.x, bed + 0.3, q.y), Vector3(0.7, 0.6, 1.1), Vector3(_rng.randf(), _rng.randf() * TAU, _rng.randf()))
 
 ## A milestone of the old kings' road: a worn stone a little taller than a hobbit, leaning.
 func _milestone() -> void:

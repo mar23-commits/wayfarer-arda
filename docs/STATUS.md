@@ -520,6 +520,11 @@
   (cold roast venison for 3 pennies) and a Ranger (a word of advice), in turn. They stop while the
   hero stands close or talks to them. The woodcutter's and shepherd's huts have small windows,
   lit at night. Test `test_travellers_on_the_road`.
+- The old bridge (`WildPlaces.IN_WATER`): the broken piers of an older bridge in the Hoarwell,
+  about 400 m south of the Last Bridge, out of its sight. The west abutment stands with wing walls
+  and half an arch, one pier stands to the old deck, one is broken off over the water, one is a heap
+  in the stream, and the east abutment has fallen low. Found and put on the compass; searchable for
+  a few coins. It is the one wild site let into the water (the test checks it stands in the river).
 - Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
   ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.

@@ -3188,6 +3188,13 @@ func test_the_wilds_have_places() -> void:
 			var rd := WorldLayout.road_distance(p)
 			check(rd > WorldLayout.road_half_width(p) + 2.0 and rd < 16.0, "%s stands beside the Road, off it" % st.id)
 			continue
+		if st.kind in WildPlaces.IN_WATER:
+			# The old bridge stands in the Hoarwell, its stream centred on it, well off the Road
+			# and the Last Bridge.
+			check(WorldLayout.river_distance(p) < 2.0, "%s stands in the Hoarwell" % st.id)
+			check(WorldLayout.road_distance(p) > 200.0, "%s is out of sight of the Last Bridge" % st.id)
+			check(not WildPlaces.is_wild(p, 4.0), "%s is the one site let into the water" % st.id)
+			continue
 		check(WildPlaces.is_wild(p, float(st.room)), "%s is on wild ground" % st.id)
 		check(not all.any(func(o): return o.id != st.id and o.kind != "milestone" and p.distance_to(o.pos) <= float(st.room) + float(o.room)), "%s keeps apart from the other sites" % st.id)
 		var limit := Wilds.STEEP * (2.0 if st.kind in ["tower", "keep", "cairn"] else 1.0)
