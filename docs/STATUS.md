@@ -388,6 +388,12 @@
   (`Foe.dozing`: a sneaking hero is noticed far more slowly), by day he watches. Pass the basket
   through the grating unseen ("sneaked"), pay him 5 ("bribed"), or fight him ("fought"); the Mayor
   never comes out (talk "mayor"). Test `test_the_lockholes`. Picture: `--tale=21 --quest=lockholes:door`.
+- The Chief's gate on the Brandywine Bridge (after the Lockholes; `ShirePlan.bridge_gate`, built
+  in `world/shire_tale.gd`): a spiked bar across the Road at the bridge's Shire end (solid while
+  shut), a hut, two keepers (`gate_men`) who hail a hero coming up to the bar. Pay 2 ("paid") or
+  fight: one down and the other runs ("forced"); the bar swings up. Test `test_the_bridge_gate`.
+  Picture flag `--quest=lockholes:done:sneaked` completes a quest for pictures.
+- Hobbit-hole windows have glazing bars and a warmer, lower glow at night (they read as lamps before).
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
   (github.com/godotengine/godot/releases/download/4.7-stable/). Run one picture at a time (memory).
