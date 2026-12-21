@@ -81,6 +81,7 @@ const TARGETS := {
 	"seed_corn": {"go": "seed_shed", "back": "green_dragon"},
 	"the_rules": {"stopped": "shirriffs"},
 	"old_mill": {"go": "mill_site", "back": "green_dragon"},
+	"bagshot_row": {"go": "gaffer", "carry": "gaffer_things"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -581,6 +582,8 @@ func _tale() -> void:
 		elif b == Tale.RULES:
 			state.apply([{"msg": "April in the Eastfarthing, and the hedges are coming green. Ahead, by the Floating Log, three hobbits with feathers in their caps step out into the middle of the Road and stand there, waiting for you."},
 				{"quest": "the_rules", "stage": "stopped"}])
+		elif b == Tale.ROW:
+			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
 		elif b == Tale.MILL:
 			state.apply([{"msg": "Late April at Hobbiton, and the chestnuts are in leaf. Beside the old mill the ground has been dug out and footings laid, and a raw frame of new timber stands up over them, twice the old mill's height. Behind it lies a heap of broken stone, and by a stack of timber stands a young hobbit with meal-dust in his hair, watching the lane."}])
 		elif b == Tale.SOWING:
@@ -1054,6 +1057,10 @@ func _task(id: String, stage: String) -> String:
 			return "Be at her door at dusk, when the gatherers come"
 		["the_rules", "stopped"]:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
+		["bagshot_row", "go"]:
+			return "See old Gamgee at Number Three, Bagshot Row, under the Hill"
+		["bagshot_row", "carry"]:
+			return "Carry old Gamgee's things down the lane, then tell him"
 		["old_mill", "go"]:
 			return "Fetch the old mill's date-stone from the rubble at Hobbiton"
 		["old_mill", "back"]:
@@ -1251,6 +1258,16 @@ func _shire_place(place: String) -> Variant:
 		"shirriffs":
 			var sr: Vector2 = ShirePlan.shirriff_post(hm)[0]
 			return Vector3(sr.x, 0, sr.y)
+		"gaffer":
+			var gs := ShirePlan.gaffer_spot()
+			return Vector3(gs.x, 0, gs.y)
+		"gaffer_things":
+			for i in 3:
+				if not state.flags.has("row_%d" % (i + 1)):
+					var tp: Vector2 = ShirePlan.gaffer_things()[i]
+					return Vector3(tp.x, 0, tp.y)
+			var gp := ShirePlan.gaffer_spot()
+			return Vector3(gp.x, 0, gp.y)
 		"mill_site":
 			var ms := ShirePlan.mill_rubble(ShirePlan.mill_site(hm))
 			return Vector3(ms.x, 0, ms.y)

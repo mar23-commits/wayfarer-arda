@@ -97,6 +97,7 @@ func _init() -> void:
 		"test_seed_for_the_sowing",
 		"test_the_shirriffs_and_the_rules",
 		"test_the_old_mills_stone",
+		"test_bagshot_row",
 		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
@@ -1333,7 +1334,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -3064,7 +3065,8 @@ func test_the_old_mills_stone() -> void:
 			check(gold_before == 3 and st.gold == 7, "two pennies to Ted, four back from the landlord")
 		check(not JSON.stringify(st.flags).contains("hostile"), "no fight at the mill")
 		check(Dialogue.new(QuestBook.DIALOGUES["ted"], st).node_id == "after", "Ted says nothing after")
-		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "mill_after", "the stone over the cellar door")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["mill_after", "row"], "the stone over the cellar door (or the next ask)")
+		check(QuestBook.DIALOGUES["dragon_landlord"].nodes.row.text.contains("old stone over the cellar door"), "and he taps it as he asks")
 		outcomes[path[0]] = true
 	check(outcomes.size() == 3, "all three endings reached")
 	var poor := QuestState.new(QuestBook.QUESTS)
@@ -3092,6 +3094,66 @@ func test_the_old_mills_stone() -> void:
 	for p: Vector2 in [ShirePlan.mill_rubble(site), ShirePlan.ted_spot(site)]:
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH * 0.5 + 1.0, "the rubble and Ted are on dry land")
 		check(p.distance_to(sp) > (site.size as Vector2).y * 0.5, "and outside the footings")
+
+## 20 June 3019 (Tale.ROW): Bagshot Row to be dug away; old Gamgee at Number Three. After the
+## mill, the landlord asks; the beat begins when the hero comes to the Row by day; three endings
+## (his things carried and he goes, the foreman paid, the foreman fought), each with its echo.
+func test_bagshot_row() -> void:
+	var outcomes := {}
+	for path: String in ["moved", "bought", "fought"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.MILL
+		st.gold = 6
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id != "row", "no Bagshot Row before the mill's stone")
+		st.apply([{"quest": "old_mill", "stage": "go"}, {"quest": "old_mill", "complete": "unseen"}])
+		check(Tale.next(st, 12.0, false) == Tale.MILL, "nothing until the landlord asks")
+		_talk(st, "dragon_landlord", ["What can I do", "I'll go"])
+		check(st.check({"quest": "bagshot_row", "stage": "go"}), "the landlord asks")
+		check(Tale.next(st, 12.0, false) == Tale.MILL, "nor until the hero comes to the Row")
+		st.flags["near_bagshot"] = true
+		check(Tale.next(st, 22.0, false) == Tale.MILL, "nor by night")
+		check(Tale.next(st, 12.0, false) == Tale.ROW, "then Bagshot Row")
+		check(Tale.begin(st, Tale.ROW, Tale.DAY[Tale.MILL]) == Tale.DAY[Tale.ROW], "the calendar turns on")
+		check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "first", "old Gamgee on his step")
+		var echoes_before := st.echoes.size()
+		match path:
+			"moved":
+				_talk(st, "gaffer", ["empty cottage", "carry them"])
+				check(st.check({"quest": "bagshot_row", "stage": "carry"}), "he will go if his things go")
+				for i in 3:
+					check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "carry_wait", "not until all three are carried")
+					st.fire(QuestBook.TRIGGERS, "pickup", "row_%d" % (i + 1))
+				_talk(st, "gaffer", ["Walk down the lane"])
+			"bought":
+				_talk(st, "row_foreman", ["Pay 5", "Go back"])
+				check(st.gold == 1 and st.flags.has("row_bought"), "five pennies to the foreman")
+				_talk(st, "gaffer", ["Till the autumn"])
+			"fought":
+				_talk(st, "row_foreman", ["Leave the old hobbit", "Draw"])
+				check(st.flags.has("row_hostile"), "the foreman draws")
+				st.fire(QuestBook.TRIGGERS, "kill", "row_foreman_man")
+				_talk(st, "gaffer", ["Walk down the lane"])
+		check(st.check({"quest": "bagshot_row", "outcome": path}), "Bagshot Row: %s" % path)
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path)
+		check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "after", "he nods to you after")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "row_after", "the landlord has heard")
+		outcomes[path] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	var d := _talk(poor, "row_foreman", [])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no buying without the money")
+	check(Places.date(Tale.DAY[Tale.ROW]) == [20, "June"], "20 June, before Midsummer")
+	for stage: String in QuestBook.QUESTS["bagshot_row"].stages:
+		check(Story.TARGETS["bagshot_row"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var row := ShirePlan.bagshot_row()
+	check(row.size() == 4, "four holes in Bagshot Row")
+	var gh := ShirePlan.gaffer_hole()
+	for p: Vector2 in ShirePlan.gaffer_things() + [ShirePlan.gaffer_spot(), ShirePlan.row_foreman_spot()]:
+		for h: Dictionary in row:
+			check(p.distance_to(h.pos) > 1.0, "nothing stands inside a hole's door")
+		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "on dry ground, out of the Water")
+	check(ShirePlan.row_foreman_spot().distance_to(gh.pos) < 20.0, "the foreman stands in sight of Number Three")
+	check(not JSON.stringify(QuestBook.DIALOGUES["gaffer"]).contains("Sharkey"), "no Sharkey in June")
 
 ## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
 ## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and
