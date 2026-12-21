@@ -728,11 +728,15 @@ static func harvest_sacks(hm: HeightMap) -> Array:
 static func gatherer_spot(hm: HeightMap) -> Vector2:
 	return before_house(cotton_farm(hm), 8.0, 3.5)
 
-## Stooks of barley in the field beside the farm: two rows of four, to the house's left.
+## Stooks of barley in the field beside the farm: two rows of four, on whichever side of the house
+## is farther from Bywater's pool (never down on its shore), past the Gatherer's cart.
 static func harvest_stooks(hm: HeightMap) -> Array:
 	var h := cotton_farm(hm)
+	var right := before_house(h, 0.0, 10.0)
+	var left := before_house(h, 0.0, -10.0)
+	var sd := 1.0 if right.distance_to(WorldLayout.BYWATER_POOL) > left.distance_to(WorldLayout.BYWATER_POOL) else -1.0
 	var out: Array = []
 	for row in 2:
 		for k in 4:
-			out.append(before_house(h, -2.0 + row * 3.2, -((h.size as Vector2).x * 0.5 + 4.0 + k * 2.8)))
+			out.append(before_house(h, -3.0 + row * 3.2, sd * ((h.size as Vector2).x * 0.5 + 6.5 + k * 2.8)))
 	return out

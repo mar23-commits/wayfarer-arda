@@ -1450,7 +1450,7 @@ func _build_harvest() -> void:
 		var cm := CapsuleMesh.new()
 		cm.radius = 0.26
 		cm.height = 0.8
-		_part(cart, cm, sack, Vector3(-0.3 + k * 0.3, 1.1, -0.4 + (k % 2) * 0.6), Vector3(PI * 0.5, 0, 0.2 * k))
+		_part(cart, cm, sack, Vector3(-0.3 + k * 0.3, 1.05, -0.5 + (k % 2) * 0.7), Vector3(0, 0.15 * k, PI * 0.5))
 	# The three uncounted sacks by the farm door.
 	var spots := ShirePlan.harvest_sacks(hm)
 	for i in 3:

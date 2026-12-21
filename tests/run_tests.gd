@@ -3225,6 +3225,9 @@ func test_cotton_harvest() -> void:
 		check(not _inside_house(p, farm, 0.3), "nor inside the farmhouse")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "nor in a hole's bank")
 	check(ShirePlan.gatherer_spot(hm).distance_to(farm.pos) < 20.0, "the Gatherer stands in sight of the farm")
+	for p: Vector2 in ShirePlan.harvest_stooks(hm):
+		check(p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS + 6.0, "the stooks stand in the field, not on the pool's shore")
+		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + 1.0, "nor on the Road")
 	check(not JSON.stringify(QuestBook.DIALOGUES["cotton"]).contains("Sharkey"), "no Sharkey in August")
 
 ## Whether a point is within a house's walls (its footprint, turned by its facing), plus a margin.

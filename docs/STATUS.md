@@ -525,6 +525,12 @@
   and half an arch, one pier stands to the old deck, one is broken off over the water, one is a heap
   in the stream, and the east abutment has fallen low. Found and put on the compass; searchable for
   a few coins. It is the one wild site let into the water (the test checks it stands in the river).
-- Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
-  ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+- The Gatherers' Share (Tale.HARVEST, 24 August 3019): after Bagshot Row the Green Dragon's
+  landlord sends the hero up to Farmer Cotton's, the Bywater house farthest from the inn (new person
+  `cotton`). Stooks in the field, the Gatherer (a foe who parleys) with his cart and tally-stick in
+  the lane, three sacks of barley by the door not yet counted. Carry the three round to the old
+  root-cellar ("hidden"), pay the Gatherer 5 to count short ("bribed", he goes), or fight him
+  ("fought"). Places `ShirePlan.cotton_farm/cotton_spot/harvest_sacks/gatherer_spot/harvest_stooks`;
+  test `test_cotton_harvest`. New rule check: every beat has a name and a day.
+- Next step: the Shire's autumn 3019 (calendar now stops at 24 August, beat HARVEST). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
