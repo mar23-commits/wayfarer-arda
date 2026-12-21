@@ -82,6 +82,7 @@ const TARGETS := {
 	"the_rules": {"stopped": "shirriffs"},
 	"old_mill": {"go": "mill_site", "back": "green_dragon"},
 	"bagshot_row": {"go": "gaffer", "carry": "gaffer_things"},
+	"cotton_harvest": {"go": "cotton", "carry": "harvest_sacks"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -585,6 +586,8 @@ func _tale() -> void:
 				{"quest": "the_rules", "stage": "stopped"}])
 		elif b == Tale.ROW:
 			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
+		elif b == Tale.HARVEST:
+			state.apply([{"msg": "Late August, and the fields above Bywater are stubble and stooks. At the top of the lane a Man with a cart and a notched stick leans on a farm wall, and at the gate a broad, brown-faced hobbit with straw in his hair is watching him."}])
 		elif b == Tale.MILL:
 			state.apply([{"msg": "Late April at Hobbiton, and the chestnuts are in leaf. Beside the old mill the ground has been dug out and footings laid, and a raw frame of new timber stands up over them, twice the old mill's height. Behind it lies a heap of broken stone, and by a stack of timber stands a young hobbit with meal-dust in his hair, watching the lane."}])
 		elif b == Tale.SOWING:
@@ -1058,6 +1061,10 @@ func _task(id: String, stage: String) -> String:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
 		["woodcutters_supper", "ask"]:
 			return "Bring Hob Thistlewood a haunch of venison, at his hut on the Chetwood's edge"
+		["cotton_harvest", "go"]:
+			return "Go up to Farmer Cotton's at the top of Bywater"
+		["cotton_harvest", "carry"]:
+			return "Carry the three sacks round to the root-cellar, unseen, then tell Farmer Cotton"
 		["bagshot_row", "go"]:
 			return "See old Gamgee at Number Three, Bagshot Row, under the Hill"
 		["bagshot_row", "carry"]:
@@ -1262,6 +1269,16 @@ func _shire_place(place: String) -> Variant:
 		"woodcutter":
 			var wc := WildPlaces.to_world(WildPlaces.named("woodcutter"), WildPlaces.FOLK[0][2])
 			return Vector3(wc.x, 0, wc.y)
+		"cotton":
+			var cs := ShirePlan.cotton_spot(hm)
+			return Vector3(cs.x, 0, cs.y)
+		"harvest_sacks":
+			for i in 3:
+				if not state.flags.has("harvest_%d" % (i + 1)):
+					var sp: Vector2 = ShirePlan.harvest_sacks(hm)[i]
+					return Vector3(sp.x, 0, sp.y)
+			var cp := ShirePlan.cotton_spot(hm)
+			return Vector3(cp.x, 0, cp.y)
 		"gaffer":
 			var gs := ShirePlan.gaffer_spot()
 			return Vector3(gs.x, 0, gs.y)

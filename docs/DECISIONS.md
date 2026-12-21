@@ -298,3 +298,8 @@ What was decided and why. Newest first.
 - Marcus: "Continue". The last idea from the wilds list: an older bridge, broken, in the Hoarwell
   south of the Last Bridge. Wild sites keep out of rivers by rule; `WildPlaces.IN_WATER` names the
   only exception, and the test holds it to standing in the river, well away from the Road.
+
+## The Gatherers' Share (21 Dec 2026)
+- Marcus: "continue building the game until tomorrow 15.00". Next Shire beat after Bagshot Row:
+  the harvest, 24 August 3019, at Farmer Cotton's in Bywater. Same shape as the earlier Shire
+  beats (three endings: quiet, paid, fought); no Sharkey yet.
