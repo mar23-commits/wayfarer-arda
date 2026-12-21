@@ -39,6 +39,9 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("river_x", WorldLayout.RIVER_X)
 	mat.set_shader_parameter("river_half", WorldLayout.RIVER_WIDTH * 0.5)
 	mat.set_shader_parameter("water_level", WorldLayout.RIVER_LEVEL)
+	mat.set_shader_parameter("loud_x", WorldLayout.LOUDWATER_X)
+	mat.set_shader_parameter("loud_half", WorldLayout.LOUDWATER_WIDTH * 0.5)
+	mat.set_shader_parameter("loud_level", WorldLayout.LOUDWATER_LEVEL)
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

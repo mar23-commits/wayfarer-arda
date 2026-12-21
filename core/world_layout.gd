@@ -104,6 +104,14 @@ const LAST_BRIDGE := Vector2(5300.0, 182.0)
 const BRIDGE_HALF_SPAN := RIVER_WIDTH * 0.5 + 20.0   # the deck reaches this far each side of the stream
 const RIVER_VALLEY := 450.0     # the river's valley falls gently over this many metres to its banks
 
+## The Loudwater (the Bruinen) comes down from the north-east out of the hills and runs south-west;
+## the Road crosses it at the Ford, wide and stony and shallow, before climbing toward Rivendell.
+const LOUDWATER_X := 7860.0
+const LOUDWATER_WIDTH := 24.0
+const LOUDWATER_LEVEL := 26.0
+const LOUDWATER_VALLEY := 320.0
+const FORD_REACH := 26.0        # along the Road either side of the Ford, the banks come down gently
+
 ## The Chetwood lies east and north-east of the hill.
 const CHETWOOD_CENTRE := Vector2(1200.0, -900.0)
 const CHETWOOD_RADIUS := 1100.0
@@ -317,6 +325,26 @@ static func river_x(z: float) -> float:
 static func river_distance(p: Vector2) -> float:
 	return absf(p.x - river_x(p.y))
 
+## The Loudwater's centre line at a given z: north-east to south-west, winding.
+static func loudwater_x(z: float) -> float:
+	return LOUDWATER_X - 0.3 * z + sin(z / 230.0) * 22.0 + sin(z / 71.0) * 5.0
+
+## Across the stream (the line leans, so the distance is measured square to it).
+static func loudwater_distance(p: Vector2) -> float:
+	return absf(p.x - loudwater_x(p.y)) * 0.958
+
+## The Ford: where the Road crosses the Loudwater.
+static var _ford := Vector2.INF
+static func ford() -> Vector2:
+	if _ford == Vector2.INF:
+		var best := INF
+		for q: Vector2 in road_samples(2.0):
+			var d := loudwater_distance(q)
+			if d < best:
+				best = d
+				_ford = q
+	return _ford
+
 ## True where the Road runs over the Last Bridge's deck (not on the ground).
 static func on_bridge(p: Vector2) -> bool:
 	return river_distance(p) < BRIDGE_HALF_SPAN and road_distance(p) < ROAD_WIDTH
@@ -386,7 +414,7 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	if road_distance(p) < 14.0:
 		dens = 0.0
-	if river_distance(p) < RIVER_WIDTH:
+	if river_distance(p) < RIVER_WIDTH or loudwater_distance(p) < LOUDWATER_WIDTH:
 		dens = 0.0
 	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0:
 		dens = 0.0

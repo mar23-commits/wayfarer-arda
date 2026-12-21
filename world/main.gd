@@ -144,6 +144,11 @@ func _ready() -> void:
 	tw.hud = hud
 	tw.on_event = func(on: String, key: String) -> void: story._event(on, key)
 	story.place_troll_signs()
+	# 20 October: the flight to the Ford of Bruinen, and the flood.
+	var ff := FordFlightWorld.new()
+	add_child(ff)
+	ff.setup(heights, walker, story.state, sky, story._story_info)
+	ff.hud = hud
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -241,6 +246,8 @@ func _maybe_screenshot() -> void:
 		WeathertopNight.start_at = float(args.dread)
 	if args.has("white"):   # --white=seconds: the white rider at the Last Bridge starts this far on (pictures)
 		LastBridgeRiders.start_at = float(args.white)
+	if args.has("ford"):   # --ford=seconds: the flight to the Ford starts this far on (pictures)
+		FordFlightWorld.start_at = float(args.ford)
 	if args.has("party"):   # --party=seconds: the party at the Last Bridge starts this far on (pictures)
 		TrollshawsWorld.start_at = float(args.party)
 	if args.has("flash"):   # --flash: Weathertop's flashes held bright, for pictures of the night of 3 October
