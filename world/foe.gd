@@ -178,7 +178,8 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		_glint.global_position = person.blade_tip()
 		var k := 1.0 + 1.5 * sin(fighter.t * 12.0)
 		_glint.scale = Vector3.ONE * k
-	person.animate(dt, step.length() / maxf(dt, 0.001), false, true)
+	# A dozing guard sits hunched on his heels, chin down (the low crouch), until he is roused.
+	person.animate(dt, step.length() / maxf(dt, 0.001), dozing and not alerted, true)
 
 ## Routed: run from the hero with the blade put away.
 func _flee(dt: float, to_hero: Vector2) -> void:

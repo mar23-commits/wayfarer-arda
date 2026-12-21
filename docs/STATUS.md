@@ -400,6 +400,10 @@
   seen and tell them a tale of mushrooms ("seen"), or fight (one down, the other runs: "fought").
   Test `test_word_to_buckland`.
 - Hobbit-hole windows have glazing bars and a warmer, lower glow at night (they read as lamps before).
+- Dozing guards (Lockholes, Maggot's lane) sit hunched in the low crouch until roused (`Foe.dozing`).
+- Open question: pictures made here (lavapipe, 1920x1080) sometimes show one to four soft white
+  blobs near the ground or in the air, in winter scenes from 21 Dec. Not particles, not foe glints,
+  not window glass (checked); may be this software renderer only. Check on a real GPU.
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
   (github.com/godotengine/godot/releases/download/4.7-stable/). Run one picture at a time (memory).
@@ -423,4 +427,5 @@
   stones, a chamber, a bier with gold at its foot); by night you won't. Take the gold or leave it
   (quest "The Fallen Door-stone", started by Nob's tale or by walking in). Insides now have a
   "barrow" style. Test `test_the_fallen_door_stone`; pictures `--inside=barrow`.
-- Next step: more of the Shire's winter, or whatever Marcus picks on the card.
+- Next step: the Shire's spring 3019 (calendar now stops at 3 March, beat MARISH), or whatever Marcus
+  picks on the card (ruffians / quiet errands / wait for the Scouring; still unanswered).
