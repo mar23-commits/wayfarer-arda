@@ -86,6 +86,7 @@ func _init() -> void:
 		"test_the_shire_hobbits",
 		"test_every_script_loads",
 		"test_textures_keep_to_their_budget",
+		"test_the_gatherers",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -990,6 +991,15 @@ func test_places_and_calendar() -> void:
 		check(band_src.contains('"%s"' % kind), "the compass band draws a %s marker" % kind)
 	check(Places.date(272) == [29, "September"], "day 272 is 29 September")
 	check(Places.date(1) == [1, "January"] and Places.date(365) == [31, "December"], "the calendar's ends")
+	# The tale runs on into 3019: the calendar counts past the year's end and reads it right.
+	check(Places.date(366) == [1, "January"] and Places.date(365 + 40) == [9, "February"], "the new year reads right")
+	check(Places.season(366 + 20) == "winter", "and January is winter")
+	var clk := SkyClock.new()
+	clk.day_of_year = 365
+	clk.day_cap = 400
+	clk.hour = 23.9
+	clk.advance(SkyClock.DAY_SECONDS * 0.01)
+	check(clk.day_of_year == 366, "the clock runs on past 31 December, never back to day 0")
 	check(Places.season(272) == "autumn" and Places.season(100) == "spring" and Places.season(10) == "winter", "seasons")
 
 func test_every_door_reaches_the_ground() -> void:
@@ -1266,7 +1276,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2393,6 +2403,53 @@ func test_textures_keep_to_their_budget() -> void:
 	var cf := ConfigFile.new()
 	cf.load("res://assets/people/shared/teeth.png.import")
 	check(int(cf.get_value("params", "process/size_limit", 0)) == 512, "teeth at 512")
+## January 3019 (Tale.RUFFIANS): word comes after the Company has gone; over the Brandywine the
+## Chief's Men are gathering; the hero hides a hobbit's stores, sends the gatherers off empty and
+## carries word to the Tooks, and never ends the Men's hold on the Shire.
+func test_the_gatherers() -> void:
+	var hm := heights()
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.COMPANY
+	check(Tale.next(st, 10.0, false) == Tale.COMPANY, "nothing while the Company has not gone")
+	st.apply([{"quest": "the_company", "stage": "watch"}, {"quest": "the_company", "complete": "gone"}])
+	check(Tale.next(st, 10.0, false) == Tale.COMPANY, "nor until the hero comes into the Shire")
+	st.flags["in_shire"] = true
+	check(Tale.next(st, 20.0, false) == Tale.COMPANY, "by day, not at night")
+	check(Tale.next(st, 10.0, false) == Tale.RUFFIANS, "then the Chief's Men")
+	check(Tale.begin(st, Tale.RUFFIANS, Tale.DAY[Tale.COMPANY]) == Tale.DAY[Tale.RUFFIANS], "the calendar turns to late January")
+	check(Places.date(Tale.DAY[Tale.RUFFIANS]) == [24, "January"] and Places.season(Tale.DAY[Tale.RUFFIANS]) == "winter", "24 January, winter")
+	check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "idle", "the landlord only chats until there is news")
+	st.apply([{"quest": "word_west", "stage": "go_west"}, {"quest": "word_west", "complete": "come"}, {"quest": "gatherers", "stage": "inn"}])
+	_talk(st, "dragon_landlord", ["What do they take", "carry them"])
+	check(st.check({"quest": "gatherers", "stage": "hide"}), "the hero takes on the stores")
+	st.fire(QuestBook.TRIGGERS, "pickup", "stores_1")
+	st.fire(QuestBook.TRIGGERS, "pickup", "stores_3")
+	check(st.check({"quest": "gatherers", "stage": "hide"}), "not done with one left on the step")
+	st.fire(QuestBook.TRIGGERS, "pickup", "stores_2")
+	check(st.check({"quest": "gatherers", "stage": "dusk"}), "all three in the cellar: wait for dusk")
+	_talk(st, "gatherers", ["Who sent you", "Go back to your Chief", "I'll go"])
+	check(st.flags.has("gatherers_gone") and st.check({"quest": "gatherers", "stage": "thain"}), "they go off empty; word to the Thain")
+	check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "word", "the Took hears the word")
+	_talk(st, "took", ["Green Dragon", "carry it"])
+	check(st.check({"quest": "gatherers", "outcome": "warned"}), "the Tooks are warned")
+	check(Tale.next(st, 10.0, false) == Tale.RUFFIANS, "and the Men still hold the Shire: nothing ends here")
+	# Canon: the gatherers say Lotho is the Chief; nobody in the tale names Sharkey yet (he comes in the autumn).
+	for id: String in ["dragon_landlord", "gatherers", "took"]:
+		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in January (%s)" % id)
+	# Places: everyone stands in the open, the stores on the step by the door.
+	var ls: Vector2 = ShirePlan.landlord_spot(hm)[0]
+	check(ShirePlan.clear_walk(hm, "bywater", ls, ls), "the landlord stands outside his inn")
+	check(ls.distance_to(ShirePlan.green_dragon(hm).pos) < 12.0, "on its step")
+	var sister := ShirePlan.sister_hole(hm)
+	check(sister.village == "bywater", "his sister lives in Bywater")
+	for p: Vector2 in ShirePlan.stores_spots(hm):
+		check(ShirePlan.clear_walk(hm, "bywater", p, p) and p.distance_to(sister.pos) < 4.0, "the stores are on her step")
+		check(absf(hm.height(p.x, p.y) - hm.height(sister.pos.x, sister.pos.y)) < 0.4, "on the level yard")
+	var tp := ShirePlan.took_spot()
+	check(ShirePlan.clear_walk(hm, "tuckborough", tp, tp), "the Took sits on the Smials' step, outside")
+	check(absf(hm.height(tp.x, tp.y) - hm.height(ShirePlan.smials().pos.x, ShirePlan.smials().pos.y)) < 0.4, "in its yard")
+	for id: String in ["dragon_landlord", "took", "ferny", "southerner"]:
+		check(_looks().has(id), "%s is made" % id)
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

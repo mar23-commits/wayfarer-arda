@@ -422,6 +422,16 @@ STORY = {
     "maggot": dict(gender=1.0, age=0.82, kind="hobbit", muscle=0.6, weight=0.95, height=0.0, hair="short02", hair_tint="saltpepper",
                    tunic="brown", breeches="undyed", hem="knee",
                    gear=dict(apron="brown_leather", tint_apron=(0.6, 0.48, 0.36), pouch=True)),
+    # The landlord of the Green Dragon at Bywater (our own, unnamed in the books): stout, balding,
+    # in a green apron.
+    "dragon_landlord": dict(gender=1.0, age=0.74, kind="hobbit", muscle=0.45, weight=1.0, height=0.0, hair="short01", hair_tint="sandy",
+                            tunic="ochre", breeches="brown", hem="knee",
+                            gear=dict(apron="rough_linen", tint_apron=(0.36, 0.5, 0.3))),
+    # A young Took on the step of the Great Smials (our own): lean and quick, auburn-haired, a
+    # bright waistcoat-yellow tunic and a dark green cloak.
+    "took": dict(gender=1.0, age=0.5, kind="hobbit", muscle=0.55, weight=0.6, height=0.0, hair="short03", hair_tint="auburn",
+                 tunic="yellow", breeches="darkgreen", hem="knee",
+                 gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.25, 0.36, 0.24), knife=True)),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -548,6 +558,14 @@ LOOKS = {
     "maggot": dict(face={"head": "round", "head-fat-incr": 0.8, "cheek-volume-incr": 0.7, "chin-width-incr": 0.6,
                          "nose-volume-incr": 0.6, "nose-point-width-incr": 0.4, "eyebrows-trans-down": 0.3, "neck-scale-horiz-incr": 0.8},
                    complexion=dict(tint=(1.04, 0.92, 0.86), ruddy=1.8), eye_color="brownlight", facial="clean"),
+    # Stout and jolly, a broad face going bald on top.
+    "dragon_landlord": dict(face={"head": "square", "head-fat-incr": 0.7, "cheek-volume-incr": 0.8, "nose-point-width-incr": 0.6,
+                                  "mouth-scale-horiz-incr": 0.5, "eyebrows-angle-up": 0.4, "chin-height-decr": 0.4},
+                            complexion="ruddy", bald="receding", eye_color="blue", facial="clean"),
+    # Young and lean, a narrow freckled face, quick bright eyes.
+    "took": dict(face={"head": "invertedtriangular", "head-fat-decr": 0.5, "cheek-bones-incr": 0.4, "eye-scale-incr": 0.3,
+                       "nose-scale-horiz-decr": 0.4, "nose-point-up": 0.4, "chin-prominent-incr": 0.3, "mouth-angles-up": 0.3},
+                 complexion="freckled", eye_color="green", facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
                        "nose-point-down": 0.6, "eye-bag-incr": 0.8, "ear-scale-incr": 0.6},
                  complexion=dict(tint=(0.9, 0.84, 0.76), ruddy=1.0, stubble=0.7), facial="stubble", hair_tint="white", hair_len=1.4),

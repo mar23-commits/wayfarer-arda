@@ -271,3 +271,50 @@ static func folk_plan(hm: HeightMap, count: int) -> Array:
 		out.append({"person": i, "mode": "stand", "pos": (s[0] as Vector2) + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4)),
 			"facing": float(s[1]) + rng.randf_range(-0.5, 0.5), "village": id})
 	return out
+
+# ---------------------------------------------------------------- the Gatherers (Tale.RUFFIANS)
+
+## The Green Dragon at Bywater (its cottage dict).
+static func green_dragon(hm: HeightMap) -> Dictionary:
+	for c: Dictionary in cottages(hm, "bywater"):
+		if c.get("name", "") == "The Green Dragon":
+			return c
+	return {}
+
+## Where the landlord stands: on his step, a little to the side of the door, looking out.
+## [pos, yaw of the way he faces (0 = +z)]
+static func landlord_spot(hm: HeightMap) -> Array:
+	var c := green_dragon(hm)
+	var f := float(c.facing)
+	var fwd := Vector2(sin(f), cos(f))
+	var right := Vector2(cos(f), -sin(f))
+	return [(c.pos as Vector2) + fwd * ((c.size as Vector2).y * 0.5 + 1.4) + right * 2.2, f]
+
+## The landlord's sister's hole across the green: Bywater's hole nearest the inn.
+static func sister_hole(hm: HeightMap) -> Dictionary:
+	var inn: Vector2 = green_dragon(hm).pos
+	var best := {}
+	for h: Dictionary in holes():
+		if h.village == "bywater" and (best.is_empty() or inn.distance_to(h.pos) < inn.distance_to(best.pos)):
+			best = h
+	return best
+
+## A spot in front of a hole's door, `out` metres out and `side` metres to its right.
+static func before_door(h: Dictionary, out: float, side := 0.0) -> Vector2:
+	var f := float(h.facing)
+	return (h.pos as Vector2) + Vector2(sin(f), cos(f)) * out + Vector2(cos(f), -sin(f)) * side
+
+## The sister's stores, packed on her step: two sacks of meal and a side of bacon.
+static func stores_spots(hm: HeightMap) -> Array:
+	var h := sister_hole(hm)
+	return [before_door(h, 1.6, -1.4), before_door(h, 1.6, 1.4), before_door(h, 2.4, -1.9)]
+
+## The Great Smials, and the young Took on the step beside its middle door.
+static func smials() -> Dictionary:
+	for h: Dictionary in holes():
+		if h.kind == "great_smials":
+			return h
+	return {}
+
+static func took_spot() -> Vector2:
+	return before_door(smials(), 2.6, 3.2)

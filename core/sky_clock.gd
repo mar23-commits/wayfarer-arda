@@ -22,7 +22,7 @@ func advance(real_seconds: float) -> void:
 		hour -= 24.0
 		days_lived += 1
 		if day_of_year < day_cap:
-			day_of_year = (day_of_year + 1) % 365
+			day_of_year += 1   # counts on past the year's end (366 is 1 January 3019); see Places.date
 
 ## The sun's declination for the day of the year (degrees).
 func declination_deg() -> float:

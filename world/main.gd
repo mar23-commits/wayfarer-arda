@@ -179,6 +179,10 @@ func _ready() -> void:
 	add_child(co)
 	co.setup(heights, walker, story.state, sky, story._story_info)
 	co.hud = hud
+	# January 3019: the Chief's Men in the Shire; the gatherers; word to the Tooks.
+	var shire_tale := ShireTale.new()
+	add_child(shire_tale)
+	shire_tale.setup(heights, walker, story)
 	# 20 October: the flight to the Ford of Bruinen, and the flood.
 	var ff := FordFlightWorld.new()
 	add_child(ff)
@@ -356,8 +360,12 @@ func _maybe_screenshot() -> void:
 			walker.sneaking = args.has("sneak")   # (the window may report a Ctrl press as it opens)
 		if args.has("draw") and i == 4:
 			walker._press_bow()
-		if args.has("quest") and i == 2:   # --quest=stage: the first quest already at that stage
-			story.state.apply([{"quest": "chetwood_thieves", "stage": args.quest}])
+		if args.has("quest") and i == 2:   # --quest=stage (the first quest) or --quest=id:stage
+			var qs := String(args.quest).split(":")
+			if qs.size() == 2:
+				story.state.apply([{"quest": qs[0], "stage": qs[1]}])
+			else:
+				story.state.apply([{"quest": "chetwood_thieves", "stage": args.quest}])
 		if args.has("e") and i == int(args.e):   # --e=frame presses E
 			print("prompt: ", walker.use_prompt)
 			if walker.current_use:

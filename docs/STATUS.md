@@ -363,4 +363,11 @@
   talk "maggot"), Crickhollow, Tuckborough and the Great Smials. Shire cottages are lower than
   Men's, with golden thatch. Tests `test_the_shire_villages`, `test_the_shire_hobbits`; rule tests
   `test_every_script_loads` and every test being in the run list.
-- Next step: the hero's tales in the Shire (ask Marcus what the hero does there).
+- The Shire in January 3019 (beat RUFFIANS, `world/shire_tale.gd`, places in `ShirePlan`): after
+  the Company has gone, Rangers bring word (quest "Word from the West"); crossing the Brandywine
+  by day turns the calendar to 24 January 3019. Quest "The Gatherers": the landlord of the Green
+  Dragon, his sister's stores carried to his cellar, Bill Ferny and the squint-eyed southerner at
+  her door at dusk, and word carried to a young Took at the Great Smials. The Men keep their hold
+  (the four hobbits end it in November). The calendar now counts on past 31 December
+  (`Places.in_year`). Test `test_the_gatherers`. Picture flags: `--tale=19 --quest=gatherers:dusk`.
+- Next step: more of the Shire's winter, or whatever Marcus picks on the card.
