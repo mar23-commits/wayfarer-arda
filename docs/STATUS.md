@@ -398,4 +398,10 @@
   has their own hours (out from 6 to 8.30, home from 18.30 to 21); one in five who stand about stays
   out until 23.30. They go in or come out only when the hero is 30 m off. Test
   `test_folk_go_home_at_night`.
+- The Fallen Door-stone (`core/fallen_barrow.gd`, `world/fallen_barrow_door.gd`, `InsidePlan.barrow`):
+  the nearest barrow to the Road, at the north end of the downs, has a stone doorway with its door-stone
+  fallen in the grass and a standing stone on its crown. By day you can go in (a passage of great
+  stones, a chamber, a bier with gold at its foot); by night you won't. Take the gold or leave it
+  (quest "The Fallen Door-stone", started by Nob's tale or by walking in). Insides now have a
+  "barrow" style. Test `test_the_fallen_door_stone`; pictures `--inside=barrow`.
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.

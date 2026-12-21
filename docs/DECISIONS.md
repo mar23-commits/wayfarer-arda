@@ -243,3 +243,7 @@ What was decided and why. Newest first.
 - Hobbit-hole windows (21 Dec 2026): every window sits on a stone front or in the hill's face,
   never on a door, and the great fronts are mirrored about the middle. A rule test checks every
   hole, so a new hole cannot break it.
+- The barrow with the fallen door-stone (21 Dec 2026, our own): Nob's tale now leads somewhere. It is
+  not the barrow the four hobbits were taken to, and no wight is seen or fought: only a cold, a
+  glimmer and a voice with no words. Taking the gold is allowed and costs only bad dreams. Barrows
+  are entered by day only.
