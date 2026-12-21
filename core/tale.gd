@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -24,6 +24,7 @@ const DAY := [
 	CanonDays.SEPT + 37,   # DELL_MORNING: 7 October; they have gone on
 	CanonDays.SEPT + 38,   # BRIDGE_HELD: 8 October; three black riders hold the Last Bridge
 	CanonDays.SEPT + 41,   # WHITE_RIDER: 11 October; a rider of the Elves drives them off the bridge
+	CanonDays.SEPT + 43,   # PARTY_CROSSES: 13 October; the Ranger and the hobbits cross the Last Bridge
 ]
 
 static func beat(state: QuestState) -> int:
@@ -93,6 +94,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# unremarked), the next day while the hero watches the bridge: the white rider.
 			if state.flags.has("bridge_waited") and state.flags.has("bridge_in_view") and hour >= 9.0 and hour < 16.0:
 				return WHITE_RIDER
+		WHITE_RIDER:
+			# After the stone is laid and another night has passed, the next day while the hero is
+			# within sight of the bridge: the Ranger's party comes down the Road and crosses.
+			if state.check({"quest": "last_bridge", "done": true}) and state.flags.has("stone_night") and state.flags.has("bridge_in_view") and hour >= 8.0 and hour < 15.0:
+				return PARTY_CROSSES
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

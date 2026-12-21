@@ -218,7 +218,7 @@ func _process(dt: float) -> void:
 			_free(_white)
 			_white = []
 			_t = 1.0e9
-	if beat == Tale.WHITE_RIDER and _t >= 1.0e8:
+	if beat >= Tale.WHITE_RIDER and _t >= 1.0e8 or beat > Tale.WHITE_RIDER:
 		if not _black.is_empty():
 			for m: Array in _black:
 				_free(m)
@@ -237,6 +237,11 @@ func _process(dt: float) -> void:
 			if on_stone.is_valid():
 				on_stone.call()
 			_stone_use.queue_free()
+	# After the stone is laid, a night passes before the Ranger comes for it (core/tale.gd).
+	if state.check({"quest": "last_bridge", "done": true}) and (hour < 5.0 or hour >= 22.0):
+		state.flags["stone_night"] = true
+	if _stone:
+		_stone.visible = not state.flags.has("stone_taken")
 	if "dread_from" in hero:
 		hero.dread_from["last_bridge"] = d
 	if d > 0.05:

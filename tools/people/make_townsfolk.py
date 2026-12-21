@@ -370,6 +370,11 @@ STORY = {
                        tunic="white", breeches="grey", hem="knee",
                        gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.86, 0.87, 0.86),
                                  tint_trim=(0.85, 0.75, 0.45), tint_belt=(0.75, 0.68, 0.5), tint_boots=(0.62, 0.6, 0.56))),
+    # A troll of the Trollshaws, for the three turned to stone in their clearing (the game sets them
+    # three times a man's size and all of stone): huge-limbed, heavy-bellied, coarse-faced, in rags.
+    "troll": dict(gender=1.0, age=0.75, kind="man", muscle=1.0, weight=1.0, height=0.5, hair="short02", hair_tint="darkgrey",
+                  tunic="brown", breeches="brown", hem="thigh",
+                  gear=dict(tint_belt=(0.3, 0.25, 0.2))),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -443,6 +448,15 @@ LOOKS = {
                              "nose-scale-horiz-decr": 0.4, "eye-scale-incr": 0.3, "eyebrows-angle-up": 0.2},
                        more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
                        complexion=dict(tint=(1.04, 1.0, 0.97)), hair_len=1.0, eye_color="lightblue", facial="clean"),
+    # A troll's face: a great lump of a nose, a heavy jutting brow, small deep eyes, a wide mouth,
+    # big ears, a thick neck (our own drawing of what the books say: huge, coarse and ugly).
+    "troll": dict(face={"head": "square", "head-fat-incr": 1.0, "nose-scale-horiz-incr": 1.0, "nose-scale-vert-incr": 0.9,
+                        "nose-volume-incr": 1.0, "nose-point-width-incr": 1.0, "nose-hump-incr": 0.6, "eyebrows-trans-forward": 1.0,
+                        "eyebrows-angle-down": 0.8, "eye-scale-decr": 0.9, "eye-push1-in": 1.0, "mouth-scale-horiz-incr": 1.0,
+                        "mouth-lowerlip-volume-incr": 0.9, "mouth-angles-down": 0.7, "chin-width-incr": 1.0, "chin-prominent-incr": 0.8,
+                        "ear-scale-incr": 1.0, "ear-wing-incr": 0.8, "neck-scale-horiz-incr": 1.0, "cheek-volume-incr": 0.6,
+                        "forehead-scale-vert-decr": 0.9, "forehead-trans-forward": 0.8},
+                  complexion=dict(tint=(0.72, 0.7, 0.62), ruddy=0.2), facial="clean", bald="crown", eye_color="brownlight"),
     # No face is seen under the hood; nothing grows there.
     "wraith": dict(facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,

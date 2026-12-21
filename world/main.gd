@@ -137,6 +137,13 @@ func _ready() -> void:
 	lb.setup(heights, walker, story.state, sky, story._story_info)
 	lb.hud = hud
 	lb.on_stone = func() -> void: story._event("pickup", "bridge_stone")
+	# 13 October on: the Ranger's party crosses the bridge; the Trollshaws and the stone trolls.
+	var tw := TrollshawsWorld.new()
+	add_child(tw)
+	tw.setup(heights, walker, story.state, sky, story._story_info)
+	tw.hud = hud
+	tw.on_event = func(on: String, key: String) -> void: story._event(on, key)
+	story.place_troll_signs()
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -234,6 +241,8 @@ func _maybe_screenshot() -> void:
 		WeathertopNight.start_at = float(args.dread)
 	if args.has("white"):   # --white=seconds: the white rider at the Last Bridge starts this far on (pictures)
 		LastBridgeRiders.start_at = float(args.white)
+	if args.has("party"):   # --party=seconds: the party at the Last Bridge starts this far on (pictures)
+		TrollshawsWorld.start_at = float(args.party)
 	if args.has("flash"):   # --flash: Weathertop's flashes held bright, for pictures of the night of 3 October
 		WeathertopLights.held = true
 	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)

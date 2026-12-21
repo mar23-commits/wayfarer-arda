@@ -1,5 +1,5 @@
 ## Renders a rider on a horse, as the Last Bridge sets them (world/last_bridge_riders.gd), from the
-## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate]
+## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate] [horse size] [seat] [back]
 extends SceneTree
 
 class StillHorse extends Pony:
@@ -27,7 +27,7 @@ func _init() -> void:
 	sun.shadow_enabled = true
 	root.add_child(sun)
 	var horse := StillHorse.new()
-	horse.size = 1.0
+	horse.size = float(a[4]) if a.size() > 4 else 1.0
 	root.add_child(horse)
 	horse.facing = deg_to_rad(float(a[2]) if a.size() > 2 else 90.0)
 	horse.rotation.y = horse.facing
@@ -39,8 +39,9 @@ func _init() -> void:
 	rider.tints = Townsfolk.to_tints(info.tints)
 	rider.stance = "ride"
 	root.add_child(rider)
-	var back := -horse.forward() * LastBridgeRiders.SEAT_BACK
-	rider.position = Vector3(back.x, LastBridgeRiders.SEAT, back.y)
+	var back := -horse.forward() * (float(a[6]) if a.size() > 6 else LastBridgeRiders.SEAT_BACK)
+	rider.position = Vector3(back.x, float(a[5]) if a.size() > 5 else LastBridgeRiders.SEAT, back.y)
+	rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	rider.rotation.y = horse.facing
 	var rate := float(a[3]) if a.size() > 3 else 0.15
 	if rate > 0.5:

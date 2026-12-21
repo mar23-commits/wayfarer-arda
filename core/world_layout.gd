@@ -7,7 +7,7 @@ extends RefCounted
 
 ## The land is a rectangle from MIN to MAX (it can grow east along the Road, chapter by chapter).
 const MIN := Vector2(-2048.0, -2048.0)
-const EXTENT := Vector2(8192.0, 4096.0)    # metres east-west, north-south
+const EXTENT := Vector2(10240.0, 4096.0)   # metres east-west, north-south
 const MAX := MIN + EXTENT
 const EDGE_RISE := 380.0        # the rim zone: no herds, camps or tests of the Road this near the edge
 const EDGE_WALL := 30.0         # an unseen wall keeps the hero this far inside the land
@@ -25,6 +25,10 @@ const SOUTH_DOWNS_RADII := Vector2(1900.0, 950.0)
 const SOUTH_DOWNS_HEIGHT := 100.0
 ## The Trollshaws: steep wooded hills beyond the Last Bridge.
 const TROLLSHAWS_X := 5650.0
+const TROLLSHAWS_END := 7600.0
+## Up in the hills north of the Road: the clearing where three trolls stand turned to stone.
+const TROLL_CLEARING := Vector2(6480.0, -560.0)
+const TROLL_CLEARING_RADIUS := 26.0
 ## Combe: the village in a deep valley east of Bree-hill.
 const COMBE := Vector2(820.0, -260.0)
 ## The Greenway: the old North-South Road, grass-grown, crossing the East Road just west of Bree.
@@ -62,7 +66,14 @@ const ROAD := [
 	Vector2(4500.0, 140.0),
 	Vector2(5200.0, 180.0),
 	Vector2(5420.0, 185.0),    # over the Last Bridge
-	Vector2(6144.0, 200.0),
+	Vector2(5820.0, 150.0),
+	Vector2(6120.0, 70.0),     # into the Trollshaws, along a valley between wooded hills
+	Vector2(6430.0, 105.0),
+	Vector2(6760.0, 30.0),
+	Vector2(7100.0, 55.0),
+	Vector2(7480.0, -10.0),
+	Vector2(7900.0, 20.0),
+	Vector2(8300.0, -20.0),
 ]
 const ROAD_WIDTH := 7.0
 const WEST_GATE_INDEX := 4
@@ -331,7 +342,7 @@ static func downs(p: Vector2, centre: Vector2, radii: Vector2) -> float:
 
 ## 0..1: how far into the Trollshaws p lies.
 static func trollshaws(p: Vector2) -> float:
-	return smoothstep(TROLLSHAWS_X - 150.0, TROLLSHAWS_X + 450.0, p.x)
+	return smoothstep(TROLLSHAWS_X - 150.0, TROLLSHAWS_X + 450.0, p.x) * (1.0 - smoothstep(TROLLSHAWS_END - 500.0, TROLLSHAWS_END + 500.0, p.x))
 
 static func weather_hills_distance(p: Vector2) -> float:
 	var best := INF
@@ -376,5 +387,7 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	if road_distance(p) < 14.0:
 		dens = 0.0
 	if river_distance(p) < RIVER_WIDTH:
+		dens = 0.0
+	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0:
 		dens = 0.0
 	return dens

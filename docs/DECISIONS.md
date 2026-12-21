@@ -195,3 +195,9 @@ What was decided and why. Newest first.
   bridge for the Ranger to find on the 13th; the hero cannot take it.
 - Two sources of dread at once (Weathertop and the bridge) each keep their own value; the hero is
   held by the strongest, so one never clears the other.
+- 13 October and the Trollshaws (21 Dec 2026, night, following "go ahead with the steps"): the
+  hero sees the party cross the bridge only from afar and never joins them; the Ranger takes up
+  the stone. The hero reaches the stone trolls days behind the party. The trolls are stone from
+  the start (no living trolls here, as in the books at this time).
+- The land was made 2 km wider to the east (to x = 8192) for the Trollshaws, the Ford and
+  Rivendell. The Trollshaws' hills are rounded, not ridged crags.
