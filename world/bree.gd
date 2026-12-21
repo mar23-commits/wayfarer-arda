@@ -106,7 +106,7 @@ func _build(house_list: Array, town: bool) -> void:
 	mi.mesh = mesh
 	add_child(mi)
 	mi.create_trimesh_collision()   # walls and roofs are solid
-	_add_smoke(smoke_points)
+	Bree.add_smoke(self, smoke_points)
 
 func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
@@ -238,7 +238,8 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 			_box(wood, leaf_xf, Vector3(-side * 2.1, 1.4, 0), Vector3(4.2, 2.8, 0.18), 1.0)
 		_box(wood, xf, Vector3(0, 3.8, 0), Vector3(11.0, 0.4, 0.5), 1.0)
 
-func _add_smoke(points: Array) -> void:
+## Chimney smoke rising from each point, added under `parent` (Bree's houses, the Shire's holes).
+static func add_smoke(parent: Node, points: Array) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -294,4 +295,4 @@ func _add_smoke(points: Array) -> void:
 		gp.position = p
 		gp.visibility_aabb = AABB(Vector3(-10, -2, -10), Vector3(20, 40, 20))
 		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(gp)
+		parent.add_child(gp)
