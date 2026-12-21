@@ -2818,6 +2818,8 @@ func test_word_to_buckland() -> void:
 	var camp := ShirePlan.watchers_camp(hm)
 	check(camp.distance_to(m) > 30.0 and camp.distance_to(m) < 60.0, "the Men camp down the lane, in sight of the gate")
 	check(not ShirePlan.near_hole(camp), "not on a hole")
+	for c: Dictionary in ShirePlan.cottages(hm, "bamfurlong"):
+		check(camp.distance_to(c.pos) > 12.0, "the camp is out in the open, clear of the farm's buildings")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

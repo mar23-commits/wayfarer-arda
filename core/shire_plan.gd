@@ -502,6 +502,19 @@ static func maggot_spot(hm: HeightMap) -> Array:
 	return [spot, atan2(fwd.x, fwd.y)]
 
 ## The Men watching Maggot's farm: a camp out on the lane towards Stock.
+## Out past the farm's buildings, the first open spot found turning from the Stock road, at least
+## 12 m from any cottage, so the farm's walls never hide them.
 static func watchers_camp(hm: HeightMap) -> Vector2:
 	var m: Vector2 = maggot_spot(hm)[0]
-	return m + (VILLAGES.stock.centre - VILLAGES.bamfurlong.centre).normalized() * 42.0
+	var toward := (VILLAGES.stock.centre - VILLAGES.bamfurlong.centre).angle()
+	var farm := cottages(hm, "bamfurlong")
+	for k in 24:
+		var a := toward + (k / 2) * 0.26 * (1.0 if k % 2 == 0 else -1.0)
+		var p := m + Vector2(cos(a), sin(a)) * 44.0
+		var ok := true
+		for c: Dictionary in farm:
+			if p.distance_to(c.pos) < 12.0 + (c.size as Vector2).length() * 0.5:
+				ok = false
+		if ok:
+			return p
+	return m + Vector2(cos(toward), sin(toward)) * 44.0
