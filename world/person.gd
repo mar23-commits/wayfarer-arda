@@ -276,6 +276,49 @@ func blade_tip() -> Vector3:
 		return global_position + Vector3(0, 1.4, 0)
 	return sword.global_transform * Vector3(0, WeaponFactory.GRIP * 0.5 + WeaponFactory.BLADE_LENGTH * 0.85, 0)
 
+## A Shirriff's cap: a small round felt cap with a feather stuck in its band (the Shirriffs'
+## only uniform). On the head bone, so it moves with the head.
+var cap: Node3D
+func give_cap(colour := Color(0.3, 0.24, 0.16)) -> void:
+	if _skel == null or cap != null:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = "Head"
+	_skel.add_child(at)
+	cap = Node3D.new()
+	at.add_child(cap)
+	cap.position = Vector3(0.0, 0.155, 0.0)
+	var felt := StandardMaterial3D.new()
+	felt.albedo_color = colour
+	felt.roughness = 1.0
+	var crown := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.085
+	cm.bottom_radius = 0.105
+	cm.height = 0.09
+	crown.mesh = cm
+	crown.material_override = felt
+	cap.add_child(crown)
+	var brim := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.135
+	bm.bottom_radius = 0.135
+	bm.height = 0.012
+	brim.mesh = bm
+	brim.material_override = felt
+	brim.position.y = -0.04
+	cap.add_child(brim)
+	var feather := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.006, 0.17, 0.035)
+	feather.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.85, 0.82, 0.74)
+	feather.material_override = fmat
+	feather.position = Vector3(0.09, 0.05, -0.02)
+	feather.rotation = Vector3(-0.5, 0.0, -0.35)
+	cap.add_child(feather)
+
 ## The bow: on the back when not in use, in the left hand when out. Its string runs tip to tip,
 ## and back to the right hand while drawing, with an arrow on the string.
 var bow: Node3D

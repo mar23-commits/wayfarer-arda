@@ -569,3 +569,40 @@ static func before_shed(s: Dictionary, out: float, side := 0.0) -> Vector2:
 ## Where the shed's guard sits: on a bucket beside the door.
 static func shed_guard_spot(s: Dictionary) -> Vector2:
 	return before_shed(s, 1.6, 3.2)
+
+# ---------------------------------------------------------------- The Shirriffs and the Rules (Tale.RULES)
+
+## The Floating Log at Frogmorton (its cottage dict).
+static func floating_log(hm: HeightMap) -> Dictionary:
+	for c: Dictionary in cottages(hm, "frogmorton"):
+		if c.get("name", "") == "The Floating Log":
+			return c
+	return {}
+
+## Where the Shirriffs stop the Road: on the Road level with the Floating Log, a little west of it
+## (the side a hero coming from Bywater reaches first). [centre on the Road, unit way along the Road
+## eastward].
+static func shirriff_post(hm: HeightMap) -> Array:
+	var inn: Vector2 = floating_log(hm).pos
+	var s := WorldLayout.road_along(inn)
+	var at := WorldLayout.road_at(s - 12.0)
+	var along := (WorldLayout.road_at(s - 10.0) - WorldLayout.road_at(s - 14.0)).normalized()
+	if along.x < 0.0:     # the Road's own direction may run either way; keep "along" pointing east
+		along = -along
+	return [at, along]
+
+## The three Shirriffs across the Road: the leader in the middle, one either side.
+static func shirriff_spots(hm: HeightMap) -> Array:
+	var post := shirriff_post(hm)
+	var at: Vector2 = post[0]
+	var along: Vector2 = post[1]
+	var side := Vector2(along.y, -along.x)
+	return [at, at + side * 1.6 + along * 0.6, at - side * 1.7 + along * 0.4]
+
+## The notice board of the Chief's Rules: on a post before the Floating Log, beside its door.
+static func rules_board(hm: HeightMap) -> Array:
+	var c := floating_log(hm)
+	var f := float(c.facing)
+	var fwd := Vector2(sin(f), cos(f))
+	var right := Vector2(cos(f), -sin(f))
+	return [(c.pos as Vector2) + fwd * ((c.size as Vector2).y * 0.5 + 2.2) - right * 3.4, f]

@@ -17,6 +17,9 @@
 ## lane watching the farm: unseen (by night, low, or round by the fields), seen, or fought.
 ## 20 March 3019 (Tale.SOWING): Bywater's seed corn, gathered by the Men, out of their shed by the
 ## pool and back to the Green Dragon: lifted while the guard sleeps, bought, or fought for.
+## 6 April 3019 (Tale.RULES): three Shirriffs with feathers in their caps stop the hero on the Road
+## at Frogmorton for breaking the Chief's Rules: talked round, fined, or walked past (they are
+## hobbits, not the Chief's Men, and never fight). A notice board of the Rules at the Floating Log.
 class_name ShireTale
 extends Node3D
 
@@ -65,6 +68,9 @@ var _shed_door: Node3D
 var _shed_guard: Foe
 var _shed_hostile := false
 var _shed_hailed := false
+var _shirriffs: Array = []
+var _shirriff_hailed := false
+var _board: Node3D
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -81,6 +87,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_lockholes()
 	_build_gate()
 	_build_shed()
+	_build_board()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -151,6 +158,7 @@ func _process(_dt: float) -> void:
 	_bridge_gate(st, hp)
 	_marish(st, hp)
 	_sowing(st, hp)
+	_rules(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -927,3 +935,86 @@ func _sowing(st: QuestState, hp: Vector2) -> void:
 		var to := pool - g.ground_pos()
 		if g.ground_pos().distance_to(by_pool) < 1.5:
 			g.facing = atan2(-to.x, -to.y)
+
+## The Chief's Rules, nailed up on a board before the Floating Log (from the tale's RULES beat).
+func _build_board() -> void:
+	var b := ShirePlan.rules_board(hm)
+	var at: Vector2 = b[0]
+	var f := float(b[1])
+	var y := hm.height(at.x, at.y)
+	_board = Node3D.new()
+	_board.name = "RulesBoard"
+	add_child(_board)
+	_board.global_position = Vector3(at.x, y, at.y)
+	_board.global_rotation.y = f
+	var wood := _planks(Color(0.5, 0.4, 0.3))
+	var post := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.1, 1.9, 0.1)
+	post.mesh = pm
+	post.material_override = wood
+	post.position = Vector3(0.0, 0.95, -0.06)
+	_board.add_child(post)
+	var board := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.9, 0.65, 0.04)
+	board.mesh = bm
+	board.material_override = wood
+	board.position = Vector3(0.0, 1.45, 0.0)
+	_board.add_child(board)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.86, 0.82, 0.7)
+	paper.roughness = 1.0
+	for k in 3:
+		var sheet := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.22, 0.3, 0.005)
+		sheet.mesh = sm
+		sheet.material_override = paper
+		sheet.position = Vector3(-0.28 + k * 0.28, 1.45 + (0.03 if k == 1 else -0.02), 0.024)
+		sheet.rotation.z = (k - 1) * 0.06
+		_board.add_child(sheet)
+	var u := Usable.new()
+	u.verb = "Read"
+	u.label = "the Rules"
+	u.reach = 2.5
+	u.position = Vector3(0.0, 1.4, 0.2)
+	_board.add_child(u)
+	u.on_use = func(_by: Node3D) -> void:
+		if story.hud:
+			story.hud.say("RULES, by order of the Chief. No folk from outside the Shire to go about the Farthings without leave. No food or goods to be carried from one Farthing to another without leave. No gathering of more than three, save at the Chief's Shirriff-houses. All produce to be brought in for fair sharing. Below, in a smaller hand somebody has tried to rub out: and no beer.")
+	_board.visible = false
+
+## The Shirriffs on the Road at Frogmorton: out from the tale's RULES beat until the hero has gone
+## by them; they hail a hero who comes near, and leave once it is settled and the hero is away.
+func _rules(st: QuestState, hp: Vector2) -> void:
+	var post: Array = ShirePlan.shirriff_post(hm)
+	var at: Vector2 = post[0]
+	if hp.distance_to(at) < 90.0:
+		st.flags["near_frogmorton"] = true
+	else:
+		st.flags.erase("near_frogmorton")
+	if _board:
+		_board.visible = Tale.beat(st) >= Tale.RULES
+	var on := st.check({"quest": "the_rules", "stage": "stopped"})
+	var settled := st.check({"quest": "the_rules", "done": true})
+	if on and _shirriffs.is_empty():
+		var along: Vector2 = post[1]
+		var spots: Array = ShirePlan.shirriff_spots(hm)
+		var ids := ["shirriff", "shirriff_2", "shirriff_3"]
+		var caps := [Color(0.25, 0.2, 0.14), Color(0.3, 0.32, 0.2), Color(0.35, 0.26, 0.18)]
+		for i in 3:
+			var sp: Vector2 = spots[i]
+			# Facing west down the Road, towards a hero coming from Bywater.
+			var p := story.place_shire_person(ids[i], Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(-along.x, -along.y), i == 0)
+			if p:
+				p.give_cap(caps[i])
+				_shirriffs.append(p)
+	elif settled and not _shirriffs.is_empty() and hp.distance_to(at) > 60.0:
+		for p: Node in _shirriffs:
+			p.queue_free()
+		_shirriffs.clear()
+	if on and not _shirriff_hailed and not _shirriffs.is_empty() and hp.distance_to(at) < 9.0 and story.talk_page and not story.talk_page.is_open():
+		_shirriff_hailed = true
+		Usable.face_for_talk(_shirriffs[0], hero)
+		story.talk_to("shirriff")

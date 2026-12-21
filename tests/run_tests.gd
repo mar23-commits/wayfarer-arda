@@ -95,6 +95,7 @@ func _init() -> void:
 		"test_the_bridge_gate",
 		"test_word_to_buckland",
 		"test_seed_for_the_sowing",
+		"test_the_shirriffs_and_the_rules",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -1330,7 +1331,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2976,3 +2977,51 @@ func test_seed_for_the_sowing() -> void:
 	var g := ShirePlan.shed_guard_spot(sh)
 	var at_door := ShirePlan.before_shed(sh, 0.2)
 	check(g.distance_to(at_door) > Awareness.CLOSE + 0.5, "the door can be reached without walking into him")
+
+## April 3019: the Shirriffs stop the hero at Frogmorton for breaking the Chief's Rules. Talked
+## round, fined, or walked past; never a fight (they are hobbits). Their post is on the Road by the
+## Floating Log, west of it, and the notice board stands clear of the inn and the Road.
+func test_the_shirriffs_and_the_rules() -> void:
+	var outcomes := {}
+	for path: Array in [["talked", ["believe", "Thank you"]], ["fined", ["fine", "Pay 3"]], ["walked", ["Walk on", "Go on"]], ["walked", ["fine", "not pay", "Go on"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.SOWING
+		st.gold = 5
+		check(Tale.next(st, 12.0, false) == Tale.SOWING, "nothing before the seed corn is home")
+		st.apply([{"quest": "seed_corn", "stage": "go"}, {"quest": "seed_corn", "complete": "unseen"}])
+		check(Tale.next(st, 12.0, false) == Tale.SOWING, "nor until the hero comes to Frogmorton")
+		st.flags["near_frogmorton"] = true
+		check(Tale.next(st, 22.0, false) == Tale.SOWING, "nor by night")
+		check(Tale.next(st, 12.0, false) == Tale.RULES, "then the Shirriffs")
+		check(Tale.begin(st, Tale.RULES, Tale.DAY[Tale.SOWING]) == Tale.DAY[Tale.RULES], "the calendar turns on")
+		st.apply([{"quest": "the_rules", "stage": "stopped"}])
+		var echoes_before := st.echoes.size()
+		_talk(st, "shirriff", path[1])
+		check(st.check({"quest": "the_rules", "outcome": path[0]}), "past the Shirriffs: %s" % path[0])
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		if path[0] == "fined":
+			check(st.gold == 2, "three pennies' fine")
+		check(not JSON.stringify(st.flags).contains("hostile"), "no fight with Shirriffs")
+		check(Dialogue.new(QuestBook.DIALOGUES["shirriff"], st).node_id == "after", "they touch their caps after")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	poor.apply([{"quest": "the_rules", "stage": "stopped"}])
+	var d := _talk(poor, "shirriff", ["fine"])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 3")), "no fine paid without the money")
+	check(Places.date(Tale.DAY[Tale.RULES]) == [6, "April"], "6 April")
+	check(not JSON.stringify(QuestBook.DIALOGUES["shirriff"]).contains("Sharkey"), "no Sharkey in April")
+	for stage: String in QuestBook.QUESTS["the_rules"].stages:
+		check(Story.TARGETS["the_rules"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	var inn := ShirePlan.floating_log(hm)
+	check(not inn.is_empty(), "Frogmorton has the Floating Log")
+	var post: Array = ShirePlan.shirriff_post(hm)
+	check(WorldLayout.road_distance(post[0]) < 1.0, "the Shirriffs stand on the Road")
+	check((post[0] as Vector2).x < (inn.pos as Vector2).x, "west of the inn, where a hero from Bywater comes first")
+	for sp: Vector2 in ShirePlan.shirriff_spots(hm):
+		for c: Dictionary in ShirePlan.cottages(hm, "frogmorton"):
+			check(sp.distance_to(c.pos) > (c.size as Vector2).length() * 0.5 + 0.5, "no Shirriff stands in a house")
+	var bd: Vector2 = ShirePlan.rules_board(hm)[0]
+	check(WorldLayout.road_distance(bd) > WorldLayout.ROAD_WIDTH * 0.5, "the board is off the Road")
+	check(bd.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5 + 1.0, "and out from the inn's wall")

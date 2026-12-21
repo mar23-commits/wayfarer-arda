@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -34,6 +34,7 @@ const DAY := [
 	CanonDays.SEPT + 170,  # LOCKHOLES: 17 February 3019; the Mayor shut in the Lockholes at Michel Delving
 	CanonDays.SEPT + 184,  # MARISH: early March 3019; the Thain's letter to Buckland, by Farmer Maggot
 	CanonDays.SEPT + 201,  # SOWING: 20 March 3019; Bywater's seed corn out of the Men's shed
+	CanonDays.SEPT + 218,  # RULES: 6 April 3019; the Shirriffs and the Chief's Rules at Frogmorton
 ]
 
 static func beat(state: QuestState) -> int:
@@ -153,6 +154,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# pass unremarked): the sowing, late in March.
 			if state.check({"quest": "seed_corn", "stage": "go"}) and state.flags.has("near_seed_shed"):
 				return SOWING
+		SOWING:
+			# Once the seed corn is home, coming along the Road into Frogmorton by day (the days
+			# between pass unremarked): the Shirriffs and the Chief's Rules.
+			if state.check({"quest": "seed_corn", "done": true}) and state.flags.has("near_frogmorton") and hour >= 7.0 and hour < 19.0:
+				return RULES
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
