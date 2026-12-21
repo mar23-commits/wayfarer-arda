@@ -88,6 +88,7 @@ func _init() -> void:
 		"test_every_script_loads",
 		"test_textures_keep_to_their_budget",
 		"test_the_gatherers",
+		"test_the_thains_bounds",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -1323,7 +1324,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2511,6 +2512,67 @@ func test_the_gatherers() -> void:
 	for id: String in ["dragon_landlord", "took", "ferny", "southerner"]:
 		check(_looks().has(id), "%s is made" % id)
 
+## 2 February 3019 (Tale.BOUNDS): the young Took asks the hero to stand a night at the bounds of
+## Tookland; four of the Chief's Men come up the Bywater lane; turned back by words, or fought until
+## they run. Tookland holds (as in the books); nothing ends the Men's hold on the rest of the Shire.
+func test_the_thains_bounds() -> void:
+	var hm := heights()
+	var outcomes := {}
+	for path: Array in [["turned", ["bow behind every hedge", "Watch them go"], false], ["turned", ["no share", "bow behind every hedge", "Watch them go"], false],
+			["held", ["come and take it", "Draw"], false], ["held", ["no share", "come and take it", "Draw"], false], ["held", [], true]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.RUFFIANS
+		st.apply([{"quest": "gatherers", "stage": "thain"}, {"quest": "gatherers", "complete": "warned"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "after", "the Took knows the hero now")
+		_talk(st, "took", ["Where is it", "stand with you", "be there"])
+		check(st.check({"quest": "thain_bounds", "stage": "post"}), "the hero will stand the watch")
+		check(Tale.next(st, 17.0, false) == Tale.RUFFIANS, "nothing while the hero is away from the bounds")
+		st.flags["near_bounds"] = true
+		check(Tale.next(st, 11.0, false) == Tale.RUFFIANS, "nor by day")
+		check(Tale.next(st, 16.5, false) == Tale.BOUNDS, "at dusk at the stone, the night of the watch")
+		check(Tale.begin(st, Tale.BOUNDS, Tale.DAY[Tale.RUFFIANS]) == Tale.DAY[Tale.BOUNDS], "the calendar turns on")
+		st.apply([{"quest": "thain_bounds", "stage": "wait"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bounds_wait", "the Took keeps watch beside the hero")
+		st.apply([{"quest": "thain_bounds", "stage": "men"}])
+		var echoes_before := st.echoes.size()
+		if path[2]:
+			st.fire(QuestBook.TRIGGERS, "struck", "bounds_men")
+			check(st.check({"quest": "thain_bounds", "stage": "fight"}), "striking one while they talk starts the fight")
+		else:
+			_talk(st, "bounds_leader", path[1])
+		if path[0] == "held":
+			check(st.check({"quest": "thain_bounds", "stage": "fight"}) and st.flags.has("bounds_hostile"), "they come on with blades out")
+			st.fire(QuestBook.TRIGGERS, "cleared", "bounds_men")
+		check(st.check({"quest": "thain_bounds", "outcome": path[0]}), "the watch ends %s" % path[0])
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bounds_after", "the Took thanks the hero")
+		check(Tale.next(st, 20.0, true) == Tale.BOUNDS, "and the Men still hold the rest of the Shire: nothing ends here")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 2, "both endings reached")
+	check(Places.date(Tale.DAY[Tale.BOUNDS]) == [2, "February"] and Places.season(Tale.DAY[Tale.BOUNDS]) == "winter", "2 February, winter")
+	for id: String in ["took", "bounds_leader"]:
+		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in February (%s)" % id)
+	check(not JSON.stringify(QuestBook.DIALOGUES).contains("later stage of the game"), "no line says the tale stops here")
+	for stage: String in QuestBook.QUESTS["thain_bounds"].stages:
+		check(Story.TARGETS["thain_bounds"].has(stage), "the compass has somewhere to point for %s" % stage)
+	# Places: the stone where the lane from Bywater meets the foot of the Green Hill Country, in the Shire.
+	var stone := ShirePlan.bounds_stone()
+	var tuck: Vector2 = ShirePlan.VILLAGES.tuckborough.centre
+	check(stone.distance_to(tuck) > 150.0 and stone.distance_to(tuck) < 400.0, "a few furlongs out of Tuckborough")
+	check(stone.x < WorldLayout.brandywine_x(stone.y) - 500.0, "in the Shire")
+	check(ShirePlan.took_post().distance_to(tuck) < stone.distance_to(tuck), "the Took keeps watch on the Tookland side")
+	check(ShirePlan.men_halt().distance_to(tuck) > stone.distance_to(tuck) + 8.0, "the Men halt on their own side, short of it")
+	check(not ShirePlan.near_village(stone) and not ShirePlan.near_hole(stone), "out in the fields")
+	for p: Vector2 in [stone, ShirePlan.took_post(), ShirePlan.men_halt(), ShirePlan.men_from(), ShirePlan.by_stone(0.0, 20.0)]:
+		check(Scatter.is_kept_clear(p), "no tree on the lane or the hedge's line at %s" % p)
+	# The lane up from Bywater is walkable to the stone.
+	var worst := 0.0
+	var from := ShirePlan.men_from()
+	for i in 60:
+		var a := from.lerp(stone, i / 60.0)
+		var b := from.lerp(stone, (i + 1) / 60.0)
+		worst = maxf(worst, absf(hm.height(b.x, b.y) - hm.height(a.x, a.y)) / a.distance_to(b))
+	check(worst < 0.35, "the lane rises gently (steepest %.2f)" % worst)
 ## The land follows the year: green in late September, turning in October, bare broad trees from
 ## December to April, straw in the winter grass, flowers only from April to October.
 func test_the_seasons_turn() -> void:

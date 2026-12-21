@@ -387,6 +387,57 @@ static func smials() -> Dictionary:
 static func took_spot() -> Vector2:
 	return before_door(smials(), 2.6, 3.2)
 
+# ---------------------------------------------------------------- the Thain's Bounds (Tale.BOUNDS)
+
+## How far out from Tuckborough the bounds-stone stands, on the lane from Bywater.
+const BOUNDS_OUT := 240.0
+## Half the length of the hedge either side of the gap, and half the gap.
+const BOUNDS_HEDGE_HALF := 26.0
+const BOUNDS_GAP_HALF := 1.8
+
+## The bounds-stone in the gap of the hedge across the Bywater lane.
+static func bounds_stone() -> Vector2:
+	var t: Vector2 = VILLAGES.tuckborough.centre
+	return t + (WorldLayout.BYWATER - t).normalized() * BOUNDS_OUT
+
+## Unit way down the lane, out of Tookland toward Bywater.
+static func bounds_out() -> Vector2:
+	return (WorldLayout.BYWATER - VILLAGES.tuckborough.centre).normalized()
+
+## The way the watch faces (yaw, 0 = +z): down the lane.
+static func bounds_facing() -> float:
+	var o := bounds_out()
+	return atan2(o.x, o.y)
+
+## A point by the stone: `out` metres down the lane (negative: back into Tookland), `side` to the right.
+static func by_stone(out: float, side := 0.0) -> Vector2:
+	var o := bounds_out()
+	return bounds_stone() + o * out + Vector2(o.y, -o.x) * side
+
+## Where the young Took keeps watch: just behind the hedge, a little to the left of the gap.
+static func took_post() -> Vector2:
+	return by_stone(-1.6, -4.0)
+
+## Where the Chief's Men come from (down the lane) and where they halt, short of the stone.
+static func men_from() -> Vector2:
+	return by_stone(95.0)
+
+static func men_halt() -> Vector2:
+	return by_stone(13.0)
+
+## Whether p is on the bounds lane or by the hedge (kept clear of trees and bushes): the gap,
+## the watch's ground behind it, and the lane down which the Men come.
+static func on_bounds_lane(p: Vector2) -> bool:
+	var a := by_stone(-8.0)
+	var b := men_from() + bounds_out() * 8.0
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	if p.distance_to(a + ab * t) < 6.0:
+		return true
+	# The hedge's own line, and a little either side of it.
+	var o := bounds_out()
+	var rel := p - bounds_stone()
+	return absf(rel.dot(o)) < 4.0 and absf(rel.dot(Vector2(o.y, -o.x))) < BOUNDS_HEDGE_HALF + 2.0
 ## The journey west from Rivendell, when the hero lets it pass: about a month on the Road in
 ## winter, ending on the Road a little east of the Brandywine Bridge.
 const JOURNEY_DAYS := 28

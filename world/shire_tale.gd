@@ -4,6 +4,10 @@
 ## who went off to the Shire with the ruffians), and word carried to the Tooks at the Great Smials.
 ## The hero helps the Shire-folk in small ways and never ends the Men's hold: the four hobbits do
 ## that in November. Places from core/shire_plan.gd; talk in core/quest_book.gd.
+## 2 February 3019 (Tale.BOUNDS): a night's watch with the young Took at the bounds-stone on the
+## Bywater lane. Four of the Chief's Men come up the lane with a lantern; their leader hails the
+## hedge. Turned back by words (and an arrow at his feet), or fought, the Took shooting from the
+## hedge, until half are down and the rest run. Tookland holds, as it does in the books.
 class_name ShireTale
 extends Node3D
 
@@ -15,6 +19,19 @@ var story: Story
 var _stores: Array = []        # [Node3D, flag]
 var _gatherers: Array = []
 var _was_word := false
+var _took: Person
+var _took_bow: AllyArcher
+var _men: Array = []
+var _lantern: Node3D
+var _watched := 0.0           # seconds the hero has kept watch at the stone
+var _hailed := false
+var _routed := false
+var _took_set := false
+
+const WATCH_NEAR := 30.0      # the hero is at the bounds within this of the stone
+const WATCH_SECONDS := 35.0   # the Men come once the watch has waited this long in the dark
+const MEN_DARK_FROM := 17.4
+const MEN := "bounds_men"
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -24,7 +41,10 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	var lp: Vector2 = ls[0]
 	story.place_shire_person("dragon_landlord", Vector3(lp.x, hm.height(lp.x, lp.y), lp.y), float(ls[1]))
 	var tp := ShirePlan.took_spot()
-	story.place_shire_person("took", Vector3(tp.x, hm.height(tp.x, tp.y), tp.y), float(ShirePlan.smials().facing))
+	_took = story.place_shire_person("took", Vector3(tp.x, hm.height(tp.x, tp.y), tp.y), float(ShirePlan.smials().facing))
+	if _took:
+		_took.give_bow()
+	_build_bounds()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -89,6 +109,215 @@ func _process(_dt: float) -> void:
 		for g: Node in _gatherers:
 			g.queue_free()
 		_gatherers.clear()
+
+	_bounds(_dt, st, hp)
+
+## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
+func _build_bounds() -> void:
+	var o := ShirePlan.bounds_out()
+	var side := Vector2(o.y, -o.x)
+	var hedge := SurfaceTool.new()
+	hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3019
+	var t := -ShirePlan.BOUNDS_HEDGE_HALF
+	while t <= ShirePlan.BOUNDS_HEDGE_HALF:
+		if absf(t) > ShirePlan.BOUNDS_GAP_HALF:
+			var p := ShirePlan.bounds_stone() + side * t
+			var y := hm.height(p.x, p.y)
+			for k in 6:
+				var c := Vector3(p.x + rng.randf_range(-0.6, 0.6), y + rng.randf_range(0.3, 1.5), p.y + rng.randf_range(-0.6, 0.6))
+				var out := Vector3(o.x * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(-0.2, 0.5), o.y * (1.0 if rng.randf() < 0.5 else -1.0)).normalized()
+				TreeFactory._card(hedge, rng, c, rng.randf_range(1.1, 1.6), out)
+		t += 0.6
+	var m := hedge.commit()
+	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.name = "BoundsHedge"
+	add_child(mi)
+	# The stone: a weathered block, leaning a little, with the Took mark cut in its face.
+	var sp := ShirePlan.bounds_stone() + side * (ShirePlan.BOUNDS_GAP_HALF - 0.3)
+	var stone := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.45, 1.0, 0.3)
+	stone.mesh = bm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.55, 0.53, 0.48)
+	sm.roughness = 1.0
+	stone.material_override = sm
+	add_child(stone)
+	stone.global_position = Vector3(sp.x, hm.height(sp.x, sp.y) + 0.4, sp.y)
+	stone.global_rotation = Vector3(0.06, ShirePlan.bounds_facing(), 0.04)
+	stone.name = "BoundsStone"
+
+## The night's watch at the bounds: where the Took stands, the Men on the lane, the fight.
+func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
+	var near := hp.distance_to(ShirePlan.bounds_stone()) < WATCH_NEAR
+	if near:
+		st.flags["near_bounds"] = true
+	else:
+		st.flags.erase("near_bounds")
+	var stage: String = st.quests.get("thain_bounds", {}).get("stage", "")
+	var on_watch: bool = st.check({"quest": "thain_bounds", "stage": ["post", "wait", "men", "fight"]})
+	if _took:
+		var want := ShirePlan.took_post() if on_watch else ShirePlan.took_spot()
+		var at := Vector2(_took.global_position.x, _took.global_position.z)
+		# Moved between the Smials' step and the post only while the hero is not by to see it
+		# (or on the first frame, so pictures find him where the tale has him).
+		if at.distance_to(want) > 1.0 and (not _took_set or hp.distance_to(at) > 40.0 and hp.distance_to(want) > 25.0):
+			_took.global_position = Vector3(want.x, hm.height(want.x, want.y), want.y)
+			_took.global_rotation.y = (ShirePlan.bounds_facing() if on_watch else float(ShirePlan.smials().facing)) + PI
+			_took.set_bow_out(on_watch)
+		_took_set = true
+	# The watch waits in the dark; then a lantern comes up the lane.
+	if stage == "wait" and near:
+		var hour := story.sky.clock.hour if story.sky else 20.0
+		if hour >= MEN_DARK_FROM or hour < 4.0:
+			_watched += dt
+		if _watched >= WATCH_SECONDS and _men.is_empty():
+			_make_men()
+			st.apply([{"quest": "thain_bounds", "stage": "men"},
+				{"msg": "\"There,\" the young Took breathes. Far down the lane a light is coming, swinging as it comes: a lantern, and big shapes walking round it."}])
+	# Come to the night already under way (a picture, or a stage set by hand): the Men are near.
+	if _men.is_empty() and stage in ["men", "fight"] and not _routed:
+		_make_men()
+		for f: Foe in _men:
+			var p: Vector2 = f.goal + ShirePlan.bounds_out() * (0.0 if stage == "fight" else 6.0)
+			f.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+	# The lantern left burning in the lane goes out once the night is over and the hero has gone.
+	if _lantern and is_instance_valid(_lantern) and _lantern.get_parent() == self and st.check({"quest": "thain_bounds", "done": true}) and not near:
+		_lantern.queue_free()
+		_lantern = null
+	if _men.is_empty():
+		return
+	var leader: Foe = _men[0] if is_instance_valid(_men[0]) else null
+	# The leader hails the hedge once they have halted and the hero is near.
+	if stage == "men" and not _hailed and near and leader != null and (leader.alerted or leader.ground_pos().distance_to(leader.goal) < 1.0) and story.talk_page and not story.talk_page.is_open():
+		_hailed = true
+		Usable.face_for_talk(leader, hero)
+		story.talk_to("bounds_leader")
+	# Striking one of them while they talk starts the fight.
+	if stage == "men":
+		for f: Foe in _men:
+			if is_instance_valid(f) and f.fighter.health < f.fighter.health_max:
+				st.fire(QuestBook.TRIGGERS, "struck", MEN)
+				break
+	if st.flags.has("bounds_hostile") and stage == "fight" and leader != null and leader.parley:
+		_drop_lantern()
+		story.director.make_hostile(MEN)
+	if stage == "fight" and _took_bow:
+		_took_bow.step(dt, _men)
+	# Half of them down, and the rest break and run.
+	var down := _men.filter(func(f): return not is_instance_valid(f) or f.is_down()).size()
+	if not _routed and stage == "fight" and down * 2 >= _men.size():
+		_routed = true
+		story.director.rout(MEN)
+		st.fire(QuestBook.TRIGGERS, "cleared", MEN)
+	if not _routed and st.flags.has("bounds_turned"):
+		_routed = true
+		if _took_bow and leader != null:
+			_took_bow.loose_at(leader.global_position - Vector3(ShirePlan.bounds_out().x * 0.8, 0.0, ShirePlan.bounds_out().y * 0.8))
+		story.director.rout(MEN)
+
+## Four of the Chief's Men down the lane, walking up to the stone; the first carries a lantern.
+func _make_men() -> void:
+	var band: Array = Townsfolk.read_list("res://assets/people/brigands.json")
+	_men = story.director.add_band(get_parent(), band, ShirePlan.men_from(), hm, MEN, true)
+	var o := ShirePlan.bounds_out()
+	var side := Vector2(o.y, -o.x)
+	for i in _men.size():
+		var f: Foe = _men[i]
+		f.goal = ShirePlan.men_halt() + o * (0.0 if i == 0 else 2.2) + side * [0.0, -1.6, 1.6, 0.0][i % 4] + (o * 1.8 if i == 3 else Vector2.ZERO)
+		f.facing = atan2(o.x, o.y)    # facing up the lane, toward the stone
+	if _men.is_empty():
+		return
+	var leader: Foe = _men[0]
+	_lantern = _make_lantern()
+	leader.add_child(_lantern)
+	_lantern.position = Vector3(0.38, 0.72, -0.1)
+	var u := Usable.new()
+	u.verb = "Talk to"
+	u.label = "the big Man"
+	u.position.y = 1.6
+	u.reach = 5.0
+	u.on_use = func(by: Node3D) -> void:
+		if story.state.check({"quest": "thain_bounds", "stage": "men"}):
+			_hailed = true
+			Usable.face_for_talk(leader, by)
+			story.talk_to("bounds_leader")
+	leader.add_child(u)
+	if _took:
+		_took_bow = AllyArcher.new(_took, story.arrows)
+		_took_bow.aim_height = 1.1
+		_took_bow.cool_time = 3.2
+
+func _make_lantern() -> Node3D:
+	var n := Node3D.new()
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.12, 0.11, 0.1)
+	iron.metallic = 0.6
+	iron.roughness = 0.6
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.78, 0.45)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.62, 0.28)
+	glow.emission_energy_multiplier = 1.4
+	# Horn panes lit from within, an iron cap and foot, corner posts and a ring to carry it by.
+	var pane := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.055
+	pm.bottom_radius = 0.065
+	pm.height = 0.15
+	pm.radial_segments = 6
+	pane.mesh = pm
+	pane.material_override = glow
+	n.add_child(pane)
+	for y: float in [-0.085, 0.085]:
+		var cap := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.03 if y > 0.0 else 0.075
+		cm.bottom_radius = 0.075
+		cm.height = 0.035 if y < 0.0 else 0.05
+		cm.radial_segments = 6
+		cap.mesh = cm
+		cap.material_override = iron
+		cap.position.y = y + (0.01 if y > 0.0 else 0.0)
+		n.add_child(cap)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var post := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.012, 0.16, 0.012)
+		post.mesh = bm
+		post.material_override = iron
+		post.position = Vector3(cos(a) * 0.064, 0.0, sin(a) * 0.064)
+		n.add_child(post)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.02
+	tm.outer_radius = 0.03
+	ring.mesh = tm
+	ring.material_override = iron
+	ring.rotation.x = PI * 0.5
+	ring.position.y = 0.14
+	n.add_child(ring)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.7, 0.38)
+	light.light_energy = 1.8
+	light.omni_range = 8.0
+	light.shadow_enabled = false
+	n.add_child(light)
+	return n
+
+## "Sets the lantern down in the lane": it stays there, burning, through the fight.
+func _drop_lantern() -> void:
+	if _lantern == null or _lantern.get_parent() == self:
+		return
+	var at := _lantern.global_position
+	_lantern.get_parent().remove_child(_lantern)
+	add_child(_lantern)
+	_lantern.global_position = Vector3(at.x, hm.height(at.x, at.z) + 0.12, at.z)
 
 func _make_gatherers() -> void:
 	var h := ShirePlan.sister_hole(hm)

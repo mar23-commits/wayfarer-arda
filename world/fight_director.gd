@@ -91,6 +91,13 @@ func send_away(group: String) -> void:
 			turns.release(f.id)
 			f.queue_free()
 
+## A band breaks: those still standing run from the hero and are gone once far off.
+func rout(group: String) -> void:
+	for f in foes:
+		if f is Foe and f.group == group and not f.is_down():
+			f.fleeing = true
+			turns.release(f.id)
+
 ## Whether any of a band has seen the hero (for "seen taking the strongbox").
 func band_sees_hero(group: String) -> bool:
 	for f in foes:
@@ -175,6 +182,11 @@ func _physics_process(dt: float) -> void:
 		else:
 			f.think(dt, hero, hero.fighter, hero.sneaking, turns, band)
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
+	for f in foes.duplicate():
+		if f is Foe and f.fled_from(hp):
+			foes.erase(f)
+			turns.release(f.id)
+			f.queue_free()
 	var quiet: float = hero.quiet() if hero.has_method("quiet") else 1.0
 	for g in game:
 		if is_instance_valid(g) and g.is_inside_tree():

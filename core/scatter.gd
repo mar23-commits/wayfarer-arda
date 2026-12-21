@@ -29,7 +29,7 @@ static func is_kept_clear(p: Vector2) -> bool:
 		return true
 	if WorldLayout.town_ellipse(p) < 1.12:
 		return true
-	if VillagePlan.near_village(p) or ShirePlan.near_village(p) or ShirePlan.near_hole(p):
+	if VillagePlan.near_village(p) or ShirePlan.near_village(p) or ShirePlan.near_hole(p) or ShirePlan.on_bounds_lane(p):
 		return true
 	if p.distance_to(WorldLayout.TROLL_CLEARING) < WorldLayout.TROLL_CLEARING_RADIUS:
 		return true
