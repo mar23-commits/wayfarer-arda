@@ -93,6 +93,7 @@ func _init() -> void:
 		"test_the_lockholes",
 		"test_the_bridge_gate",
 		"test_word_to_buckland",
+		"test_seed_for_the_sowing",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -1328,7 +1329,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2889,3 +2890,62 @@ func test_rivendell() -> void:
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	for id: String in ["elf_1", "elf_2", "elf_3"]:
 		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)
+
+## After Buckland's answer, Bywater's seed corn out of the Men's shed by the pool: lifted while the
+## guard sleeps, bought, or fought for. The shed stands clear of the village and on level ground.
+func test_seed_for_the_sowing() -> void:
+	var outcomes := {}
+	for path: Array in [["unseen", []], ["bribed", ["Pay 5", "Lift the bar"]], ["fought", ["Stand aside", "Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.MARISH
+		st.gold = 12
+		st.apply([{"quest": "lockholes", "stage": "go"}, {"quest": "lockholes", "complete": "bribed"},
+			{"quest": "buckland_answer", "stage": "took"}, {"quest": "buckland_answer", "complete": "carried"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "seed", "the landlord has the fields on his mind")
+		_talk(st, "dragon_landlord", ["get it back", "bring it"])
+		check(st.check({"quest": "seed_corn", "stage": "go"}), "the hero goes for the seed")
+		check(Tale.next(st, 12.0, false) == Tale.MARISH, "nothing until the hero comes to the shed")
+		st.flags["near_seed_shed"] = true
+		check(Tale.next(st, 12.0, false) == Tale.SOWING, "then the sowing")
+		check(Tale.begin(st, Tale.SOWING, Tale.DAY[Tale.MARISH]) == Tale.DAY[Tale.SOWING], "the calendar turns on")
+		if path[0] == "fought":
+			_talk(st, "shed_guard", path[1])
+			check(st.flags.has("seed_hostile"), "drawing on the guard starts the fight")
+			st.fire(QuestBook.TRIGGERS, "kill", "shed_guard_man")
+			check(st.flags.has("seed_guard_down"), "the guard is down")
+		elif path[0] == "bribed":
+			_talk(st, "shed_guard", path[1])
+			check(st.flags.has("seed_bribed") and st.gold == 7, "five pennies, and he goes to look at the pool")
+		st.apply([{"give": "seed_corn"}, {"quest": "seed_corn", "stage": "back"}])
+		var echoes_before := st.echoes.size()
+		_talk(st, "dragon_landlord", ["Good sowing"])
+		check(st.check({"quest": "seed_corn", "outcome": path[0]}), "the seed comes home: %s" % path[0])
+		check(not st.items.has("seed_corn"), "the seed is given")
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "seed_after", "the fields go green")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	check(not Dialogue.new(QuestBook.DIALOGUES["shed_guard"], poor).options().any(func(o): return String(o.text).contains("Pay 5")), "no bribe without the money")
+	check(Places.date(Tale.DAY[Tale.SOWING]) == [20, "March"], "20 March")
+	for id: String in ["shed_guard", "dragon_landlord"]:
+		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in March (%s)" % id)
+	for stage: String in QuestBook.QUESTS["seed_corn"].stages:
+		check(Story.TARGETS["seed_corn"].has(stage), "the compass has somewhere to point for %s" % stage)
+	# Places: by the pool, inside the village's tree-free ground, clear of cottages, holes, Road and
+	# Water, on level ground, and far enough from the inn that taking the errand is not arriving.
+	var hm := heights()
+	var sh := ShirePlan.seed_shed(hm)
+	var p: Vector2 = sh.pos
+	check(p.distance_to(WorldLayout.BYWATER) < float(ShirePlan.VILLAGES.bywater.radius) * ShirePlan.CLEAR - 9.0, "no trees grow through the shed")
+	check(p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS + 8.0, "out of the pool")
+	check(WorldLayout.road_distance(p) > 15.0 and WorldLayout.water_closest(p).x > 17.0, "off the Road and out of the Water")
+	check(TownPlan._slope_under(hm, sh) <= 1.2, "on level ground")
+	for c: Dictionary in ShirePlan.cottages(hm, "bywater"):
+		check(p.distance_to(c.pos) > 10.0 + (c.size as Vector2).length() * 0.5 + ShirePlan.SHED_SIZE.length() * 0.5 - 0.01, "clear of %s" % c.get("name", "a cottage"))
+	for h: Dictionary in ShirePlan.holes():
+		check(p.distance_to(h.pos) > float(h.width) + 13.9 or h.village != "bywater", "clear of Bywater's holes")
+	check(p.distance_to(ShirePlan.green_dragon(hm).pos) > 50.0 + 1.0, "out of sight of the inn's step (the beat waits until the hero comes)")
+	var g := ShirePlan.shed_guard_spot(sh)
+	var at_door := ShirePlan.before_shed(sh, 0.2)
+	check(g.distance_to(at_door) > Awareness.CLOSE + 0.5, "the door can be reached without walking into him")

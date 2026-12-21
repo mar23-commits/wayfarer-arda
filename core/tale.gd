@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -33,6 +33,7 @@ const DAY := [
 	CanonDays.SEPT + 155,  # BOUNDS: 2 February 3019; a night's watch on the bounds of Tookland
 	CanonDays.SEPT + 170,  # LOCKHOLES: 17 February 3019; the Mayor shut in the Lockholes at Michel Delving
 	CanonDays.SEPT + 184,  # MARISH: early March 3019; the Thain's letter to Buckland, by Farmer Maggot
+	CanonDays.SEPT + 201,  # SOWING: 20 March 3019; Bywater's seed corn out of the Men's shed
 ]
 
 static func beat(state: QuestState) -> int:
@@ -147,6 +148,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# spring in the Marish, and Men watching Maggot's farm.
 			if state.check({"quest": "word_buckland", "stage": "maggot"}) and state.flags.has("near_bamfurlong"):
 				return MARISH
+		MARISH:
+			# Asked to get Bywater's seed corn back, coming to the Men's shed (the days between
+			# pass unremarked): the sowing, late in March.
+			if state.check({"quest": "seed_corn", "stage": "go"}) and state.flags.has("near_seed_shed"):
+				return SOWING
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

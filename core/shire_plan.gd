@@ -518,3 +518,54 @@ static func watchers_camp(hm: HeightMap) -> Vector2:
 		if ok:
 			return p
 	return m + Vector2(cos(toward), sin(toward)) * 44.0
+
+# ---------------------------------------------------------------- Seed for the Sowing (Tale.SOWING)
+
+const SHED_SIZE := Vector2(9.0, 5.0)     # long side along its front, depth
+
+## The Chief's Men's shed at Bywater, where the gathered seed corn is kept: a long plank shed on
+## the bank by the pool, inside the village's tree-free ground, clear of every cottage, hole, the
+## Road and the Water, and on level ground. {pos, facing (its door faces this way), size}.
+static var _shed_cache := {}
+static func seed_shed(hm: HeightMap) -> Dictionary:
+	if _shed_cache.is_empty() and hm:
+		_shed_cache = _find_seed_shed(hm)
+	return _shed_cache if hm else _find_seed_shed(hm)
+
+static func _find_seed_shed(hm: HeightMap) -> Dictionary:
+	var pool := WorldLayout.BYWATER_POOL
+	var inn: Vector2 = green_dragon(hm).pos
+	var farm := cottages(hm, "bywater")
+	var holes_here := holes().filter(func(hh): return hh.village == "bywater")
+	var toward := (WorldLayout.BYWATER - pool).angle()
+	for ring in 4:
+		var dist := WorldLayout.BYWATER_POOL_RADIUS + 12.0 + ring * 6.0
+		for k in 24:
+			var a := toward + (k / 2) * 0.22 * (1.0 if k % 2 == 0 else -1.0)
+			var p := pool + Vector2(cos(a), sin(a)) * dist
+			var to_pool := pool - p
+			var h := {"pos": p, "size": SHED_SIZE, "facing": atan2(-to_pool.x, -to_pool.y)}
+			if p.distance_to(WorldLayout.BYWATER) > float(VILLAGES.bywater.radius) * CLEAR - 10.0:
+				continue
+			if p.distance_to(inn) < 70.0:
+				continue
+			if WorldLayout.road_distance(p) < 16.0 or WorldLayout.water_closest(p).x < 18.0:
+				continue
+			if farm.any(func(c): return p.distance_to(c.pos) < 10.0 + (c.size as Vector2).length() * 0.5 + SHED_SIZE.length() * 0.5):
+				continue
+			if holes_here.any(func(hh): return p.distance_to(hh.pos) < float(hh.width) + 14.0):
+				continue
+			if hm and TownPlan._slope_under(hm, h) > 1.2:
+				continue
+			return h
+	var p0 := pool + Vector2(cos(toward), sin(toward)) * (WorldLayout.BYWATER_POOL_RADIUS + 12.0)
+	return {"pos": p0, "size": SHED_SIZE, "facing": toward}
+
+## A spot in front of the shed's door, `out` metres out and `side` metres to its right.
+static func before_shed(s: Dictionary, out: float, side := 0.0) -> Vector2:
+	var f := float(s.facing)
+	return (s.pos as Vector2) + Vector2(sin(f), cos(f)) * ((s.size as Vector2).y * 0.5 + out) + Vector2(cos(f), -sin(f)) * side
+
+## Where the shed's guard sits: on a bucket beside the door.
+static func shed_guard_spot(s: Dictionary) -> Vector2:
+	return before_shed(s, 1.6, 3.2)

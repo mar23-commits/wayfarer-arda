@@ -432,5 +432,10 @@
   stones, a chamber, a bier with gold at its foot); by night you won't. Take the gold or leave it
   (quest "The Fallen Door-stone", started by Nob's tale or by walking in). Insides now have a
   "barrow" style. Test `test_the_fallen_door_stone`; pictures `--inside=barrow`.
-- Next step: the Shire's spring 3019 (calendar now stops at 3 March, beat MARISH), or whatever Marcus
+- Seed for the Sowing (Tale.SOWING, 20 March 3019): after Buckland's answer the Green Dragon's
+  landlord asks the hero to get Bywater's seed corn out of the Men's shed by the pool
+  (`ShirePlan.seed_shed`, `world/shire_tale.gd` `_build_shed`/`_sowing`). One guard, asleep on his
+  bucket by night; lift the bar unseen, pay him 5 to look at the pool, or fight. Test
+  `test_seed_for_the_sowing` (incl. the shed's place rules).
+- Next step: the rest of the Shire's spring 3019 (calendar now stops at 20 March, beat SOWING), or whatever Marcus
   picks on the card (ruffians / quiet errands / wait for the Scouring; still unanswered).
