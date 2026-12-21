@@ -340,7 +340,7 @@ const QUESTS := {
 	"seed_corn": {
 		"title": "Seed for the Sowing",
 		"stages": {
-			"go": "The Chief's Men gathered Bywater's seed corn with everything else, for fair sharing, and it sits in their new shed out past the pool. It is March, and the fields want sowing. The landlord of the Green Dragon asked me to get it back. One Man keeps the shed; by night he may doze.",
+			"go": "The Chief's Men gathered Bywater's seed corn with everything else, for fair sharing, and it sits in their new shed by the pool. It is March, and the fields want sowing. The landlord of the Green Dragon asked me to get it back. One Man keeps the shed; by night he may doze.",
 			"back": "I have the seed corn from the Men's shed. I should take it to the landlord of the Green Dragon, who will see it shared out to the farmers.",
 		},
 		"outcomes": {
@@ -857,7 +857,7 @@ const DIALOGUES := {
 			{"cond": {"quest": "gatherers", "stage": "hide"}, "node": "hide_wait"},
 			{"cond": {"quest": "gatherers", "stage": "inn"}, "node": "first"}, {"node": "idle"}],
 		"nodes": {
-			"seed": {"text": "The landlord is at the window, looking out at the fields along the Water. \"Brown,\" he says. \"All of them, and here it's March. The Men took the seed corn in the autumn with everything else, for fair sharing, and there it sits in that great ugly shed of theirs out past the pool, with one of them on the door. No seed, no sowing; no sowing, no harvest; and then what will they gather?\"",
+			"seed": {"text": "The landlord is at the window, looking out at the fields along the Water. \"Brown,\" he says. \"All of them, and here it's March. The Men took the seed corn in the autumn with everything else, for fair sharing, and there it sits in that great ugly shed of theirs down by the pool, with one of them on the door. No seed, no sowing; no sowing, no harvest; and then what will they gather?\"",
 				"options": [{"text": "I could get it back.", "next": "seed_ask"}, {"text": "Bad luck. Good day."}]},
 			"seed_ask": {"text": "He turns from the window. \"Could you? There's a bar on the door, no lock; they never thought a hobbit would dare. The one on the door sits up by day, but by night he sleeps on his stool like a babe.\" He lowers his voice. \"Bring it here and I'll see it gets round the farms before morning.\"",
 				"options": [{"text": "I'll bring it.", "effects": [{"quest": "seed_corn", "stage": "go"}]}, {"text": "Not now."}]},
