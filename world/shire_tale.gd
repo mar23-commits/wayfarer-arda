@@ -112,11 +112,11 @@ func _build_bounds() -> void:
 		if absf(t) > ShirePlan.BOUNDS_GAP_HALF:
 			var p := ShirePlan.bounds_stone() + side * t
 			var y := hm.height(p.x, p.y)
-			for k in 4:
-				var c := Vector3(p.x + rng.randf_range(-0.5, 0.5), y + rng.randf_range(0.35, 1.3), p.y + rng.randf_range(-0.5, 0.5))
+			for k in 6:
+				var c := Vector3(p.x + rng.randf_range(-0.6, 0.6), y + rng.randf_range(0.3, 1.5), p.y + rng.randf_range(-0.6, 0.6))
 				var out := Vector3(o.x * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(-0.2, 0.5), o.y * (1.0 if rng.randf() < 0.5 else -1.0)).normalized()
-				TreeFactory._card(hedge, rng, c, rng.randf_range(0.9, 1.4), out)
-		t += 0.9
+				TreeFactory._card(hedge, rng, c, rng.randf_range(1.1, 1.6), out)
+		t += 0.6
 	var m := hedge.commit()
 	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
 	var mi := MeshInstance3D.new()
