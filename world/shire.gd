@@ -28,6 +28,7 @@ func setup(heights: HeightMap) -> void:
 	window_mat.emission_energy_multiplier = 0.0
 	for h: Dictionary in ShirePlan.holes():
 		_build_hole(h)
+	Bree.add_smoke(self, _smoke)
 	_build_mill_wheel()
 	_build_party_tree()
 	_build_ferry()
@@ -38,6 +39,7 @@ func set_night(amount: float) -> void:
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
 var _flower_mats := {}
 var _blooms: Array[Node3D] = []
+var _smoke: Array = []
 
 ## Garden flowers only in their season (core/season.gd).
 func set_blooms(on: bool) -> void:
@@ -211,6 +213,8 @@ func _build_hole(h: Dictionary) -> void:
 		pot.bottom_radius = 0.28
 		pot.height = 1.4
 		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
+		if k == 0:   # lived in: smoke from the first pot (Bree's smoke)
+			_smoke.append(xf * Vector3(cx, top + 1.3, -rz * 0.4))
 
 ## The mill-wheel on the Water beside Hobbiton's mill.
 func _build_mill_wheel() -> void:
