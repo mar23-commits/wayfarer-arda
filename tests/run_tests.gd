@@ -2434,6 +2434,19 @@ func test_the_gatherers() -> void:
 	_talk(st, "took", ["Green Dragon", "carry it"])
 	check(st.check({"quest": "gatherers", "outcome": "warned"}), "the Tooks are warned")
 	check(Tale.next(st, 10.0, false) == Tale.RUFFIANS, "and the Men still hold the Shire: nothing ends here")
+	# The journey west can pass as a rest: the Elf offers it once word has come.
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "word_west", "stage": "go_west"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["elf_1"], st2).node_id == "west", "the Elf offers the journey west")
+	_talk(st2, "elf_1", ["set out now"])
+	check(st2.flags.has("journey_west"), "and the hero takes it")
+	check(Dialogue.new(QuestBook.DIALOGUES["elf_1"], st2).node_id != "west", "not offered twice")
+	var je := ShirePlan.journey_end()
+	var bb := WorldLayout.brandywine_bridge()
+	check(WorldLayout.road_distance(je) < 1.0 and je.x > bb.x + 40.0 and je.distance_to(bb) < 90.0, "the journey ends on the Road just east of the Brandywine Bridge")
+	check(hm.height(je.x, je.y) > WorldLayout.BRANDYWINE_LEVEL + 0.5, "on dry land")
+	for s_: float in [0.0, 500.0, 3000.0]:
+		check(WorldLayout.road_along(WorldLayout.road_at(s_)) - s_ < 1.0, "road_at is road_along's inverse (%.0f)" % s_)
 	# Canon: the gatherers say Lotho is the Chief; nobody in the tale names Sharkey yet (he comes in the autumn).
 	for id: String in ["dragon_landlord", "gatherers", "took"]:
 		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in January (%s)" % id)

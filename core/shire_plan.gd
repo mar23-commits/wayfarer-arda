@@ -318,3 +318,11 @@ static func smials() -> Dictionary:
 
 static func took_spot() -> Vector2:
 	return before_door(smials(), 2.6, 3.2)
+
+## The journey west from Rivendell, when the hero lets it pass: about a month on the Road in
+## winter, ending on the Road a little east of the Brandywine Bridge.
+const JOURNEY_DAYS := 28
+static func journey_end() -> Vector2:
+	var b := WorldLayout.brandywine_bridge()
+	var along := WorldLayout.road_along(b)
+	return WorldLayout.road_at(along + 60.0)

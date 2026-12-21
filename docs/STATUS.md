@@ -373,4 +373,7 @@
 - The seasons (`core/season.gd`, `world/season_rig.gd`): broad leaves turn in October and fall
   in November, bare until April; the grass goes to straw in winter; the Shire's garden flowers
   bloom April to October. Test `test_the_seasons_turn`.
+- The journey west can pass as a rest: once word has come, the Elf of the house offers it; the hero
+  wakes on the Road just east of the Brandywine Bridge, four weeks on (`ShirePlan.journey_end`,
+  `WorldLayout.road_at`). Walking it is still possible.
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.
