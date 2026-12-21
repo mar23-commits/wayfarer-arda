@@ -44,7 +44,7 @@ static func all() -> Array:
 		{"id": "bamfurlong", "name": "Bamfurlong", "kind": "town", "pos": ShirePlan.VILLAGES.bamfurlong.centre, "found_within": 70.0},
 		{"id": "crickhollow", "name": "Crickhollow", "kind": "town", "pos": ShirePlan.VILLAGES.crickhollow.centre, "found_within": 50.0},
 		{"id": "tuckborough", "name": "Tuckborough", "kind": "town", "pos": ShirePlan.VILLAGES.tuckborough.centre, "found_within": 130.0},
-	]
+	] + WildPlaces.places()
 
 ## The ids newly found from position p, given those found already.
 static func newly_found(p: Vector2, found: Dictionary) -> Array:

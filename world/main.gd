@@ -113,7 +113,11 @@ func _ready() -> void:
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon]   # (the marsh is added once built)
+	# The small places in the wilds: ruins, huts, cairns, milestones.
+	var wilds := Wilds.new()
+	add_child(wilds)
+	wilds.setup(heights, story)
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon, wilds]   # (the marsh is added once built)
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights

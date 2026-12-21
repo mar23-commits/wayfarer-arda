@@ -1,0 +1,388 @@
+## Builds the small places in the wilds from core/wild_places.gd: ruined towers, a keep and
+## steadings of the old North-kingdom, a woodcutter's and a shepherd's hut (with smoke), and the
+## lesser things between (cairns, broken field walls, roofless huts, lean-tos, milestones). Each
+## site is merged into one mesh per material, seen from a few hundred metres off. Ruins can be
+## searched once for what was left in them.
+class_name Wilds
+extends Node3D
+
+var hm: HeightMap
+var story: Story
+var _mats := {}
+var _rng := RandomNumberGenerator.new()
+var _smoke: Array = []
+var built := 0          # sites built (the test reads it)
+var skipped := 0        # sites left out: ground too steep for them
+
+const STEEP := 4.0      # metres of rise across a site's ground: too steep to build on
+const SEE_SMALL := 450.0
+const SEE_BIG := 1600.0
+
+## Per site while building: SurfaceTools by material, and the collision shapes.
+var _st := {}
+var _shapes: Array = []
+
+func setup(heights: HeightMap, the_story: Story) -> void:
+	hm = heights
+	story = the_story
+	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.72, 0.73, 0.72))   # weathered grey
+	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5, Color(0.9, 0.9, 0.88))
+	_mats["wood"] = _tex_mat("oak_wood_planks", 0.5, Color(0.52, 0.43, 0.34))
+	_mats["bark"] = _tex_mat("pine_bark", 0.6, Color(0.7, 0.62, 0.52))
+	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.3, Color(0.95, 0.84, 0.62))
+	(_mats["thatch"] as StandardMaterial3D).roughness_texture = null
+	(_mats["thatch"] as StandardMaterial3D).roughness = 1.0
+	(_mats["thatch"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ash := StandardMaterial3D.new()
+	ash.albedo_color = Color(0.12, 0.11, 0.1)
+	ash.roughness = 1.0
+	_mats["ash"] = ash
+	for s: Dictionary in WildPlaces.sites():
+		_build_site(s)
+	if not _smoke.is_empty():
+		Bree.add_smoke(self, _smoke)
+
+func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var p := "res://assets/textures/%s/%s" % [n, n]
+	m.albedo_texture = load(p + "_diff.jpg")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(p + "_nor.jpg")
+	m.roughness_texture = load(p + "_rough.jpg")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	return m
+
+## The rise across a site's ground: highest less lowest, round its edge and at its middle.
+static func rise(heights: HeightMap, p: Vector2, r: float) -> float:
+	var hi := heights.height(p.x, p.y)
+	var lo := hi
+	for k in 8:
+		var a := TAU * k / 8.0
+		var q := p + Vector2(cos(a), sin(a)) * r
+		var h := heights.height(q.x, q.y)
+		hi = maxf(hi, h)
+		lo = minf(lo, h)
+	return hi - lo
+
+func _build_site(s: Dictionary) -> void:
+	var p: Vector2 = s.pos
+	var kind := String(s.kind)
+	var room := float(s.room)
+	if kind != "milestone" and rise(hm, p, room * 0.6) > STEEP * (2.0 if kind in ["tower", "keep", "cairn"] else 1.0):
+		skipped += 1
+		return
+	_rng.seed = hash(String(s.id))
+	_st.clear()
+	_shapes.clear()
+	var root := Node3D.new()
+	root.name = String(s.id)
+	add_child(root)
+	# Sit on the lowest ground under the site, so nothing floats on a slope.
+	var y := hm.height(p.x, p.y)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var q := p + Vector2(cos(a), sin(a)) * room * 0.4
+		y = minf(y, hm.height(q.x, q.y))
+	root.position = Vector3(p.x, y, p.y)
+	root.rotation.y = float(s.facing)
+	match kind:
+		"tower": _tower()
+		"keep": _keep()
+		"steading": _steading()
+		"shack": _shack(root)
+		"fold": _fold(root)
+		"cairn": _cairn()
+		"wall": _field_wall()
+		"hut_ruin": _hut_ruin()
+		"lean_to": _lean_to()
+		"milestone": _milestone()
+	var far := SEE_BIG if kind in ["tower", "keep", "steading", "shack", "fold"] else SEE_SMALL
+	for m: String in _st:
+		var st: SurfaceTool = _st[m]   # boxes and cylinders bring their own normals and tangents
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = _mats[m]
+		mi.visibility_range_end = far
+		root.add_child(mi)
+	if not _shapes.is_empty():
+		var body := StaticBody3D.new()
+		for sh: Array in _shapes:
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = sh[1]
+			cs.shape = bs
+			cs.transform = sh[0]
+			body.add_child(cs)
+		root.add_child(body)
+	if kind in ["tower", "keep", "steading", "hut_ruin"]:
+		_search(root, s)
+	built += 1
+
+## A box into the site's merged mesh, in the site's own frame; solid if asked.
+func _box(mat: String, at: Vector3, size: Vector3, rot := Vector3.ZERO, solid := false) -> void:
+	if not _st.has(mat):
+		var nst := SurfaceTool.new()
+		nst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_st[mat] = nst
+	var bm := BoxMesh.new()
+	bm.size = size
+	var xf := Transform3D(Basis.from_euler(rot), at)
+	(_st[mat] as SurfaceTool).append_from(bm, 0, xf)
+	if solid:
+		_shapes.append([xf, size])
+
+func _cyl(mat: String, at: Vector3, r: float, h: float, rot := Vector3.ZERO, sides := 8) -> void:
+	if not _st.has(mat):
+		var nst := SurfaceTool.new()
+		nst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_st[mat] = nst
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = sides
+	cm.rings = 1
+	(_st[mat] as SurfaceTool).append_from(cm, 0, Transform3D(Basis.from_euler(rot), at))
+
+## A wall from a to b (site frame, on the ground), t thick, broken to heights between lo and hi
+## in steps, with its foot a metre down; gaps where `gaps` (0..1 along it) say.
+func _wall(a: Vector2, b: Vector2, t: float, lo: float, hi: float, mat := "stone", gaps: Array = []) -> void:
+	var len := a.distance_to(b)
+	var n := maxi(1, int(len / 1.6))
+	var dir := (b - a) / len
+	for i in n:
+		var u0 := float(i) / n
+		var u1 := float(i + 1) / n
+		if gaps.any(func(g): return absf((u0 + u1) * 0.5 - float(g)) < 1.2 / len + 0.5 / n):
+			continue
+		var h := _rng.randf_range(lo, hi)
+		var m := a.lerp(b, (u0 + u1) * 0.5)
+		_box(mat, Vector3(m.x, h * 0.5 - 0.5, m.y), Vector3(len / n + 0.05, h + 1.0, t), Vector3(0, -atan2(dir.y, dir.x), 0), true)
+	# A few stones fallen from its top.
+	for k in int(len / 4.0):
+		var q := a.lerp(b, _rng.randf()) + Vector2(-dir.y, dir.x) * _rng.randf_range(-1.6, 1.6)
+		var sz := Vector3(_rng.randf_range(0.3, 0.6), _rng.randf_range(0.18, 0.35), _rng.randf_range(0.25, 0.45))
+		_box(mat, Vector3(q.x, sz.y * 0.3, q.y), sz, Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, 0))
+
+func _rubble(c: Vector2, r: float, n: int, mat := "stone") -> void:
+	for k in n:
+		var a := _rng.randf() * TAU
+		var d := sqrt(_rng.randf()) * r
+		var sz := Vector3(_rng.randf_range(0.35, 0.9), _rng.randf_range(0.2, 0.5), _rng.randf_range(0.3, 0.7))
+		_box(mat, Vector3(c.x + cos(a) * d, sz.y * 0.35 + (1.0 - d / r) * 0.4, c.y + sin(a) * d), sz, Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
+
+## A round watch-tower of the old kingdom, broken: high on one side, down to its footings on the
+## other, a doorway, a ring of outer wall, and its stones fallen about.
+func _tower() -> void:
+	var r := 4.6
+	var n := 32
+	var tall := _rng.randf() * TAU
+	for k in n:
+		var a := TAU * k / n
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.16:
+			continue   # the doorway
+		var c := Vector2(cos(a), sin(a)) * r
+		# Standing high on one side, broken down to its footings on the other, the top torn ragged.
+		var high := 0.5 + 0.5 * cos(a - tall)
+		var h := 1.0 + smoothstep(0.25, 0.9, high) * 7.5 + _rng.randf_range(-1.2, 1.2) * high
+		_box("stone", Vector3(c.x, h * 0.5 - 0.5, c.y), Vector3(1.0, h + 1.0, 1.3), Vector3(0, -a - PI * 0.5, 0), true)
+		if high > 0.6 and _rng.randf() < 0.3:   # a slit window in the standing side
+			_box("ash", Vector3(c.x * 1.13, h * 0.55, c.y * 1.13), Vector3(0.18, 0.9, 0.1), Vector3(0, -a - PI * 0.5, 0))
+	# Dressed stone round the doorway, its lintel long gone.
+	for sd: float in [-1.0, 1.0]:
+		var a := PI * 0.5 + sd * 0.2
+		_box("dressed", Vector3(cos(a) * r, 1.0, sin(a) * r), Vector3(0.5, 2.6, 1.4), Vector3(0, -a, 0))
+	# The outer ring wall, low and broken.
+	for k in 28:
+		if _rng.randf() < 0.3:
+			continue
+		var a := TAU * k / 28.0
+		var c := Vector2(cos(a), sin(a)) * 12.0
+		var h := _rng.randf_range(0.4, 1.4)
+		_box("stone", Vector3(c.x, h * 0.5 - 0.4, c.y), Vector3(2.8, h + 0.8, 0.8), Vector3(0, -a + PI * 0.5, 0), true)
+	_rubble(Vector2.ZERO, r - 0.8, 10)
+	_rubble(Vector2(cos(tall + PI), sin(tall + PI)) * (r + 3.0), 3.5, 16)
+
+## A square keep on its hill in the Trollshaws, gutted: thick walls standing in ragged steps, the
+## stumps of corner towers, a courtyard wall with its gateway, and heaps of fallen stone.
+func _keep() -> void:
+	var h := 6.0
+	for c: Array in [[Vector2(-6, -6), Vector2(6, -6)], [Vector2(6, -6), Vector2(6, 6)], [Vector2(-6, 6), Vector2(-6, -6)]]:
+		_wall(c[0], c[1], 1.4, 2.0, 8.5)
+	_wall(Vector2(6, 6), Vector2(-6, 6), 1.4, 1.5, 6.0, "stone", [0.5])
+	for x: float in [-6.5, 6.5]:
+		for z: float in [-6.5, 6.5]:
+			_cyl("stone", Vector3(x, 0.5, z), 2.0, 3.0 + _rng.randf() * h, Vector3.ZERO, 10)
+	_wall(Vector2(-18, -16), Vector2(18, -16), 1.0, 0.6, 2.4)
+	_wall(Vector2(18, -16), Vector2(18, 18), 1.0, 0.4, 2.0)
+	_wall(Vector2(-18, 18), Vector2(-18, -16), 1.0, 0.4, 2.2)
+	_wall(Vector2(18, 18), Vector2(-18, 18), 1.0, 0.5, 2.0, "stone", [0.5])
+	for sd: float in [-1.0, 1.0]:
+		_box("dressed", Vector3(sd * 2.2, 1.6, 18.0), Vector3(1.4, 4.2, 1.4), Vector3.ZERO, true)
+	_rubble(Vector2.ZERO, 4.5, 18)
+	_rubble(Vector2(10, 4), 4.0, 14)
+	_rubble(Vector2(-9, -11), 3.0, 10)
+
+## A farmstead nobody has worked for an age: the house's walls broken low, one gable still
+## standing with its chimney, a barn's footings, a dry-stone yard wall, a trough, a fallen beam.
+func _steading() -> void:
+	var w := 10.0
+	var d := 6.0
+	_wall(Vector2(-w / 2, -d / 2), Vector2(w / 2, -d / 2), 0.7, 0.6, 2.4)
+	_wall(Vector2(w / 2, -d / 2), Vector2(w / 2, d / 2), 0.7, 0.4, 1.4)
+	_wall(Vector2(w / 2, d / 2), Vector2(-w / 2, d / 2), 0.7, 0.6, 2.2, "stone", [0.35])
+	# The west gable, standing to its peak, with the chimney up its face.
+	for k in 5:
+		var z := -d / 2 + d * (k + 0.5) / 5.0
+		var h := 2.6 + (1.0 - absf(z) / (d / 2)) * 2.6
+		_box("stone", Vector3(-w / 2, h * 0.5 - 0.5, z), Vector3(0.7, h + 1.0, d / 5.0 + 0.05), Vector3.ZERO, true)
+	_box("stone", Vector3(-w / 2 - 0.5, 2.8, 0), Vector3(1.0, 6.6, 1.3), Vector3.ZERO, true)
+	_box("wood", Vector3(0.5, 0.35, 0.4), Vector3(6.5, 0.3, 0.3), Vector3(0.1, 0.4, 0.25))
+	# The barn's footings across the yard.
+	_wall(Vector2(-4, 8), Vector2(4, 8), 0.6, 0.3, 0.9)
+	_wall(Vector2(4, 8), Vector2(4, 13), 0.6, 0.3, 0.8)
+	_wall(Vector2(-4, 13), Vector2(-4, 8), 0.6, 0.3, 1.0)
+	# The yard wall, dry stone, with its gateway.
+	_wall(Vector2(-9, -6), Vector2(9, -6), 0.6, 0.5, 1.0)
+	_wall(Vector2(9, -6), Vector2(9, 15), 0.6, 0.4, 1.0, "stone", [0.45])
+	_wall(Vector2(9, 15), Vector2(-9, 15), 0.6, 0.4, 0.9)
+	_wall(Vector2(-9, 15), Vector2(-9, -6), 0.6, 0.5, 1.0)
+	_box("dressed", Vector3(6.5, 0.3, 4.5), Vector3(1.6, 0.6, 0.7), Vector3(0, 0.3, 0), true)   # the trough
+	_rubble(Vector2(0, 0), 3.5, 12)
+
+## The woodcutter's hut at the Chetwood's edge: plank walls, a thatched roof, a stone chimney
+## with smoke, a woodpile, a chopping block with the axe in it and a sawhorse.
+func _shack(root: Node3D) -> void:
+	var w := 4.6
+	var d := 3.6
+	var h := 2.3
+	_box("wood", Vector3(0, h * 0.5 - 0.4, 0), Vector3(w, h + 0.8, d), Vector3.ZERO, true)
+	for x in 6:   # corner and wall posts
+		for sd: float in [-1.0, 1.0]:
+			_box("bark", Vector3(-w / 2 + w * x / 5.0, h * 0.5, sd * (d / 2 + 0.05)), Vector3(0.18, h, 0.18))
+	_roof(w + 0.8, d + 0.9, h, 1.5)
+	_box("wood", Vector3(0.6, 1.0, d / 2 + 0.05), Vector3(0.9, 1.9, 0.08))   # the door
+	_box("stone", Vector3(-w / 2 - 0.35, 1.9, -0.4), Vector3(0.8, 4.6, 0.9), Vector3.ZERO, true)
+	_smoke.append(root.global_transform * Vector3(-w / 2 - 0.35, 4.4, -0.4))
+	# The woodpile along the east wall, under the eaves.
+	for row in 4:
+		for k in 7 - row:
+			_cyl("bark", Vector3(w / 2 + 0.6, 0.15 + row * 0.27, -1.3 + k * 0.32 + row * 0.16), 0.14, 0.8, Vector3(0, 0, PI * 0.5), 7)
+	_cyl("bark", Vector3(2.4, 0.3, 2.8), 0.35, 0.6, Vector3.ZERO, 10)   # chopping block
+	_box("wood", Vector3(2.4, 0.85, 2.8), Vector3(0.05, 0.6, 0.05), Vector3(0.35, 0, 0))   # the axe's helve
+	_box("stone", Vector3(2.4, 0.62, 2.72), Vector3(0.04, 0.14, 0.2), Vector3(0.35, 0, 0))
+	for sd: float in [-1.0, 1.0]:   # sawhorse
+		_box("wood", Vector3(-1.4 + sd * 0.5, 0.45, 3.2), Vector3(0.08, 1.0, 0.08), Vector3(0, 0, 0.4))
+		_box("wood", Vector3(-1.4 + sd * 0.5, 0.45, 3.2), Vector3(0.08, 1.0, 0.08), Vector3(0, 0, -0.4))
+	_box("wood", Vector3(-1.4, 0.8, 3.2), Vector3(1.6, 0.1, 0.1))
+	_rubble(Vector2(3.5, -2.5), 1.2, 6, "bark")   # chips and offcuts
+
+## A shepherd's hut of stone with a turf-and-thatch roof and smoke, beside a round sheepfold of
+## dry stone with a hurdle across its gap.
+func _fold(root: Node3D) -> void:
+	var w := 4.0
+	var d := 3.4
+	_box("stone", Vector3(0, 0.6, 0), Vector3(w, 2.2, d), Vector3.ZERO, true)
+	_roof(w + 0.7, d + 0.8, 1.7, 1.3)
+	_box("wood", Vector3(0.0, 0.9, d / 2 + 0.03), Vector3(0.8, 1.6, 0.06))
+	_box("stone", Vector3(w / 2 - 0.4, 2.7, -0.6), Vector3(0.6, 1.4, 0.6), Vector3.ZERO, true)
+	_smoke.append(root.global_transform * Vector3(w / 2 - 0.4, 3.6, -0.6))
+	var c := Vector2(0, 11)
+	var n := 30
+	for k in n:
+		var a := TAU * k / n
+		if absf(wrapf(a + PI * 0.5, -PI, PI)) < 0.25:
+			continue   # the gap toward the hut
+		var q := c + Vector2(cos(a), sin(a)) * 7.0
+		var h := _rng.randf_range(0.9, 1.25)
+		_box("stone", Vector3(q.x, h * 0.5 - 0.3, q.y), Vector3(1.6, h + 0.6, 0.7), Vector3(0, -a + PI * 0.5, 0), true)
+	# A hurdle of woven hazel leaning across the gap.
+	_box("bark", Vector3(0, 0.55, c.y - 7.0), Vector3(1.9, 1.0, 0.08), Vector3(0.15, 0, 0))
+	for k in 4:
+		_box("bark", Vector3(0, 0.25 + k * 0.22, c.y - 6.98), Vector3(1.9, 0.05, 0.1), Vector3(0.15, 0, 0))
+
+## A thatched roof over walls of height h: two slabs meeting at a ridge, `pitch` metres high.
+func _roof(w: float, d: float, h: float, pitch: float) -> void:
+	var slope := sqrt(pow(d * 0.5, 2.0) + pitch * pitch)
+	var a := atan2(pitch, d * 0.5)
+	for sd: float in [-1.0, 1.0]:
+		_box("thatch", Vector3(0, h + pitch * 0.5, sd * d * 0.25), Vector3(w, 0.3, slope), Vector3(sd * a, 0, 0))
+	_box("thatch", Vector3(0, h + pitch, 0), Vector3(w, 0.25, 0.4))
+	for sd: float in [-1.0, 1.0]:   # gable ends of plank
+		for k in 3:
+			var hh := pitch * (1.0 - k / 3.0)
+			_box("wood", Vector3(sd * (w * 0.5 - 0.4), h + hh * 0.5, 0), Vector3(0.06, hh, d * 0.9 * (1.0 - k / 3.0)))
+
+## A cairn: a heap of stones, rounded, with a long stone set up on top.
+func _cairn() -> void:
+	for k in 26:
+		var t := float(k) / 26.0
+		var r := (1.0 - t) * 1.4
+		var a := _rng.randf() * TAU
+		var sz := Vector3.ONE * _rng.randf_range(0.35, 0.6)
+		_box("stone", Vector3(cos(a) * r, t * 1.5, sin(a) * r), sz, Vector3(_rng.randf(), _rng.randf() * TAU, _rng.randf()))
+	_box("stone", Vector3(0, 2.0, 0), Vector3(0.3, 1.0, 0.25), Vector3(0.1, 0.5, 0.05))
+	_shapes.append([Transform3D(Basis(), Vector3(0, 0.6, 0)), Vector3(2.2, 1.6, 2.2)])
+
+## An old field wall of dry stone across the open land, broken in places: somebody once farmed here.
+func _field_wall() -> void:
+	var len := _rng.randf_range(16.0, 26.0)
+	var bend := _rng.randf_range(-3.0, 3.0)
+	_wall(Vector2(-len / 2, 0), Vector2(0, bend), 0.6, 0.2, 1.1, "stone", [_rng.randf_range(0.2, 0.8)])
+	_wall(Vector2(0, bend), Vector2(len / 2, 0), 0.6, 0.2, 1.0, "stone", [_rng.randf_range(0.2, 0.8)])
+
+## A roofless stone hut: four low broken walls and a doorway, nettles and fallen stones.
+func _hut_ruin() -> void:
+	var w := 4.2
+	var d := 3.6
+	_wall(Vector2(-w / 2, -d / 2), Vector2(w / 2, -d / 2), 0.55, 0.5, 1.8)
+	_wall(Vector2(w / 2, -d / 2), Vector2(w / 2, d / 2), 0.55, 0.4, 1.5)
+	_wall(Vector2(w / 2, d / 2), Vector2(-w / 2, d / 2), 0.55, 0.4, 1.6, "stone", [0.5])
+	_wall(Vector2(-w / 2, d / 2), Vector2(-w / 2, -d / 2), 0.55, 0.6, 1.9)
+	_box("wood", Vector3(0.3, 0.25, -0.2), Vector3(3.6, 0.22, 0.22), Vector3(0.12, 0.7, 0.3))   # a rotten roof-beam
+	_rubble(Vector2.ZERO, 1.4, 6)
+
+## An old hunters' lean-to: two forked posts, a ridge pole, branches laid slanting, a ring of
+## blackened stones and old ashes.
+func _lean_to() -> void:
+	for sd: float in [-1.0, 1.0]:
+		_cyl("bark", Vector3(sd * 1.3, 0.8, 0.8), 0.07, 1.6)
+	_cyl("bark", Vector3(0, 1.55, 0.8), 0.06, 3.0, Vector3(0, 0, PI * 0.5))
+	for k in 9:
+		var x := -1.25 + k * 0.31
+		_cyl("bark", Vector3(x, 0.8, -0.1), 0.045, 2.1, Vector3(-1.05 + _rng.randf_range(-0.05, 0.05), 0, 0), 5)
+	for k in 9:
+		var a := TAU * k / 9.0
+		_box("stone", Vector3(cos(a) * 0.55, 0.1, 2.6 + sin(a) * 0.55), Vector3(0.25, 0.2, 0.2), Vector3(0, a, 0))
+	_cyl("ash", Vector3(0, 0.02, 2.6), 0.45, 0.04, Vector3.ZERO, 10)
+
+## A milestone of the old kings' road: a worn stone a little taller than a hobbit, leaning.
+func _milestone() -> void:
+	_box("dressed", Vector3(0, 0.45, 0), Vector3(0.5, 1.6, 0.32), Vector3(0.06, 0, _rng.randf_range(-0.08, 0.08)), true)
+	_box("stone", Vector3(0, 0.0, 0), Vector3(0.9, 0.3, 0.7))
+
+## Searching a ruin, once: a few old coins, or nothing much.
+func _search(root: Node3D, s: Dictionary) -> void:
+	var u := Usable.new()
+	u.verb = "Search"
+	u.label = String(s.name) if String(s.name) != "" else "the ruin"
+	u.reach = 3.5
+	root.add_child(u)
+	u.position = Vector3(0, 1.0, 0)
+	var flag := "searched_" + String(s.id)
+	u.on_use = func(_by: Node3D) -> void:
+		if story == null or story.state == null:
+			return
+		var st: QuestState = story.state
+		if st.flags.has(flag):
+			if story.hud:
+				story.hud.say("You have been through it already. Nothing else here but stones.")
+			return
+		var f: Array = WildPlaces.find(String(s.id), String(s.kind))
+		var fx: Array = [{"setFlag": flag}, {"msg": f[1]}]
+		if int(f[0]) > 0:
+			fx.append({"gold": int(f[0])})
+		st.apply(fx)

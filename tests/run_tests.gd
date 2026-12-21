@@ -98,6 +98,7 @@ func _init() -> void:
 		"test_the_shirriffs_and_the_rules",
 		"test_the_old_mills_stone",
 		"test_bagshot_row",
+		"test_the_wilds_have_places",
 		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
@@ -3154,6 +3155,55 @@ func test_bagshot_row() -> void:
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "on dry ground, out of the Water")
 	check(ShirePlan.row_foreman_spot().distance_to(gh.pos) < 20.0, "the foreman stands in sight of Number Three")
 	check(not JSON.stringify(QuestBook.DIALOGUES["gaffer"]).contains("Sharkey"), "no Sharkey in June")
+
+## The wilds between the Brandywine and Rivendell are not empty: named ruins and huts (found and
+## put on the compass), and lesser sites scattered by a rule. Every site stands on wild ground,
+## clear of the Road, rivers, towns, villages, the marsh, the Old Forest, the Barrow-downs and the
+## story's places; sites keep apart; trees keep off them; the named ones stand on buildable ground.
+func test_the_wilds_have_places() -> void:
+	var all: Array = WildPlaces.sites()
+	var hm := heights()
+	var counts := {}
+	for st: Dictionary in all:
+		counts[st.kind] = int(counts.get(st.kind, 0)) + 1
+	check(int(counts.get("tower", 0)) >= 2 and int(counts.get("keep", 0)) >= 1 and int(counts.get("steading", 0)) >= 2, "towers, a keep and steadings")
+	check(int(counts.get("shack", 0)) >= 1 and int(counts.get("fold", 0)) >= 1, "a woodcutter and a shepherd live out there")
+	for k: String in ["cairn", "wall", "hut_ruin", "lean_to"]:
+		check(int(counts.get(k, 0)) >= 15, "enough %s about the wilds (%d)" % [k, int(counts.get(k, 0))])
+	check(int(counts.get("milestone", 0)) >= 4, "milestones along the Road")
+	var ids := {}
+	var skipped := 0
+	var minor := 0
+	for st: Dictionary in all:
+		var p: Vector2 = st.pos
+		check(not ids.has(st.id), "each site once: %s" % st.id)
+		ids[st.id] = true
+		check(WildPlaces.on_site(p) and Scatter.is_kept_clear(p), "no tree grows on %s" % st.id)
+		check(((p - WorldLayout.OLD_FOREST) / WorldLayout.OLD_FOREST_RADII).length() > 1.2 and ((p - WorldLayout.BARROW_DOWNS) / WorldLayout.BARROW_DOWNS_RADII).length() > 1.1, "%s keeps out of the Old Forest and the downs" % st.id)
+		check(p.x > WorldLayout.brandywine_x(p.y), "%s is east of the Brandywine" % st.id)
+		if st.kind == "milestone":
+			var rd := WorldLayout.road_distance(p)
+			check(rd > WorldLayout.road_half_width(p) + 2.0 and rd < 16.0, "%s stands beside the Road, off it" % st.id)
+			continue
+		check(WildPlaces.is_wild(p, float(st.room)), "%s is on wild ground" % st.id)
+		check(not all.any(func(o): return o.id != st.id and o.kind != "milestone" and p.distance_to(o.pos) <= float(st.room) + float(o.room)), "%s keeps apart from the other sites" % st.id)
+		var limit := Wilds.STEEP * (2.0 if st.kind in ["tower", "keep", "cairn"] else 1.0)
+		var too_steep := Wilds.rise(hm, p, float(st.room) * 0.6) > limit
+		if String(st.name) != "":
+			check(not too_steep, "%s stands on buildable ground" % st.name)
+		else:
+			minor += 1
+			if too_steep:
+				skipped += 1
+	check(skipped * 4 < minor, "most lesser sites are built (%d of %d too steep)" % [skipped, minor])
+	var places: Array = Places.all()
+	for n: Array in WildPlaces.NAMED:
+		check(places.any(func(pl): return pl.id == n[0]), "%s is on the compass once found" % n[1])
+	for st: Dictionary in all:
+		var f: Array = WildPlaces.find(st.id, st.kind)
+		check(int(f[0]) >= 0 and int(f[0]) <= 6, "a modest find at %s" % st.id)
+		if st.kind in ["tower", "keep", "steading"]:
+			check(String(f[1]) != "", "searching %s finds something to say" % st.id)
 
 ## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
 ## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and
