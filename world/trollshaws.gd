@@ -41,7 +41,7 @@ func _ground(p: Vector2) -> float:
 static func stone_material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	var p := "res://assets/textures/rocky_terrain_02/rocky_terrain_02"
-	m.albedo_color = Color(0.5, 0.5, 0.48)   # grey rock; the picture's moss-greens would read as skin
+	m.albedo_color = Color(0.4, 0.4, 0.37)   # weathered grey rock; the picture's moss-greens would read as skin
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
