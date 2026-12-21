@@ -400,6 +400,8 @@
   seen and tell them a tale of mushrooms ("seen"), or fight (one down, the other runs: "fought").
   Test `test_word_to_buckland`.
 - Hobbit-hole windows have glazing bars and a warmer, lower glow at night (they read as lamps before).
+- Buckland's Answer: after Word to Buckland, Maggot has the Master of Buckland's reply; carried to
+  the young Took it ends the errand (10 pennies from the Thain). Checked in `test_word_to_buckland`.
 - Dozing guards (Lockholes, Maggot's lane) sit hunched in the low crouch until roused (`Foe.dozing`).
 - Open question: pictures made here (lavapipe, 1920x1080) sometimes show one to four soft white
   blobs near the ground or in the air, in winter scenes from 21 Dec. Not particles, not foe glints,

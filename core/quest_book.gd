@@ -325,6 +325,18 @@ const QUESTS := {
 			"fought": {"after_days": 3, "text": "Word comes along the Marish that the Bucklanders have shut the Hay gate and keep a watch on their side of the river, and that Farmer Maggot's dogs have chased two big Men all the way to Stock."},
 		},
 	},
+	"buckland_answer": {
+		"title": "Buckland's Answer",
+		"stages": {
+			"took": "An answer came back over the river from Brandy Hall, sealed with the Brandybucks' red wax. Farmer Maggot asked me to carry it to the young Took at the Great Smials, for the Thain.",
+		},
+		"outcomes": {
+			"carried": "I carried Buckland's answer to the Great Smials. Buckland and Tookland will stand together, and neither will pay the Chief a penny. The Thain sent me ten silver pennies and his thanks, and the young Took says I am a Took now, near enough.",
+		},
+		"echoes": {
+			"carried": {"after_days": 3, "text": "They say in Bywater that the Tooks and the Bucklanders send riders to each other by the back lanes, and that the Chief's Men cannot stop them."},
+		},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -784,6 +796,7 @@ const DIALOGUES := {
 		"entries": [{"cond": {"all": [{"quest": "word_buckland", "stage": "watch"}, {"hasItem": "thain_letter"}, {"flag": "watch_down"}]}, "node": "letter_fought"},
 			{"cond": {"all": [{"quest": "word_buckland", "stage": "watch"}, {"hasItem": "thain_letter"}, {"flag": "watch_saw"}]}, "node": "letter_seen"},
 			{"cond": {"all": [{"quest": "word_buckland", "stage": "watch"}, {"hasItem": "thain_letter"}]}, "node": "letter_unseen"},
+			{"cond": {"all": [{"quest": "word_buckland", "done": true}, {"quest": "buckland_answer", "notStarted": true}]}, "node": "answer"},
 			{"cond": {"quest": "word_buckland", "done": true}, "node": "letter_after"},
 			{"cond": {"flag": "met_maggot"}, "node": "after"}, {"node": "first"}],
 		"nodes": {
@@ -804,6 +817,8 @@ const DIALOGUES := {
 				"options": [{"text": "Thank you, Farmer Maggot.", "effects": [{"take": "thain_letter"}, {"setFlag": "met_maggot"}, {"quest": "word_buckland", "complete": "seen"}]}]},
 			"letter_fought": {"text": "Farmer Maggot is standing at his gate with a stick, and his dogs are loose and bristling. \"Well, that's torn it,\" he says, looking down the lane. Then he laughs, a short hard laugh. \"And about time somebody did.\" He takes the letter. \"I'll take it over myself. Get along now, before more of them come.\"",
 				"options": [{"text": "Thank you, Farmer Maggot.", "effects": [{"take": "thain_letter"}, {"setFlag": "met_maggot"}, {"quest": "word_buckland", "complete": "fought"}]}]},
+			"answer": {"text": "Farmer Maggot beckons you in at the gate and looks up and down the lane before he speaks. \"It went over the river, and an answer came back last night.\" He brings out a letter sealed with red wax. \"For the Thain, from the Master of Buckland. You know the way to Tuckborough better than I do, these days.\"",
+				"options": [{"text": "I'll carry it.", "effects": [{"give": "buckland_reply"}, {"quest": "buckland_answer", "stage": "took"}]}, {"text": "Not now."}]},
 			"letter_after": {"text": "\"It went over the river,\" Farmer Maggot says quietly, \"and an answer came back. Buckland's holding, same as Tookland. You'll not hear it from me, mind.\"",
 				"options": [{"text": "Farewell."}]},
 			"after": {"text": "\"Keep to the lanes,\" Farmer Maggot says, with a nod. \"And mind the dogs.\"",
@@ -931,7 +946,9 @@ const DIALOGUES := {
 				"options": [{"text": "I'll go.", "effects": [{"setFlag": "gatherers_gone"}, {"quest": "gatherers", "stage": "thain"}]}]},
 		}},
 	"took": {"id": "took", "speaker": "A Took of the Great Smials",
-		"entries": [{"cond": {"quest": "word_buckland", "stage": ["maggot", "watch"]}, "node": "letter_wait"},
+		"entries": [{"cond": {"all": [{"quest": "buckland_answer", "stage": "took"}, {"hasItem": "buckland_reply"}]}, "node": "answer"},
+			{"cond": {"quest": "buckland_answer", "done": true}, "node": "answer_after"},
+			{"cond": {"quest": "word_buckland", "stage": ["maggot", "watch"]}, "node": "letter_wait"},
 			{"cond": {"all": [{"quest": "lockholes", "done": true}, {"quest": "word_buckland", "notStarted": true}]}, "node": "letter"},
 			{"cond": {"quest": "thain_bounds", "done": true}, "node": "bounds_after"},
 			{"cond": {"quest": "thain_bounds", "stage": ["men", "fight"]}, "node": "bounds_men"},
@@ -963,6 +980,10 @@ const DIALOGUES := {
 			"letter": {"text": "The young Took has a folded paper in his hand, sealed with green wax. \"You got food to old Will in the Lockholes! The Thain heard of it.\" He holds the paper out. \"He's written to the Master of Buckland. Tookland and Buckland ought to stand together, he says, and he's right. But the Road's watched and they've a gate on the Bridge now. Farmer Maggot down in the Marish knows the Brandybucks, and he can get it over by the Ferry. Will you take it to him?\"",
 				"options": [{"text": "I'll take it.", "effects": [{"give": "thain_letter"}, {"quest": "word_buckland", "stage": "maggot"}]},
 					{"text": "Not now."}]},
+			"answer": {"text": "The young Took breaks into a grin at the sight of the red seal. \"Brandy Hall! I'll take it straight in.\" He is gone a long while, and comes back with a small purse. \"The Thain read it twice and laughed out loud. Buckland's with us: not a penny to the Chief from either side of the river. He says this is for your boots, and you're to come to supper at the Smials whenever you like.\" He holds out his hand. \"Near enough a Took, you are, now.\"",
+				"options": [{"text": "Thank you.", "effects": [{"take": "buckland_reply"}, {"gold": 10}, {"quest": "buckland_answer", "complete": "carried"}]}]},
+			"answer_after": {"text": "\"Tookland and Buckland,\" the young Took says, \"and the Chief in between, with his gates and his gatherers. Let him sweat.\"",
+				"options": [{"text": "Farewell."}]},
 			"letter_wait": {"text": "\"Farmer Maggot, at Bamfurlong in the Marish, east of Stock,\" the young Took says. \"Mind his dogs. And mind who's watching.\"",
 				"options": [{"text": "Farewell."}]},
 			"bounds_after": {"text": "\"They'll not come up that lane again in a hurry,\" the young Took says. \"The Thain was right glad to hear of it. You're welcome in Tuckborough, Bree-man, whenever you like.\"",
