@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -29,6 +29,7 @@ const DAY := [
 	CanonDays.SEPT + 54,   # WAKING: 24 October; the little one wakes in the house of Elrond; a feast
 	CanonDays.SEPT + 55,   # COUNCIL: 25 October; the Council of Elrond meets on the porch
 	CanonDays.SEPT + 116,  # COMPANY: 25 December; the Company sets out from Rivendell at dusk
+	CanonDays.SEPT + 146,  # RUFFIANS: 24 January 3019; the Chief's Men are in the Shire, gathering
 ]
 
 static func beat(state: QuestState) -> int:
@@ -123,6 +124,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# months pass as a rest), a morning there: the day the Company sets out.
 			if state.check({"quest": "the_council", "done": true}) and state.flags.has("winter_rest") and state.flags.has("in_rivendell") and hour >= 7.0 and hour < 14.0:
 				return COMPANY
+		COMPANY:
+			# Once the Company has gone and word of trouble in the west has come, the hero crossing
+			# into the Shire by day (the month between passes on the road): the Chief's Men.
+			if state.check({"quest": "the_company", "done": true}) and state.flags.has("in_shire") and hour >= 8.0 and hour < 16.0:
+				return RUFFIANS
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

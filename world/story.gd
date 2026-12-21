@@ -72,6 +72,8 @@ const TARGETS := {
 	"many_meetings": {"gardens": "bilbo"},
 	"the_council": {"wait": "rivendell_gardens"},
 	"the_company": {"winter": "elf_1", "watch": "rivendell_gardens"},
+	"word_west": {"go_west": "brandywine_bridge"},
+	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -401,6 +403,16 @@ func place_maggot() -> void:
 	# Facing out from his door, as one standing at his gate looks out at the lane.
 	_place_person("maggot", _story_info, self, Vector3(spot.x, hm.height(spot.x, spot.y), spot.y), atan2(-fwd.x, -fwd.y) + PI)
 
+## For world/shire_tale.gd: a story person in the Shire, a clue, and a talk.
+func place_shire_person(id: String, at: Vector3, facing: float, talk := true) -> Person:
+	return _place_person(id, _story_info, self, at, facing, talk)
+
+func add_clue(key: String, label: String, at: Vector3, on: String, quest: String, stage: String) -> void:
+	_clue(key, label, at, on, quest, stage)
+
+func talk_to(id: String) -> void:
+	_talk(id)
+
 var _spy: Spy
 var _spy_lost_said := false
 
@@ -485,6 +497,9 @@ func _tale() -> void:
 				{"quest": "dell_night", "stage": "fire"}])
 		elif b == Tale.DELL_MORNING:
 			state.apply([{"msg": "Grey morning. No smoke rises from the dell now."}, {"quest": "dell_night", "stage": "morning"}])
+		elif b == Tale.RUFFIANS:
+			state.apply([{"msg": "The Shire lies bare and grey under the winter sky. The few hobbits about look at you sidelong and hurry indoors, and nobody wishes you good morning."},
+				{"quest": "word_west", "complete": "come"}, {"quest": "gatherers", "stage": "inn"}])
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
@@ -915,7 +930,8 @@ func _ferny_by_night() -> void:
 	var night := state.is_night()
 	var gone := state.check({"quest": "squint_eyed", "outcome": "confronted"}) or Tale.beat(state) >= Tale.EAST
 	if _ferny_day:
-		_ferny_day.visible = not night
+		# By the new year Ferny has gone off to the Shire with the Chief's Men (world/shire_tale.gd).
+		_ferny_day.visible = not night and Tale.beat(state) < Tale.RUFFIANS
 	for i in _night_pair.size():
 		var p: Node3D = _night_pair[i]
 		if p:
@@ -967,6 +983,16 @@ func _task(id: String, stage: String) -> String:
 			return "Tell the Elf of the house if you will stay the winter"
 		["the_company", "watch"]:
 			return "Be on the terrace at dusk to see the company go"
+		["word_west", "go_west"]:
+			return "Go west over the Brandywine Bridge into the Shire"
+		["gatherers", "inn"]:
+			return "Ask at the Green Dragon in Bywater"
+		["gatherers", "hide"]:
+			return "Carry the stores from the step into the inn's cellar"
+		["gatherers", "dusk"]:
+			return "Be at her door at dusk, when the gatherers come"
+		["gatherers", "thain"]:
+			return "Carry word to the Great Smials in Tuckborough"
 		["the_ford", "watch"]:
 			return "Keep clear of the Road and watch the Ford"
 		["three_trolls", "watch"]:
@@ -1058,6 +1084,9 @@ func place_pos(place: String) -> Variant:
 		if dk != "":
 			var dp := Weathertop.dell_sign_at(dk)
 			return Vector3(dp.x, 0, dp.y)
+	var shire_at: Variant = _shire_place(place)
+	if shire_at != null:
+		return shire_at
 	if place == "rivendell_gardens":
 		return Rivendell.frame() * Vector3(0.0, 0.0, 19.0)
 	if place == "ford":
@@ -1091,4 +1120,26 @@ func place_pos(place: String) -> Variant:
 		return Vector3(c.x, 0, c.y)
 	if _people.has(place) and is_instance_valid(_people[place]):
 		return (_people[place] as Node3D).global_position
+	return null
+
+## The places of the Shire's tale (core/shire_plan.gd), for the compass.
+func _shire_place(place: String) -> Variant:
+	match place:
+		"brandywine_bridge":
+			var bb := WorldLayout.brandywine_bridge()
+			return Vector3(bb.x, 0, bb.y)
+		"green_dragon":
+			var gd: Vector2 = ShirePlan.landlord_spot(hm)[0]
+			return Vector3(gd.x, 0, gd.y)
+		"stores":
+			for i in 3:
+				if not state.flags.has("stores_%d" % (i + 1)):
+					var sp: Vector2 = ShirePlan.stores_spots(hm)[i]
+					return Vector3(sp.x, 0, sp.y)
+		"sister_door":
+			var sd := ShirePlan.before_door(ShirePlan.sister_hole(hm), 2.0)
+			return Vector3(sd.x, 0, sd.y)
+		"great_smials":
+			var tk := ShirePlan.took_spot()
+			return Vector3(tk.x, 0, tk.y)
 	return null

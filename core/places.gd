@@ -53,8 +53,14 @@ static func newly_found(p: Vector2, found: Dictionary) -> Array:
 			out.append(pl.id)
 	return out
 
+## The day within its own year: the tale's days count on from 1 January 3018 without wrapping
+## (366 is 1 January 3019), so every reading of the calendar goes through this.
+static func in_year(day: int) -> int:
+	return posmod(day - 1, 365) + 1
+
 ## Month and day for a day of the year (a plain calendar, no leap year): [day, "September"].
 static func date(day_of_year: int) -> Array:
+	day_of_year = in_year(day_of_year)
 	var months := [["January", 31], ["February", 28], ["March", 31], ["April", 30], ["May", 31], ["June", 30],
 		["July", 31], ["August", 31], ["September", 30], ["October", 31], ["November", 30], ["December", 31]]
 	var d := clampi(day_of_year, 1, 365)
@@ -66,6 +72,7 @@ static func date(day_of_year: int) -> Array:
 
 ## The season for a day of the year (northern, by the old quarter days).
 static func season(day_of_year: int) -> String:
+	day_of_year = in_year(day_of_year)
 	if day_of_year < 80 or day_of_year >= 355:
 		return "winter"
 	if day_of_year < 172:
