@@ -250,7 +250,7 @@ func _build_falls() -> void:
 			st.add_vertex(quad[k] + Vector3(0, 0.6, 0))
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = MeshKit.finish(st)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)

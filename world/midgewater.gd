@@ -31,7 +31,7 @@ func setup(heights: HeightMap, the_hero: Node3D, quests: QuestState) -> void:
 	level = TerrainHeight.new().marsh_level()
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6, Color(0.82, 0.76, 0.68))
 	_mats["old_wood"] = _tex_mat("oak_wood_planks", 0.6, Color(0.62, 0.58, 0.52))
-	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.4, Color(0.7, 0.66, 0.58))
+	_mats["thatch"] = Roofing.thatch(Roofing.REED, 0.4)
 	_mats["wall"] = _tex_mat("plastered_wall_02", 0.5, Color(0.72, 0.68, 0.6))
 	_build_reeds()
 	_build_way()
@@ -124,7 +124,7 @@ static func reed_mesh() -> ArrayMesh:
 					st.set_color(hc)
 					st.set_normal(Vector3(cos(a0), 0, sin(a0)))
 					st.add_vertex(v)
-	return st.commit()
+	return MeshKit.finish(st)
 
 ## Where reeds grow: in the marsh, round the edges of the pools (ground near the water's level),
 ## never on the plank way. Returns the clumps in one square (x, y = corner): [position, yaw, scale].

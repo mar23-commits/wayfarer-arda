@@ -55,7 +55,7 @@ func _build() -> void:
 			st.add_vertex(Vector3(p1.x, _ground(p1) + 0.08, p1.y))
 			st.add_vertex(Vector3(p0.x, _ground(p0) + 0.08, p0.y))
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = MeshKit.finish(st)
 		mi.material_override = _mats["ash"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)

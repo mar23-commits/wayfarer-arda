@@ -285,3 +285,7 @@ What was decided and why. Newest first.
   of Bree was once settled and is empty now); the particular places, the woodcutter and the
   shepherd are our own. Nothing is placed in the Old Forest or on the Barrow-downs (another thread's
   work), nor west of the Brandywine (the Shire has its own villages).
+- One way for each kind of thing (21 Dec 2026, Marcus: fixes carry through the game): built meshes
+  are finished by MeshKit, thatch comes from Roofing, stone road bridges from StoneBridge; each with
+  a rule test that scans world/ so a new builder cannot go round it.
+- The woodcutter (Hob Thistlewood) and the shepherd (Tam) are our own, Men of Bree-land.

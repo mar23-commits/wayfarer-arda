@@ -12,6 +12,7 @@ var _mats := {}
 var _rng := RandomNumberGenerator.new()
 var _smoke: Array = []
 var built := 0          # sites built (the test reads it)
+var _folk := {}         # person id -> Person, while out
 var skipped := 0        # sites left out: ground too steep for them
 
 const STEEP := 4.0      # metres of rise across a site's ground: too steep to build on
@@ -29,10 +30,7 @@ func setup(heights: HeightMap, the_story: Story) -> void:
 	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5, Color(0.9, 0.9, 0.88))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.5, Color(0.52, 0.43, 0.34))
 	_mats["bark"] = _tex_mat("pine_bark", 0.6, Color(0.7, 0.62, 0.52))
-	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.3, Color(0.95, 0.84, 0.62))
-	(_mats["thatch"] as StandardMaterial3D).roughness_texture = null
-	(_mats["thatch"] as StandardMaterial3D).roughness = 1.0
-	(_mats["thatch"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["thatch"] = Roofing.thatch()
 	var ash := StandardMaterial3D.new()
 	ash.albedo_color = Color(0.12, 0.11, 0.1)
 	ash.roughness = 1.0
@@ -41,6 +39,35 @@ func setup(heights: HeightMap, the_story: Story) -> void:
 		_build_site(s)
 	if not _smoke.is_empty():
 		Bree.add_smoke(self, _smoke)
+
+## The woodcutter and the shepherd: out by day where they work, indoors by night. They come and
+## go only when the hero is away or looking elsewhere.
+func _process(_dt: float) -> void:
+	if story == null or story.hero == null:
+		return
+	var hp := Vector2(story.hero.global_position.x, story.hero.global_position.z)
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	for f: Array in WildPlaces.FOLK:
+		var id: String = f[0]
+		var site := WildPlaces.named(String(f[1]))
+		if site.is_empty():
+			continue
+		var at := WildPlaces.to_world(site, f[2])
+		var d := hp.distance_to(at)
+		var want := hour >= float(f[3]) and hour < float(f[4]) and d < 300.0
+		var p: Person = _folk.get(id)
+		if want and p == null and (d > 60.0 or not _seen(at)):
+			var face := float(site.facing)
+			_folk[id] = story.place_shire_person(id, Vector3(at.x, hm.height(at.x, at.y), at.y), face)
+		elif not want and p != null and (d > 60.0 or not _seen(at)):
+			p.queue_free()
+			_folk.erase(id)
+
+func _seen(p: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return false
+	return cam.is_position_in_frustum(Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y))
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -103,7 +130,7 @@ func _build_site(s: Dictionary) -> void:
 	for m: String in _st:
 		var st: SurfaceTool = _st[m]   # boxes and cylinders bring their own normals and tangents
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = MeshKit.finish(st)
 		mi.material_override = _mats[m]
 		mi.visibility_range_end = far
 		root.add_child(mi)

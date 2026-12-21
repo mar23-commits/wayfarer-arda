@@ -47,7 +47,7 @@ func _water_mat() -> StandardMaterial3D:
 
 func _add(st: SurfaceTool, name_: String) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = MeshKit.finish(st)
 	mi.material_override = _mats["water"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = name_
@@ -147,7 +147,7 @@ func _build_high_hay() -> void:
 			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.4, 2.1), out)
 		z += 1.1
 	_wall(wall_from, WorldLayout.BUCKLAND_Z.y)
-	var m := hedge.commit()
+	var m := MeshKit.finish(hedge)
 	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
 	var mi := MeshInstance3D.new()
 	mi.mesh = m

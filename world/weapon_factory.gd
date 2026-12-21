@@ -42,7 +42,7 @@ static func sword() -> Node3D:
 			st.add_vertex(a[k]); st.add_vertex(b[k2]); st.add_vertex(a[k2])
 	st.generate_normals()
 	var blade := MeshInstance3D.new()
-	blade.mesh = st.commit()
+	blade.mesh = MeshKit.finish(st)
 	blade.material_override = steel
 	root.add_child(blade)
 	# Cross-guard, grip and pommel.
@@ -113,7 +113,7 @@ static func _tube(pts: Array, radii: Array, sides := 8, flat := 1.0) -> ArrayMes
 			st.add_vertex(a[k]); st.add_vertex(b[k]); st.add_vertex(b[k2])
 			st.add_vertex(a[k]); st.add_vertex(b[k2]); st.add_vertex(a[k2])
 	st.generate_normals()
-	return st.commit()
+	return MeshKit.finish(st)
 
 ## Where the bow's tips are (bow space: grip at the origin, limbs along Y, the belly toward +Z,
 ## that is toward the archer; the back bends away, -Z).

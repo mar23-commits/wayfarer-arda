@@ -99,6 +99,8 @@ func _init() -> void:
 		"test_the_old_mills_stone",
 		"test_bagshot_row",
 		"test_the_wilds_have_places",
+		"test_built_meshes_are_finished",
+		"test_the_folk_of_the_wilds",
 		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
@@ -3204,6 +3206,74 @@ func test_the_wilds_have_places() -> void:
 		check(int(f[0]) >= 0 and int(f[0]) <= 6, "a modest find at %s" % st.id)
 		if st.kind in ["tower", "keep", "steading"]:
 			check(String(f[1]) != "", "searching %s finds something to say" % st.id)
+
+## Every mesh the game builds goes through MeshKit.finish, so it has normals, UVs and tangents:
+## normal-mapped stone on a mesh without tangents drew as stripes (the wilds' stone looked like
+## planks). A rule over world/: no SurfaceTool is committed any other way.
+func test_built_meshes_are_finished() -> void:
+	# Bare triangles: no normals, no UVs.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(0, 0, 0), Vector3(1, 1, 0), Vector3(0, 1, 0)]:
+		st.add_vertex(v)
+	var m := MeshKit.finish(st)
+	check(MeshKit.is_finished(m), "bare triangles come out with normals and tangents")
+	check(m.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null, "and UVs")
+	# Boxes merged into one mesh, as the wilds build their ruins.
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var bm := BoxMesh.new()
+		st2.append_from(bm, 0, Transform3D(Basis(Vector3.UP, k * 0.7), Vector3(k * 2.0, 0, 0)))
+	var m2 := MeshKit.finish(st2)
+	check(MeshKit.is_finished(m2), "merged boxes keep normals and tangents")
+	var nrm: PackedVector3Array = m2.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	check(nrm.size() > 0 and absf(nrm[0].length() - 1.0) < 0.01, "real normals, not zero")
+	check(not MeshKit.is_finished(ArrayMesh.new()) or ArrayMesh.new().get_surface_count() == 0, "an empty mesh has nothing to check")
+	var empty := SurfaceTool.new()
+	empty.begin(Mesh.PRIMITIVE_TRIANGLES)
+	check(MeshKit.finish(empty).get_surface_count() == 0, "an empty build gives an empty mesh, no engine error")
+	var rx := RegEx.create_from_string("\\b[a-z_]+\\.commit\\(")
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd") and f != "mesh_kit.gd":
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			check(rx.search(src) == null, "%s finishes its meshes with MeshKit" % f)
+	# The same for thatch: one rule (world/roofing.gd), warm and never shining, wherever it is used.
+	for tint: Color in [Roofing.OLD, Roofing.NEW, Roofing.REED]:
+		check(Roofing.is_good_thatch(Roofing.thatch(tint)), "thatch %s is warm and never shines" % str(tint))
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd") and f != "roofing.gd":
+			check(not FileAccess.get_file_as_string("res://world/" + f).contains("thatch_roof_angled"), "%s takes its thatch from Roofing" % f)
+
+## The woodcutter and the shepherd in the wilds: each has a person and talk; the woodcutter
+## trades five pennies for a haunch of venison (a quest), the shepherd buys hides as often as you
+## bring them; both stand outside their huts' walls.
+func test_the_folk_of_the_wilds() -> void:
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for f: Array in WildPlaces.FOLK:
+		check(story.has(f[0]) and QuestBook.DIALOGUES.has(f[0]), "%s has a person and talk" % f[0])
+		var site := WildPlaces.named(String(f[1]))
+		check(not site.is_empty(), "%s has a home" % f[0])
+		var at := WildPlaces.to_world(site, f[2])
+		check(at.distance_to(site.pos) < float(site.room), "%s stands on their own ground" % f[0])
+		check((f[2] as Vector2).length() > 2.6, "%s stands outside the hut's walls" % f[0])
+		check(float(f[3]) < 8.0 and float(f[4]) > 19.0, "%s is out through the day" % f[0])
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "woodcutter", ["could use something", "see what I can do"])
+	check(st.check({"quest": "woodcutters_supper", "stage": "ask"}), "the woodcutter wants venison")
+	check(Dialogue.new(QuestBook.DIALOGUES["woodcutter"], st).node_id == "wait", "not without it")
+	st.items["venison"] = 2
+	_talk(st, "woodcutter", ["Enjoy your supper"])
+	check(st.check({"quest": "woodcutters_supper", "outcome": "brought"}) and st.gold == 5 and int(st.items.get("venison", 0)) == 1, "one haunch for five pennies")
+	check(Story.TARGETS["woodcutters_supper"].has("ask"), "the compass points to the woodcutter")
+	var sh := QuestState.new(QuestBook.QUESTS)
+	sh.items["deer_hide"] = 2
+	sh.items["boar_hide"] = 1
+	_talk(sh, "shepherd", ["buy hides", "deer hide", "deer hide", "boar hide"])
+	check(sh.gold == 10 and sh.items.is_empty(), "the shepherd buys every hide (3 + 3 + 4)")
+	var d := _talk(sh, "shepherd", ["buy hides"])
+	check(d.options().size() == 1, "nothing to sell, only goodbye")
+	check(Dialogue.new(QuestBook.DIALOGUES["shepherd"], sh).node_id == "again", "he knows you the second time")
 
 ## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
 ## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and

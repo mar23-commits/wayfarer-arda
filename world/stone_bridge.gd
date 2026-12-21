@@ -105,7 +105,7 @@ static func _commit(parent: Node3D, st: SurfaceTool, mat: Material, name: String
 	st.generate_normals()
 	st.generate_tangents()
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = MeshKit.finish(st)
 	var m := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.uv1_triplanar = true

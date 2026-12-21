@@ -155,3 +155,18 @@ static func find(id: String, kind: String) -> Array:
 				return [rng.randi_range(1, 2), "Wedged in a crack of the wall, a couple of coins in a rotten purse."]
 			return [0, "Nettles, a broken pot and the bones of a bird. Nobody has lived here for a long time."]
 	return [0, ""]
+
+## A spot in a site's own frame (x right, z out of its front) in the world.
+static func to_world(site: Dictionary, local: Vector2) -> Vector2:
+	var f := float(site.facing)
+	return (site.pos as Vector2) + Vector2(local.x * cos(f) + local.y * sin(f), -local.x * sin(f) + local.y * cos(f))
+
+static func named(id: String) -> Dictionary:
+	for s: Dictionary in sites():
+		if s.id == id:
+			return s
+	return {}
+
+## The folk who live out here: [person id, site id, where they stand in the site's frame by day,
+## the hours they are out]. The woodcutter at his chopping block; the shepherd by his fold.
+const FOLK := [["woodcutter", "woodcutter", Vector2(1.6, 2.4), 6.5, 20.0], ["shepherd", "shepherd", Vector2(-1.8, 2.8), 5.5, 21.0]]

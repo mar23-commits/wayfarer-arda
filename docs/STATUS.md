@@ -502,6 +502,17 @@
   trees keep off them (`Scatter.is_kept_clear`); too-steep lesser sites are left out. Ruins can be
   searched once for a few old coins ("Search"). Each site is one merged mesh per material. Test
   `test_the_wilds_have_places`.
+- Fixes carry through (Marcus: "make sure that fixes like this carry through the game"):
+  every mesh built with a SurfaceTool in world/ is finished by `MeshKit.finish` (normals where
+  none were set, UVs projected where none were set, tangents always), so normal-mapped stone,
+  wood and earth never draw as stripes again (the wilds' stone looked like planks); 20 places in
+  13 files. Thatch is made in one place, `Roofing.thatch` (warm, never shining, both faces), for
+  the houses, the marsh hut, story props and the wilds. Rule tests: `test_built_meshes_are_finished`.
+- The folk of the wilds: Hob Thistlewood the woodcutter at his hut (a haunch of venison for five
+  pennies, quest "The Woodcutter's Supper", and talk of the old towers and coin under their
+  stones) and Tam the shepherd at his fold (buys deer hides for 3 and boar hides for 4, as often
+  as you bring them). Out by day, indoors by night (`WildPlaces.FOLK`). Test
+  `test_the_folk_of_the_wilds`.
 - Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
   ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
