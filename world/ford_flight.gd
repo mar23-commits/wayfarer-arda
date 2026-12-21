@@ -117,7 +117,7 @@ func _process(dt: float) -> void:
 		state.flags["near_ford"] = true
 	else:
 		state.flags.erase("near_ford")
-	var on := Tale.beat(state) == Tale.FORD and state.check({"quest": "the_ford", "stage": "watch"})
+	var on := Tale.beat(state) == Tale.FORD and not state.check({"quest": "the_ford", "done": true})
 	var d := 0.0
 	if on:
 		if _t < 0.0:

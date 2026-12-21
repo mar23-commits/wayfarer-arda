@@ -190,7 +190,7 @@ func _process(dt: float) -> void:
 		return
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var beat := Tale.beat(state)
-	var crossing := beat == Tale.PARTY_CROSSES and state.check({"quest": "three_trolls", "stage": "watch"}) and not state.flags.has("party_gone")
+	var crossing := beat == Tale.PARTY_CROSSES and not state.flags.has("party_gone")
 	if crossing:
 		if _t < 0.0:
 			_t = maxf(0.0, start_at)

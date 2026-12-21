@@ -201,3 +201,5 @@ What was decided and why. Newest first.
   the start (no living trolls here, as in the books at this time).
 - The land was made 2 km wider to the east (to x = 8192) for the Trollshaws, the Ford and
   Rivendell. The Trollshaws' hills are rounded, not ridged crags.
+- The Ford of Bruinen, 20 October (21 Dec 2026, night): the hero watches from the west bank and
+  never takes part; Frodo crosses alone on the Elf's white horse (the horse is unnamed in game).

@@ -305,4 +305,15 @@
   stooping and two standing, an old bird's nest behind one's ear; after the party has gone by, the
   ashes of their small fire. Quest "The Three Trolls" (watch, trail, clearing; ending "stone").
   Test `test_the_stone_trolls`.
-- Next step: the Road on to the Ford of Bruinen (the Loudwater), toward Rivendell.
+- The Loudwater (Bruinen): `WorldLayout.loudwater_x`, from the north-east to the south-west, deep
+  with a stony bed; the Road wades it at the Ford (`WorldLayout.ford()`, about 0.6 m deep), the
+  banks coming down gently either side. No grass or trees in it.
+- 20 October, the flight to the Ford (`core/ford.gd`, `world/ford_flight.gd`, `shaders/flood.gdshader`):
+  once the trolls are found, near the Ford (700 m, west side) in the afternoon. The white horse with
+  Frodo alone on it races down the Road, crosses and stands on the far bank; nine black riders
+  halt at the water, then ride in; a white-crested flood comes down from upstream and sweeps them
+  away, while the Elf, the Ranger and three hobbits stand with fire on the west bank. A dread near
+  the riders. Quest "The Ford of Bruinen", ending "flood". Pictures: `--tale=15 --ford=59`.
+  Horses with riders are shared code now (`world/mounts.gd`). Test `test_the_ford_of_bruinen`.
+- Next step: Rivendell (the hero may come to the valley's edge; the house of Elrond as the books
+  describe it, seen and visited only as canon allows).
