@@ -125,7 +125,7 @@ func _build_site(s: Dictionary) -> void:
 		var q := p + Vector2(cos(a), sin(a)) * room * 0.4
 		y = minf(y, hm.height(q.x, q.y))
 	if kind == "old_bridge":
-		y = WorldLayout.RIVER_LEVEL   # built from the water's surface, its feet in the stream bed
+		y = WorldLayout.RIVER_LEVEL + 0.8   # the old deck meets the top of the banks
 	root.position = Vector3(p.x, y, p.y)
 	root.rotation.y = float(s.facing)
 	match kind:
@@ -412,13 +412,17 @@ func _lean_to() -> void:
 ## and the eastern abutment fallen low. Built from the water's surface (y 0), x across the stream.
 func _old_bridge() -> void:
 	var w := 5.0           # the old road's width, along the stream
-	var bed := -2.6
+	var bed := -3.2
 	# The western abutment, standing high, and the eastern, fallen low.
-	_box("stone", Vector3(-21.5, (bed + 4.6) * 0.5, 0), Vector3(7.0, 4.6 - bed, w + 0.6), Vector3.ZERO, true)
+	_box("stone", Vector3(-23.0, (bed + 4.6) * 0.5, 0), Vector3(10.0, 4.6 - bed, w + 0.6), Vector3.ZERO, true)
+	for sd: float in [-1.0, 1.0]:   # wing walls holding back the bank
+		_box("stone", Vector3(-24.5, (bed + 4.2) * 0.5, sd * (w * 0.5 + 1.4)), Vector3(7.0, 4.2 - bed, 0.9), Vector3(0, sd * 0.35, 0), true)
 	for k in 4:
 		var h := _rng.randf_range(0.4, 1.3)
 		_box("stone", Vector3(-24.0 + k * 1.6, 4.6 + h * 0.5, _rng.randf_range(-1.0, 1.0)), Vector3(1.5, h, w - 1.2), Vector3.ZERO, true)
-	_box("stone", Vector3(21.0, (bed + 2.4) * 0.5, 0), Vector3(6.0, 2.4 - bed, w + 0.4), Vector3.ZERO, true)
+	_box("stone", Vector3(23.0, (bed + 3.6) * 0.5, 0), Vector3(9.0, 3.6 - bed, w + 0.4), Vector3.ZERO, true)
+	_box("stone", Vector3(19.4, (bed + 2.2) * 0.5, 0.4), Vector3(2.2, 2.2 - bed, w - 0.6), Vector3(0, 0, -0.12), true)
+	_rubble(Vector2(23.5, 0.0), 2.6, 6)
 	# The first pier, standing to the deck, and the second, broken off over the water.
 	_box("stone", Vector3(-8.0, (bed + 4.4) * 0.5, 0), Vector3(2.2, 4.4 - bed, w), Vector3.ZERO, true)
 	_box("stone", Vector3(3.0, (bed + 0.9) * 0.5, 0), Vector3(2.2, 0.9 - bed, w), Vector3.ZERO, true)

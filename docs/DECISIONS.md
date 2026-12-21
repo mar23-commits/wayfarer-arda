@@ -293,3 +293,8 @@ What was decided and why. Newest first.
 - Travellers on the Road (21 Dec 2026, Marcus "continue", from the ideas list): dwarves walking the
   East Road to and from the Blue Mountains are from the books; these parties, the peddler and the
   wandering Ranger are our own, and none is a named character.
+
+## The old bridge (21 Dec 2026)
+- Marcus: "Continue". The last idea from the wilds list: an older bridge, broken, in the Hoarwell
+  south of the Last Bridge. Wild sites keep out of rivers by rule; `WildPlaces.IN_WATER` names the
+  only exception, and the test holds it to standing in the river, well away from the Road.
