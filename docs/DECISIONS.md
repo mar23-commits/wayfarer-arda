@@ -280,3 +280,8 @@ What was decided and why. Newest first.
   (20 June 3019, empty by Midsummer), the foreman, the handcart and the three endings are our own.
   The Gaffer always ends up out of Number Three (or out by autumn if the foreman is paid), as in
   the books. His words are our own.
+- The wilds (21 Dec 2026, Marcus: more ruins and shacks so the wilds seem less empty): ruins of the
+  old North-kingdom on hills and in the Trollshaws, and fallen farms, fit the books (the land east
+  of Bree was once settled and is empty now); the particular places, the woodcutter and the
+  shepherd are our own. Nothing is placed in the Old Forest or on the Barrow-downs (another thread's
+  work), nor west of the Brandywine (the Shire has its own villages).

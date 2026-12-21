@@ -490,6 +490,18 @@
   he goes ("moved"); pay the foreman 5 to leave him till the autumn ("bought"); or fight the
   foreman ("fought", he goes anyway, head up). Places `ShirePlan.bagshot_row/gaffer_hole/
   gaffer_spot/gaffer_things/row_foreman_spot/row_stakes`; test `test_bagshot_row`.
+- The wilds less empty (21 Dec 2026, Marcus: "add more ruins, shacks, etc. around the wilds"):
+  `core/wild_places.gd` (rules, no nodes) and `world/wilds.gd` (builder). Seven named places, found
+  and put on the compass: two ruined watch-towers (the Weather Hills' north ridge, the Lone-lands),
+  a ruined keep in the Trollshaws, two fallen steadings (the Lone-lands, between Bree and the
+  Brandywine), the woodcutter's hut at the Chetwood's edge and the shepherd's hut and sheepfold on
+  the South Downs' edge (both with smoke). About 220 lesser sites by a rule (one try per 256 m
+  cell): cairns, broken field walls, roofless huts, hunters' lean-tos, and milestones along the
+  Road from Bree to the Last Bridge. Every site keeps clear of the Road, rivers, towns, villages,
+  marsh, the Old Forest and Barrow-downs, the story's places and each other (`WildPlaces.is_wild`);
+  trees keep off them (`Scatter.is_kept_clear`); too-steep lesser sites are left out. Ruins can be
+  searched once for a few old coins ("Search"). Each site is one merged mesh per material. Test
+  `test_the_wilds_have_places`.
 - Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
   ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
