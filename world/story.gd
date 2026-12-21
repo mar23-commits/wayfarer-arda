@@ -82,6 +82,7 @@ const TARGETS := {
 	"the_rules": {"stopped": "shirriffs"},
 	"old_mill": {"go": "mill_site", "back": "green_dragon"},
 	"bagshot_row": {"go": "gaffer", "carry": "gaffer_things"},
+	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -858,9 +859,7 @@ func _prop(size: Vector3, mat: String, at: Vector3, parent: Node3D = null, solid
 			"notice":
 				m.albedo_color = Color(0.86, 0.8, 0.64)
 			"thatch":
-				m.albedo_texture = load("res://assets/textures/thatch_roof_angled/thatch_roof_angled_diff.jpg")
-				m.uv1_triplanar = true
-				m.uv1_scale = Vector3.ONE * 0.4
+				m = Roofing.thatch(Roofing.OLD, 0.4)
 			"straw":
 				m.albedo_color = Color(0.78, 0.66, 0.38)
 			_:
@@ -1057,6 +1056,8 @@ func _task(id: String, stage: String) -> String:
 			return "Be at her door at dusk, when the gatherers come"
 		["the_rules", "stopped"]:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
+		["woodcutters_supper", "ask"]:
+			return "Bring Hob Thistlewood a haunch of venison, at his hut on the Chetwood's edge"
 		["bagshot_row", "go"]:
 			return "See old Gamgee at Number Three, Bagshot Row, under the Hill"
 		["bagshot_row", "carry"]:
@@ -1258,6 +1259,9 @@ func _shire_place(place: String) -> Variant:
 		"shirriffs":
 			var sr: Vector2 = ShirePlan.shirriff_post(hm)[0]
 			return Vector3(sr.x, 0, sr.y)
+		"woodcutter":
+			var wc := WildPlaces.to_world(WildPlaces.named("woodcutter"), WildPlaces.FOLK[0][2])
+			return Vector3(wc.x, 0, wc.y)
 		"gaffer":
 			var gs := ShirePlan.gaffer_spot()
 			return Vector3(gs.x, 0, gs.y)

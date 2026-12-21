@@ -59,7 +59,7 @@ func _make_flood() -> void:
 			st.add_vertex(v)
 		z += step
 	_flood = MeshInstance3D.new()
-	_flood.mesh = st.commit()
+	_flood.mesh = MeshKit.finish(st)
 	_flood_mat = ShaderMaterial.new()
 	_flood_mat.shader = load("res://shaders/flood.gdshader")
 	_flood_mat.set_shader_parameter("origin", origin)

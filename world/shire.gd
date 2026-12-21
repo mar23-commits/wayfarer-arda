@@ -124,7 +124,7 @@ func _build_hole(h: Dictionary) -> void:
 			face.add_vertex(v)
 	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
 		face.add_vertex(v)
-	_mesh(face.commit(), _mats["earth"], xf)
+	_mesh(MeshKit.finish(face), _mats["earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
 	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
 	var hood := SurfaceTool.new()
@@ -141,7 +141,7 @@ func _build_hole(h: Dictionary) -> void:
 			hood.set_normal(q[1])
 			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
 			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
-	_mesh(hood.commit(), _mats["turf"], xf)
+	_mesh(MeshKit.finish(hood), _mats["turf"], xf)
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	# Where the front, doors and windows go: ShirePlan.hole_layout (tested).
 	var lay := ShirePlan.hole_layout(h)

@@ -200,7 +200,7 @@ func _build_bounds() -> void:
 				var out := Vector3(o.x * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(-0.2, 0.5), o.y * (1.0 if rng.randf() < 0.5 else -1.0)).normalized()
 				TreeFactory._card(hedge, rng, c, rng.randf_range(1.1, 1.6), out)
 		t += 0.6
-	var m := hedge.commit()
+	var m := MeshKit.finish(hedge)
 	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
 	var mi := MeshInstance3D.new()
 	mi.mesh = m

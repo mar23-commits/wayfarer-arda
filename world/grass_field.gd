@@ -122,7 +122,7 @@ func _clump_mesh(blades: int) -> ArrayMesh:
 					st.add_vertex(v[0])
 			prev_l = l
 			prev_r = r
-	return st.commit()
+	return MeshKit.finish(st)
 
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()

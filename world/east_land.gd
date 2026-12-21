@@ -100,7 +100,7 @@ func _build_river() -> void:
 			st.add_vertex(v)
 		z += step
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = MeshKit.finish(st)
 	mi.material_override = _mats["water"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Mitheithel"
@@ -123,7 +123,7 @@ func _build_river() -> void:
 			lst.add_vertex(v)
 		z += step
 	var lmi := MeshInstance3D.new()
-	lmi.mesh = lst.commit()
+	lmi.mesh = MeshKit.finish(lst)
 	lmi.material_override = _mats["water"]
 	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lmi.name = "Loudwater"

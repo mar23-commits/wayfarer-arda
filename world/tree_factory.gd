@@ -114,8 +114,8 @@ static func build(kind: int, seed_value: int, detail: int = 1) -> ArrayMesh:
 		for k in range(per_tip):
 			var c: Vector3 = p + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.8), rng.randf_range(-1, 1)) * card * 0.55
 			_card(leaves, rng, c, card * rng.randf_range(0.8, 1.2), (c - crown_c).normalized())
-	var mesh := bark.commit()
-	leaves.commit(mesh)
+	var mesh := MeshKit.finish(bark)
+	MeshKit.finish(leaves, mesh)
 	mesh.surface_set_material(0, bark_material(kind))
 	mesh.surface_set_material(1, leaf_material(kind))
 	return mesh

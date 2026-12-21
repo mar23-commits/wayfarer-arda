@@ -144,7 +144,7 @@ func _build(house_list: Array, town: bool) -> void:
 		if not _filled.has(st):
 			continue
 		st.generate_tangents()
-		st.commit(mesh)
+		MeshKit.finish(st, mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[pair[1]])
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -155,10 +155,8 @@ func _build(house_list: Array, town: bool) -> void:
 func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33)
-	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.3)
-	(_mats["thatch"] as StandardMaterial3D).albedo_color = Color(1.05, 0.92, 0.7)   # old thatch, weathered brown, never blue-grey
-	_mats["straw"] = _tex_mat("thatch_roof_angled", 0.3)
-	(_mats["straw"] as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.55)
+	_mats["thatch"] = Roofing.thatch(Roofing.OLD, 0.3, false)    # (world/roofing.gd: the one thatch rule)
+	_mats["straw"] = Roofing.thatch(Roofing.NEW, 0.3, false)
 	_mats["slate"] = _tex_mat("roof_slates_02", 0.4)
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6)
 	# Old oak, dark with age (frames, beams, bargeboards); lime plaster, warm, not white.
@@ -166,13 +164,7 @@ func _make_materials() -> void:
 	(_mats["plaster"] as StandardMaterial3D).albedo_color = Color(0.93, 0.87, 0.76)
 	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5)     # sills, lintels: paler dressed stone
 	(_mats["dressed"] as StandardMaterial3D).albedo_color = Color(1.25, 1.18, 1.05)
-	for r: String in ["thatch", "straw", "slate"]:   # roof slabs are seen from above and below
-		(_mats[r] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
-	for r: String in ["thatch", "straw"]:   # straw never shines, whatever the sky
-		var m := _mats[r] as StandardMaterial3D
-		m.roughness_texture = null
-		m.roughness = 1.0
-		m.metallic_specular = 0.2
+	(_mats["slate"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED   # seen from above and below
 	for k in PAINTS.size():
 		_mats["paint_%d" % k] = _tex_mat("oak_wood_planks", 0.6)
 		(_mats["paint_%d" % k] as StandardMaterial3D).albedo_color = PAINTS[k]
@@ -375,7 +367,7 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 				out = -out
 				out.y = -out.y
 			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.3, 1.9), (out + Vector3(rng.randf_range(-0.5, 0.5), 0.3, rng.randf_range(-0.5, 0.5))).normalized())
-	var hm_mesh := hedge.commit()
+	var hm_mesh := MeshKit.finish(hedge)
 	hm_mesh.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
 	var hmi := MeshInstance3D.new()
 	hmi.mesh = hm_mesh
