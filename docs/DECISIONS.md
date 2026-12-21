@@ -289,3 +289,7 @@ What was decided and why. Newest first.
   are finished by MeshKit, thatch comes from Roofing, stone road bridges from StoneBridge; each with
   a rule test that scans world/ so a new builder cannot go round it.
 - The woodcutter (Hob Thistlewood) and the shepherd (Tam) are our own, Men of Bree-land.
+
+- Travellers on the Road (21 Dec 2026, Marcus "continue", from the ideas list): dwarves walking the
+  East Road to and from the Blue Mountains are from the books; these parties, the peddler and the
+  wandering Ranger are our own, and none is a named character.
