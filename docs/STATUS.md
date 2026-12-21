@@ -438,5 +438,10 @@
   bucket by night; lift the bar unseen, pay him 5 to look at the pool, or fight. Test
   `test_seed_for_the_sowing` (incl. the shed's place rules).
 - Pony.setup works before the pony is in the scene tree (the engine error on every test run is gone).
+- The Bonfire Glade (`core/old_forest.gd`, `world/bonfire_glade.gd`): a short way into the Old Forest
+  from the gate in the High Hay, an old path leads to a wide clearing where the Bucklanders once burned
+  the trees; old burnt ground, charred logs and black stumps. No tree grows in it or on the path
+  (`Scatter.is_kept_clear`); on the compass. Every barrow on the downs now has a standing stone on
+  its crown (`FallenBarrow.crown_stones`). Test `test_the_bonfire_glade`.
 - Next step: the rest of the Shire's spring 3019 (calendar now stops at 20 March, beat SOWING). Marcus chose
   "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.
