@@ -201,6 +201,28 @@ const QUESTS := {
 		},
 		"echoes": {},
 	},
+	"many_meetings": {
+		"title": "Many Meetings",
+		"stages": {
+			"gardens": "The little one from the Ford has woken. His friends are out on the terraces in the sun, with an old hobbit who lives in the house, they say, and has done for years. A guest might go and pass the time of day.",
+		},
+		"outcomes": {
+			"bilbo": "On the terrace of the house I met the old hobbit who lives in Rivendell. He wanted every scrap of news from Bree, and laughed at Butterbur, and told me he was writing a book. The little one from the Ford is his kinsman, and was up and about, pale but smiling. That night there was a feast in the hall, and singing long after.",
+		},
+		"echoes": {},
+	},
+	"the_council": {
+		"title": "The Council",
+		"stages": {
+			"wait": "A bell rang in the morning, and those who were bidden went up onto the porch: Elves, Men, Dwarves, the wizard and the hobbits. The rest of us are to keep to the gardens until it is over.",
+		},
+		"outcomes": {
+			"over": "All one morning the Council sat on the porch of the house of Elrond, and I kept to the gardens below and heard nothing of it but voices rising and falling. At noon they came out with grave faces. Something has been decided there, and it is not mine to know; but the Elves sing less, these days, and look often to the south.",
+		},
+		"echoes": {
+			"over": {"after_days": 3, "text": "Elves ride out of the valley in twos and threes, north and south and west, and come back with nothing to tell that they will tell a guest."},
+		},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -276,14 +298,30 @@ const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. 
 
 const DIALOGUES := {
 	"elf_1": {"id": "elf_1", "speaker": "An Elf of the house",
-		"entries": [{"cond": {"quest": "rivendell", "done": true}, "node": "again"}, {"node": "first"}],
+		"entries": [{"cond": {"quest": "the_council", "stage": "wait"}, "node": "steps"},
+			{"cond": {"quest": "rivendell", "done": true}, "node": "again"}, {"node": "first"}],
 		"nodes": {
+			"steps": {"text": "The Elf stands at the foot of the porch steps and does not move aside. \"Not this morning, friend. The Council is for those who were bidden, and what is said there is theirs to keep. Walk in the gardens; it will be over by noon.\"",
+				"options": [{"text": "I understand.", "effects": [{"msg": "You go back down to the gardens."}]}]},
 			"first": {"text": "A tall Elf in grey comes down the porch steps to meet you, and there is no surprise in his face. \"Be welcome to the house of Elrond, traveller. Few find this valley who are not meant to. You have come a long and weary road, I think; there is food within, and rest, and no one here will ask what you cannot tell.\"",
 				"options": [{"text": "A white horse crossed the Ford with a little one on it. Is he here?", "next": "frodo"},
 					{"text": "Thank you. I will rest a while.", "effects": [{"quest": "rivendell", "complete": "guest"}, {"msg": "The Elf bows, and goes back up into the house."}]}]},
 			"frodo": {"text": "His face grows grave, then gentle. \"He is here. He was brought in from the Ford more dead than living, with a cold wound in him that would have taken him in another day. The master of the house sits by him. He will mend.\" He looks at you a moment longer. \"You followed them, I think, all the long way from Bree. That was well done, and not without danger. Rest now.\"",
 				"options": [{"text": "I will. Thank you.", "effects": [{"quest": "rivendell", "complete": "guest"}]}]},
 			"again": {"text": "\"The valley keeps its peace,\" the Elf says. \"Rest while you may. There are many here who would hear news of the lands west of the Mountains.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
+	"bilbo": {"id": "bilbo", "speaker": "An old hobbit",
+		"entries": [{"cond": {"quest": "many_meetings", "done": true}, "node": "again"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "A very old hobbit, white-haired and thin, looks up from a bench in the sun with bright eyes. \"Now here's a face I don't know, and I thought I knew them all by now. Come from the west, have you? From Bree? Then sit down and tell me everything. Nobody here ever tells me anything that happened less than a hundred years ago.\"",
+				"options": [{"text": "I came from Bree, from the Prancing Pony.", "next": "pony"},
+					{"text": "Who are you?", "next": "who"}, {"text": "Farewell."}]},
+			"who": {"text": "\"Bilbo Baggins, of Bag End, once; of Rivendell, now, and glad of it. I'm writing a book, if you want to know, and it is taking far longer than the adventure did.\" He waves at the little one by him. \"And this is my cousin and heir, who has been having adventures of his own, and frightening us all.\"",
+				"options": [{"text": "I came from Bree, from the Prancing Pony.", "next": "pony"}, {"text": "Farewell."}]},
+			"pony": {"text": "\"The Pony! Is old Butterbur still there, as round as ever and as muddled? Of course he is.\" He laughs till he coughs. \"Good beer, mind you. Very good beer. Well, well. Bree and the Road and the wide world, and here I sit in the sun. Thank you, my friend. There is a feast tonight: you'll come, I hope? The Elves will sing, and I may even read something, if they're not careful.\"",
+				"options": [{"text": "I would be glad to.", "effects": [{"quest": "many_meetings", "complete": "bilbo"}]}]},
+			"again": {"text": "\"Still here? Good. Everyone ends up staying in Rivendell longer than they meant to,\" the old hobbit says, and goes back to his scribbling.",
 				"options": [{"text": "Farewell."}]},
 		}},
 	"barliman": {"id": "barliman", "speaker": "Barliman Butterbur",

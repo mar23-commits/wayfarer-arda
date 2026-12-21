@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -26,6 +26,8 @@ const DAY := [
 	CanonDays.SEPT + 41,   # WHITE_RIDER: 11 October; a rider of the Elves drives them off the bridge
 	CanonDays.SEPT + 43,   # PARTY_CROSSES: 13 October; the Ranger and the hobbits cross the Last Bridge
 	CanonDays.SEPT + 50,   # FORD: 20 October; the flight to the Ford of Bruinen, and the flood
+	CanonDays.SEPT + 54,   # WAKING: 24 October; the little one wakes in the house of Elrond; a feast
+	CanonDays.SEPT + 55,   # COUNCIL: 25 October; the Council of Elrond meets on the porch
 ]
 
 static func beat(state: QuestState) -> int:
@@ -105,6 +107,16 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# afternoon (the days between pass unremarked): the flight to the Ford.
 			if state.check({"quest": "three_trolls", "done": true}) and state.flags.has("near_ford") and hour >= 13.0 and hour < 18.0:
 				return FORD
+		FORD:
+			# A guest of the house, after a night in the valley (the days between pass
+			# unremarked), the next morning there: he has woken.
+			if state.check({"quest": "rivendell", "done": true}) and state.flags.has("rivendell_night") and state.flags.has("in_rivendell") and hour >= 7.0 and hour < 12.0:
+				return WAKING
+		WAKING:
+			# Once the hero has met the old hobbit and the night of the feast has passed, the next
+			# morning in the valley: the Council.
+			if state.check({"quest": "many_meetings", "done": true}) and state.flags.has("feast_night") and state.flags.has("in_rivendell") and hour >= 6.0 and hour < Council.BEGINS + 2.0:
+				return COUNCIL
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
