@@ -87,7 +87,7 @@ void fragment() {
 	h = clamp(road_w * 1.5 - (1.0 - dot(ra.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
 	alb = mix(alb, ra.rgb, h); nrm = mix(nrm, rn.rgb, h); rough = mix(rough, 0.85, h);
 	// Ruts: darker, damper, smoother where the wheels run.
-	alb = mix(alb, ra.rgb * vec3(0.62, 0.6, 0.58), rut * 0.85); rough = mix(rough, 0.55, rut * 0.7);
+	alb = mix(alb, ra.rgb * vec3(0.62, 0.6, 0.58), rut * 0.85); rough = mix(rough, 0.85, rut * 0.7);   // damp but not shiny: at a low sun shiny ruts read as white stripes
 	// The grass strip between the ruts, and grass creeping in from the sides on the quiet stretches.
 	float creep = road_w * (1.0 - wear) * smoothstep(0.55, 0.8, n3) * 0.7;
 	float g = clamp(max(crown, creep) * 1.4 - (1.0 - dot(ga.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);

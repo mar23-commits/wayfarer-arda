@@ -13,7 +13,7 @@ func setup(heights: HeightMap) -> void:
 	hm = heights
 	rng.seed = 3019
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.82, 0.8, 0.76))
-	_mats["old_stone"] = _tex_mat("stacked_stone_wall", 0.3, Color(0.62, 0.62, 0.6))
+	_mats["old_stone"] = _tex_mat("stacked_stone_wall", 0.3, Color(0.74, 0.73, 0.68))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.5, Color(0.5, 0.42, 0.34))
 	_mats["water"] = _water_mat()
 	_build_marsh_water()
@@ -162,6 +162,23 @@ func _build_forsaken_inn() -> void:
 		var size := Vector3(wl[2], wl[3], t) if wl[4] else Vector3(t, wl[3], wl[2])
 		var p := basis * local
 		_box(Vector3(c.x + p.x, g + float(wl[3]) * 0.5 - 0.3, c.y + p.z), size, "old_stone", yaw)
+		# A ragged top: the wall broken down in steps, not cut off straight.
+		var len: float = wl[2]
+		for k in 3:
+			var at := rng.randf_range(-0.4, 0.4) * len
+			var bl := rng.randf_range(0.6, 1.6)
+			var bh := rng.randf_range(0.25, 0.7)
+			var lp := local + (Vector3(at, 0, 0) if wl[4] else Vector3(0, 0, at))
+			var pp := basis * lp
+			var bsz := Vector3(bl, bh, t * 0.9) if wl[4] else Vector3(t * 0.9, bh, bl)
+			_box(Vector3(c.x + pp.x, g + float(wl[3]) - 0.3 + bh * 0.5, c.y + pp.z), bsz, "old_stone", yaw, false)
+	# Fallen stones in the grass and in the empty rooms.
+	for k in 14:
+		var lp := Vector3(rng.randf_range(-w * 0.6, w * 0.6), 0, rng.randf_range(-d * 0.6, d * 0.8))
+		var pp := basis * lp
+		var sz := Vector3(rng.randf_range(0.3, 0.8), rng.randf_range(0.2, 0.45), rng.randf_range(0.3, 0.6))
+		var stone := _box(Vector3(c.x + pp.x, _ground(Vector2(c.x + pp.x, c.y + pp.z)) + sz.y * 0.35, c.y + pp.z), sz, "old_stone", yaw + rng.randf() * 3.0, false)
+		stone.rotation.x = rng.randf_range(-0.2, 0.2)
 	# The chimney stack on the west gable, and its fallen top in the grass.
 	var ch := basis * Vector3(-w * 0.5 + 0.4, 0, -1.5)
 	_box(Vector3(c.x + ch.x, g + 3.0, c.y + ch.z), Vector3(1.4, 6.0, 1.6), "old_stone", yaw)

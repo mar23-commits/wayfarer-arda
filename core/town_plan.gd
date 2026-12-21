@@ -127,6 +127,35 @@ static func floor_height(hm: HeightMap, h: Dictionary) -> float:
 	var wall_h := 3.0 * float(h.storeys)
 	return clampf(front + 0.15, top - wall_h * BURY, top + 0.3)
 
+## Hobbits build lower than Men: the Shire's and Buckland's cottages, and Staddle's (a hobbit
+## village in Bree-land). Archet's and Combe's folk, like Bree's, are mostly Men.
+static func hobbit_built(h: Dictionary) -> bool:
+	var v := String(h.get("village", ""))
+	return v != "" and (ShirePlan.VILLAGES.has(v) or v == "staddle")
+
+## A house's storey height and door height (hobbits' are lower).
+static func storey_height(h: Dictionary) -> float:
+	return 2.4 if hobbit_built(h) else 3.0
+
+static func door_height(h: Dictionary) -> float:
+	return 1.75 if hobbit_built(h) else 2.1
+
+## The windows on a house's front, per storey: x positions along the front (local, metres from
+## the middle). Spaced evenly, none over the door on the ground floor, none within a frame's
+## width of a corner.
+static func window_xs(h: Dictionary, storey: int) -> Array:
+	var w := float(h.size.x)
+	var n := maxi(2, int(w / 3.2))
+	var out: Array = []
+	for k in n:
+		var x := -w * 0.5 + (k + 0.5) * w / n
+		if storey == 0 and absf(x - w * DOOR_X) < 1.2:
+			continue
+		if absf(x) > w * 0.5 - 0.75:
+			continue
+		out.append(x)
+	return out
+
 const DOOR_X := -0.2          # the door sits this share of the width left of centre, on the front
 const STEP_RISE := 0.2        # most a step may rise
 const STEP_TREAD := 0.32

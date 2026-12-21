@@ -96,6 +96,7 @@ func _init() -> void:
 		"test_word_to_buckland",
 		"test_seed_for_the_sowing",
 		"test_the_shirriffs_and_the_rules",
+		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -3025,3 +3026,27 @@ func test_the_shirriffs_and_the_rules() -> void:
 	var bd: Vector2 = ShirePlan.rules_board(hm)[0]
 	check(WorldLayout.road_distance(bd) > WorldLayout.ROAD_WIDTH * 0.5, "the board is off the Road")
 	check(bd.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5 + 1.0, "and out from the inn's wall")
+
+## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
+## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and
+## every front has at least one window.
+func test_houses_are_built_for_their_folk() -> void:
+	var hm := heights()
+	var all: Array = TownPlan.houses(hm)
+	for id: String in VillagePlan.VILLAGES:
+		all += VillagePlan.houses(hm, id)
+	for id: String in ShirePlan.VILLAGES:
+		all += ShirePlan.cottages(hm, id)
+	for h: Dictionary in all:
+		var v := String(h.get("village", "bree"))
+		var hob := v in ShirePlan.VILLAGES or v == "staddle"
+		check(TownPlan.hobbit_built(h) == hob, "%s is built for %s" % [v, "hobbits" if hob else "Men"])
+		check(TownPlan.door_height(h) >= (1.7 if hob else 2.0), "a door tall enough for %s" % v)
+		var any := 0
+		for s_ in int(h.storeys):
+			for x: float in TownPlan.window_xs(h, s_):
+				any += 1
+				check(absf(x) <= float(h.size.x) * 0.5 - 0.75, "no window crowds a corner (%s)" % v)
+				if s_ == 0:
+					check(absf(x - float(h.size.x) * TownPlan.DOOR_X) >= 1.2, "no window over the door (%s)" % v)
+		check(any > 0, "every front has a window (%s)" % v)

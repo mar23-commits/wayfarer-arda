@@ -265,3 +265,6 @@ What was decided and why. Newest first.
   feathered caps and the Chief's Rules are from the books; this stop at Frogmorton on 6 April 3019,
   the wording of the Rules and the three Shirriffs (unnamed) are our own. The Shirriffs are hobbits
   and are never fought: the hero talks them round, pays a fine, or walks past.
+- Houses (21 Dec 2026): Men's houses in Bree, Archet and Combe; hobbits' lower cottages in the
+  Shire, Buckland and Staddle (Staddle is a hobbit village in the books). Doors and shutters are
+  painted in plain country colours; no house is built from another game's models.
