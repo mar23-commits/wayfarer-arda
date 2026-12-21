@@ -28,7 +28,11 @@ func setup(heights: HeightMap, at: Vector2, face: float, colour := Color(1, 1, 1
 	hm = heights
 	tint = colour
 	facing = face
-	global_position = Vector3(at.x, hm.height(at.x, at.y), at.y)
+	var p := Vector3(at.x, hm.height(at.x, at.y), at.y)
+	if is_inside_tree():
+		global_position = p
+	else:
+		position = p     # set up before it is added (as in the tests)
 	rotation.y = facing
 	_apply_tint()
 
