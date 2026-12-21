@@ -144,6 +144,8 @@ func _ready() -> void:
 	wt.setup(heights, walker, story.state, sky)
 	wt.on_crown_entered = func() -> void: story._event("enter", "weathertop_crown")
 	story.place_weathertop_signs()
+	# The barrow with the fallen door-stone, on the north end of the Barrow-downs.
+	story.place_fallen_barrow()
 	# The night of 6 October: the camp in the dell and the five black shapes; the empty camp after.
 	var wn := WeathertopNight.new()
 	add_child(wn)
@@ -282,10 +284,11 @@ func _maybe_screenshot() -> void:
 		walker.global_position = Vector3(at.x, heights.height(at.x, at.z) + 0.1, at.z)
 		walker.yaw = atan2(-(pp.x - at.x), -(pp.z - at.z))
 		walker.body_yaw = walker.yaw
-	if args.has("inside"):   # --inside: start in the Pony's common room, just inside the door
-		story.pony.set_in(true)
-		walker.global_position = story.pony.world_point(story.pony.plan.arrive, 0.05)
-		walker.yaw = story.pony.world_facing(0.0)
+	if args.has("inside"):   # --inside: start in the Pony's common room, just inside the door (--inside=barrow: the barrow)
+		var room: Inside = story.barrow if String(args.inside) == "barrow" else story.pony
+		room.set_in(true)
+		walker.global_position = room.world_point(room.plan.arrive, 0.05)
+		walker.yaw = room.world_facing(0.0)
 		walker.body_yaw = walker.yaw
 	if args.has("dread"):   # --dread=seconds: the black shapes at Weathertop start this far on (pictures)
 		WeathertopNight.start_at = float(args.dread)

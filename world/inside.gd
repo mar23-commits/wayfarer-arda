@@ -39,6 +39,8 @@ func world_facing(local_facing: float) -> float:
 
 ## Where you come out: on the ground a step in front of the house's door, facing away from it.
 func outside_point() -> Vector3:
+	if house.has("out"):
+		return house.out
 	var fwd := Vector2(sin(house.facing), cos(house.facing))
 	var p := TownPlan.door_point(house) + fwd * 1.6
 	var steps: Array = TownPlan.door_steps(hm, house)
@@ -68,7 +70,7 @@ func leave(hero: Hero) -> void:
 	set_in(false)
 	hero.global_position = outside_point() + Vector3(0, 0.05, 0)
 	hero.velocity = Vector3.ZERO
-	hero.yaw = float(house.facing) + PI      # facing out, away from the door
+	hero.yaw = float(house.facing) + PI      # facing out, away from the door (house facing: +Z out)
 	hero.body_yaw = hero.yaw
 	went_out.emit()
 	await _fade_to(0.0)
@@ -115,6 +117,31 @@ func _make_materials() -> void:
 	glow.emission = Color(1.0, 0.72, 0.42)
 	glow.emission_energy_multiplier = 1.6
 	_mats["glow"] = glow
+	if barrow():
+		# Old drystone, damp and dark; the floor beaten earth; the doorway grey daylight.
+		_mats["floor"] = _tex_mat("brown_mud_02", 0.5, Color(0.42, 0.38, 0.33))
+		_mats["plaster"] = _tex_mat("stacked_stone_wall", 0.45, Color(0.5, 0.5, 0.47))
+		_mats["stone"] = _tex_mat("rocky_terrain_02", 0.6, Color(0.46, 0.46, 0.43))
+		var day := StandardMaterial3D.new()
+		day.albedo_color = Color(0.75, 0.78, 0.8)
+		day.emission_enabled = true
+		day.emission = Color(0.78, 0.82, 0.86)
+		day.emission_energy_multiplier = 1.2
+		day.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mats["daylight"] = day
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color(0.83, 0.62, 0.24)
+		gold.metallic = 1.0
+		gold.roughness = 0.32
+		_mats["gold"] = gold
+		var cloth := StandardMaterial3D.new()
+		cloth.albedo_color = Color(0.27, 0.25, 0.22)
+		cloth.roughness = 1.0
+		_mats["cloth"] = cloth
+
+## A barrow, not a house: stone all round, no beams, no wooden door, no fire.
+func barrow() -> bool:
+	return String(plan.get("style", "")) == "barrow"
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -165,11 +192,15 @@ func _build_room() -> void:
 	_box(Vector3(-s.x * 0.5 + left_w * 0.5 - t * 0.5, s.y * 0.5, fz), Vector3(left_w + t, s.y, t), "plaster")
 	_box(Vector3(s.x * 0.5 - right_w * 0.5 + t * 0.5, s.y * 0.5, fz), Vector3(right_w + t, s.y, t), "plaster")
 	_box(Vector3(door.x, (s.y + ds.y) * 0.5, fz), Vector3(ds.x, s.y - ds.y, t), "plaster")
-	# The door itself, shut, in a dark oak frame; E on it goes out.
-	_box(Vector3(door.x, ds.y * 0.5, fz + 0.05), Vector3(ds.x, ds.y, 0.12), "dark")
-	_box(Vector3(door.x - ds.x * 0.5 - 0.08, ds.y * 0.5, fz - 0.12), Vector3(0.16, ds.y, 0.1), "wood")
-	_box(Vector3(door.x + ds.x * 0.5 + 0.08, ds.y * 0.5, fz - 0.12), Vector3(0.16, ds.y, 0.1), "wood")
-	_box(Vector3(door.x, ds.y + 0.08, fz - 0.12), Vector3(ds.x + 0.32, 0.16, 0.1), "wood")
+	if barrow():
+		# The doorway: grey daylight beyond the stones.
+		_box(Vector3(door.x, ds.y * 0.5, fz + 0.1), Vector3(ds.x, ds.y, 0.12), "daylight")
+	else:
+		# The door itself, shut, in a dark oak frame; E on it goes out.
+		_box(Vector3(door.x, ds.y * 0.5, fz + 0.05), Vector3(ds.x, ds.y, 0.12), "dark")
+		_box(Vector3(door.x - ds.x * 0.5 - 0.08, ds.y * 0.5, fz - 0.12), Vector3(0.16, ds.y, 0.1), "wood")
+		_box(Vector3(door.x + ds.x * 0.5 + 0.08, ds.y * 0.5, fz - 0.12), Vector3(0.16, ds.y, 0.1), "wood")
+		_box(Vector3(door.x, ds.y + 0.08, fz - 0.12), Vector3(ds.x + 0.32, 0.16, 0.1), "wood")
 	var out := Usable.new()
 	out.verb = "Leave"
 	out.label = plan.name
@@ -179,6 +210,8 @@ func _build_room() -> void:
 		if by is Hero:
 			leave(by)
 	add_child(out)
+	if barrow():
+		return
 	# Beams across the ceiling and posts along the walls.
 	var x := -s.x * 0.5 + 1.0
 	while x < s.x * 0.5:
@@ -228,8 +261,62 @@ func _build_things() -> void:
 				_box(Vector3(c.x + sz.x * 0.4, sz.y * 0.5, c.z), Vector3(0.06, sz.y, sz.z), "dark")
 				for i in 4:
 					_box(Vector3(c.x, 0.3 + i * 0.55, c.z), Vector3(sz.x, 0.04, sz.z), "wood", false)
+			"stones":
+				# Great rough stones, drystone between: one block, its top uneven.
+				_box(c, sz, "stone")
+			"bier":
+				_box(c, sz, "stone")
+				# What lies on it, under rotted cloth: a long low shape. Nothing more is seen.
+				_box(Vector3(c.x, sz.y + 0.12, c.z - 0.1), Vector3(sz.x * 0.62, 0.24, sz.z * 0.82), "cloth", false)
+				_box(Vector3(c.x, sz.y + 0.2, c.z - sz.z * 0.36), Vector3(sz.x * 0.36, 0.22, 0.32), "cloth", false)
+				if plan.has("gold"):
+					_build_gold(plan.gold, sz.y)
+			"chest":
+				_box(c, sz, "stone")
+				_box(Vector3(c.x, sz.y + 0.04, c.z), Vector3(sz.x + 0.08, 0.08, sz.z + 0.08), "stone", false)
 			_:
 				_box(c, sz, "wood")
+
+## The gold on the bier: rings, a torc, a clasp, a few coins (one node, "Gold", hidden once taken).
+func _build_gold(at: Vector2, top: float) -> void:
+	var g := Node3D.new()
+	g.name = "Gold"
+	add_child(g)
+	g.position = Vector3(at.x, top, at.y)
+	var torc := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.09
+	tm.outer_radius = 0.115
+	torc.mesh = tm
+	torc.material_override = _mats["gold"]
+	torc.position = Vector3(0.12, 0.015, 0.05)
+	g.add_child(torc)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 961
+	for i in 9:
+		var r := MeshInstance3D.new()
+		if i < 4:
+			var rt := TorusMesh.new()
+			rt.inner_radius = 0.012
+			rt.outer_radius = 0.02
+			r.mesh = rt
+		else:
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.016
+			cy.bottom_radius = 0.016
+			cy.height = 0.004
+			r.mesh = cy
+		r.material_override = _mats["gold"]
+		r.position = Vector3(rng.randf_range(-0.28, 0.0), 0.006, rng.randf_range(-0.1, 0.16))
+		r.rotation.y = rng.randf() * TAU
+		g.add_child(r)
+	var clasp := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.07, 0.012, 0.045)
+	clasp.mesh = cm
+	clasp.material_override = _mats["gold"]
+	clasp.position = Vector3(-0.1, 0.006, -0.14)
+	g.add_child(clasp)
 
 func _solid_only(c: Vector3, sz: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -257,6 +344,23 @@ func _build_hearth(th: Dictionary) -> void:
 	_solid_only(Vector3(at.x, sz.y * 0.5, at.y), sz)
 
 func _build_lights() -> void:
+	if plan.has("cold"):
+		# A pale cold glimmer over the bier, from nowhere, and grey day from the door.
+		var cold := OmniLight3D.new()
+		cold.light_color = Color(0.7, 0.8, 0.95)
+		cold.light_energy = 0.55
+		cold.omni_range = 5.5
+		cold.position = Vector3(plan.cold.x, 1.5, plan.cold.y)
+		add_child(cold)
+		var day := SpotLight3D.new()
+		day.light_color = Color(0.82, 0.85, 0.9)
+		day.light_energy = 2.2
+		day.spot_range = 10.0
+		day.spot_angle = 40.0
+		day.position = Vector3(plan.door.x, 1.4, plan.door.y - 0.3)
+		add_child(day)       # a spot shines along its own -Z: from the door into the room
+	if not plan.has("fire"):
+		return
 	var fire := Fire.new()
 	fire.radius = 0.45
 	fire.burn = 1.0e9

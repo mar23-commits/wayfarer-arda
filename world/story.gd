@@ -13,6 +13,7 @@ var talk_page: TalkPage
 var sky: SkyRig
 var _people := {}            # story id -> Person
 var pony: Inside             # the Prancing Pony's common room
+var barrow: Inside           # the barrow with the fallen door-stone (built by place_fallen_barrow)
 var ferny_house: Dictionary
 var _garden := Vector2.ZERO  # behind Ferny's house, where he meets the southerner after dark
 var _in_garden := false
@@ -71,6 +72,7 @@ const TARGETS := {
 	"the_council": {"wait": "rivendell_gardens"},
 	"the_company": {"winter": "elf_1", "watch": "rivendell_gardens"},
 	"word_west": {"go_west": "brandywine_bridge"},
+	"fallen_door": {"seek": "fallen_barrow", "inside": "barrow_gold"},
 	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
 	"lockholes": {"go": "lockholes", "door": "lockholes"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
@@ -402,6 +404,71 @@ func place_maggot() -> void:
 	var spot: Vector2 = (h.pos as Vector2) + fwd * ((h.size as Vector2).y * 0.5 + 3.0)
 	# Facing out from his door, as one standing at his gate looks out at the lane.
 	_place_person("maggot", _story_info, self, Vector3(spot.x, hm.height(spot.x, spot.y), spot.y), atan2(-fwd.x, -fwd.y) + PI)
+
+## The barrow with the fallen door-stone (core/fallen_barrow.gd): its doorway on the downs, and the
+## passage and chamber inside, entered by day only. Inside: the bier and the gold on it.
+func place_fallen_barrow() -> void:
+	var door := FallenBarrowDoor.new()
+	add_child(door)
+	door.setup(hm)
+	barrow = Inside.new()
+	add_child(barrow)
+	barrow.setup(InsidePlan.barrow(), FallenBarrow.house(hm), hm)
+	barrow.sky = sky
+	barrow.outdoors = pony.outdoors
+	var d := FallenBarrow.door()
+	var fwd := FallenBarrow.forward()
+	var enter := Usable.new()
+	enter.verb = "Go into"
+	enter.label = "the barrow"
+	enter.reach = 2.8
+	add_child(enter)
+	enter.global_position = Vector3(d.x + fwd.x * 0.3, hm.height(d.x, d.y) + 1.1, d.y + fwd.y * 0.3)
+	enter.on_use = func(by: Node3D) -> void:
+		if not (by is Hero):
+			return
+		if director.any_fighting():
+			if hud:
+				hud.say("Not with a fight on your heels.")
+			return
+		if sky and not FallenBarrow.open_at(sky.clock.hour):
+			if hud:
+				hud.say("Cold air breathes out of the dark between the stones. Not at this hour. Not for anything.")
+			return
+		barrow.enter(by)
+	barrow.went_in.connect(func() -> void: _event("enter", "fallen_barrow"))
+	# Inside: the bier, and the gold on it (the gold opens a choice; once taken, it is gone).
+	var plan: Dictionary = barrow.plan
+	_clue("barrow_bier", "the stone bier", barrow.world_point(Vector2(0.0, -3.3), 1.1), "pickup")
+	var gold := Usable.new()
+	gold.verb = "Look at"
+	gold.label = "gold on the bier"
+	gold.reach = 2.2
+	add_child(gold)
+	gold.global_position = barrow.world_point(plan.gold, 0.85)
+	gold.on_use = func(_by) -> void:
+		if not state.flags.has("barrow_gold_done"):
+			_talk("barrow_gold")
+	_fallen_gold = gold
+
+var _fallen_gold: Usable
+var _thrown_out := false
+
+## Once the gold is decided: no more looking at it; if taken, it is gone from the bier and you find
+## yourself out between the stones (once the talk page has shut).
+func _barrow_after_gold() -> void:
+	if barrow == null or not state.flags.has("barrow_gold_done"):
+		return
+	if is_instance_valid(_fallen_gold):
+		_fallen_gold.queue_free()
+	if not state.flags.has("barrow_took"):
+		return
+	var g := barrow.get_node_or_null("Gold")
+	if g:
+		g.visible = false
+	if barrow.is_in and not _thrown_out and talk_page and not talk_page.is_open():
+		_thrown_out = true
+		barrow.leave(hero)
 
 ## For world/shire_tale.gd: a story person in the Shire, a clue, and a talk.
 func place_shire_person(id: String, at: Vector3, facing: float, talk := true) -> Person:
@@ -880,6 +947,7 @@ func _process(_dt: float) -> void:
 		_in_camp = inside
 	_ferny_by_night()
 	_ponies_home()
+	_barrow_after_gold()
 	_archet(_dt)
 	_canon(_dt)
 	for c: Array in _search_clues:
@@ -1002,6 +1070,10 @@ func _task(id: String, stage: String) -> String:
 			return "Watch the lights on Weathertop; go there by day"
 		["weathertop_lights", "climb"]:
 			return "Climb Weathertop"
+		["fallen_door", "seek"]:
+			return "Find the barrow with the fallen door-stone, at the north end of the downs (by day)"
+		["fallen_door", "inside"]:
+			return "Look round the barrow's chamber"
 		["weathertop_lights", "search"]:
 			return "Look round the crown of Weathertop, and the dell below"
 		["chetwood_thieves", "start"]:
@@ -1108,6 +1180,11 @@ func place_pos(place: String) -> Variant:
 			return Vector3(sp.x, 0, sp.y)
 	if place == "spy" and _spy and is_instance_valid(_spy) and _spy.person:
 		return _spy.person.global_position
+	if place == "fallen_barrow":
+		var fb := FallenBarrow.door()
+		return Vector3(fb.x, 0, fb.y)
+	if place == "barrow_gold" and barrow:
+		return barrow.world_point(barrow.plan.gold)
 	if place == "camp":
 		var c := WorldLayout.brigand_camp()
 		return Vector3(c.x, 0, c.y)
