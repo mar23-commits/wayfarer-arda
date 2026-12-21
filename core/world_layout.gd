@@ -342,6 +342,10 @@ static func loudwater_distance(p: Vector2) -> float:
 ## The Ford: where the Road crosses the Loudwater.
 static var _ford := Vector2.INF
 ## How much the valley is Rivendell's gorge here (0 down by the Ford, 1 among the high moors).
+## Paved ground where no grass grows (x, z, radius): the house of Elrond, its porch and terraces.
+static func paved_spots() -> Array[Vector3]:
+	return [Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y, 30.0)]
+
 static func rivendell_gorge(p: Vector2) -> float:
 	return 1.0 - smoothstep(330.0, 650.0, p.distance_to(RIVENDELL_HIGH))
 

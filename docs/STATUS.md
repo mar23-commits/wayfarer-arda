@@ -329,5 +329,12 @@
   the steps and the hero is put back to the gardens. At noon it breaks up (quest "The Council",
   ending "over"). New people: bilbo, elrond, boromir, gloin, gimli, legolas.
   Test `test_the_council_of_elrond`. Pictures: `--tale=16` (terrace), `--tale=17 --hour=10`.
-- Next step: the two months in Rivendell until the Company sets out (25 December): scouts going
-  out and coming back; the hero is never one of the Company.
+- The winter and the Company (`core/company.gd`, `world/company_sets_out.gd`): after the
+  Council the Elf of the house offers the hero the winter's rest; choosing it lets the two months
+  pass. 25 December (beat COMPANY): word goes round that a company sets out at dusk. At 15:15 the
+  nine and the pony come down from the porch, cross the narrow bridge and go away south down the
+  valley's west side (quest "The Winter in Rivendell", ending "gone"). The hero only watches.
+  Test `test_the_company_sets_out`. Pictures: `--tale=18 --company=75`.
+- Builds are now two zips (exe, and the game data) because one zip passed the 500 MB limit.
+- Next step: waiting on Marcus's choice (card): the Shire and the west (recommended), region 2 to
+  the east, or the hero's own tales in Eriador.

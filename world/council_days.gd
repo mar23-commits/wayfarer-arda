@@ -95,7 +95,7 @@ func _process(_dt: float) -> void:
 		_keep_out()
 	elif council_on and hour >= Council.ENDS:
 		state.apply([{"msg": "At last the Council breaks up. They come down from the porch with grave faces, and say nothing. Behind them the wizard leads out a red-eared hobbit who seems to have been sitting under a window."},
-			{"quest": "the_council", "complete": "over"}])
+			{"quest": "the_council", "complete": "over"}, {"quest": "the_company", "stage": "winter"}])
 		_show(_ring, false)
 
 ## The Elf of the house who greets the hero keeps the steps while the Council sits.

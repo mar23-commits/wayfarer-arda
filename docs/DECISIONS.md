@@ -210,3 +210,8 @@ What was decided and why. Newest first.
   by an Elf of the house. Bilbo talks with the hero as a host to a guest from Bree. Boromir is
   drawn beardless; Gimli's eyes and the Dwarves' clothes are our own choice (the books say little).
   Elrond's hair is darker than the other Elves' ("raven" tint).
+- The winter in Rivendell (21 Dec 2026, night): the two months between the Council and the
+  Company's leaving pass as a rest the hero chooses (the Elf of the house offers it), so the tale
+  still waits on the hero. The hero only watches the Company go and never joins it.
+- Builds: from the Council build on, the Windows build ships as two zips (the exe, and the .pck)
+  to stay under the 500 MB file limit. Unzip both into one folder.

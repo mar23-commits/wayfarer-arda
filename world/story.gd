@@ -71,6 +71,7 @@ const TARGETS := {
 	"rivendell": {"seek": "elf_1"},
 	"many_meetings": {"gardens": "bilbo"},
 	"the_council": {"wait": "rivendell_gardens"},
+	"the_company": {"winter": "elf_1", "watch": "rivendell_gardens"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -951,6 +952,10 @@ func _task(id: String, stage: String) -> String:
 			return "Pass the time of day on the terrace"
 		["the_council", "wait"]:
 			return "Keep to the gardens until the Council is over"
+		["the_company", "winter"]:
+			return "Tell the Elf of the house if you will stay the winter"
+		["the_company", "watch"]:
+			return "Be on the terrace at dusk to see the company go"
 		["the_ford", "watch"]:
 			return "Keep clear of the Road and watch the Ford"
 		["three_trolls", "watch"]:

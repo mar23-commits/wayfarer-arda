@@ -79,6 +79,7 @@ func _init() -> void:
 		"test_the_ford_of_bruinen",
 		"test_rivendell",
 		"test_the_council_of_elrond",
+		"test_the_company_sets_out",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -1252,7 +1253,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2148,6 +2149,65 @@ func test_the_council_of_elrond() -> void:
 		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)
 	check(QuestBook.DIALOGUES.has("bilbo"), "the old hobbit can be talked to")
 
+## 25 December: the Company sets out from Rivendell at dusk; the hero chose to stay the winter
+## and only watches them go, down from the porch, over the narrow bridge and away south.
+func test_the_company_sets_out() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.COUNCIL
+	st.flags["in_rivendell"] = true
+	st.apply([{"quest": "the_council", "stage": "wait"}, {"quest": "the_council", "complete": "over"}, {"quest": "the_company", "stage": "winter"}])
+	check(Tale.next(st, 9.0, false) == Tale.COUNCIL, "the winter passes only when the hero chooses to stay")
+	var d := Dialogue.new(QuestBook.DIALOGUES["elf_1"], st)
+	check(d.said().contains("stay"), "the Elf offers the winter's rest")
+	var stay := -1
+	for o: Dictionary in d.options():
+		if String(o.text).contains("stay the winter"):
+			stay = int(o.index)
+	check(stay >= 0, "the hero can choose to stay the winter")
+	d.choose(stay)
+	check(st.flags.has("winter_rest"), "and does")
+	check(Dialogue.new(QuestBook.DIALOGUES["elf_1"], st).node_id != "winter", "the Elf does not offer it twice")
+	check(Tale.next(st, 9.0, false) == Tale.COMPANY, "a morning in the valley: the day the Company sets out")
+	check(Tale.next(st, 20.0, false) == Tale.COUNCIL and Tale.next(st, 14.5, false) == Tale.COUNCIL, "it begins in the day, before dusk")
+	check(Company.SETS_OUT > 14.0 and Company.SETS_OUT < 16.0, "they set out at dusk")
+	check(Places.date(Tale.DAY[Tale.COMPANY]) == [25, "December"], "the 25th of December")
+	check(Places.season(Tale.DAY[Tale.COMPANY]) == "winter", "in winter")
+	# The way: walkable, over the bridge, away south out of sight.
+	var hm := heights()
+	var h := WorldLayout.RIVENDELL_HOUSE
+	var way := Company.way(h + Vector2(-12.6, 0.0), h + Vector2(-20.5, 0.0))
+	var crossed := false
+	var worst := 0.0
+	for k in range(1, 400):
+		var s0 := (k - 1) * 1.5
+		var s1 := k * 1.5
+		var a := StoneTrolls.along_path(way, s0)
+		var b := StoneTrolls.along_path(way, s1)
+		if Company.on_bridge(a) or Company.on_bridge(b):
+			crossed = true
+			continue
+		if a.distance_to(b) < 0.5:
+			continue
+		var ya := hm.height(a.x, a.y)
+		var yb := hm.height(b.x, b.y)
+		check(ya > WorldLayout.LOUDWATER_LEVEL - 0.2, "the way keeps out of the river (%.0f, %.0f)" % [a.x, a.y])
+		worst = maxf(worst, absf(yb - ya) / a.distance_to(b))
+	check(crossed, "the way crosses the narrow bridge")
+	check(worst < 0.75, "no step on the way steeper than a walker can take (%.0f%%)" % (worst * 100.0))
+	var end: Vector2 = way[way.size() - 1]
+	check(end.distance_to(h) > Company.OUT_OF_SIGHT * 0.9 and end.y > h.y, "the way goes away south")
+	check(StoneTrolls.path_length(way) > Company.OUT_OF_SIGHT + 20.0, "long enough to go out of sight")
+	check(not Company.gone(10.0) and Company.gone((Company.OUT_OF_SIGHT + 30.0) / Company.PACE), "they go out of sight in their time")
+	var ids := []
+	for w: Array in Company.WALKERS:
+		ids.append(w[0])
+	for id: String in ["gandalf", "strider", "frodo", "sam", "merry", "pippin", "boromir", "legolas", "gimli", "bill"]:
+		check(id in ids, "%s goes with the Company" % id)
+	check(ids.size() == 10 and not "hero" in ids, "nine walkers and the pony; never the hero")
+	st.flags["tale"] = Tale.COMPANY
+	st.apply([{"quest": "the_company", "stage": "watch"}, {"quest": "the_company", "complete": "gone"}])
+	check(st.check({"quest": "the_company", "outcome": "gone"}), "the hero sees them go")
+
 func test_rivendell() -> void:
 	var hm := heights()
 	var h := WorldLayout.RIVENDELL_HOUSE
@@ -2181,6 +2241,13 @@ func test_rivendell() -> void:
 	check(worst < 0.5, "the valley's floor can be walked up from the Ford (steepest %.0f%%)" % (worst * 100.0))
 	check(WorldLayout.forest_density(h, 0.9) == 0.0 and Scatter.is_kept_clear(h), "no trees on the shelf")
 	check(QuestBook.DIALOGUES.has("elf_1"), "an Elf of the house greets the hero")
+	# No grass grows through the paving: every corner of the terraces is inside a paved spot.
+	var paved := false
+	for v: Vector3 in WorldLayout.paved_spots():
+		if Vector2(v.x, v.y).distance_to(h) < 0.1 and v.z > Vector2(20.2, 21.5).length():
+			paved = true
+	check(paved, "the house and its terraces are paved: no grass there")
+	check(WorldLayout.paved_spots().size() <= 4, "the grass shader holds every paved spot")
 	var q := QuestState.new(QuestBook.QUESTS)
 	q.apply([{"quest": "rivendell", "stage": "seek"}, {"quest": "rivendell", "complete": "guest"}])
 	check(q.check({"quest": "rivendell", "done": true}), "the hero is a guest")
