@@ -234,3 +234,9 @@ What was decided and why. Newest first.
   books have them go off with the ruffians); after the new year Ferny is gone from Bree. The
   landlord of the Green Dragon and the young Took are our own, unnamed in the books. Sharkey is
   not named before the autumn of 3019.
+- The Thain's Bounds (21 Dec 2026, still on the recommended option while Marcus's card waits): the
+  hero stands one night's watch with the young Took on the bounds of Tookland, 2 February 3019. The
+  Tooks holding the Green Hill Country against the Chief's Men, with bows, is from the books; this
+  night, the stone and the four Men are our own. The Men are beaten off or bluffed, never ended:
+  the rest of the Shire stays in their hold until November. The Chief's Men reuse the brigand
+  models (foes, as before with the pony thieves and Ferny's friends).

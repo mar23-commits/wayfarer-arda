@@ -166,6 +166,12 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 			_make_men()
 			st.apply([{"quest": "thain_bounds", "stage": "men"},
 				{"msg": "\"There,\" the young Took breathes. Far down the lane a light is coming, swinging as it comes: a lantern, and big shapes walking round it."}])
+	# Come to the night already under way (a picture, or a stage set by hand): the Men are near.
+	if _men.is_empty() and stage in ["men", "fight"] and not _routed:
+		_make_men()
+		for f: Foe in _men:
+			var p: Vector2 = f.goal + ShirePlan.bounds_out() * (0.0 if stage == "fight" else 6.0)
+			f.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
 	if _men.is_empty():
 		return
 	var leader: Foe = _men[0]

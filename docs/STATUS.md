@@ -370,4 +370,18 @@
   her door at dusk, and word carried to a young Took at the Great Smials. The Men keep their hold
   (the four hobbits end it in November). The calendar now counts on past 31 December
   (`Places.in_year`). Test `test_the_gatherers`. Picture flags: `--tale=19 --quest=gatherers:dusk`.
+- The Thain's Bounds (beat BOUNDS, 2 February 3019, `world/shire_tale.gd`, places in `ShirePlan`):
+  after the gatherers, the young Took asks the hero to stand a night's watch at the bounds-stone,
+  where the lane from Bywater meets the foot of the Green Hill Country (a low hedge with a gap,
+  `ShirePlan.bounds_stone`). Coming there at dusk turns the calendar to 2 February; after a while in
+  the dark four of the Chief's Men walk up the lane with a lantern (`Foe.goal`), halt short of the
+  stone and their leader hails the hedge (talk "bounds_leader"). Bluff them (an arrow at his feet)
+  and they go: ending "turned"; or fight, the Took shooting from the hedge (`world/ally_archer.gd`,
+  shared with Nat at Archet), and once half are down the rest run (`FightDirector.rout`,
+  `Foe.fleeing`): ending "held". Tookland holds, as in the books. Striking one while they talk
+  starts the fight. The lane and hedge are kept clear of trees (`ShirePlan.on_bounds_lane`).
+  Test `test_the_thains_bounds`. Picture flags: `--tale=20 --quest=thain_bounds:men`.
+- Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
+  Godot 4.7 and its export templates have to be downloaded into a fresh container
+  (github.com/godotengine/godot/releases/download/4.7-stable/). Run one picture at a time (memory).
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.
