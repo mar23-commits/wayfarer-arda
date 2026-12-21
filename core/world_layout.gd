@@ -420,6 +420,8 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	dens *= 1.0 - downs(p, BARROW_DOWNS, BARROW_DOWNS_RADII) * 0.95
 	dens *= 1.0 - downs(p, SOUTH_DOWNS, SOUTH_DOWNS_RADII) * 0.8
 	dens = maxf(dens, trollshaws(p) * smoothstep(0.25, 0.6, noise + 0.25) * 0.9)
+	# Rivendell's valley sides are wooded (pines and birches on the slopes).
+	dens = maxf(dens, rivendell_gorge(p) * smoothstep(0.2, 0.55, noise + 0.2) * 0.75)
 	if greenway_distance(p) < 6.0 or p.distance_to(COMBE) < 90.0:
 		dens = 0.0
 	if road_distance(p) < 14.0:

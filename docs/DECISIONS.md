@@ -203,3 +203,6 @@ What was decided and why. Newest first.
   Rivendell. The Trollshaws' hills are rounded, not ridged crags.
 - The Ford of Bruinen, 20 October (21 Dec 2026, night): the hero watches from the west bank and
   never takes part; Frodo crosses alone on the Elf's white horse (the horse is unnamed in game).
+- Rivendell (21 Dec 2026, night): the hero comes as a guest of the house and its gardens after the
+  Ford (the recommended choice while Marcus's answer is pending). The Elves are unnamed people of
+  the house; Elrond and the canon heroes are not met here yet.

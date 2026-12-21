@@ -17,9 +17,9 @@ const FLOOR_Y := WorldLayout.LOUDWATER_LEVEL + 7.0
 func setup(heights: HeightMap, the_sky: SkyRig) -> void:
 	hm = heights
 	sky = the_sky
-	_mats["stone"] = _tex("plastered_wall_02", 0.35, Color(0.93, 0.9, 0.84))
-	_mats["dark_stone"] = _tex("stacked_stone_wall", 0.3, Color(0.78, 0.76, 0.72))
-	_mats["roof"] = _tex("roof_slates_02", 0.4, Color(0.62, 0.66, 0.7))
+	_mats["stone"] = _tex("plastered_wall_02", 0.35, Color(0.84, 0.8, 0.72))
+	_mats["dark_stone"] = _tex("stacked_stone_wall", 0.3, Color(0.92, 0.9, 0.84))
+	_mats["roof"] = _tex("roof_slates_02", 0.4, Color(0.4, 0.44, 0.4))
 	_mats["wood"] = _tex("oak_wood_planks", 0.5, Color(0.85, 0.78, 0.68))
 	_build_house()
 	_build_bridge()
@@ -90,7 +90,15 @@ func _windows_on(local: Vector3, w: float, count: int, face_z: float, height: fl
 func _build_house() -> void:
 	# The great hall: long and high, its front to the river.
 	_box(Vector3(0, 3.5, 0), Vector3(24, 7, 12), "stone")
-	_roof(Vector3(0, 7, 0), 24, 12, 5.5)
+	_roof(Vector3(0, 7, 0), 24, 12, 8.0)
+	# A gallery along the hall's front, over the porch: a walk with a carved rail.
+	_box(Vector3(0, 6.0, 6.9), Vector3(24, 0.25, 1.8), "wood", false)
+	for k in 25:
+		_box(Vector3(-12.0 + k, 6.55, 7.7), Vector3(0.08, 0.85, 0.08), "wood", false)
+	_box(Vector3(0, 7.0, 7.7), Vector3(24, 0.1, 0.12), "wood", false)
+	# Steep gables over the porch's two ends and its middle.
+	for x in [-8.0, 0.0, 8.0]:
+		_roof(Vector3(x, 5.8, 8.6), 3.0, 5.4, 3.0)
 	_windows_on(Vector3(0, 0, 0), 22, 7, 6.02, 3.6)
 	_windows_on(Vector3(0, 0, 0), 22, 7, -6.02, 3.6)
 	# The porch along its front, slender pillars under a flat roof, and the steps down.
@@ -111,11 +119,11 @@ func _build_house() -> void:
 	for side in [-1.0, 1.0]:
 		var c := Vector3(side * 17.5, 2.8, -3.0)
 		_box(c, Vector3(11, 5.6, 10), "stone")
-		_roof(c + Vector3(0, 2.8, 0), 11, 10, 4.5)
+		_roof(c + Vector3(0, 2.8, 0), 11, 10, 6.5)
 		_windows_on(c - Vector3(0, 2.8, 0), 9, 3, 5.02, 3.0)
 	# A tower at the north end, slim, with a high roof: a look-out over the valley.
 	_box(Vector3(24.5, 6.5, -4.0), Vector3(5, 13, 5), "stone")
-	_roof(Vector3(24.5, 13.0, -4.0), 5, 5, 5.0)
+	_roof(Vector3(24.5, 13.0, -4.0), 5, 5, 7.0)
 	_windows_on(Vector3(24.5, 0, -4.0), 3, 2, 2.52, 9.5)
 	# Terraces: a paved walk before the porch, and low walls round the shelf's river side.
 	_box(Vector3(0, 0.05, 16), Vector3(40, 0.1, 10), "dark_stone", false)
@@ -154,14 +162,23 @@ func _build_bridge() -> void:
 	cs.shape = bs
 	body.add_child(cs)
 	deck.add_child(body)
-	# A shallow arch of stone under the deck.
-	var arch := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(half * 1.4, 1.2, 1.4)
-	arch.mesh = am
-	arch.material_override = _mats["dark_stone"]
-	arch.position = Vector3(rx, y - 1.0, z)
-	add_child(arch)
+	# A slender arch of stone under the deck, built from short stones along a curve.
+	var n := 14
+	var rise := 2.4
+	for i in n:
+		var t0 := float(i) / n
+		var t1 := float(i + 1) / n
+		var a := Vector3(rx - half + t0 * half * 2.0, y - 0.5 - rise * pow(2.0 * t0 - 1.0, 2.0), z)
+		var b := Vector3(rx - half + t1 * half * 2.0, y - 0.5 - rise * pow(2.0 * t1 - 1.0, 2.0), z)
+		var seg := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(a.distance_to(b) + 0.15, 0.55, 1.3)
+		seg.mesh = sm
+		seg.material_override = _mats["dark_stone"]
+		var mid := (a + b) * 0.5
+		seg.position = mid
+		seg.rotation = Vector3(0.0, 0.0, atan2(b.y - a.y, b.x - a.x))
+		add_child(seg)
 
 ## Streams falling down the valley's sides, white over the rock.
 func _build_falls() -> void:

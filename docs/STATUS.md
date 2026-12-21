@@ -315,5 +315,11 @@
   away, while the Elf, the Ranger and three hobbits stand with fire on the west bank. A dread near
   the riders. Quest "The Ford of Bruinen", ending "flood". Pictures: `--tale=15 --ford=59`.
   Horses with riders are shared code now (`world/mounts.gd`). Test `test_the_ford_of_bruinen`.
-- Next step: Rivendell (the hero may come to the valley's edge; the house of Elrond as the books
-  describe it, seen and visited only as canon allows).
+- Rivendell (`world/rivendell.gd`, `WorldLayout.RIVENDELL_*`, `rivendell_gorge`): the Loudwater
+  runs north into a deep wooded gorge under high moors. The house of Elrond stands on a shelf
+  above the east bank: a long hall with a pillared porch and gallery, two wings, a tower,
+  terraces, lamps, a narrow stone bridge without a rail and three waterfalls. Windows glow at
+  night. Three Elves of the house (`elf_1` to `elf_3`); one welcomes the hero after the Ford.
+  Quest "Rivendell", ending "guest". Test `test_rivendell`. Pictures: `--tale=15` near (8000,-560).
+- Next step: the days in Rivendell up to the Council (25 October), seen only as a guest: the hero
+  is never at the Council and never joins the Company.
