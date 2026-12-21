@@ -87,6 +87,7 @@ func _init() -> void:
 		"test_every_script_loads",
 		"test_textures_keep_to_their_budget",
 		"test_the_gatherers",
+		"test_the_seasons_turn",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -2450,6 +2451,26 @@ func test_the_gatherers() -> void:
 	check(absf(hm.height(tp.x, tp.y) - hm.height(ShirePlan.smials().pos.x, ShirePlan.smials().pos.y)) < 0.4, "in its yard")
 	for id: String in ["dragon_landlord", "took", "ferny", "southerner"]:
 		check(_looks().has(id), "%s is made" % id)
+
+## The land follows the year: green in late September, turning in October, bare broad trees from
+## December to April, straw in the winter grass, flowers only from April to October.
+func test_the_seasons_turn() -> void:
+	var sept := Tale.DAY[Tale.START]
+	check(Season.leaves_left(sept) == 1.0 and Season.leaves_turned(sept) < 0.2, "late September: green, the first leaves turning")
+	check(Season.leaves_turned(CanonDays.SEPT + 50) > 0.5, "20 October: most leaves turned")
+	check(Season.leaves_left(Tale.DAY[Tale.COMPANY]) == 0.0, "25 December: the broad trees are bare")
+	check(Season.leaves_left(Tale.DAY[Tale.RUFFIANS]) == 0.0, "and still in January 3019")
+	check(Season.leaves_left(365 + 160) == 1.0 and Season.leaves_turned(365 + 160) == 0.0, "June 3019: full and green again")
+	check(Season.grass_dryness(Tale.DAY[Tale.RUFFIANS]) > Season.grass_dryness(sept), "more straw in winter")
+	check(not Season.blooms(Tale.DAY[Tale.RUFFIANS]) and Season.blooms(365 + 160) and Season.blooms(sept), "flowers in their season")
+	var prev := 2.0
+	for d in range(sept, Tale.DAY[Tale.COMPANY]):
+		var l := Season.leaves_left(d)
+		check(l <= prev, "leaves only fall in autumn (day %d)" % d)
+		prev = l
+	var src := FileAccess.get_file_as_string("res://shaders/leaves.gdshader")
+	check(src.contains("uniform float leaf_left") and src.contains("discard"), "the leaf shader drops leaves")
+	check(FileAccess.get_file_as_string("res://world/main.gd").contains("SeasonRig.new()"), "the game shows the season")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

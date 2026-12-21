@@ -12,6 +12,11 @@ func set_quality(level: int) -> void:
 	_fields[1].visible = level >= 1
 	_fields[0].multimesh.visible_instance_count = int(_fields[0].multimesh.instance_count * (0.6 if level == 0 else 1.0))
 
+## The share of blades gone to straw (core/season.gd).
+func set_dryness(amount: float) -> void:
+	for m in _mats:
+		m.set_shader_parameter("dryness", amount)
+
 func setup(hm: HeightMap, mask: Texture2D) -> void:
 	var img := Image.create_from_data(HeightMap.RES_X, HeightMap.RES_Z, false, Image.FORMAT_RF, hm.data.to_byte_array())
 	var htex := ImageTexture.create_from_image(img)
