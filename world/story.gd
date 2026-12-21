@@ -390,6 +390,17 @@ func place_fenn() -> void:
 	var to_way := Marsh.hut_faces() - Vector2(at.x, at.z)
 	_place_person("fenn", _story_info, self, at, atan2(-to_way.x, -to_way.y) + PI)
 
+## Farmer Maggot at his gate at Bamfurlong, in the Marish.
+func place_maggot() -> void:
+	var farm := ShirePlan.cottages(hm, "bamfurlong")
+	if farm.is_empty():
+		return
+	var h: Dictionary = farm[0]
+	var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+	var spot: Vector2 = (h.pos as Vector2) + fwd * ((h.size as Vector2).y * 0.5 + 3.0)
+	# Facing out from his door, as one standing at his gate looks out at the lane.
+	_place_person("maggot", _story_info, self, Vector3(spot.x, hm.height(spot.x, spot.y), spot.y), atan2(-fwd.x, -fwd.y) + PI)
+
 var _spy: Spy
 var _spy_lost_said := false
 

@@ -39,6 +39,10 @@ static func all() -> Array:
 		{"id": "green_hills", "name": "the Green Hill Country", "kind": "wood", "pos": WorldLayout.GREEN_HILLS, "found_within": 400.0},
 		{"id": "michel_delving", "name": "Michel Delving", "kind": "town", "pos": WorldLayout.MICHEL_DELVING, "found_within": 150.0},
 		{"id": "white_downs", "name": "the White Downs", "kind": "hill", "pos": WorldLayout.WHITE_DOWNS, "found_within": 400.0},
+		{"id": "stock", "name": "Stock", "kind": "town", "pos": ShirePlan.VILLAGES.stock.centre, "found_within": 100.0},
+		{"id": "bamfurlong", "name": "Bamfurlong", "kind": "town", "pos": ShirePlan.VILLAGES.bamfurlong.centre, "found_within": 70.0},
+		{"id": "crickhollow", "name": "Crickhollow", "kind": "town", "pos": ShirePlan.VILLAGES.crickhollow.centre, "found_within": 50.0},
+		{"id": "tuckborough", "name": "Tuckborough", "kind": "town", "pos": ShirePlan.VILLAGES.tuckborough.centre, "found_within": 130.0},
 	]
 
 ## The ids newly found from position p, given those found already.

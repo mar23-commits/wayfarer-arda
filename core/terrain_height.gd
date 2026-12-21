@@ -190,7 +190,67 @@ func height(x: float, z: float) -> float:
 			+ smooth_height(cp.x, cp.y + 26.0, 0.6) + smooth_height(cp.x, cp.y - 26.0, 0.6)) / 6.0 + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
 		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 12.0, rd)
 		h = lerpf(h, road_h, k)
-	return _wet_land(p, h)
+	return _dug(p, _wet_land(p, h))
+
+## Hobbit-holes are dug into the land itself: a level yard before each door, and the bank the hole
+## runs back into rising behind it as part of the ground (turfed by the grass), so every door sits
+## in a bank and never on a bare slope. Shapes from ShirePlan.hole_shape, floors cached once
+## (tools/bake_world.gd fills the cache before its threads start).
+var _hole_floors := PackedFloat32Array()
+var _holes: Array = []
+
+func hole_floors() -> PackedFloat32Array:
+	if _hole_floors.is_empty():
+		var list := ShirePlan.holes()
+		var f := PackedFloat32Array()
+		for h: Dictionary in list:
+			var hp: Vector2 = h.pos
+			f.append(height_undug(hp.x, hp.y))
+		_holes = list
+		_hole_floors = f
+	return _hole_floors
+
+## The height before any hole is dug (the land as it lay).
+func height_undug(x: float, z: float) -> float:
+	var saved := _hole_floors
+	var held := _holes
+	_hole_floors = PackedFloat32Array([0.0])   # not empty, and no holes: nothing is dug
+	_holes = []
+	var h := height(x, z)
+	_hole_floors = saved
+	_holes = held
+	return h
+
+func _dug(p: Vector2, h: float) -> float:
+	if WorldLayout.shire(p) <= 0.0 and not WorldLayout.in_buckland(p):
+		return h
+	var floors := hole_floors()
+	for i in _holes.size():
+		var hole: Dictionary = _holes[i]
+		var hp: Vector2 = hole.pos
+		if p.distance_to(hp) > float(hole.width) * 1.6 + 16.0:
+			continue
+		var sh := ShirePlan.hole_shape(hole)
+		var f := float(hole.facing)
+		var fwd := Vector2(sin(f), cos(f))
+		var d := p - hp
+		var lz := d.dot(fwd)
+		var lx := d.dot(Vector2(fwd.y, -fwd.x))
+		var floor_y := floors[i]
+		# The yard: level before the face, easing out to the land round about.
+		var out_x := maxf(absf(lx) - float(sh.yard_half), 0.0)
+		var out_z := maxf(lz - float(sh.yard), 0.0)
+		var k := 1.0 - smoothstep(0.0, 5.0, Vector2(out_x, out_z).length())
+		if lz > -2.0:
+			h = lerpf(h, floor_y, k)
+		# The bank: a half dome whose brow is ShirePlan.HOOD m behind the face (the face's turfed
+		# hood, drawn by world/shire.gd, covers the step between), so the ground just behind the
+		# face is never above the floor and no ground creeps over a door (samples are 2 m apart).
+		if lz < -2.0:
+			var e := pow(lx / float(sh.rx), 2.0) + pow(minf(lz + ShirePlan.HOOD, 0.0) / float(sh.rz), 2.0)
+			if e < 1.0:
+				h = maxf(h, floor_y + float(sh.bank) * sqrt(1.0 - e) * smoothstep(-2.0, -ShirePlan.HOOD, lz))
+	return h
 
 ## Chapter 2's hills east of Bree: Weathertop's cone with a flat crown, and the Weather Hills' ridge.
 func _east_land(p: Vector2) -> float:

@@ -13,7 +13,18 @@ const VILLAGES := {
 	"frogmorton": {"name": "Frogmorton", "centre": WorldLayout.FROGMORTON, "radius": 45.0, "cottages": 5, "seed": 4103},
 	"michel_delving": {"name": "Michel Delving", "centre": WorldLayout.MICHEL_DELVING, "radius": 70.0, "cottages": 6, "seed": 4104},
 	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL + Vector2(70.0, 110.0), "radius": 50.0, "cottages": 6, "seed": 4105},
+	# Stock, on the west bank north of the ferry; Farmer Maggot's Bamfurlong in the Marish; the
+	# house at Crickhollow in a quiet lane of Buckland; Tuckborough and the Great Smials, the
+	# Tooks' great warren, in the Green Hill Country.
+	"stock": {"name": "Stock", "centre": Vector2(-1690.0, 520.0), "radius": 40.0, "cottages": 5, "seed": 4106},
+	"bamfurlong": {"name": "Bamfurlong", "centre": Vector2(-1800.0, 730.0), "radius": 28.0, "cottages": 3, "seed": 4107},
+	"crickhollow": {"name": "Crickhollow", "centre": Vector2(-1445.0, 500.0), "radius": 12.0, "cottages": 1, "seed": 4108},
+	"tuckborough": {"name": "Tuckborough", "centre": Vector2(-2560.0, 600.0), "radius": 55.0, "cottages": 5, "seed": 4109},
 }
+
+## The great warrens: wide faces, two rows of windows, several doors.
+static func is_big(h: Dictionary) -> bool:
+	return String(h.kind) in ["brandy_hall", "town_hole", "great_smials"]
 const CLEAR := 1.7               # trees keep this many radii from a village's centre
 
 ## Bag End: dug into the Hill's south side near the top, looking south over the Water.
@@ -68,7 +79,21 @@ static func holes() -> Array:
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
 	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 14, "village": "bucklebury"})
+	# The Great Smials: dug into the hillside above Tuckborough, looking south.
+	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
 	return out
+
+## A hole's size, shared by the land (core/terrain_height.gd digs the bank and yard) and the
+## drawing (world/shire.gd): half-widths rx (across) and rz (back), the face's height ry above the
+## floor, the bank's height, and the yard before the door (its depth and half-width).
+const HOOD := 4.0     # metres the turfed hood over a hole's face reaches back into its bank
+
+static func hole_shape(h: Dictionary) -> Dictionary:
+	var w := float(h.width)
+	var big := ShirePlan.is_big(h)
+	var ry := 6.6 if h.kind in ["brandy_hall", "great_smials"] else (3.9 if big else 3.0)
+	return {"rx": w * 0.62, "rz": w * (0.55 if big else 0.95), "ry": ry, "bank": ry + 0.25,
+		"yard": 9.0 if big else 5.0, "yard_half": w * 0.62 + 1.5}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
@@ -163,11 +188,12 @@ const FOLK := [["hobbiton", "walk"], ["hobbiton", "stand"], ["bywater", "stand"]
 	["michel_delving", "stand"], ["bucklebury", "walk"]]
 const HOBBIT_STROLL := 0.9       # m/s
 
-## A spot a step in front of each door in a village: [pos, facing (toward the door)].
+## A spot a step in front of each door in a village: [pos, facing (out from the door)]. Not Bag
+## End's: it is shut up, sold to the Sackville-Bagginses, and nobody idles on its step.
 static func door_spots(hm: HeightMap, id: String) -> Array:
 	var out: Array = []
 	for h: Dictionary in holes():
-		if h.village == id:
+		if h.village == id and h.kind != "bag_end":
 			var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
 			out.append([(h.pos as Vector2) + fwd * 2.6, float(h.facing)])
 	for c: Dictionary in cottages(hm, id):
@@ -188,7 +214,7 @@ static func clear_walk(hm: HeightMap, id: String, a: Vector2, b: Vector2) -> boo
 	for h: Dictionary in holes():
 		if h.village == id:
 			var w := float(h.width)
-			var big := String(h.kind) in ["brandy_hall", "town_hole"]
+			var big := ShirePlan.is_big(h)
 			boxes.append([h.pos, float(h.facing), w * 0.62 + 0.5, -w * (0.55 if big else 0.95) - 0.5, 0.5])
 	for c: Dictionary in cottages(hm, id):
 		var sz: Vector2 = c.size

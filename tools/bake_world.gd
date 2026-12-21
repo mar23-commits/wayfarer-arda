@@ -20,6 +20,7 @@ func _init() -> void:
 	_th = TerrainHeight.new()
 	WorldLayout.road_path()   # build the Road's line once, before the worker threads read it
 	_th.water_level(0.0)      # and the Water's levels
+	_th.hole_floors()         # and the floors of the hobbit-holes
 	_out = PackedFloat32Array()
 	_out.resize(HeightMap.RES_X * HeightMap.RES_Z)
 	var task := WorkerThreadPool.add_group_task(_row, HeightMap.RES_Z, 4)

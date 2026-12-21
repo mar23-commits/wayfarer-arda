@@ -1,16 +1,16 @@
 {
  "gender": 0.0,
  "age": 0.6,
- "muscle": 0.516131240079952,
+ "muscle": 0.5359486492317003,
  "weight": 0.7,
  "height": 0.0,
- "proportions": 0.5058381377917154,
+ "proportions": 0.46523963478697994,
  "caucasian": 1.0,
  "african": 0.0,
  "asian": 0.0,
  "skin": "young_caucasian_female",
  "hair": "braid01",
- "eyebrows": "eyebrow005",
+ "eyebrows": "eyebrow011",
  "targets": {
   "head/head-fat-decr.target.gz": 0.946,
   "head/head-scale-horiz-decr.target.gz": 0.645,
@@ -92,14 +92,14 @@
  },
  "complexion": {
   "tint": [
-   0.86,
-   0.76,
-   0.66
+   1.02,
+   0.96,
+   0.94
   ],
-  "ruddy": 0.5
+  "ruddy": 1.6
  },
- "hair_len": 1.43,
- "seed": 3121,
+ "hair_len": 0.85,
+ "seed": 8034,
  "eye_color": "green",
  "texture_size": 1024,
  "clothes": {

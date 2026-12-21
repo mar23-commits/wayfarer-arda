@@ -2300,6 +2300,12 @@ func test_the_shire_villages() -> void:
 		var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
 		var floor_y := hm.height(p.x, p.y)
 		check(hm.height(p.x + fwd.x * 2.5, p.y + fwd.y * 2.5) < floor_y + 0.7, "the ground does not bury the door at %s" % p)
+		# Dug in: a level yard before the door, and the bank rising behind its face.
+		var sh := ShirePlan.hole_shape(h)
+		for lz in [0.5, 2.0, 4.0]:
+			check(absf(hm.height(p.x + fwd.x * lz, p.y + fwd.y * lz) - floor_y) < 0.25, "a level yard before the door at %s" % p)
+		var back := p - fwd * (ShirePlan.HOOD + 1.0)
+		check(hm.height(back.x, back.y) > floor_y + float(sh.ry) - 0.6, "the bank rises behind the face at %s, up to its hood" % p)
 		check(WorldLayout.road_distance(p) > float(h.width) * 0.6 + 4.0, "the hole at %s is off the Road" % p)
 		check(WorldLayout.water_closest(p).x > 10.0 and WorldLayout.brandywine_distance(p) > WorldLayout.BRANDYWINE_WIDTH * 0.5 + 8.0, "and out of the water")
 		check(Scatter.is_kept_clear(p), "no tree grows on the hole at %s" % p)
@@ -2350,6 +2356,7 @@ func test_the_shire_hobbits() -> void:
 			var p: Vector2 = e.pos
 			check((ShirePlan.VILLAGES[e.village].centre as Vector2).distance_to(p) < 160.0, "%d stands in their village" % e.person)
 			check(WorldLayout.water_closest(p).x > 5.0, "and not in the water")
+			check(p.distance_to(ShirePlan.bag_end()) > 6.0, "nobody idles on Bag End's step")
 	check(villages.size() >= 4, "they live in several villages")
 	check(plan.filter(func(e): return e.mode == "walk").size() == 3, "three of them walk about (a clear way was found)")
 	for i in list.size():

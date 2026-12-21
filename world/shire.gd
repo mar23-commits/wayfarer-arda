@@ -14,7 +14,9 @@ var on_ferry: Callable          # (by: Node3D, to: Vector2) -> void: carries the
 func setup(heights: HeightMap) -> void:
 	hm = heights
 	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.78, 0.86, 0.62))
+	(_mats["turf"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["earth"] = _tex_mat("brown_mud_02", 0.3, Color(0.8, 0.72, 0.6))
+	_mats["bed"] = _tex_mat("brown_mud_02", 0.5, Color(0.55, 0.45, 0.36))
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.45, Color(0.85, 0.8, 0.72))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6, Color(0.6, 0.48, 0.36))
 	_mats["brass"] = _plain(Color(0.78, 0.62, 0.28), 0.8, 0.3)
@@ -32,6 +34,14 @@ func setup(heights: HeightMap) -> void:
 
 func set_night(amount: float) -> void:
 	window_mat.emission_energy_multiplier = amount * 2.2
+
+const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
+var _flower_mats := {}
+
+func _flower_mat(c: Color) -> StandardMaterial3D:
+	if not _flower_mats.has(c):
+		_flower_mats[c] = _plain(c, 0.0, 0.8)
+	return _flower_mats[c]
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -85,47 +95,51 @@ func _disc(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> v
 func _build_hole(h: Dictionary) -> void:
 	var p: Vector2 = h.pos
 	var w: float = h.width
-	var big := String(h.kind) in ["brandy_hall", "town_hole"]
-	var rx := w * 0.62
-	var ry := 7.0 if h.kind == "brandy_hall" else (4.2 if big else 3.4)
-	var rz := w * (0.55 if big else 0.95)
+	var big := ShirePlan.is_big(h)
+	# The bank and the yard are dug into the land itself (core/terrain_height.gd); here, the face.
+	var sh := ShirePlan.hole_shape(h)
+	var rx: float = sh.rx
+	var ry: float = sh.ry
+	var rz: float = sh.rz
 	var floor_y := hm.height(p.x, p.y)
-	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(p.x, floor_y - 0.15, p.y))
-	# The bank: back half of an ellipsoid, sunk a little so it meets the ground everywhere.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(p.x, floor_y, p.y))
+	# The face: a half ellipse of earth from below the yard to the bank's brow, with a stone front
+	# round the door.
 	var nt := 20
-	var np := 8
-	for i in nt:
-		for j in np:
-			var t0 := PI * i / nt
-			var t1 := PI * (i + 1) / nt
-			var p0 := (PI * 0.5) * j / np
-			var p1 := (PI * 0.5) * (j + 1) / np
-			var a := _dome(t0, p0, rx, ry, rz)
-			var b := _dome(t1, p0, rx, ry, rz)
-			var c := _dome(t1, p1, rx, ry, rz)
-			var d := _dome(t0, p1, rx, ry, rz)
-			for v in [a, b, c, a, c, d]:
-				st.add_vertex(v - Vector3(0, 0.9, 0))
-	st.generate_normals()
-	_mesh(st.commit(), _mats["turf"], xf)
-	# The face: a half ellipse of earth, with a stone front round the door.
 	var face := SurfaceTool.new()
 	face.begin(Mesh.PRIMITIVE_TRIANGLES)
 	face.set_normal(Vector3(0, 0, 1))
 	for i in nt:
 		var a0 := PI * i / nt
 		var a1 := PI * (i + 1) / nt
-		for v in [Vector3(0, -0.9, 0.01), Vector3(cos(a0) * rx, sin(a0) * ry - 0.9, 0.01), Vector3(cos(a1) * rx, sin(a1) * ry - 0.9, 0.01)]:
+		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01)]:
 			face.add_vertex(v)
+	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
+		face.add_vertex(v)
 	_mesh(face.commit(), _mats["earth"], xf)
+	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
+	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
+	var hood := SurfaceTool.new()
+	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := -ShirePlan.HOOD - 0.6
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
+		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
+		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
+		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
+		for q in [[p0, n0, 0.0], [p1, n1, back], [p1, n1, 0.0], [p0, n0, 0.0], [p0, n0, back], [p1, n1, back]]:
+			hood.set_normal(q[1])
+			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
+			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
+	_mesh(hood.commit(), _mats["turf"], xf)
+	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	var front_w := minf(w * 0.86, rx * 1.5)
-	var front_h := minf(2.7, ry - 0.6) if not big else ry * 0.55
+	var front_h := minf(2.7, ry - 0.3) if not big else ry * 0.55
 	var front := BoxMesh.new()
 	front.size = Vector3(front_w, front_h, 0.5)
 	_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
-	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.4, -rz * 0.45)), Vector3(rx * 1.6, ry * 0.8 + 1.0, rz * 0.9))
 	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
 	var doors := int(h.doors)
 	var door_r := 1.05 if h.kind == "bag_end" else 0.95
@@ -145,7 +159,7 @@ func _build_hole(h: Dictionary) -> void:
 		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
 	# Round windows either side of the doors, in one row (two rows at Brandy Hall).
 	var n := int(h.windows)
-	var rows := 2 if h.kind == "brandy_hall" else 1
+	var rows := 2 if h.kind in ["brandy_hall", "great_smials"] else 1
 	var per := int(ceil(float(n) / rows))
 	for row in rows:
 		var y := 1.55 + row * 2.4
@@ -158,22 +172,44 @@ func _build_hole(h: Dictionary) -> void:
 					clash = clash or absf(x - dx2) < door_r + 0.75
 				if clash:
 					continue
-			if absf(x) > rx * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y + 0.9) / ry, 2.0))):
+			if absf(x) > rx * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y + 0.5) / ry, 2.0))):
 				continue
 			_disc(xf, Vector3(x, y, 0.47), 0.5, 0.06, _mats["wood"])
 			_disc(xf, Vector3(x, y, 0.5), 0.42, 0.06, window_mat)
+	# A garden: flower beds either side of the door and stepping stones down the yard.
+	if not big:
+		var bed_x := front_w * 0.5 + 0.9
+		for side in [-1.0, 1.0]:
+			var bed := BoxMesh.new()
+			bed.size = Vector3(1.5, 0.22, 1.1)
+			_mesh(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(p.x * 13.0 + p.y * 7.0 + side * 3.0)
+			for f in 9:
+				var bloom := SphereMesh.new()
+				bloom.radius = rng.randf_range(0.09, 0.15)
+				bloom.height = bloom.radius * 1.6
+				bloom.radial_segments = 6
+				bloom.rings = 3
+				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
+				_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4))))
+		var sh2 := ShirePlan.hole_shape(h)
+		for k in int(float(sh2.yard) / 1.1):
+			var stone := CylinderMesh.new()
+			stone.top_radius = 0.32
+			stone.bottom_radius = 0.34
+			stone.height = 0.08
+			stone.radial_segments = 8
+			_mesh(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
 	# Chimney pots poking up through the turf.
 	for k in (3 if big else 1):
 		var cx := lerpf(-rx * 0.4, rx * 0.4, 0.5 if k == 0 and not big else float(k) / 2.0)
-		var top := ry * sqrt(maxf(0.0, 1.0 - pow(cx / rx, 2.0) - 0.16)) - 0.9
+		var top := float(sh.bank) * sqrt(maxf(0.0, 1.0 - pow(cx / rx, 2.0) - 0.16))
 		var pot := CylinderMesh.new()
 		pot.top_radius = 0.22
 		pot.bottom_radius = 0.28
 		pot.height = 1.4
 		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
-
-static func _dome(t: float, ph: float, rx: float, ry: float, rz: float) -> Vector3:
-	return Vector3(rx * cos(t) * cos(ph), ry * sin(ph), -rz * sin(t) * cos(ph))
 
 ## The mill-wheel on the Water beside Hobbiton's mill.
 func _build_mill_wheel() -> void:

@@ -136,6 +136,7 @@ func _ready() -> void:
 	marsh.setup(heights, walker, story.state)
 	story.marsh = marsh
 	story.place_fenn()
+	story.place_maggot()
 	story.pony.outdoors.append(marsh)
 	# The night of 3 October: flashes over Weathertop, and its signs the morning after.
 	var wt := WeathertopLights.new()
