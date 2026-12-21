@@ -65,7 +65,7 @@ static func holes() -> Array:
 		out.append({"pos": p, "facing": (k - 1.5) * 0.12, "width": 6.0, "door": [Color(0.6, 0.18, 0.14), Color(0.75, 0.6, 0.2), Color(0.2, 0.3, 0.5), Color(0.45, 0.3, 0.2)][k], "kind": "hole", "doors": 1, "windows": 2, "village": "hobbiton"})
 	# Michel Delving: holes along the foot of the White Downs, and the Town Hole, the largest.
 	var md := WorldLayout.MICHEL_DELVING
-	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 6, "village": "michel_delving"})
+	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 4, "village": "michel_delving"})
 	var md_cols := [Color(0.25, 0.4, 0.25), Color(0.6, 0.2, 0.15), Color(0.7, 0.58, 0.25), Color(0.3, 0.35, 0.55), Color(0.5, 0.3, 0.2), Color(0.2, 0.45, 0.45)]
 	for k in 6:
 		var side := -1.0 if k % 2 == 0 else 1.0
@@ -94,6 +94,60 @@ static func hole_shape(h: Dictionary) -> Dictionary:
 	var ry := 6.6 if h.kind in ["brandy_hall", "great_smials"] else (3.9 if big else 3.0)
 	return {"rx": w * 0.62, "rz": w * (0.55 if big else 0.95), "ry": ry, "bank": ry + 0.25,
 		"yard": 9.0 if big else 5.0, "yard_half": w * 0.62 + 1.5}
+
+const WINDOW_R := 0.5   # a round window with its frame
+
+## Where a hole's front, doors and round windows go, in the face's own frame (x across, y up
+## from the floor): {front_w, front_h, door_r, doors: [x], windows: [Vector2]}. A great warren's
+## windows all sit on its stone front; a small hole's in the earth of its face, under the brow;
+## none on a door's stone ring.
+static func hole_layout(h: Dictionary) -> Dictionary:
+	var sh := hole_shape(h)
+	var rx: float = sh.rx
+	var ry: float = sh.ry
+	var big := is_big(h)
+	var two_rows: bool = h.kind in ["brandy_hall", "great_smials"]
+	var front_w := minf(float(h.width) * 0.86, rx * 1.5)
+	var front_h := minf(2.7, ry - 0.3) if not big else (5.1 if two_rows else ry * 0.62)
+	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	var n_doors := int(h.doors)
+	var doors: Array = []
+	for k in n_doors:
+		var spread := front_w * (0.4 if n_doors == 2 else 0.32)   # a pair of doors out towards the ends
+		doors.append(0.0 if n_doors == 1 else lerpf(-spread, spread, float(k) / (n_doors - 1)))
+	var windows: Array = []
+	var rows := 2 if two_rows else 1
+	var per := int(ceil(float(int(h.windows)) / rows))
+	var ring := door_r + (0.5 if big else 0.6)    # the stone ring round each door
+	for row in rows:
+		var y := 1.55 + row * 2.4
+		# Every free place along the row (clear of the doors' rings and inside the front or face),
+		# then as many as the hole has, spread evenly over them.
+		var free: Array = []
+		var xs: Array = []
+		if big:
+			var x0 := -front_w * 0.5 + WINDOW_R + 0.3
+			while x0 <= front_w * 0.5 - WINDOW_R - 0.3:
+				xs.append(x0)
+				x0 += WINDOW_R * 2.0 + 0.5
+		else:   # small holes: out either side of the door's stone ring
+			for k in per:
+				xs.append((-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3))
+		for x: float in xs:
+			var p := Vector2(x, y)
+			if doors.any(func(dx): return p.distance_to(Vector2(dx, door_r + 0.05)) < ring + WINDOW_R + 0.1):
+				continue
+			if big and y + WINDOW_R > front_h:
+				continue
+			if absf(x) > (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0))):
+				continue
+			free.append(p)
+		if free.size() <= per:
+			windows.append_array(free)
+		else:
+			for k in per:
+				windows.append(free[int(round((k + 0.5) * free.size() / float(per) - 0.5))])
+	return {"front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
