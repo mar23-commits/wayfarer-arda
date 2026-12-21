@@ -338,10 +338,13 @@ func _roof(w: float, d: float, h: float, pitch: float) -> void:
 	for sd: float in [-1.0, 1.0]:
 		_box("thatch", Vector3(0, h + pitch * 0.5, sd * d * 0.25), Vector3(w, 0.3, slope), Vector3(sd * a, 0, 0))
 	_box("thatch", Vector3(0, h + pitch, 0), Vector3(w, 0.25, 0.4))
-	for sd: float in [-1.0, 1.0]:   # gable ends of plank
-		for k in 3:
-			var hh := pitch * (1.0 - k / 3.0)
-			_box("wood", Vector3(sd * (w * 0.5 - 0.4), h + hh * 0.5, 0), Vector3(0.06, hh, d * 0.9 * (1.0 - k / 3.0)))
+	for sd: float in [-1.0, 1.0]:   # gable ends of plank, stepped to the roof's slope (never above it)
+		var n := 6
+		for k in n:
+			var y0 := pitch * k / n
+			var wide := (d - 0.9) * (1.0 - (k + 1.0) / n)
+			if wide > 0.05:
+				_box("wood", Vector3(sd * (w * 0.5 - 0.4), h + y0 + pitch / n * 0.5, 0), Vector3(0.06, pitch / n, wide))
 
 ## A cairn: a heap of stones, rounded, with a long stone set up on top.
 func _cairn() -> void:
