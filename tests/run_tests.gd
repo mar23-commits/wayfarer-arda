@@ -88,6 +88,7 @@ func _init() -> void:
 		"test_textures_keep_to_their_budget",
 		"test_the_gatherers",
 		"test_the_seasons_turn",
+		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -2484,6 +2485,28 @@ func test_the_seasons_turn() -> void:
 	var src := FileAccess.get_file_as_string("res://shaders/leaves.gdshader")
 	check(src.contains("uniform float leaf_left") and src.contains("discard"), "the leaf shader drops leaves")
 	check(FileAccess.get_file_as_string("res://world/main.gd").contains("SeasonRig.new()"), "the game shows the season")
+
+## Every hole's windows sit where they can be: on a great warren's stone front, inside a small
+## hole's face below its brow, never on a door or its stone ring, never on each other. (The Great
+## Smials' top row once stood out above its front.)
+func test_hole_windows_sit_in_their_faces() -> void:
+	for h: Dictionary in ShirePlan.holes():
+		var lay := ShirePlan.hole_layout(h)
+		var sh := ShirePlan.hole_shape(h)
+		var wins: Array = lay.windows
+		check(wins.size() == int(h.windows), "%s gets every window it is planned with (%d of %d)" % [h.kind, wins.size(), int(h.windows)])
+		check((lay.doors as Array).size() == int(h.doors), "%s has its doors" % h.kind)
+		for i in wins.size():
+			var w: Vector2 = wins[i]
+			var r := ShirePlan.WINDOW_R
+			if ShirePlan.is_big(h):
+				check(absf(w.x) + r <= float(lay.front_w) * 0.5 and w.y + r <= float(lay.front_h), "%s: a window on the stone front" % h.kind)
+			var e := pow((absf(w.x) + r) / float(sh.rx), 2.0) + pow((w.y + r) / float(sh.ry), 2.0)
+			check(e <= 1.01, "%s: a window inside the face (%.2f)" % [h.kind, e])
+			for dx: float in lay.doors:
+				check(w.distance_to(Vector2(dx, float(lay.door_r) + 0.05)) > float(lay.door_r) + 0.5 + r, "%s: no window on a door" % h.kind)
+			for j in range(i + 1, wins.size()):
+				check(w.distance_to(wins[j]) > r * 2.0, "%s: windows apart" % h.kind)
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.
