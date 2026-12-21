@@ -90,6 +90,7 @@ func _init() -> void:
 		"test_textures_keep_to_their_budget",
 		"test_the_gatherers",
 		"test_the_thains_bounds",
+		"test_the_lockholes",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -1325,7 +1326,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2677,6 +2678,61 @@ func test_hole_windows_sit_in_their_faces() -> void:
 				check(w.distance_to(Vector2(dx, float(lay.door_r) + 0.05)) > float(lay.door_r) + 0.5 + r, "%s: no window on a door" % h.kind)
 			for j in range(i + 1, wins.size()):
 				check(w.distance_to(wins[j]) > r * 2.0, "%s: windows apart" % h.kind)
+
+## 17 February 3019 (Tale.LOCKHOLES): the Mayor in the Lockholes at Michel Delving; the Green
+## Dragon's basket through the grating, past the guard (unseen, bought or fought). He will not come
+## out: nothing here ends the Men's hold (the four hobbits free him in November).
+func test_the_lockholes() -> void:
+	var outcomes := {}
+	for path: Array in [["sneaked", "lock_unseen", []], ["bribed", "", ["Pay 5", "Go to the grating"]], ["fought", "lock_guard_down", ["Stand aside", "Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.BOUNDS
+		st.gold = 12
+		st.apply([{"quest": "thain_bounds", "stage": "men"}, {"quest": "thain_bounds", "complete": "turned"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "mayor", "the landlord has news of the Mayor")
+		_talk(st, "dragon_landlord", ["anything I can do", "Give me the basket"])
+		check(st.check({"quest": "lockholes", "stage": "go"}) and st.items.has("mayor_basket"), "the hero takes the basket")
+		check(Tale.next(st, 12.0, false) == Tale.BOUNDS, "nothing until the hero comes to Michel Delving")
+		st.flags["near_lockholes"] = true
+		check(Tale.next(st, 12.0, false) == Tale.LOCKHOLES, "then the Lockholes")
+		check(Tale.begin(st, Tale.LOCKHOLES, Tale.DAY[Tale.BOUNDS]) == Tale.DAY[Tale.LOCKHOLES], "the calendar turns on")
+		st.apply([{"quest": "lockholes", "stage": "door"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["mayor"], st).node_id == "watched", "with the guard awake and watching, the Mayor sends the hero back")
+		if path[1] != "":
+			st.flags[path[1]] = true
+		if path[0] == "fought":
+			_talk(st, "lock_guard", path[2])
+			check(st.flags.has("lock_hostile"), "drawing on the guard starts the fight")
+			st.fire(QuestBook.TRIGGERS, "kill", "lock_guard_man")
+			check(st.flags.has("lock_guard_down"), "the guard is down")
+		elif path[0] == "bribed":
+			_talk(st, "lock_guard", path[2])
+			check(st.flags.has("lock_bribed") and st.gold == 7, "five pennies, and he looks away")
+		var echoes_before := st.echoes.size()
+		_talk(st, "mayor", ["Go"])
+		check(st.check({"quest": "lockholes", "outcome": path[0]}), "the basket goes through: %s" % path[0])
+		check(not st.items.has("mayor_basket"), "the basket is given")
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "mayor_after", "the landlord hears of it")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	var d := Dialogue.new(QuestBook.DIALOGUES["lock_guard"], poor)
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribe without the money")
+	check(Places.date(Tale.DAY[Tale.LOCKHOLES]) == [17, "February"], "17 February")
+	for id: String in ["mayor", "lock_guard", "dragon_landlord"]:
+		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in February (%s)" % id)
+	for stage: String in QuestBook.QUESTS["lockholes"].stages:
+		check(Story.TARGETS["lockholes"].has(stage), "the compass has somewhere to point for %s" % stage)
+	# Places: the last hole in Michel Delving's row; the guard out in its yard, clear of the door.
+	var hm := heights()
+	var h := ShirePlan.lockholes()
+	check(h.village == "michel_delving" and h.kind == "hole", "the Lockholes are one of Michel Delving's holes")
+	var g := ShirePlan.lock_guard_spot()
+	check(ShirePlan.clear_walk(hm, "michel_delving", g, g), "the guard stands in the open")
+	var at_grating := ShirePlan.before_door(h, 1.2)
+	check(g.distance_to(at_grating) > Awareness.CLOSE + 0.5, "the grating can be reached without walking into him")
+	check(absf(hm.height(g.x, g.y) - hm.height(h.pos.x, h.pos.y)) < 0.6, "on the level yard")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

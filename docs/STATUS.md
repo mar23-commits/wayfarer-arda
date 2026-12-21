@@ -381,6 +381,13 @@
   `Foe.fleeing`): ending "held". Tookland holds, as in the books. Striking one while they talk
   starts the fight. The lane and hedge are kept clear of trees (`ShirePlan.on_bounds_lane`).
   Test `test_the_thains_bounds`. Picture flags: `--tale=20 --quest=thain_bounds:men`.
+- The Lockholes (beat LOCKHOLES, 17 February 3019): after the bounds, the landlord of the Green
+  Dragon gives the hero a basket for Will Whitfoot, the Mayor, shut in the Lockholes (the last hole
+  east in Michel Delving's row, `ShirePlan.lockholes`, an iron grating over its door, a lantern on a
+  post). Coming within 80 m turns the calendar. A guard (`lock_guard`) sits by it: by night he dozes
+  (`Foe.dozing`: a sneaking hero is noticed far more slowly), by day he watches. Pass the basket
+  through the grating unseen ("sneaked"), pay him 5 ("bribed"), or fight him ("fought"); the Mayor
+  never comes out (talk "mayor"). Test `test_the_lockholes`. Picture: `--tale=21 --quest=lockholes:door`.
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
   (github.com/godotengine/godot/releases/download/4.7-stable/). Run one picture at a time (memory).
