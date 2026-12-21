@@ -861,7 +861,7 @@ const DIALOGUES := {
 				"options": [{"text": "I could get it back.", "next": "seed_ask"}, {"text": "Bad luck. Good day."}]},
 			"seed_ask": {"text": "He turns from the window. \"Could you? There's a bar on the door, no lock; they never thought a hobbit would dare. The one on the door sits up by day, but by night he sleeps on his stool like a babe.\" He lowers his voice. \"Bring it here and I'll see it gets round the farms before morning.\"",
 				"options": [{"text": "I'll bring it.", "effects": [{"quest": "seed_corn", "stage": "go"}]}, {"text": "Not now."}]},
-			"seed_wait": {"text": "\"The shed out past the pool,\" the landlord says quietly. \"There's a bar on the door. Go by night, if you can.\"",
+			"seed_wait": {"text": "\"The shed down by the pool,\" the landlord says quietly. \"There's a bar on the door. Go by night, if you can.\"",
 				"options": [{"text": "I'm going."}]},
 			"seed_unseen": {"text": "The landlord's eyes go wide at the sacks, and he has them down the cellar steps before you can blink. \"And he never woke? Ha!\" He wipes his eyes. \"The lads'll be out with it tonight, every farm along the Water. Sown by morning, and not a hobbit in Bywater will know a thing about it, if anybody asks.\"",
 				"options": [{"text": "Good sowing.", "effects": [{"take": "seed_corn"}, {"quest": "seed_corn", "complete": "unseen"}]}]},
