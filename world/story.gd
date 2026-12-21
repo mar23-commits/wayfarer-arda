@@ -80,6 +80,7 @@ const TARGETS := {
 	"buckland_answer": {"took": "great_smials"},
 	"seed_corn": {"go": "seed_shed", "back": "green_dragon"},
 	"the_rules": {"stopped": "shirriffs"},
+	"old_mill": {"go": "mill_site", "back": "green_dragon"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -580,6 +581,8 @@ func _tale() -> void:
 		elif b == Tale.RULES:
 			state.apply([{"msg": "April in the Eastfarthing, and the hedges are coming green. Ahead, by the Floating Log, three hobbits with feathers in their caps step out into the middle of the Road and stand there, waiting for you."},
 				{"quest": "the_rules", "stage": "stopped"}])
+		elif b == Tale.MILL:
+			state.apply([{"msg": "Late April at Hobbiton, and the chestnuts are in leaf. Beside the old mill the ground has been dug out and footings laid, and a raw frame of new timber stands up over them, twice the old mill's height. Behind it lies a heap of broken stone, and by a stack of timber stands a young hobbit with meal-dust in his hair, watching the lane."}])
 		elif b == Tale.SOWING:
 			state.apply([{"msg": "Late March, and the Water runs high and brown past Bywater. The fields along it lie bare. By the pool stands the Men's shed, raw new planks under a tarred roof, and a big Man sits on a bucket by its barred door."}])
 		elif b == Tale.BRIDGE_HELD:
@@ -1051,6 +1054,10 @@ func _task(id: String, stage: String) -> String:
 			return "Be at her door at dusk, when the gatherers come"
 		["the_rules", "stopped"]:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
+		["old_mill", "go"]:
+			return "Fetch the old mill's date-stone from the rubble at Hobbiton"
+		["old_mill", "back"]:
+			return "Take the date-stone to the landlord of the Green Dragon"
 		["seed_corn", "go"]:
 			return "Get Bywater's seed corn out of the Men's shed by the pool"
 		["seed_corn", "back"]:
@@ -1244,6 +1251,9 @@ func _shire_place(place: String) -> Variant:
 		"shirriffs":
 			var sr: Vector2 = ShirePlan.shirriff_post(hm)[0]
 			return Vector3(sr.x, 0, sr.y)
+		"mill_site":
+			var ms := ShirePlan.mill_rubble(ShirePlan.mill_site(hm))
+			return Vector3(ms.x, 0, ms.y)
 		"seed_shed":
 			var sd := ShirePlan.before_shed(ShirePlan.seed_shed(hm), 2.0)
 			return Vector3(sd.x, 0, sd.y)

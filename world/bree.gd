@@ -156,6 +156,7 @@ func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33)
 	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.3)
+	(_mats["thatch"] as StandardMaterial3D).albedo_color = Color(1.05, 0.92, 0.7)   # old thatch, weathered brown, never blue-grey
 	_mats["straw"] = _tex_mat("thatch_roof_angled", 0.3)
 	(_mats["straw"] as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.55)
 	_mats["slate"] = _tex_mat("roof_slates_02", 0.4)

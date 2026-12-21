@@ -96,6 +96,7 @@ func _init() -> void:
 		"test_word_to_buckland",
 		"test_seed_for_the_sowing",
 		"test_the_shirriffs_and_the_rules",
+		"test_the_old_mills_stone",
 		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
@@ -1332,7 +1333,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2132,7 +2133,7 @@ func test_the_last_bridge() -> void:
 	check(grass.contains("sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0") and layout.contains("sin(z / 310.0) * 38.0 + sin(z / 97.0) * 9.0"), "no grass in the river (the shader keeps the river's line)")
 	# The arches stay under the deck, with open waterways (none rise through the Road).
 	var east := FileAccess.get_file_as_string("res://world/stone_bridge.gd")
-	check(east.contains("var top := deck_y - 1.0") and not east.contains("CylinderMesh"), "the bridge's arches are vaults under the deck")
+	check(east.contains("var crown := deck_y - 1.0") and not east.contains("CylinderMesh"), "the bridge's arches are vaults under the deck")
 	check(FileAccess.get_file_as_string("res://world/east_land.gd").contains("StoneBridge.build(") and FileAccess.get_file_as_string("res://world/west_land.gd").contains("StoneBridge.build("), "every road bridge is built the same way")
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	check(story.has("glorfindel") and story.has("wraith"), "the white rider and the black riders have their people")
@@ -3026,6 +3027,71 @@ func test_the_shirriffs_and_the_rules() -> void:
 	var bd: Vector2 = ShirePlan.rules_board(hm)[0]
 	check(WorldLayout.road_distance(bd) > WorldLayout.ROAD_WIDTH * 0.5, "the board is off the Road")
 	check(bd.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5 + 1.0, "and out from the inn's wall")
+
+## 24 April 3019 (Tale.MILL): the old mill's date-stone, after the Rules. The landlord asks; the
+## beat begins when the hero comes to the new mill by day; three ways to get the stone (Ted reads
+## the names, Ted sells it, or it is taken by night), each with its echo; no fight; the site stands
+## clear of Hobbiton's houses, holes and lanes, by the Water, beside the old mill.
+func test_the_old_mills_stone() -> void:
+	var outcomes := {}
+	for path: Array in [["named", ["stone", "Read it", "Take the stone"]], ["bought", ["stone", "Pay 2", "Take the stone"]], ["unseen", []]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.RULES
+		st.gold = 5
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id != "mill", "no mill before the Rules are settled")
+		st.apply([{"quest": "the_rules", "stage": "stopped"}, {"quest": "the_rules", "complete": "talked"}])
+		check(Tale.next(st, 12.0, false) == Tale.RULES, "nothing until the landlord asks")
+		_talk(st, "dragon_landlord", ["nothing to be done", "fetch it"])
+		check(st.check({"quest": "old_mill", "stage": "go"}), "the landlord asks for the stone")
+		check(Tale.next(st, 12.0, false) == Tale.RULES, "nor until the hero comes to the mill")
+		st.flags["near_mill"] = true
+		check(Tale.next(st, 22.0, false) == Tale.RULES, "nor by night")
+		check(Tale.next(st, 12.0, false) == Tale.MILL, "then the new mill")
+		check(Tale.begin(st, Tale.MILL, Tale.DAY[Tale.RULES]) == Tale.DAY[Tale.MILL], "the calendar turns on")
+		if path[0] == "unseen":
+			st.apply([{"give": "date_stone"}, {"quest": "old_mill", "stage": "back"}])   # by night, from the heap
+		else:
+			check(Dialogue.new(QuestBook.DIALOGUES["ted"], st).node_id == "first", "Ted stops the hero")
+			_talk(st, "ted", path[1])
+		check(st.check({"quest": "old_mill", "stage": "back"}) and st.items.has("date_stone"), "the hero has the stone: %s" % path[0])
+		var echoes_before := st.echoes.size()
+		var gold_before := st.gold
+		_talk(st, "dragon_landlord", ["everybody can see"])
+		check(st.check({"quest": "old_mill", "outcome": path[0]}), "the stone home: %s" % path[0])
+		check(not st.items.has("date_stone"), "the landlord keeps the stone")
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		if path[0] == "bought":
+			check(gold_before == 3 and st.gold == 7, "two pennies to Ted, four back from the landlord")
+		check(not JSON.stringify(st.flags).contains("hostile"), "no fight at the mill")
+		check(Dialogue.new(QuestBook.DIALOGUES["ted"], st).node_id == "after", "Ted says nothing after")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "mill_after", "the stone over the cellar door")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	poor.apply([{"quest": "old_mill", "stage": "go"}])
+	var d := _talk(poor, "ted", ["stone"])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 2")), "no buying without the money")
+	check(Places.date(Tale.DAY[Tale.MILL]) == [24, "April"], "24 April")
+	check(not JSON.stringify(QuestBook.DIALOGUES["ted"]).contains("Sharkey"), "no Sharkey in April")
+	for stage: String in QuestBook.QUESTS["old_mill"].stages:
+		check(Story.TARGETS["old_mill"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	var mill := ShirePlan.old_mill(hm)
+	check(not mill.is_empty(), "Hobbiton has its old mill")
+	var site := ShirePlan.mill_site(hm)
+	var sp: Vector2 = site.pos
+	check(sp.distance_to(mill.pos) < 45.0, "the new mill goes up beside the old one")
+	var wc := WorldLayout.water_closest(sp)
+	check(wc.x > WorldLayout.WATER_WIDTH * 0.5 + (site.size as Vector2).y * 0.5, "its footings are out of the stream")
+	check(wc.x < 16.0, "and on its bank")
+	check(WorldLayout.road_distance(sp) > 12.0, "off the lanes")
+	for c: Dictionary in ShirePlan.cottages(hm, "hobbiton"):
+		check(sp.distance_to(c.pos) > ((c.size as Vector2).length() + (site.size as Vector2).length()) * 0.5, "the site is clear of %s" % c.kind)
+	for hh: Dictionary in ShirePlan.holes().filter(func(x): return x.village == "hobbiton"):
+		check(sp.distance_to(hh.pos) > float(hh.width) + 8.0, "and of the holes")
+	for p: Vector2 in [ShirePlan.mill_rubble(site), ShirePlan.ted_spot(site)]:
+		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH * 0.5 + 1.0, "the rubble and Ted are on dry land")
+		check(p.distance_to(sp) > (site.size as Vector2).y * 0.5, "and outside the footings")
 
 ## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
 ## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and

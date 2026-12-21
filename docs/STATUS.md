@@ -468,6 +468,20 @@
   columns. The Pony's hanging lamps have lantern frames. Checked: Bag End up close, the Pony's
   common room, Rivendell by day and dusk.
 - Still open: the soft white blob, seen again once at Bag End and once at dusk in Bree.
-- Next step: more of the check if Marcus wants (Archet, Combe, Michel Delving, the Bridge), then the rest
-  of the Shire's spring 3019 (calendar now stops at 6 April, beat RULES). Marcus chose
-  "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.
+- Round 3 of the check (Marcus: "go ahead with both"): Archet, Staddle, Combe, Michel Delving,
+  Weathertop fine. Fixed: old thatch on Men's houses read blue-grey (now weathered brown);
+  Hobbiton's mill wheel was a flat disc on the grass, facing the wrong way (now rims, spokes and
+  sixteen paddles, its axle out of the wall, standing in the stream and turning with the current);
+  both stone bridges had arches half buried in the banks and read as flat walls (`StoneBridge` now
+  sets its arches over the water only, an odd number of 8-12 m, with solid approach walls over the
+  land, cutwaters on the piers, arch rings of dressed stone, a string course and parapet copings).
+- The old mill's stone (Tale.MILL, 24 April 3019): after the Rules, the Green Dragon's landlord
+  asks for the old mill's date-stone (his grandfather's name is on it) before the Chief's new mill
+  buries it. At Hobbiton by day: stone footings, a timber frame twice the old mill's height,
+  scaffold, a timber stack and a rubble heap beside the old mill (`ShirePlan.mill_site`,
+  `mill_rubble`, `ted_spot`). Ted Sandyman (new person `ted`) lets it go when he reads his own
+  grandfather's name on it, or sells it for 2; by night the site is empty and it can be taken.
+  No fight. Test `test_the_old_mills_stone`.
+- Next step: the rest of the Shire's spring and summer 3019 (calendar now stops at 24 April, beat
+  MILL). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+  been built.
