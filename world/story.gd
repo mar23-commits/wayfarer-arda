@@ -79,6 +79,7 @@ const TARGETS := {
 	"word_buckland": {"maggot": "maggot", "watch": "maggot"},
 	"buckland_answer": {"took": "great_smials"},
 	"seed_corn": {"go": "seed_shed", "back": "green_dragon"},
+	"the_rules": {"stopped": "shirriffs"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -576,6 +577,9 @@ func _tale() -> void:
 		elif b == Tale.MARISH:
 			state.apply([{"msg": "Spring is coming in the Marish: the fields are wet and green, and the rooks are building. Out on the lane from Stock a thin smoke goes up where two of the Chief's Men sit by a fire, watching Farmer Maggot's gate."},
 				{"quest": "word_buckland", "stage": "watch"}])
+		elif b == Tale.RULES:
+			state.apply([{"msg": "April in the Eastfarthing, and the hedges are coming green. Ahead, by the Floating Log, three hobbits with feathers in their caps step out into the middle of the Road and stand there, waiting for you."},
+				{"quest": "the_rules", "stage": "stopped"}])
 		elif b == Tale.SOWING:
 			state.apply([{"msg": "Late March, and the Water runs high and brown past Bywater. The fields along it lie bare. By the pool stands the Men's shed, raw new planks under a tarred roof, and a big Man sits on a bucket by its barred door."}])
 		elif b == Tale.BRIDGE_HELD:
@@ -1045,6 +1049,8 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["the_rules", "stopped"]:
+			return "Deal with the Shirriffs on the Road at Frogmorton"
 		["seed_corn", "go"]:
 			return "Get Bywater's seed corn out of the Men's shed by the pool"
 		["seed_corn", "back"]:
@@ -1235,6 +1241,9 @@ func _shire_place(place: String) -> Variant:
 		"lockholes":
 			var lk := ShirePlan.before_door(ShirePlan.lockholes(), 2.0)
 			return Vector3(lk.x, 0, lk.y)
+		"shirriffs":
+			var sr: Vector2 = ShirePlan.shirriff_post(hm)[0]
+			return Vector3(sr.x, 0, sr.y)
 		"seed_shed":
 			var sd := ShirePlan.before_shed(ShirePlan.seed_shed(hm), 2.0)
 			return Vector3(sd.x, 0, sd.y)

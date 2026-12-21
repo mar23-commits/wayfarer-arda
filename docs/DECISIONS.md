@@ -261,3 +261,7 @@ What was decided and why. Newest first.
   are from the books; the seed corn, the shed by Bywater's pool, its guard and the date (20 March
   3019) are our own. The hero gets the seed out (unseen while the guard sleeps, bought, or fought);
   the Men's hold stands.
+- The Shirriffs and the Rules (21 Dec 2026, Marcus's pick on the card): Lotho's Shirriffs, their
+  feathered caps and the Chief's Rules are from the books; this stop at Frogmorton on 6 April 3019,
+  the wording of the Rules and the three Shirriffs (unnamed) are our own. The Shirriffs are hobbits
+  and are never fought: the hero talks them round, pays a fine, or walks past.

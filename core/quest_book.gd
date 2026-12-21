@@ -354,6 +354,22 @@ const QUESTS := {
 			"fought": {"after_days": 4, "text": "In Bywater the fields along the Water are green with new corn, and the Chief's Men keep two at the shed now, and go about in fours."},
 		},
 	},
+	"the_rules": {
+		"title": "The Rules",
+		"stages": {
+			"stopped": "Three Shirriffs with feathers in their caps have stepped into the Road at Frogmorton, by the Floating Log, to stop me. They say there are Rules now, the Chief's Rules, and that I have broken them.",
+		},
+		"outcomes": {
+			"talked": "The Shirriffs at Frogmorton stopped me on the Road for breaking the Chief's Rules. I asked them whether they believed in the Rules themselves, and they did not, not one of them. They let me go, and the youngest walked with me to the edge of the village.",
+			"fined": "The Shirriffs at Frogmorton stopped me on the Road for breaking the Chief's Rules. I paid their fine of three pennies, and they wrote me a paper to say so, very carefully, and looked ashamed of it.",
+			"walked": "The Shirriffs at Frogmorton stopped me on the Road for breaking the Chief's Rules. I walked on past them. They are hobbits, not the Chief's Men, and not one of them laid a hand on me.",
+		},
+		"echoes": {
+			"talked": {"after_days": 3, "text": "In Frogmorton they say that the Shirriffs are losing their papers, and sitting a long while over their dinners at the Floating Log, and do not hurry to go out."},
+			"fined": {"after_days": 3, "text": "In Frogmorton they say the Shirriffs gave a stranger's fine to the old widow behind the inn, and that the Chief's Men were not told."},
+			"walked": {"after_days": 3, "text": "In Frogmorton they say a big stranger walked straight through the Shirriffs, and the Chief's Men gave the Shirriffs a hard time of it after, for not stopping him."},
+		},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -923,6 +939,25 @@ const DIALOGUES := {
 				"options": [{"text": "(Draw)", "effects": [{"setFlag": "lock_hostile"}]}]},
 			"paid": {"text": "\"I never saw you,\" the guard says, without turning round.",
 				"options": [{"text": "(Leave him be)"}]},
+		}},
+	"shirriff": {"id": "shirriff", "speaker": "The leader of the Shirriffs",
+		"entries": [{"cond": {"quest": "the_rules", "done": true}, "node": "after"}, {"cond": {"quest": "the_rules", "stage": "stopped"}, "node": "first"}, {"node": "idle"}],
+		"nodes": {
+			"idle": {"text": "A stout hobbit with a feather in his cap looks you up and down. \"Shirriff of the Eastfarthing,\" he says. \"Mind how you go.\"",
+				"options": [{"text": "Good day."}]},
+			"first": {"text": "The stoutest of them clears his throat and unrolls a paper. \"Halt, in the name of the Chief! You are taken up for breaking of the Rules.\" He has to look at the paper for the next part. \"Rule the first: no folk from outside the Shire to go about the Farthings without the Chief's leave. Rule the second: no carrying of food or goods from one Farthing to another without the Chief's leave. And you've been seen at both, all the way from Tookland to the Marish.\"",
+				"options": [{"text": "Do you believe in these Rules yourselves?", "next": "believe"},
+					{"text": "What's the fine?", "next": "fine"},
+					{"text": "(Walk on past them)", "next": "walk"}]},
+			"believe": {"text": "The leader opens his mouth and shuts it again. The youngest of the three, at the end of the line, says suddenly, \"No. Nobody does. There's twice as many Shirriffs as there used to be and half of us hate it, and the other half are only in it for the dinners.\" The leader rolls up his paper slowly. \"I never saw you,\" he says at last. \"Go on. And keep off the Road by day, for all our sakes.\"",
+				"options": [{"text": "Thank you.", "effects": [{"quest": "the_rules", "complete": "talked"}]}]},
+			"fine": {"text": "\"Three pennies,\" the leader says, and looks relieved. \"And I'm to write it down.\" He licks his pencil.",
+				"options": [{"text": "Here. (Pay 3)", "cond": {"minGold": 3}, "effects": [{"gold": -3}, {"quest": "the_rules", "complete": "fined"}, {"msg": "He writes you out a paper, very slowly and carefully, and gives it you. \"That's you square with the Rules,\" he says, and does not meet your eye."}]},
+					{"text": "I'll not pay the Chief a penny.", "next": "walk"}]},
+			"walk": {"text": "You step round the leader. He puts a hand out, not quite touching your sleeve, and takes it back again. The three of them look at you, and at each other, and at the Road behind you, where nobody is coming. \"You'll be sorry,\" the leader calls after you, not very loudly. Nobody follows.",
+				"options": [{"text": "(Go on)", "effects": [{"quest": "the_rules", "complete": "walked"}]}]},
+			"after": {"text": "The leader of the Shirriffs touches his cap to you, with a glance up the Road. \"Nothing to report,\" he says. \"Nothing at all.\"",
+				"options": [{"text": "Good day."}]},
 		}},
 	"shed_guard": {"id": "shed_guard", "speaker": "The Man at the shed",
 		"entries": [{"cond": {"flag": "seed_bribed"}, "node": "paid"}, {"node": "first"}],

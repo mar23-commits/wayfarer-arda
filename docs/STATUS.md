@@ -443,5 +443,10 @@
   the trees; old burnt ground, charred logs and black stumps. No tree grows in it or on the path
   (`Scatter.is_kept_clear`); on the compass. Every barrow on the downs now has a standing stone on
   its crown (`FallenBarrow.crown_stones`). Test `test_the_bonfire_glade`.
-- Next step: the rest of the Shire's spring 3019 (calendar now stops at 20 March, beat SOWING). Marcus chose
+- The Shirriffs and the Rules (Tale.RULES, 6 April 3019): after the seed corn, coming into Frogmorton
+  by day, three Shirriffs in feathered caps (`Person.give_cap`) stop the hero on the Road west of the
+  Floating Log; talk them round, pay 3, or walk past. A notice board of the Rules by the inn's door
+  ("Read"). Places `ShirePlan.shirriff_post/shirriff_spots/rules_board`; test
+  `test_the_shirriffs_and_the_rules`.
+- Next step: the rest of the Shire's spring 3019 (calendar now stops at 6 April, beat RULES). Marcus chose
   "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.
