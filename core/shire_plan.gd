@@ -65,7 +65,7 @@ static func holes() -> Array:
 		out.append({"pos": p, "facing": (k - 1.5) * 0.12, "width": 6.0, "door": [Color(0.6, 0.18, 0.14), Color(0.75, 0.6, 0.2), Color(0.2, 0.3, 0.5), Color(0.45, 0.3, 0.2)][k], "kind": "hole", "doors": 1, "windows": 2, "village": "hobbiton"})
 	# Michel Delving: holes along the foot of the White Downs, and the Town Hole, the largest.
 	var md := WorldLayout.MICHEL_DELVING
-	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 4, "village": "michel_delving"})
+	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 3, "village": "michel_delving"})
 	var md_cols := [Color(0.25, 0.4, 0.25), Color(0.6, 0.2, 0.15), Color(0.7, 0.58, 0.25), Color(0.3, 0.35, 0.55), Color(0.5, 0.3, 0.2), Color(0.2, 0.45, 0.45)]
 	for k in 6:
 		var side := -1.0 if k % 2 == 0 else 1.0
@@ -113,7 +113,8 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 	var n_doors := int(h.doors)
 	var doors: Array = []
 	for k in n_doors:
-		var spread := front_w * (0.4 if n_doors == 2 else 0.32)   # a pair of doors out towards the ends
+		# A pair of doors out towards the ends, but every door's stone ring on the front.
+		var spread := minf(front_w * (0.4 if n_doors == 2 else 0.32), front_w * 0.5 - (door_r + 0.5) - 0.3)
 		doors.append(0.0 if n_doors == 1 else lerpf(-spread, spread, float(k) / (n_doors - 1)))
 	var windows: Array = []
 	var rows := 2 if two_rows else 1
