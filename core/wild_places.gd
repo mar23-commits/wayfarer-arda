@@ -19,13 +19,18 @@ const NAMED := [
 	["bree_steading", "the empty farm", "ruin", "steading", Vector2(-930.0, -405.0), 5.0],
 	["woodcutter", "the woodcutter's hut", "camp", "shack", Vector2(560.0, -1010.0), 2.6],
 	["shepherd", "the shepherd's hut", "camp", "fold", Vector2(1465.0, 1465.0), 0.9],
+	["old_bridge", "the old bridge", "ruin", "old_bridge", Vector2(5334.6, 600.0), 0.0],
 ]
+## Sites that stand in or over water, by their nature (not held to `is_wild`, which keeps the
+## rest away from rivers): the broken piers of an older bridge over the Hoarwell, south of the
+## Last Bridge, its stream centred on the site.
+const IN_WATER := ["old_bridge"]
 
 ## The kinds of lesser site, with how much room each needs (radius, metres).
 const MINOR_ROOM := {"cairn": 4.0, "wall": 14.0, "hut_ruin": 7.0, "lean_to": 6.0}
 const MILESTONE_EVERY := 900.0     # metres along the Road
 const MILESTONE_OFF := 6.0         # off the Road's edge
-const ROOM := {"tower": 16.0, "keep": 24.0, "steading": 18.0, "shack": 14.0, "fold": 18.0}
+const ROOM := {"tower": 16.0, "keep": 24.0, "steading": 18.0, "shack": 14.0, "fold": 18.0, "old_bridge": 26.0}
 const SPACING := 160.0             # lesser sites keep this far from any other site
 const GRID := 256.0                # one try at a lesser site per cell of this size
 
@@ -146,6 +151,8 @@ static func find(id: String, kind: String) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
 	match kind:
+		"old_bridge":
+			return [rng.randi_range(2, 4), "Between two fallen stones at the foot of the old pier, where the water has left them, a few coins green with age."]
 		"tower", "keep":
 			return [rng.randi_range(3, 6), "Under a fallen stone, where a hearth once was, a handful of old coins, worn smooth, stamped with a crown and a star."]
 		"steading":
