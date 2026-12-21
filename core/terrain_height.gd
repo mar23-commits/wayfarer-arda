@@ -170,6 +170,21 @@ func _wet_land(p: Vector2, h: float) -> float:
 		var bed := WorldLayout.RIVER_LEVEL - 2.2 * (1.0 - smoothstep(0.0, half, rd))
 		var k := 1.0 - smoothstep(half, half + 10.0, rd)
 		h = lerpf(h, minf(h, bed), k)
+	# The Loudwater: a valley falling to low banks, a channel with a stony bed; at the Ford the
+	# banks come down gently on both sides and the bed lies shallow, so the Road wades across.
+	var ld := WorldLayout.loudwater_distance(p)
+	var lhalf := WorldLayout.LOUDWATER_WIDTH * 0.5
+	if ld < WorldLayout.LOUDWATER_VALLEY:
+		var at_ford := 1.0 - smoothstep(WorldLayout.FORD_REACH, WorldLayout.FORD_REACH + 140.0, p.distance_to(WorldLayout.ford()))
+		var lside := WorldLayout.LOUDWATER_LEVEL + lerpf(6.0, 1.5, at_ford) + maxf(0.0, ld - lhalf - 10.0) * 0.07
+		var lkv := 1.0 - smoothstep(WorldLayout.LOUDWATER_VALLEY * 0.6, WorldLayout.LOUDWATER_VALLEY, ld)
+		h = lerpf(h, minf(h, lside), lkv)
+		var bank := lerpf(8.0, 30.0, at_ford)
+		if ld < lhalf + bank:
+			var depth := lerpf(2.4, 0.45, at_ford)
+			var lbed := WorldLayout.LOUDWATER_LEVEL - depth * (1.0 - smoothstep(0.0, lhalf, ld)) - 0.15
+			var lk := 1.0 - smoothstep(lhalf, lhalf + bank, ld)
+			h = lerpf(h, minf(h, lbed), lk)
 	return h
 
 var _marsh_level := NAN

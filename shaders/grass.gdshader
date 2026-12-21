@@ -20,6 +20,9 @@ uniform vec3 dry_col : source_color = vec3(0.52, 0.48, 0.28);
 uniform float river_x = 5300.0;     // the Mitheithel's line (core/world_layout.gd river_x)
 uniform float river_half = 17.0;
 uniform float water_level = 6.0;
+uniform float loud_x = 7860.0;      // the Loudwater's line (core/world_layout.gd loudwater_x)
+uniform float loud_half = 12.0;
+uniform float loud_level = 26.0;
 uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
 
 varying float v_h;
@@ -53,6 +56,8 @@ void vertex() {
 	// None in the river: within its banks and below the water's top.
 	float rx = river_x + sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0;
 	keep *= max(smoothstep(river_half - 1.0, river_half + 1.0, abs(p.x - rx)), smoothstep(water_level + 0.1, water_level + 0.5, h));
+	float lx = loud_x - 0.3 * p.y + sin(p.y / 230.0) * 22.0 + sin(p.y / 71.0) * 5.0;
+	keep *= max(smoothstep(loud_half - 1.0, loud_half + 1.0, abs(p.x - lx) * 0.958), smoothstep(loud_level + 0.1, loud_level + 0.5, h));
 	float d = distance(p, centre.xz);
 	keep *= 1.0 - smoothstep(field_size * 0.32, field_size * 0.5, d);
 	float s = keep * (0.7 + r * 0.6);

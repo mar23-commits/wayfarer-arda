@@ -67,6 +67,7 @@ const TARGETS := {
 	"dell_night": {"morning": "dell", "search": "dell_sign"},
 	"last_bridge": {"held": "bridge", "stone": "bridge_stone"},
 	"three_trolls": {"trail": "troll_sign", "clearing": "troll_sign"},
+	"the_ford": {"watch": "ford"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -463,6 +464,9 @@ func _tale() -> void:
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
+		elif b == Tale.FORD:
+			state.apply([{"msg": "A sound of hooves behind you on the Road, coming fast: a white horse at full gallop, a small figure clinging to its back, and far behind it, black shapes riding."},
+				{"quest": "the_ford", "stage": "watch"}])
 		elif b == Tale.PARTY_CROSSES:
 			state.apply([{"msg": "Far down the Road to the west, small figures are coming toward the bridge: a tall man leading a pony, and four little ones."},
 				{"quest": "three_trolls", "stage": "watch"}])
@@ -929,6 +933,8 @@ func _task(id: String, stage: String) -> String:
 			return "Go down to the dell under Weathertop"
 		["dell_night", "search"]:
 			return "Look round the empty camp in the dell"
+		["the_ford", "watch"]:
+			return "Keep clear of the Road and watch the Ford"
 		["three_trolls", "watch"]:
 			return "Watch the Road to the bridge, unseen"
 		["three_trolls", "trail"]:
@@ -1018,6 +1024,9 @@ func place_pos(place: String) -> Variant:
 		if dk != "":
 			var dp := Weathertop.dell_sign_at(dk)
 			return Vector3(dp.x, 0, dp.y)
+	if place == "ford":
+		var fd := WorldLayout.ford()
+		return Vector3(fd.x, 0, fd.y)
 	if place == "troll_sign":
 		var tk := StoneTrolls.next_sign(state.flags)
 		if tk != "":

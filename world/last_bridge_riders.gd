@@ -6,8 +6,6 @@
 class_name LastBridgeRiders
 extends Node3D
 
-const SEAT := 0.78             # the rider's root above the horse's feet (a full-sized horse)
-const SEAT_BACK := -0.1         # behind the horse's origin (negative: ahead of it, behind the withers)
 
 var hm: HeightMap
 var hero: Node3D
@@ -46,44 +44,13 @@ func _ground(p: Vector2) -> float:
 		return maxf(hm.height(p.x, p.y), _deck_y)
 	return hm.height(p.x, p.y)
 
-## A horse with a rider on it. The rider sits the horse (the "ride" clip), moved with it.
 func _mount(id: String, at: Vector2, coat: Color) -> Array:
-	var horse := Pony.new()
-	horse.size = 1.0
-	add_child(horse)
-	horse.setup(hm, at, PI * 0.5, coat)
-	horse.set_physics_process(false)   # moved here (and kept on the bridge's deck), not led
-	var rider: Person = null
-	if story_info.has(id):
-		var info: Dictionary = story_info[id]
-		rider = Person.new()
-		rider.model_path = info.model
-		rider.tints = Townsfolk.to_tints(info.tints)
-		rider.stance = "ride"
-		add_child(rider)
-		rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
-	var m := [horse, rider]
+	var m := Mounts.make(self, hm, story_info, id, at, coat)
 	_place(m, at, PI * 0.5, 0.0, 0.016)
 	return m
 
 func _place(m: Array, at: Vector2, facing: float, speed: float, dt: float) -> void:
-	var horse: Pony = m[0]
-	var y := _ground(at)
-	horse.global_position = Vector3(at.x, y, at.y)
-	horse.facing = facing
-	horse.rotation.y = facing
-	if speed < 0.3:
-		horse._play("idle", 1.0)
-	elif speed < 6.0:
-		horse._play("walk", clampf(speed / (Pony.WALK / Pony.SIZE), 0.5, 2.0))
-	else:
-		horse._play("canter", clampf(speed / 12.0, 0.8, 1.8))
-	var rider: Person = m[1]
-	if rider:
-		var back := -horse.forward() * SEAT_BACK
-		rider.global_position = Vector3(at.x + back.x, y + SEAT, at.y + back.y)
-		rider.rotation.y = facing
-		rider.animate(dt, clampf(speed / 12.0, 0.15, 1.6), false, true)
+	Mounts.place(m, at, _ground(at), facing, speed, dt)
 
 func _say(key: String, text: String) -> void:
 	if _said.has(key) or hud == null:
@@ -92,10 +59,7 @@ func _say(key: String, text: String) -> void:
 	hud.say(text, 6.0)
 
 static func _facing(a: Vector2, b: Vector2, fallback: float) -> float:
-	var d := b - a
-	if d.length() < 0.01:
-		return fallback
-	return atan2(-d.x, -d.y)
+	return Mounts.facing(a, b, fallback)
 
 func _make_black() -> void:
 	for i in LastBridge.RIDERS:
@@ -124,9 +88,7 @@ func _make_white() -> void:
 				mat.emission_energy_multiplier = 0.35
 
 func _free(m: Array) -> void:
-	for n: Node in m:
-		if n and is_instance_valid(n):
-			n.queue_free()
+	Mounts.free_all(m)
 
 ## The stone on the deck once he has laid it: small, pale green, clear.
 func _show_stone() -> void:

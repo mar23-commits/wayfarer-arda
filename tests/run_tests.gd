@@ -76,6 +76,7 @@ func _init() -> void:
 		"test_the_dell_under_weathertop",
 		"test_the_last_bridge",
 		"test_the_stone_trolls",
+		"test_the_ford_of_bruinen",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -1249,7 +1250,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2027,3 +2028,47 @@ func test_the_stone_trolls() -> void:
 	check(ResourceLoader.exists("res://assets/people/troll.glb"), "the troll model is built")
 	var tw := FileAccess.get_file_as_string("res://world/trollshaws.gd")
 	check(tw.contains("material_override = stone") and tw.contains("ap.pause()"), "the trolls are stone, and never move")
+
+## The Ford of Bruinen (20 October): the Loudwater and its Ford; the white horse crosses, the nine
+## riders halt and ride in, the flood takes them. The hero watches from afar.
+func test_the_ford_of_bruinen() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.PARTY_CROSSES
+	st.flags["near_ford"] = true
+	check(Tale.next(st, 15.0, false) == Tale.PARTY_CROSSES, "not before the trolls are found")
+	st.apply([{"quest": "three_trolls", "stage": "clearing"}, {"quest": "three_trolls", "complete": "stone"}])
+	check(Tale.next(st, 15.0, false) == Tale.FORD, "then near the Ford in the afternoon: the flight")
+	check(Tale.next(st, 9.0, false) == Tale.PARTY_CROSSES, "not in the morning")
+	st.flags.erase("near_ford")
+	check(Tale.next(st, 15.0, false) == Tale.PARTY_CROSSES, "only near the Ford")
+	check(Places.date(Tale.DAY[Tale.FORD]) == [20, "October"], "the 20th")
+	# The river and the Ford.
+	var f := WorldLayout.ford()
+	check(WorldLayout.road_distance(f) < 1.0 and WorldLayout.loudwater_distance(f) < 2.0, "the Ford is where the Road meets the Loudwater")
+	check(f.x > WorldLayout.TROLL_CLEARING.x and f.x < WorldLayout.MAX.x - 200.0, "east of the Trollshaws, inside the land")
+	check(WorldLayout.loudwater_x(-1000.0) > WorldLayout.loudwater_x(1000.0), "the river comes from the north-east and runs south-west")
+	var hm := heights()
+	var at_ford := hm.height(f.x, f.y)
+	check(at_ford < WorldLayout.LOUDWATER_LEVEL and at_ford > WorldLayout.LOUDWATER_LEVEL - 1.0, "the Ford is shallow: wading depth (%.2f m)" % (WorldLayout.LOUDWATER_LEVEL - at_ford))
+	var up := f + Vector2(WorldLayout.loudwater_x(f.y - 200.0) - f.x, -200.0)
+	check(hm.height(up.x, up.y) < WorldLayout.LOUDWATER_LEVEL - 1.5, "away from the Ford the river is deep")
+	check(WorldLayout.forest_density(f + Vector2(3, 0), 0.9) == 0.0, "no trees in the river")
+	check(FileAccess.get_file_as_string("res://shaders/grass.gdshader").contains("sin(p.y / 230.0) * 22.0 + sin(p.y / 71.0) * 5.0") and FileAccess.get_file_as_string("res://core/world_layout.gd").contains("sin(z / 230.0) * 22.0 + sin(z / 71.0) * 5.0"), "no grass in the Loudwater either")
+	# The flight.
+	check(FordFlight.white_at(0.0).x < f.x - 300.0 and FordFlight.white_at(200.0).x > f.x + 10.0, "the white horse comes from the west and stands on the far bank")
+	var hit := FordFlight.flood_hits()
+	check(hit > FordFlight.riders_halt() + FordFlight.HALT, "the flood comes after they ride in")
+	for i in FordFlight.RIDERS:
+		var halt := FordFlight.rider_at(i, FordFlight.riders_halt() + 1.0)
+		check(halt.x < f.x - 5.0, "rider %d halts on the west bank" % i)
+		check(FordFlight.rider_at(i, hit - 0.5).distance_to(f) < 30.0, "rider %d is in the water when the flood comes" % i)
+		check(FordFlight.rider_at(i, hit + FordFlight.SWEEP).distance_to(f) > 80.0 and FordFlight.swept(i, hit + FordFlight.SWEEP), "rider %d is swept away" % i)
+		for j in range(i + 1, FordFlight.RIDERS):
+			check(FordFlight.rider_spot(i).distance_to(FordFlight.rider_spot(j)) > 2.0, "riders %d and %d keep apart" % [i, j])
+	check(FordFlight.wave_at(hit).distance_to(f) < 3.0, "the flood's front reaches the Ford when it takes them")
+	check(FordFlight.wave_at(FordFlight.wave_starts()).distance_to(f) > 500.0, "it comes down from far upstream")
+	check(FordFlight.dread(f + Vector2(-60, 0), FordFlight.riders_halt() + 1.0) > 0.5 and FordFlight.dread(f + Vector2(-60, 0), hit + 1.0) == 0.0, "a dread near the riders, gone with them")
+	var q := QuestState.new(QuestBook.QUESTS)
+	q.apply([{"quest": "the_ford", "stage": "watch"}, {"quest": "the_ford", "complete": "flood"}])
+	check(q.check({"quest": "the_ford", "done": true}), "the quest ends with the flood")
+	check(FileAccess.get_file_as_string("res://world/ford_flight.gd").contains("dread_from[\"ford\"]"), "its own dread")

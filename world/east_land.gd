@@ -105,6 +105,29 @@ func _build_river() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Mitheithel"
 	add_child(mi)
+	# The Loudwater, quick and clear over its stones.
+	var lst := SurfaceTool.new()
+	lst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	lst.set_normal(Vector3.UP)
+	var ly := WorldLayout.LOUDWATER_LEVEL - 0.1
+	var lhalf := WorldLayout.LOUDWATER_WIDTH * 0.5 + 5.0
+	z = WorldLayout.MIN.y - Horizon.REACH
+	while z < WorldLayout.MAX.y + Horizon.REACH:
+		var lx0 := WorldLayout.loudwater_x(z)
+		var lx1 := WorldLayout.loudwater_x(z + step)
+		var la := Vector3(lx0 - lhalf, ly, z)
+		var lb := Vector3(lx0 + lhalf, ly, z)
+		var lc := Vector3(lx1 - lhalf, ly, z + step)
+		var ld := Vector3(lx1 + lhalf, ly, z + step)
+		for v in [la, lb, lc, lb, ld, lc]:
+			lst.add_vertex(v)
+		z += step
+	var lmi := MeshInstance3D.new()
+	lmi.mesh = lst.commit()
+	lmi.material_override = _mats["water"]
+	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lmi.name = "Loudwater"
+	add_child(lmi)
 
 ## The Last Bridge: a stone deck on three arches across the river, level with the Road at both
 ## ends, with low parapets. Solid, so the hero walks over it.

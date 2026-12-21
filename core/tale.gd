@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -25,6 +25,7 @@ const DAY := [
 	CanonDays.SEPT + 38,   # BRIDGE_HELD: 8 October; three black riders hold the Last Bridge
 	CanonDays.SEPT + 41,   # WHITE_RIDER: 11 October; a rider of the Elves drives them off the bridge
 	CanonDays.SEPT + 43,   # PARTY_CROSSES: 13 October; the Ranger and the hobbits cross the Last Bridge
+	CanonDays.SEPT + 50,   # FORD: 20 October; the flight to the Ford of Bruinen, and the flood
 ]
 
 static func beat(state: QuestState) -> int:
@@ -99,6 +100,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# within sight of the bridge: the Ranger's party comes down the Road and crosses.
 			if state.check({"quest": "last_bridge", "done": true}) and state.flags.has("stone_night") and state.flags.has("bridge_in_view") and hour >= 8.0 and hour < 15.0:
 				return PARTY_CROSSES
+		PARTY_CROSSES:
+			# Once the hero has found the stone trolls, coming down the Road near the Ford in the
+			# afternoon (the days between pass unremarked): the flight to the Ford.
+			if state.check({"quest": "three_trolls", "done": true}) and state.flags.has("near_ford") and hour >= 13.0 and hour < 18.0:
+				return FORD
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

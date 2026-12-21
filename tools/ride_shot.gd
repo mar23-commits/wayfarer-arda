@@ -39,8 +39,8 @@ func _init() -> void:
 	rider.tints = Townsfolk.to_tints(info.tints)
 	rider.stance = "ride"
 	root.add_child(rider)
-	var back := -horse.forward() * (float(a[6]) if a.size() > 6 else LastBridgeRiders.SEAT_BACK)
-	rider.position = Vector3(back.x, float(a[5]) if a.size() > 5 else LastBridgeRiders.SEAT, back.y)
+	var back := -horse.forward() * (float(a[6]) if a.size() > 6 else Mounts.SEAT_BACK)
+	rider.position = Vector3(back.x, float(a[5]) if a.size() > 5 else Mounts.SEAT, back.y)
 	rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	rider.rotation.y = horse.facing
 	var rate := float(a[3]) if a.size() > 3 else 0.15

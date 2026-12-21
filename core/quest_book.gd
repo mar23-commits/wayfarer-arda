@@ -191,6 +191,18 @@ const QUESTS := {
 			"dread": {"after_days": 2, "text": "Some nights you wake with a cold hand on your heart, and lie listening for a cry that does not come."},
 		},
 	},
+	"the_ford": {
+		"title": "The Ford of Bruinen",
+		"stages": {
+			"watch": "Something is coming down the Road behind me, very fast. I had better get off the Road and keep out of the way.",
+		},
+		"outcomes": {
+			"flood": "At the Ford of Bruinen I saw a white horse race down the Road with a little one alone on its back, and cross, and stand on the far bank. Nine black riders came after and halted at the water, and then rode in; and the river rose up roaring in a flood, white-crested like a charge of horses, and swept them all away. Behind them on the bank were figures with fire. When the water fell there was nothing in the Ford but stones.",
+		},
+		"echoes": {
+			"flood": {"after_days": 3, "text": "They say in the wild that the Loudwater came down in flood on a day without rain, and that no black horseman has been seen on the Road since."},
+		},
+	},
 	"three_trolls": {
 		"title": "The Three Trolls",
 		"stages": {
