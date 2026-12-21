@@ -39,6 +39,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_folk_go_home_at_night",
+		"test_the_fallen_door_stone",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
 		"test_fight_rolls_and_breath",
@@ -1421,8 +1422,14 @@ func test_the_night_of_the_raid() -> void:
 
 ## The Pony's common room: everything inside the walls, nothing overlapping, the door clear, and
 ## every person standing free and reachable from the door.
+## Every inside (the Pony, the barrow) keeps to the same rules: everything inside the walls, nothing
+## overlapping, a free place to arrive, the door in the front wall, everyone reachable and talkable.
 func test_the_pony_inside() -> void:
-	var plan := InsidePlan.pony()
+	for plan: Dictionary in [InsidePlan.pony(), InsidePlan.barrow()]:
+		_check_inside(plan)
+	check(InsidePlan.DEPTH < -200.0, "insides lie far below the land")
+
+func _check_inside(plan: Dictionary) -> void:
 	var half := Vector2(plan.size.x, plan.size.z) * 0.5
 	var things: Array = plan.things
 	for i in things.size():
@@ -1441,7 +1448,58 @@ func test_the_pony_inside() -> void:
 		check(not InsidePlan.blocked(plan, p.at), "%s stands free" % who)
 		check(InsidePlan.reachable(plan, plan.arrive, p.at), "%s can be reached from the door" % who)
 		check(QuestBook.DIALOGUES.has(who), "%s has a talk" % who)
-	check(InsidePlan.DEPTH < -200.0, "insides lie far below the land")
+	for key in ["gold", "cold"]:
+		if plan.has(key):
+			check(InsidePlan.reachable(plan, plan.arrive, (plan[key] as Vector2) + Vector2(0.0, 1.6)), "%s: the %s can be reached from the door" % [plan.name, key])
+
+## The barrow with the fallen door-stone: its door at the foot of its mound facing the Road, the
+## fallen stone in front but not in the way, by day only; inside, the gold is a choice (take it and
+## something wakes; leave it and it lets you go), and Nob's tale or the barrow itself starts it.
+func test_the_fallen_door_stone() -> void:
+	var hm := heights()
+	check(WorldLayout.BARROWS.has(FallenBarrow.MOUND), "the barrow is one of the barrows on the downs")
+	check(WorldLayout.downs(FallenBarrow.MOUND, WorldLayout.BARROW_DOWNS, WorldLayout.BARROW_DOWNS_RADII) > 0.2, "on the downs")
+	var nearest := INF
+	for b: Vector2 in WorldLayout.BARROWS:
+		nearest = minf(nearest, WorldLayout.road_distance(b))
+	check(is_equal_approx(WorldLayout.road_distance(FallenBarrow.MOUND), nearest), "the nearest barrow to the Road, as Nob says")
+	var d := FallenBarrow.door()
+	var inward := hm.height(FallenBarrow.MOUND.x, FallenBarrow.MOUND.y) - hm.height(d.x, d.y)
+	check(inward > 1.5, "the mound rises behind the door (%.1f m)" % inward)
+	var to_road := WorldLayout.road_distance(d + FallenBarrow.forward() * 20.0) < WorldLayout.road_distance(d)
+	check(to_road, "the door faces toward the Road")
+	var out := FallenBarrow.outside()
+	check(out.distance_to(FallenBarrow.fallen_stone()) > 1.3, "you come out clear of the fallen stone")
+	check(out.distance_to(d) > 1.5 and out.distance_to(FallenBarrow.MOUND) > FallenBarrow.DOOR_OUT, "and out in front of the door")
+	var house := FallenBarrow.house(hm)
+	check(absf((house.out as Vector3).y - hm.height(out.x, out.y)) < 0.01, "on the ground")
+	check(FallenBarrow.open_at(12.0) and not FallenBarrow.open_at(22.0) and not FallenBarrow.open_at(3.0), "by day only")
+	# The story: from Nob, or from walking in; the gold either way.
+	for path in [["Take the gold", "took"], ["Leave it", "left"]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		_talk(st, "nob", ["old mounds", "I might go"])
+		check(st.check({"quest": "fallen_door", "stage": "seek"}) and st.check({"hasItem": "apple"}), "Nob's tale starts the search (and an apple)")
+		st.fire(QuestBook.TRIGGERS, "enter", "fallen_barrow")
+		check(st.check({"quest": "fallen_door", "stage": "inside"}), "inside the barrow")
+		_talk(st, "barrow_gold", [path[0]])
+		check(st.check({"quest": "fallen_door", "outcome": path[1]}), "the gold: %s" % path[1])
+		check(st.flags.has("barrow_gold_done") and st.flags.has("barrow_took") == (path[1] == "took") and (st.gold > 0) == (path[1] == "took"), "the choice is kept")
+	var walk_in := QuestState.new(QuestBook.QUESTS)
+	walk_in.fire(QuestBook.TRIGGERS, "enter", "fallen_barrow")
+	check(walk_in.check({"quest": "fallen_door", "stage": "inside"}), "walking in without Nob's tale starts it too")
+	walk_in.apply([{"quest": "fallen_door", "complete": "left"}])
+	walk_in.fire(QuestBook.TRIGGERS, "enter", "fallen_barrow")
+	check(walk_in.check({"quest": "fallen_door", "outcome": "left"}), "going in again changes nothing")
+	# Built: the inside has its gold on the bier; the outside has its stones.
+	var ins := Inside.new()
+	ins.setup(InsidePlan.barrow(), house, hm)
+	check(ins.get_node_or_null("Gold") != null, "gold on the bier")
+	check(ins.find_children("*", "OmniLight3D", true, false).size() == 1, "one cold glimmer, no lamps")
+	ins.free()
+	var door := FallenBarrowDoor.new()
+	door.setup(hm)
+	check(door.find_children("*", "StaticBody3D", true, false).size() >= 6, "the stones are solid")
+	door.free()
 
 func test_dialogue_rules() -> void:
 	for who: String in QuestBook.DIALOGUES:

@@ -316,6 +316,21 @@ const QUESTS := {
 			"token": {"after_days": 2, "text": "Word comes down the Road that a tall Ranger and four little ones crossed the Last Bridge, and soon after turned off the Road, north into the wooded hills."},
 		},
 	},
+	"fallen_door": {
+		"title": "The Fallen Door-stone",
+		"stages": {
+			"seek": "Nob's old gaffer used to tell of a barrow with its door-stone fallen in: the nearest of the barrows to the Road, at the north end of the downs. Gold inside still, he said, and something else that does not like visitors. If I go, I go by daylight.",
+			"inside": "I am inside the barrow with the fallen door-stone. A low passage of great stones, a chamber, a bier at the far end. The air is cold and does not move.",
+		},
+		"outcomes": {
+			"left": "Inside the barrow with the fallen door-stone, on a bier of stone, something long lay under rotted cloth, and gold lay at its feet: rings, a torc, a clasp. I did not touch it. I came out into the daylight, and the cold let go of me on the grass.",
+			"took": "Inside the barrow with the fallen door-stone I took the gold from the foot of the bier. The cold came down on me as my hand closed, and I was out between the stones before I knew I had moved. The gold is in my pack. It does not warm in the hand.",
+		},
+		"echoes": {
+			"left": {"after_days": 2, "text": "A shepherd on the Road says the old folk of Bree would leave a barrow's gold where it lay, and the barrow would leave them be. \"Most of the time,\" he adds."},
+			"took": {"after_days": 1, "text": "You wake in the dark, cold to the bone, sure that someone has been counting under their breath beside you. There is no one. The gold in your pack is colder than the night."},
+		},
+	},
 	"weathertop_lights": {
 		"title": "Lights on Weathertop",
 		"stages": {
@@ -499,8 +514,11 @@ const DIALOGUES := {
 					{"text": "Have you heard anything about ruffians?", "next": "ruffians"},
 					{"text": "What have Ferny and the southerner been up to?", "next": "ferny", "cond": {"quest": S, "notStarted": true}},
 					{"text": "Farewell."}]},
-			"barrow": {"text": "\"The barrows? Brr. My old gaffer used to say there's one close by the Road, a bit west of the hedge, with its door-stone fallen in. Nobody goes near it. They say there's gold inside still, and something else that doesn't like visitors. Here, have an apple. For courage.\"",
-				"options": [{"text": "Thank you, Nob.", "cond": {"flag": "nob_apple", "not": true}, "effects": [{"give": "apple"}, {"setFlag": "nob_apple"}]}, {"text": "Farewell."}]},
+			"barrow": {"text": "\"The barrows? Brr. My old gaffer used to say the nearest one to the Road, at the north end of the downs, has its door-stone fallen in. Nobody goes near it. They say there's gold inside still, and something else that doesn't like visitors. Here, have an apple. For courage.\"",
+				"options": [{"text": "Thank you, Nob. I might go and look, by daylight.", "cond": {"all": [{"flag": "nob_apple", "not": true}, {"quest": "fallen_door", "notStarted": true}]},
+						"effects": [{"give": "apple"}, {"setFlag": "nob_apple"}, {"quest": "fallen_door", "stage": "seek"}]},
+					{"text": "Thank you, Nob.", "cond": {"flag": "nob_apple", "not": true}, "effects": [{"give": "apple"}, {"setFlag": "nob_apple"}]},
+					{"text": "Farewell."}]},
 			"ruffians": {"text": "Nob looks round and lowers his voice. \"That squint-eyed southerner has been very thick with Bill Ferny. And Ferny's been seen going in and out of the Chetwood every other day this week. That's all I know, and I never told you.\"",
 				"options": [{"text": "What have Ferny and the southerner been up to?", "next": "ferny", "cond": {"quest": S, "notStarted": true}}, {"text": "Farewell."}]},
 			"ferny": {"text": "\"Up to? Whispering, mostly. They go quiet when I bring the beer.\" He wipes his hands on his apron. \"There's talk of riders asking questions on the Road, and gold changing hands. Ferny's never had gold in his life.\"",
@@ -811,6 +829,17 @@ const DIALOGUES := {
 			"bounds_after": {"text": "\"They'll not come up that lane again in a hurry,\" the young Took says. \"The Thain was right glad to hear of it. You're welcome in Tuckborough, Bree-man, whenever you like.\"",
 				"options": [{"text": "Farewell."}]},
 		}},
+	"barrow_gold": {"id": "barrow_gold", "speaker": "At the foot of the bier",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "At the foot of the bier, where the rotted cloth has fallen away, gold lies on the stone: rings, a twisted torc, a clasp set with a dull red stone, a scatter of thin old coins. Whoever lies here was laid down with them a very long time ago.\n\nThe pale glimmer over the bier comes from nowhere. Your breath smokes. The cold is worse close to the stone, and it is not the cold of a cellar.",
+				"options": [
+					{"text": "Take the gold.", "effects": [{"setFlag": "barrow_gold_done"}, {"setFlag": "barrow_took"}, {"gold": 15}, {"quest": "fallen_door", "complete": "took"},
+						{"msg": "As your hand closes on the torc, the glimmer goes out. Something in the dark behind the bier draws a long breath, and a voice with no words in it begins, very low. You do not remember the passage. You are out between the stones, on your knees in the grass, and the gold is in your hand."}]},
+					{"text": "Leave it where it lies.", "effects": [{"setFlag": "barrow_gold_done"}, {"quest": "fallen_door", "complete": "left"},
+						{"msg": "You step back from the bier. The cold eases a little, as if something has turned away. You go back up the passage to the grey daylight, and do not hurry, and do not look back."}]},
+				]},
+		}},
 	"overhear": {"id": "overhear", "speaker": "In the dark behind Ferny's house",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -891,6 +920,9 @@ const TRIGGERS := [
 		"effects": [{"quest": R, "stage": "letter"}, {"msg": "You stand at the gate with Harry until it is dark. Far off on the Road something black moves against the grey, and stops, and is gone. Harry's lantern shakes. \"You saw it too,\" he whispers. \"Thank you. I thought I was going mad.\""}]},
 	{"on": "cleared", "key": "ferny_friends", "cond": {"quest": RAID, "stage": "start"},
 		"effects": [{"give": "halter"}, {"quest": RAID, "stage": "back"}, {"msg": "The ruffians run off into the trees, leaving the bridle and a pony-halter behind."}]},
+	# The Fallen Door-stone: inside the barrow, and the bier.
+	{"on": "enter", "key": "fallen_barrow", "cond": {"any": [{"quest": "fallen_door", "notStarted": true}, {"quest": "fallen_door", "stage": "seek"}]}, "effects": [{"quest": "fallen_door", "stage": "inside"}, {"msg": "Cold air, still and old. The daylight from the door reaches only a little way down the passage."}]},
+	{"on": "pickup", "key": "barrow_bier", "effects": [{"msg": "A bier of a single great stone. On it, under cloth rotted to the colour of earth, something long and narrow lies very still. You do not lift the cloth."}]},
 	# The Gatherers: the sister's stores carried down into the Green Dragon's cellar.
 	# The Thain's Bounds: the Men come up the lane once the watch has waited; driven off, or turned back by words.
 	{"on": "struck", "key": "bounds_men", "cond": {"quest": "thain_bounds", "stage": "men"}, "effects": [{"setFlag": "bounds_hostile"}, {"quest": "thain_bounds", "stage": "fight"}]},

@@ -61,6 +61,38 @@ static func pony() -> Dictionary:
 		},
 	}
 
+## Inside the barrow with the fallen door-stone (core/fallen_barrow.gd): a low passage of great
+## stones opening into a chamber, a stone bier at the far end with what lies on it, and grave-goods
+## along the walls. No fire and no lamps: only the grey daylight from the door and a cold pale
+## glimmer over the bier. Style "barrow": stone walls, floor and roof, no beams, the door an
+## opening onto daylight.
+static func barrow() -> Dictionary:
+	var w := 5.2
+	var d := 9.0
+	return {
+		"name": "the barrow",
+		"style": "barrow",
+		"size": Vector3(w, 2.3, d),
+		"door": Vector2(0.0, d * 0.5),
+		"door_size": Vector2(FallenBarrow.GAP, FallenBarrow.GAP_HIGH),
+		"arrive": Vector2(0.0, d * 0.5 - 1.0),
+		"things": [
+			# The passage: two walls of great stones narrowing the front third of the room.
+			{"kind": "stones", "at": Vector2(-1.75, 2.6), "size": Vector3(1.7, 2.3, 3.8)},
+			{"kind": "stones", "at": Vector2(1.75, 2.6), "size": Vector3(1.7, 2.3, 3.8)},
+			# The bier, and what lies on it under rotted cloth.
+			{"kind": "bier", "at": Vector2(0.0, -3.0), "size": Vector3(1.3, 0.7, 2.4)},
+			# Grave-goods: two chests of stone and a heap of fallen stones in a corner.
+			{"kind": "chest", "at": Vector2(-2.0, -3.6), "size": Vector3(0.9, 0.6, 0.6)},
+			{"kind": "chest", "at": Vector2(2.0, -1.4), "size": Vector3(0.7, 0.55, 0.9)},
+			{"kind": "stones", "at": Vector2(-2.1, -0.6), "size": Vector3(0.8, 0.5, 1.0)},
+		],
+		"lamps": [],
+		"cold": Vector2(0.0, -3.0),          # the pale glimmer over the bier
+		"gold": Vector2(0.0, -2.6),          # the gold, on the bier at its foot end
+		"people": {},
+	}
+
 ## True when a body at local point p (x, z) would stand in a piece of furniture or a wall.
 static func blocked(plan: Dictionary, p: Vector2, r := PASS) -> bool:
 	var half := Vector2(plan.size.x, plan.size.z) * 0.5
