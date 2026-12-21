@@ -92,6 +92,7 @@ func _init() -> void:
 		"test_the_thains_bounds",
 		"test_the_lockholes",
 		"test_the_bridge_gate",
+		"test_word_to_buckland",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
@@ -1327,7 +1328,7 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
@@ -2769,6 +2770,56 @@ func test_the_bridge_gate() -> void:
 	var hm := heights()
 	for p: Vector2 in ShirePlan.gate_men():
 		check(absf(hm.height(p.x, p.y) - hm.height(at.x, at.y)) < 1.0, "the keepers stand by the bar, not down the bank")
+
+## Early March 3019 (Tale.MARISH): the Thain's letter to Buckland by Farmer Maggot, past two Men
+## watching his farm: unseen, seen (a tale of mushrooms), or fought. Buckland holds, as in the books.
+func test_word_to_buckland() -> void:
+	var outcomes := {}
+	for path: Array in [["unseen", []], ["seen", ["Mushrooms", "Go on up"]], ["fought", ["Where I please", "Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.LOCKHOLES
+		st.apply([{"quest": "thain_bounds", "stage": "men"}, {"quest": "thain_bounds", "complete": "turned"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bounds_after", "no letter before the Lockholes")
+		st.apply([{"quest": "lockholes", "stage": "door"}, {"quest": "lockholes", "complete": "sneaked"}])
+		_talk(st, "took", ["take it"])
+		check(st.check({"quest": "word_buckland", "stage": "maggot"}) and st.items.has("thain_letter"), "the hero carries the Thain's letter")
+		check(Tale.next(st, 12.0, false) == Tale.LOCKHOLES, "nothing until the hero comes to Bamfurlong")
+		st.flags["near_bamfurlong"] = true
+		check(Tale.next(st, 12.0, false) == Tale.MARISH, "then spring in the Marish")
+		check(Tale.begin(st, Tale.MARISH, Tale.DAY[Tale.LOCKHOLES]) == Tale.DAY[Tale.MARISH], "the calendar turns on")
+		st.apply([{"quest": "word_buckland", "stage": "watch"}])
+		if path[0] == "seen":
+			st.flags["watch_saw"] = true    # they saw the hero coming up the lane, and called out
+			_talk(st, "watcher", path[1])
+		elif path[0] == "fought":
+			_talk(st, "watcher", path[1])
+			check(st.flags.has("watch_hostile"), "they fight")
+			st.fire(QuestBook.TRIGGERS, "cleared", "watchers")
+			check(st.flags.has("watch_down"), "one down, the other runs")
+		var echoes_before := st.echoes.size()
+		_talk(st, "maggot", ["Thank you"])
+		check(st.check({"quest": "word_buckland", "outcome": path[0]}), "the letter goes over the river: %s" % path[0])
+		check(not st.items.has("thain_letter"), "the letter is given")
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
+		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "letter_after", "Maggot remembers it")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var struck := QuestState.new(QuestBook.QUESTS)
+	struck.fire(QuestBook.TRIGGERS, "struck", "watchers")
+	check(struck.flags.has("watch_hostile") and struck.flags.has("watch_saw"), "striking a watcher starts the fight")
+	var plain := QuestState.new(QuestBook.QUESTS)
+	check(Dialogue.new(QuestBook.DIALOGUES["maggot"], plain).node_id == "first", "Maggot's first talk is as before")
+	for stage: String in QuestBook.QUESTS["word_buckland"].stages:
+		check(Story.TARGETS["word_buckland"].has(stage), "the compass has somewhere to point for %s" % stage)
+	for id: String in ["maggot", "watcher", "took"]:
+		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in March (%s)" % id)
+	var hm := heights()
+	var m: Vector2 = ShirePlan.maggot_spot(hm)[0]
+	var camp := ShirePlan.watchers_camp(hm)
+	check(camp.distance_to(m) > 30.0 and camp.distance_to(m) < 60.0, "the Men camp down the lane, in sight of the gate")
+	check(not ShirePlan.near_hole(camp), "not on a hole")
+	for c: Dictionary in ShirePlan.cottages(hm, "bamfurlong"):
+		check(camp.distance_to(c.pos) > 12.0, "the camp is out in the open, clear of the farm's buildings")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

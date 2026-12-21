@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -32,6 +32,7 @@ const DAY := [
 	CanonDays.SEPT + 146,  # RUFFIANS: 24 January 3019; the Chief's Men are in the Shire, gathering
 	CanonDays.SEPT + 155,  # BOUNDS: 2 February 3019; a night's watch on the bounds of Tookland
 	CanonDays.SEPT + 170,  # LOCKHOLES: 17 February 3019; the Mayor shut in the Lockholes at Michel Delving
+	CanonDays.SEPT + 184,  # MARISH: early March 3019; the Thain's letter to Buckland, by Farmer Maggot
 ]
 
 static func beat(state: QuestState) -> int:
@@ -141,6 +142,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# unremarked): the Mayor in the Lockholes.
 			if state.check({"quest": "lockholes", "stage": "go"}) and state.flags.has("near_lockholes"):
 				return LOCKHOLES
+		LOCKHOLES:
+			# With the Thain's letter, coming into Bamfurlong (the days between pass unremarked):
+			# spring in the Marish, and Men watching Maggot's farm.
+			if state.check({"quest": "word_buckland", "stage": "maggot"}) and state.flags.has("near_bamfurlong"):
+				return MARISH
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).
