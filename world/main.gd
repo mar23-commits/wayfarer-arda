@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var wilds: Wilds
 var shire: Shire
 var marsh: Midgewater
 var horizon: Horizon
@@ -114,9 +115,13 @@ func _ready() -> void:
 	story.sky = sky
 	story.pony.sky = sky
 	# The small places in the wilds: ruins, huts, cairns, milestones.
-	var wilds := Wilds.new()
+	wilds = Wilds.new()
 	add_child(wilds)
 	wilds.setup(heights, story)
+	# Travellers on the East Road now and then: dwarves going west, a peddler, a Ranger.
+	var travellers := RoadTravellers.new()
+	add_child(travellers)
+	travellers.setup(heights, story)
 	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon, wilds]   # (the marsh is added once built)
 	hud = GameHud.new()
 	hud.story = story
@@ -449,6 +454,8 @@ func _process(_dt: float) -> void:
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
 	shire.set_night(night)
+	if wilds:
+		wilds.set_night(night)
 	townsfolk.hour = sky.clock.hour
 	shirefolk.hour = sky.clock.hour
 	if _show_stats:

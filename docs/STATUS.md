@@ -513,6 +513,13 @@
   stones) and Tam the shepherd at his fold (buys deer hides for 3 and boar hides for 4, as often
   as you bring them). Out by day, indoors by night (`WildPlaces.FOLK`). Test
   `test_the_folk_of_the_wilds`.
+- Travellers on the East Road (`core/road_folk.gd`, `world/road_travellers.gd`): after every
+  140 seconds of walking the Road between the Brandywine Bridge and the Last Bridge (not in Bree),
+  a party comes along it towards the hero from out of sight, 190 m off, walks by and is gone past
+  240 m: two dwarves of the Blue Mountains going west (news of orcs in the mountains), a peddler
+  (cold roast venison for 3 pennies) and a Ranger (a word of advice), in turn. They stop while the
+  hero stands close or talks to them. The woodcutter's and shepherd's huts have small windows,
+  lit at night. Test `test_travellers_on_the_road`.
 - Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
   ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.

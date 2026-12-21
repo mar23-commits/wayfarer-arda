@@ -35,6 +35,13 @@ func setup(heights: HeightMap, the_story: Story) -> void:
 	ash.albedo_color = Color(0.12, 0.11, 0.1)
 	ash.roughness = 1.0
 	_mats["ash"] = ash
+	# Windows of the lived-in huts: dark by day, lit warm at night (set_night from main).
+	var win := StandardMaterial3D.new()
+	win.albedo_color = Color(0.1, 0.09, 0.08)
+	win.emission_enabled = true
+	win.emission = Color(1.0, 0.6, 0.28)
+	win.emission_energy_multiplier = 0.0
+	_mats["window"] = win
 	for s: Dictionary in WildPlaces.sites():
 		_build_site(s)
 	if not _smoke.is_empty():
@@ -68,6 +75,10 @@ func _seen(p: Vector2) -> bool:
 	if cam == null:
 		return false
 	return cam.is_position_in_frustum(Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y))
+
+## Lit windows in the huts from dusk to dawn (like Bree's and the Shire's).
+func set_night(amount: float) -> void:
+	(_mats["window"] as StandardMaterial3D).emission_energy_multiplier = amount * 1.3
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -292,6 +303,8 @@ func _shack(root: Node3D) -> void:
 			_box("bark", Vector3(-w / 2 + w * x / 5.0, h * 0.5, sd * (d / 2 + 0.05)), Vector3(0.18, h, 0.18))
 	_roof(w + 0.8, d + 0.9, h, 1.5)
 	_box("wood", Vector3(0.6, 1.0, d / 2 + 0.05), Vector3(0.9, 1.9, 0.08))   # the door
+	_box("window", Vector3(-1.2, 1.35, d / 2 + 0.06), Vector3(0.7, 0.55, 0.05))   # a small window by it
+	_box("wood", Vector3(-1.2, 1.35, d / 2 + 0.08), Vector3(0.06, 0.55, 0.03))
 	_box("stone", Vector3(-w / 2 - 0.35, 1.9, -0.4), Vector3(0.8, 4.6, 0.9), Vector3.ZERO, true)
 	_smoke.append(root.global_transform * Vector3(-w / 2 - 0.35, 4.4, -0.4))
 	# The woodpile along the east wall, under the eaves.
@@ -315,6 +328,7 @@ func _fold(root: Node3D) -> void:
 	_box("stone", Vector3(0, 0.6, 0), Vector3(w, 2.2, d), Vector3.ZERO, true)
 	_roof(w + 0.7, d + 0.8, 1.7, 1.3)
 	_box("wood", Vector3(0.0, 0.9, d / 2 + 0.03), Vector3(0.8, 1.6, 0.06))
+	_box("window", Vector3(1.25, 1.2, d / 2 + 0.04), Vector3(0.5, 0.45, 0.05))   # a small window, lit at night
 	_box("stone", Vector3(w / 2 - 0.4, 2.7, -0.6), Vector3(0.6, 1.4, 0.6), Vector3.ZERO, true)
 	_smoke.append(root.global_transform * Vector3(w / 2 - 0.4, 3.6, -0.6))
 	var c := Vector2(0, 11)

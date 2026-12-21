@@ -101,6 +101,7 @@ func _init() -> void:
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
+		"test_travellers_on_the_road",
 		"test_houses_are_built_for_their_folk",
 		"test_the_seasons_turn",
 		"test_hole_windows_sit_in_their_faces",
@@ -3274,6 +3275,34 @@ func test_the_folk_of_the_wilds() -> void:
 	var d := _talk(sh, "shepherd", ["buy hides"])
 	check(d.options().size() == 1, "nothing to sell, only goodbye")
 	check(Dialogue.new(QuestBook.DIALOGUES["shepherd"], sh).node_id == "again", "he knows you the second time")
+
+## Travellers on the East Road: each kind has its people and the leader talks; they walk on the
+## Road (not in Bree, the Shire or over the river), companions a step behind; the peddler sells.
+func test_travellers_on_the_road() -> void:
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for k: Array in RoadFolk.KINDS:
+		check(story.has(k[0]) and QuestBook.DIALOGUES.has(k[0]), "%s has a person and talk" % k[0])
+		for c: String in k[1]:
+			check(story.has(c), "%s walks with them" % c)
+		check(float(k[2]) > 0.8 and float(k[2]) < 1.6, "%s walk at a walking pace" % k[0])
+	check(not RoadFolk.on_their_road(WorldLayout.TOWN_CENTRE), "not in Bree town")
+	check(not RoadFolk.on_their_road(WorldLayout.FROGMORTON), "not in the Shire")
+	check(not RoadFolk.on_their_road(WorldLayout.LAST_BRIDGE + Vector2(300, 0)), "not over the Hoarwell")
+	var mid := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.FORSAKEN_INN) + 400.0)
+	check(RoadFolk.on_their_road(mid), "on the Road in the Lone-lands")
+	var s := WorldLayout.road_along(mid)
+	for dir: float in [1.0, -1.0]:
+		var lead: Vector2 = RoadFolk.place(s, dir, 0)[0]
+		var back: Vector2 = RoadFolk.place(s, dir, 1)[0]
+		check(WorldLayout.road_distance(lead) < WorldLayout.ROAD_WIDTH * 0.5 + 0.5 and WorldLayout.road_distance(back) < WorldLayout.ROAD_WIDTH * 0.5 + 0.5, "they walk on the Road")
+		var way: Vector2 = RoadFolk.place(s, dir, 0)[1]
+		check((lead - back).dot(way) > 1.0, "the companion walks behind")
+	check(RoadFolk.MEET_AT < RoadFolk.GONE_AT, "they leave further off than they come")
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.gold = 4
+	_talk(st, "road_peddler", ["venison"])
+	check(st.gold == 1 and int(st.items.get("roast_venison", 0)) == 1, "the peddler sells cold venison for three pennies")
+	check(FileAccess.get_file_as_string("res://world/main.gd").contains("wilds.set_night("), "the huts' windows light at night")
 
 ## Every house in Bree, Bree-land and the Shire: hobbits' cottages (the Shire, Buckland, Staddle)
 ## are lower than Men's (Bree, Archet, Combe); no window sits over the door or crowds a corner, and
