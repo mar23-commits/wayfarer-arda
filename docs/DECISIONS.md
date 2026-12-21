@@ -252,3 +252,6 @@ What was decided and why. Newest first.
   not the barrow the four hobbits were taken to, and no wight is seen or fought: only a cold, a
   glimmer and a voice with no words. Taking the gold is allowed and costs only bad dreams. Barrows
   are entered by day only.
+- The gate on the Brandywine Bridge (21 Dec 2026, same option): the books have the Men's gate on
+  the Bridge by November 3019 without a date; we build it after the Lockholes (February). The
+  hero gets through, but the gate stands.

@@ -371,7 +371,9 @@ func _maybe_screenshot() -> void:
 			walker._press_bow()
 		if args.has("quest") and i == 2:   # --quest=stage (the first quest) or --quest=id:stage
 			var qs := String(args.quest).split(":")
-			if qs.size() == 2:
+			if qs.size() == 3 and qs[1] == "done":   # --quest=id:done:outcome
+				story.state.apply([{"quest": qs[0], "stage": "picture"}, {"quest": qs[0], "complete": qs[2]}])
+			elif qs.size() == 2:
 				story.state.apply([{"quest": qs[0], "stage": qs[1]}])
 			else:
 				story.state.apply([{"quest": "chetwood_thieves", "stage": args.quest}])
