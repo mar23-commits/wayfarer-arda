@@ -77,6 +77,7 @@ func _init() -> void:
 		"test_the_last_bridge",
 		"test_the_stone_trolls",
 		"test_the_ford_of_bruinen",
+		"test_rivendell",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -2072,3 +2073,45 @@ func test_the_ford_of_bruinen() -> void:
 	q.apply([{"quest": "the_ford", "stage": "watch"}, {"quest": "the_ford", "complete": "flood"}])
 	check(q.check({"quest": "the_ford", "done": true}), "the quest ends with the flood")
 	check(FileAccess.get_file_as_string("res://world/ford_flight.gd").contains("dread_from[\"ford\"]"), "its own dread")
+
+## Rivendell: a deep hidden valley of the Loudwater in high moors north-east of the Ford, the house
+## on a level shelf above the east bank, reached up the valley's floor; the hero a guest.
+func test_rivendell() -> void:
+	var hm := heights()
+	var h := WorldLayout.RIVENDELL_HOUSE
+	var rx := WorldLayout.loudwater_x(h.y)
+	check(h.x > rx, "the house stands on the east bank")
+	check(h.distance_to(WorldLayout.ford()) > 450.0 and h.y < WorldLayout.ford().y - 400.0, "up the river, north of the Ford, out of sight of the Road")
+	check(WorldLayout.rim_distance(h) > 80.0, "inside the land")
+	var floor_y := hm.height(h.x, h.y)
+	check(absf(floor_y - (WorldLayout.LOUDWATER_LEVEL + 7.0)) < 0.6, "the shelf is level, a little above the water (%.1f m)" % floor_y)
+	var lo := INF
+	for k in 9:
+		var a := TAU * k / 9.0
+		var q := h + Vector2(cos(a), sin(a)) * WorldLayout.RIVENDELL_SHELF * 0.7
+		lo = minf(lo, hm.height(q.x, q.y))
+	check(floor_y - lo < 0.8, "the whole shelf is level")
+	var moor := hm.height(rx - 180.0, h.y)
+	check(moor > floor_y + 50.0, "high moors above the valley (%.0f m over the floor)" % (moor - floor_y))
+	check(hm.height(rx, h.y) < WorldLayout.LOUDWATER_LEVEL, "the river runs below the house")
+	# The way up the valley's floor from the Ford: no step steeper than a person can walk.
+	var worst := 0.0
+	var prev := Vector2.ZERO
+	var prev_h := 0.0
+	for k in 60:
+		var z := lerpf(WorldLayout.ford().y - 60.0, h.y + 25.0, k / 59.0)
+		var p := Vector2(WorldLayout.loudwater_x(z) + 20.0, z)
+		var y := hm.height(p.x, p.y)
+		if k > 0:
+			worst = maxf(worst, absf(y - prev_h) / p.distance_to(prev))
+		prev = p
+		prev_h = y
+	check(worst < 0.5, "the valley's floor can be walked up from the Ford (steepest %.0f%%)" % (worst * 100.0))
+	check(WorldLayout.forest_density(h, 0.9) == 0.0 and Scatter.is_kept_clear(h), "no trees on the shelf")
+	check(QuestBook.DIALOGUES.has("elf_1"), "an Elf of the house greets the hero")
+	var q := QuestState.new(QuestBook.QUESTS)
+	q.apply([{"quest": "rivendell", "stage": "seek"}, {"quest": "rivendell", "complete": "guest"}])
+	check(q.check({"quest": "rivendell", "done": true}), "the hero is a guest")
+	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for id: String in ["elf_1", "elf_2", "elf_3"]:
+		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)

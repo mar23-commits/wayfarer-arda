@@ -191,6 +191,16 @@ const QUESTS := {
 			"dread": {"after_days": 2, "text": "Some nights you wake with a cold hand on your heart, and lie listening for a cry that does not come."},
 		},
 	},
+	"rivendell": {
+		"title": "The Hidden Valley",
+		"stages": {
+			"seek": "The white horse and the little one went on east past the Ford. Somewhere up the river, they say, there is a hidden valley where the Elves dwell, and a house where any traveller of good will may rest.",
+		},
+		"outcomes": {
+			"guest": "Up the Loudwater, deep in its valley among the high moors, I came to the house of Elrond, and the Elves made me welcome as a guest. The little one from the Ford lies sleeping there, under the master's care. They say he will mend.",
+		},
+		"echoes": {},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -265,6 +275,17 @@ const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. 
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
 const DIALOGUES := {
+	"elf_1": {"id": "elf_1", "speaker": "An Elf of the house",
+		"entries": [{"cond": {"quest": "rivendell", "done": true}, "node": "again"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "A tall Elf in grey comes down the porch steps to meet you, and there is no surprise in his face. \"Be welcome to the house of Elrond, traveller. Few find this valley who are not meant to. You have come a long and weary road, I think; there is food within, and rest, and no one here will ask what you cannot tell.\"",
+				"options": [{"text": "A white horse crossed the Ford with a little one on it. Is he here?", "next": "frodo"},
+					{"text": "Thank you. I will rest a while.", "effects": [{"quest": "rivendell", "complete": "guest"}, {"msg": "The Elf bows, and goes back up into the house."}]}]},
+			"frodo": {"text": "His face grows grave, then gentle. \"He is here. He was brought in from the Ford more dead than living, with a cold wound in him that would have taken him in another day. The master of the house sits by him. He will mend.\" He looks at you a moment longer. \"You followed them, I think, all the long way from Bree. That was well done, and not without danger. Rest now.\"",
+				"options": [{"text": "I will. Thank you.", "effects": [{"quest": "rivendell", "complete": "guest"}]}]},
+			"again": {"text": "\"The valley keeps its peace,\" the Elf says. \"Rest while you may. There are many here who would hear news of the lands west of the Mountains.\"",
+				"options": [{"text": "Farewell."}]},
+		}},
 	"barliman": {"id": "barliman", "speaker": "Barliman Butterbur",
 		"entries": [{"cond": {"quest": Q, "done": true}, "node": "thanks"},
 			{"cond": {"all": [{"quest": Q, "done": false}, {"hasItem": "strongbox"}]}, "node": "return"},

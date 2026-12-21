@@ -72,6 +72,8 @@ func _country(p: Vector2) -> float:
 	# East of the Trollshaws the land falls away toward the Loudwater, rising to the far east
 	# into the first foothills of the Misty Mountains.
 	add += smoothstep(7400.0, 8200.0, p.x) * (10.0 + absf(_ridge.get_noise_2d(p.x, p.y)) * 30.0) * smoothstep(40.0, 260.0, WorldLayout.road_distance(p))
+	# The high moors round Rivendell's hidden valley.
+	add += WorldLayout.rivendell_gorge(p) * (70.0 + _mid.get_noise_2d(p.x * 1.5, p.y * 1.5) * 8.0)
 	# The trolls' clearing: a level hollow among the hills, with the slope rising behind it.
 	var tc := p.distance_to(WorldLayout.TROLL_CLEARING)
 	if tc < WorldLayout.TROLL_CLEARING_RADIUS * 3.0:
@@ -176,7 +178,9 @@ func _wet_land(p: Vector2, h: float) -> float:
 	var lhalf := WorldLayout.LOUDWATER_WIDTH * 0.5
 	if ld < WorldLayout.LOUDWATER_VALLEY:
 		var at_ford := 1.0 - smoothstep(WorldLayout.FORD_REACH, WorldLayout.FORD_REACH + 140.0, p.distance_to(WorldLayout.ford()))
-		var lside := WorldLayout.LOUDWATER_LEVEL + lerpf(6.0, 1.5, at_ford) + maxf(0.0, ld - lhalf - 10.0) * 0.07
+		# Among the high moors the valley is a gorge: a narrow floor and steep sides.
+		var gorge := WorldLayout.rivendell_gorge(p)
+		var lside := WorldLayout.LOUDWATER_LEVEL + lerpf(6.0, 1.5, at_ford) + maxf(0.0, ld - lhalf - lerpf(10.0, 30.0, gorge)) * lerpf(0.07, 1.1, gorge)
 		var lkv := 1.0 - smoothstep(WorldLayout.LOUDWATER_VALLEY * 0.6, WorldLayout.LOUDWATER_VALLEY, ld)
 		h = lerpf(h, minf(h, lside), lkv)
 		var bank := lerpf(8.0, 30.0, at_ford)
@@ -185,6 +189,10 @@ func _wet_land(p: Vector2, h: float) -> float:
 			var lbed := WorldLayout.LOUDWATER_LEVEL - depth * (1.0 - smoothstep(0.0, lhalf, ld)) - 0.15
 			var lk := 1.0 - smoothstep(lhalf, lhalf + bank, ld)
 			h = lerpf(h, minf(h, lbed), lk)
+	# The shelf above the east bank where the house stands, level.
+	var hd := p.distance_to(WorldLayout.RIVENDELL_HOUSE)
+	if hd < WorldLayout.RIVENDELL_SHELF * 1.7:
+		h = lerpf(h, WorldLayout.LOUDWATER_LEVEL + 7.0, 1.0 - smoothstep(WorldLayout.RIVENDELL_SHELF, WorldLayout.RIVENDELL_SHELF * 1.7, hd))
 	return h
 
 var _marsh_level := NAN

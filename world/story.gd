@@ -68,6 +68,7 @@ const TARGETS := {
 	"last_bridge": {"held": "bridge", "stone": "bridge_stone"},
 	"three_trolls": {"trail": "troll_sign", "clearing": "troll_sign"},
 	"the_ford": {"watch": "ford"},
+	"rivendell": {"seek": "elf_1"},
 }
 const GARDEN_RADIUS := 7.0
 
@@ -354,6 +355,15 @@ func place_weathertop_signs() -> void:
 	for k: String in Weathertop.SIGNS:
 		var at := Weathertop.sign_at(k)
 		_clue(k, labels[k], _ground(at) + Vector3(0, 0.3, 0), "pickup", "weathertop_lights", "search")
+
+## The Elves of the house: one on the porch who greets the hero, two on the terrace.
+func place_rivendell_folk() -> void:
+	var f := Rivendell.frame()
+	var spots := {"elf_1": [Vector3(-2.0, 0.3, 9.5), true], "elf_2": [Vector3(6.0, 0.1, 15.0), false], "elf_3": [Vector3(9.0, 0.1, 17.0), false]}
+	for id: String in spots:
+		var at: Vector3 = f * (spots[id][0] as Vector3)
+		var out: Vector3 = f.basis * Vector3(0, 0, 1)
+		_place_person(id, _story_info, self, at, atan2(-out.x, -out.z) + PI, spots[id][1])
 
 ## The Ranger's trail north from the Road, and what is to be seen in the trolls' clearing.
 func place_troll_signs() -> void:
@@ -933,6 +943,8 @@ func _task(id: String, stage: String) -> String:
 			return "Go down to the dell under Weathertop"
 		["dell_night", "search"]:
 			return "Look round the empty camp in the dell"
+		["rivendell", "seek"]:
+			return "Go up the Loudwater to the hidden valley"
 		["the_ford", "watch"]:
 			return "Keep clear of the Road and watch the Ford"
 		["three_trolls", "watch"]:

@@ -375,6 +375,17 @@ STORY = {
     "troll": dict(gender=1.0, age=0.75, kind="man", muscle=1.0, weight=1.0, height=0.5, hair="short02", hair_tint="darkgrey",
                   tunic="brown", breeches="brown", hem="thigh",
                   gear=dict(tint_belt=(0.3, 0.25, 0.2))),
+    # Elves of the house of Elrond (our own people, unnamed): tall, fair of face, long-haired,
+    # in grey, white and soft green.
+    "elf_1": dict(gender=1.0, age=0.5, kind="man", muscle=0.55, weight=0.35, height=0.6, hair="long01", hair_tint="black",
+                  tunic="grey", breeches="grey", hem="knee",
+                  gear=dict(tint_trim=(0.75, 0.75, 0.78), tint_belt=(0.55, 0.55, 0.58), tint_boots=(0.5, 0.48, 0.45))),
+    "elf_2": dict(gender=0.0, age=0.5, kind="woman", muscle=0.4, weight=0.3, height=0.6, hair="long01", hair_tint="darkbrown",
+                  tunic="white", breeches="white", hem="ankle",
+                  gear=dict(tint_trim=(0.7, 0.78, 0.68))),
+    "elf_3": dict(gender=1.0, age=0.5, kind="man", muscle=0.6, weight=0.35, height=0.62, hair="long01", hair_tint="flaxen",
+                  tunic="green", breeches="grey", hem="knee",
+                  gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.55, 0.6, 0.52))),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -457,6 +468,16 @@ LOOKS = {
                         "ear-scale-incr": 1.0, "ear-wing-incr": 0.8, "neck-scale-horiz-incr": 1.0, "cheek-volume-incr": 0.6,
                         "forehead-scale-vert-decr": 0.9, "forehead-trans-forward": 0.8},
                   complexion=dict(tint=(0.72, 0.7, 0.62), ruddy=0.2), facial="clean", bald="crown", eye_color="brownlight"),
+    # Elves: fair and ageless, keen-eyed, no beards, ears a little leaf-shaped.
+    "elf_1": dict(face={"head": "oval", "head-fat-decr": 0.6, "cheek-bones-incr": 0.5, "nose-scale-horiz-decr": 0.4, "eyebrows-angle-up": 0.3},
+                  more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                  complexion=dict(tint=(1.02, 0.99, 0.96)), eye_color="grey", facial="clean"),
+    "elf_2": dict(face={"head": "oval", "head-fat-decr": 0.5, "cheek-bones-incr": 0.4, "eye-scale-incr": 0.3, "nose-scale-horiz-decr": 0.5},
+                  more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                  complexion=dict(tint=(1.04, 1.0, 0.97)), eye_color="grey", facial="clean"),
+    "elf_3": dict(face={"head": "rectangular", "head-fat-decr": 0.5, "chin-prominent-incr": 0.4, "cheek-bones-incr": 0.6},
+                  more={"ears/l-ear-shape-pointed.target.gz": 0.3, "ears/r-ear-shape-pointed.target.gz": 0.3},
+                  complexion=dict(tint=(1.0, 0.97, 0.93)), eye_color="lightblue", facial="clean"),
     # No face is seen under the hood; nothing grows there.
     "wraith": dict(facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
