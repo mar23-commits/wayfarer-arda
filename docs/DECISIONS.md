@@ -257,3 +257,7 @@ What was decided and why. Newest first.
   hero gets through, but the gate stands.
 - Word to Buckland (21 Dec 2026, same option): Tookland and Buckland holding out is from the books;
   the Thain's letter, Maggot carrying it and the watchers on his lane are our own.
+- Seed for the Sowing (21 Dec 2026, same option): the Men's sheds and their "gathering and sharing"
+  are from the books; the seed corn, the shed by Bywater's pool, its guard and the date (20 March
+  3019) are our own. The hero gets the seed out (unseen while the guard sleeps, bought, or fought);
+  the Men's hold stands.

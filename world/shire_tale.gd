@@ -15,6 +15,8 @@
 ## pay their toll or fight (the one left standing runs).
 ## Early March 3019 (Tale.MARISH): the Thain's letter to Farmer Maggot, past two Men camped on his
 ## lane watching the farm: unseen (by night, low, or round by the fields), seen, or fought.
+## 20 March 3019 (Tale.SOWING): Bywater's seed corn, gathered by the Men, out of their shed by the
+## pool and back to the Green Dragon: lifted while the guard sleeps, bought, or fought for.
 class_name ShireTale
 extends Node3D
 
@@ -56,6 +58,13 @@ var _watch_fire: Node3D
 var _watch_hailed := false
 var _watch_hostile := false
 var _watch_routed := false
+const SHED := "shed_guard"
+var _shed: Dictionary
+var _shed_bar: Node3D
+var _shed_door: Node3D
+var _shed_guard: Foe
+var _shed_hostile := false
+var _shed_hailed := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -71,6 +80,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_bounds()
 	_build_lockholes()
 	_build_gate()
+	_build_shed()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -140,6 +150,7 @@ func _process(_dt: float) -> void:
 	_lockholes(st, hp)
 	_bridge_gate(st, hp)
 	_marish(st, hp)
+	_sowing(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -719,3 +730,200 @@ func _make_gatherers() -> void:
 				Usable.face_for_talk(person, by)
 				story.talk_to("gatherers")
 			person.add_child(u)
+
+## The Chief's Men's shed by Bywater's pool: raw planks under a tarred roof, a barred door.
+func _build_shed() -> void:
+	_shed = ShirePlan.seed_shed(hm)
+	var at: Vector2 = _shed.pos
+	var size: Vector2 = _shed.size
+	var f := float(_shed.facing)
+	var y := hm.height(at.x, at.y)
+	for c: Vector2 in TownPlan.corners(_shed):
+		y = minf(y, hm.height(c.x, c.y))
+	var root := Node3D.new()
+	root.name = "SeedShed"
+	add_child(root)
+	root.global_position = Vector3(at.x, y, at.y)
+	root.global_rotation.y = f
+	var planks := _planks(Color(0.78, 0.7, 0.6))     # raw new planks (Poly Haven, CC0)
+	var tar := StandardMaterial3D.new()
+	tar.albedo_color = Color(0.09, 0.08, 0.07)
+	tar.roughness = 0.8
+	var dark := _planks(Color(0.42, 0.33, 0.25))
+	const WALL := 2.6
+	var walls := MeshInstance3D.new()
+	var wm := BoxMesh.new()
+	wm.size = Vector3(size.x, WALL + 1.0, size.y)   # a metre sunk into the ground for uneven banks
+	walls.mesh = wm
+	walls.material_override = planks
+	walls.position = Vector3(0.0, (WALL - 1.0) * 0.5, 0.0)
+	root.add_child(walls)
+	# Uprights along the walls, so it reads as planks and posts rather than a block.
+	for i in 6:
+		for side: float in [-1.0, 1.0]:
+			var up := MeshInstance3D.new()
+			var um := BoxMesh.new()
+			um.size = Vector3(0.16, WALL, 0.08)
+			up.mesh = um
+			up.material_override = dark
+			up.position = Vector3(-size.x * 0.5 + 0.1 + i * (size.x - 0.2) / 5.0, WALL * 0.5, side * (size.y * 0.5 + 0.04))
+			root.add_child(up)
+	var roof := MeshInstance3D.new()
+	var rm := PrismMesh.new()
+	rm.size = Vector3(size.y + 0.8, 1.5, size.x + 0.6)
+	roof.mesh = rm
+	roof.material_override = tar
+	roof.position = Vector3(0.0, WALL + 0.75, 0.0)
+	roof.rotation.y = PI * 0.5
+	root.add_child(roof)
+	# The door in the middle of the front, hung on its left edge; the bar across it.
+	_shed_door = Node3D.new()
+	_shed_door.position = Vector3(-0.8, 0.0, size.y * 0.5 + 0.05)
+	root.add_child(_shed_door)
+	var door := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(1.6, 2.1, 0.08)
+	door.mesh = dm
+	door.material_override = dark
+	door.position = Vector3(0.8, 1.05, 0.0)
+	_shed_door.add_child(door)
+	_shed_bar = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.4, 0.16, 0.12)
+	(_shed_bar as MeshInstance3D).mesh = bm
+	(_shed_bar as MeshInstance3D).material_override = dark
+	_shed_bar.position = Vector3(0.0, 1.1, size.y * 0.5 + 0.16)
+	root.add_child(_shed_bar)
+	for side: float in [-1.0, 1.0]:
+		var cleat := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.12, 0.3, 0.14)
+		cleat.mesh = cm
+		cleat.material_override = dark
+		cleat.position = Vector3(side * 1.05, 1.1, size.y * 0.5 + 0.12)
+		root.add_child(cleat)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(size.x, WALL + 1.0, size.y)
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = walls.position
+	root.add_child(body)
+	# The guard's bucket.
+	var gs := ShirePlan.shed_guard_spot(_shed)
+	var bucket := MeshInstance3D.new()
+	var km := CylinderMesh.new()
+	km.top_radius = 0.2
+	km.bottom_radius = 0.24
+	km.height = 0.42
+	bucket.mesh = km
+	bucket.material_override = dark
+	add_child(bucket)
+	var bp := gs + Vector2(sin(f), cos(f)) * -0.6
+	bucket.global_position = Vector3(bp.x, hm.height(bp.x, bp.y) + 0.21, bp.y)
+	var u := Usable.new()
+	u.verb = "Lift the bar"
+	u.label = "the shed door"
+	u.reach = 3.0
+	add_child(u)
+	var dp := ShirePlan.before_shed(_shed, 0.2)
+	u.global_position = Vector3(dp.x, y + 1.1, dp.y)
+	u.on_use = func(_by: Node3D) -> void:
+		_open_shed()
+
+func _planks(tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var p := "res://assets/textures/oak_wood_planks/oak_wood_planks"
+	m.albedo_texture = load(p + "_diff.jpg")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(p + "_nor.jpg")
+	m.roughness_texture = load(p + "_rough.jpg")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.6
+	return m
+
+## Lifting the bar: refused while the guard is watching (he calls out instead), else the seed corn.
+func _open_shed() -> void:
+	var st: QuestState = story.state
+	if not st.check({"quest": "seed_corn", "stage": "go"}):
+		if story.hud:
+			story.hud.say("Sacks and barrels in the dark, and a smell of meal. Nothing you have come for." if st.check({"quest": "seed_corn", "notStarted": true}) else "The shed is bare now but for the smell of meal.")
+		return
+	var g := _shed_guard if _shed_guard and is_instance_valid(_shed_guard) and not _shed_guard.is_down() else null
+	if g and not st.flags.has("seed_bribed"):
+		if _shed_hostile:
+			if story.hud:
+				story.hud.say("Not with him at your back.")
+			return
+		if g.alerted:
+			Usable.face_for_talk(g, hero)
+			story.talk_to("shed_guard")
+			return
+	st.apply([{"give": "seed_corn"}, {"quest": "seed_corn", "stage": "back"},
+		{"msg": "The bar comes up with a scrape. Inside, behind the Chief's barrels, the seed corn is still in its sacks, marked with the farms' own marks. You take what you can carry, and it is most of it."}])
+
+## The shed's guard: out once the tale has come to the sowing; asleep on his bucket by night.
+func _sowing(st: QuestState, hp: Vector2) -> void:
+	if _shed.is_empty():
+		return
+	if hp.distance_to(_shed.pos) < 50.0:
+		st.flags["near_seed_shed"] = true
+	else:
+		st.flags.erase("near_seed_shed")
+	var taken := not st.check({"quest": "seed_corn", "notStarted": true}) and not st.check({"quest": "seed_corn", "stage": "go"})
+	_shed_bar.visible = not taken
+	_shed_door.rotation.y = -1.2 if taken else 0.0
+	var want := Tale.beat(st) >= Tale.SOWING and not st.flags.has("seed_guard_down")
+	if want and _shed_guard == null:
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(3, 4)
+		var gs := ShirePlan.shed_guard_spot(_shed)
+		var made: Array = story.director.add_band(get_parent(), band, gs, hm, SHED, true)
+		if made.is_empty():
+			return
+		_shed_guard = made[0]
+		_shed_guard.position = Vector3(gs.x, hm.height(gs.x, gs.y), gs.y)
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "the Man at the shed"
+		u.position.y = 1.6
+		u.reach = 4.0
+		u.on_use = func(by: Node3D) -> void:
+			if _shed_guard and not _shed_guard.is_down() and not _shed_hostile:
+				Usable.face_for_talk(_shed_guard, by)
+				story.talk_to("shed_guard")
+		_shed_guard.add_child(u)
+	if _shed_guard == null or not is_instance_valid(_shed_guard):
+		_shed_guard = null
+		return
+	var g := _shed_guard
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var night := hour >= 20.5 or hour < 5.5
+	var f := float(_shed.facing)
+	if not g.alerted and not g.is_down() and not st.flags.has("seed_bribed"):
+		g.dozing = night
+		g.facing = f + PI      # looking out from the door, over the green (a foe faces -z)
+	if not _shed_hostile and g.fighter.health < g.fighter.health_max:
+		st.fire(QuestBook.TRIGGERS, "struck", SHED)
+	if not _shed_hostile and st.flags.has("seed_hostile"):
+		_shed_hostile = true
+		story.director.make_hostile(SHED)
+	# He calls out to a hero he has seen coming to his door.
+	if st.check({"quest": "seed_corn", "stage": "go"}) and g.alerted and not g.is_down() and not _shed_hailed and not _shed_hostile \
+			and not st.flags.has("seed_bribed") and hp.distance_to(g.ground_pos()) < 10.0 and story.talk_page and not story.talk_page.is_open():
+		_shed_hailed = true
+		Usable.face_for_talk(g, hero)
+		story.talk_to("shed_guard")
+	# Bought: he goes to look at the pool, his back to the shed.
+	if st.flags.has("seed_bribed") and not _shed_hostile:
+		g.parley = true
+		g.alerted = false
+		g.awareness = 0.0
+		var pool := WorldLayout.BYWATER_POOL
+		var by_pool := pool + ((_shed.pos as Vector2) - pool).normalized() * (WorldLayout.BYWATER_POOL_RADIUS + 3.0)
+		g.goal = by_pool
+		var to := pool - g.ground_pos()
+		if g.ground_pos().distance_to(by_pool) < 1.5:
+			g.facing = atan2(-to.x, -to.y)

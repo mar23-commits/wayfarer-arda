@@ -78,6 +78,7 @@ const TARGETS := {
 	"bridge_gate": {"gate": "bridge_gate"},
 	"word_buckland": {"maggot": "maggot", "watch": "maggot"},
 	"buckland_answer": {"took": "great_smials"},
+	"seed_corn": {"go": "seed_shed", "back": "green_dragon"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -575,6 +576,8 @@ func _tale() -> void:
 		elif b == Tale.MARISH:
 			state.apply([{"msg": "Spring is coming in the Marish: the fields are wet and green, and the rooks are building. Out on the lane from Stock a thin smoke goes up where two of the Chief's Men sit by a fire, watching Farmer Maggot's gate."},
 				{"quest": "word_buckland", "stage": "watch"}])
+		elif b == Tale.SOWING:
+			state.apply([{"msg": "Late March, and the Water runs high and brown past Bywater. The fields along it lie bare. By the pool stands the Men's shed, raw new planks under a tarred roof, and a big Man sits on a bucket by its barred door."}])
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
@@ -1042,6 +1045,10 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["seed_corn", "go"]:
+			return "Get Bywater's seed corn out of the Men's shed by the pool"
+		["seed_corn", "back"]:
+			return "Take the seed corn to the landlord of the Green Dragon"
 		["buckland_answer", "took"]:
 			return "Carry Buckland's answer to the young Took at the Great Smials"
 		["word_buckland", "maggot"]:
@@ -1228,6 +1235,9 @@ func _shire_place(place: String) -> Variant:
 		"lockholes":
 			var lk := ShirePlan.before_door(ShirePlan.lockholes(), 2.0)
 			return Vector3(lk.x, 0, lk.y)
+		"seed_shed":
+			var sd := ShirePlan.before_shed(ShirePlan.seed_shed(hm), 2.0)
+			return Vector3(sd.x, 0, sd.y)
 		"bounds_stone":
 			var bs := ShirePlan.bounds_stone()
 			return Vector3(bs.x, 0, bs.y)
