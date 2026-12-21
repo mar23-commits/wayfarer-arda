@@ -85,6 +85,7 @@ func _init() -> void:
 		"test_the_shire_villages",
 		"test_the_shire_hobbits",
 		"test_every_script_loads",
+		"test_textures_keep_to_their_budget",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -2376,6 +2377,22 @@ func test_every_script_loads() -> void:
 			if f.ends_with(".gd"):
 				var sc := load(dir + "/" + f) as GDScript
 				check(sc != null and sc.can_instantiate(), "%s/%s loads" % [dir, f])
+
+## The game data must fit in a 500 MB zip (21 Dec 2026). Only the ground keeps 2048 normal maps
+## (it is seen close everywhere); walls, roofs, wood and bark use 1024, teeth 512.
+func test_textures_keep_to_their_budget() -> void:
+	var ground := ["leafy_grass", "forest_ground_04", "rocky_terrain_02", "brown_mud_02", "muddy_tracks"]
+	for d: String in DirAccess.get_directories_at("res://assets/textures"):
+		var imp := "res://assets/textures/%s/%s_nor.jpg.import" % [d, d]
+		if not FileAccess.file_exists(imp) or d in ground:
+			continue
+		var cf := ConfigFile.new()
+		cf.load(imp)
+		var lim := int(cf.get_value("params", "process/size_limit", 0))
+		check(lim > 0 and lim <= 1024, "%s's normal map is at most 1024" % d)
+	var cf := ConfigFile.new()
+	cf.load("res://assets/people/shared/teeth.png.import")
+	check(int(cf.get_value("params", "process/size_limit", 0)) == 512, "teeth at 512")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.
