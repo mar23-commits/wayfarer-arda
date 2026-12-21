@@ -142,7 +142,9 @@ func _build_hole(h: Dictionary) -> void:
 	_mesh(hood.commit(), _mats["turf"], xf)
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	var front_w := minf(w * 0.86, rx * 1.5)
-	var front_h := minf(2.7, ry - 0.3) if not big else ry * 0.55
+	# A great warren's front reaches above its top row of windows (two rows: about 5 m).
+	var two_rows: bool = h.kind in ["brandy_hall", "great_smials"]
+	var front_h := minf(2.7, ry - 0.3) if not big else (5.1 if two_rows else ry * 0.62)
 	var doors := int(h.doors)
 	var door_r := 1.05 if h.kind == "bag_end" else 0.95
 	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
@@ -158,13 +160,16 @@ func _build_hole(h: Dictionary) -> void:
 	for k in doors:
 		var dx := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(k) / (doors - 1))
 		var dc := door_r + 0.05
-		_disc(xf, Vector3(dx, dc, 0.47), door_r + 0.14, 0.08, _mats["wood"])
-		_disc(xf, Vector3(dx, dc, 0.52), door_r, 0.06, _plain(h.door, 0.0, 0.55))
+		var dz := 0.12 if big else 0.0   # great doors sit out on their stone rings
+		if big:   # a ring of dressed stone round each great door, standing proud of the front
+			_disc(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
+		_disc(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
+		_disc(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _plain(h.door, 0.0, 0.55))
 		var knob := SphereMesh.new()
 		knob.radius = 0.08
 		knob.height = 0.16
 		var kx := dx if h.kind == "bag_end" else dx + door_r * 0.6
-		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6)))
+		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
 		# A step and a little path out from the door.
 		var step := BoxMesh.new()
 		step.size = Vector3(1.6, 0.18, 0.8)
