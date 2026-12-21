@@ -89,6 +89,13 @@ var _gaffer: Person
 var _gaffer_hailed := false
 var _foreman: Foe
 var _foreman_hostile := false
+const GATHERER := "gatherer"
+var _harvest_stuff: Node3D    # stooks and the Gatherer's cart, from the HARVEST beat
+var _harvest_sacks: Array = []   # [Node3D, flag]
+var _cotton: Person
+var _cotton_hailed := false
+var _gatherer: Foe
+var _gatherer_hostile := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -108,6 +115,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_board()
 	_build_mill_site()
 	_build_row()
+	_build_harvest()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -181,6 +189,7 @@ func _process(_dt: float) -> void:
 	_rules(st, hp)
 	_mill(st, hp)
 	_row(st, hp)
+	_harvest(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1380,3 +1389,145 @@ func _row(st: QuestState, hp: Vector2) -> void:
 	if not _foreman_hostile and st.flags.has("row_hostile"):
 		_foreman_hostile = true
 		story.director.make_hostile(FOREMAN)
+
+
+## Farmer Cotton's farm from the HARVEST beat: stooks of barley in the field beside the house, the
+## Gatherer's cart in the lane, and three sacks of threshed barley by the door, not yet counted.
+func _build_harvest() -> void:
+	_harvest_stuff = Node3D.new()
+	_harvest_stuff.name = "CottonHarvest"
+	add_child(_harvest_stuff)
+	var straw := StandardMaterial3D.new()
+	straw.albedo_color = Color(0.86, 0.72, 0.42)
+	straw.roughness = 1.0
+	var band := StandardMaterial3D.new()
+	band.albedo_color = Color(0.62, 0.5, 0.3)
+	band.roughness = 1.0
+	for p: Vector2 in ShirePlan.harvest_stooks(hm):
+		var y := hm.height(p.x, p.y)
+		# A stook: sheaves leaned together in a cone, tied round the middle.
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.12
+		cone.bottom_radius = 0.55
+		cone.height = 1.3
+		cone.radial_segments = 9
+		_part(_harvest_stuff, cone, straw, Vector3(p.x, y + 0.62, p.y), Vector3(0, fmod(p.x, 1.0) * TAU, 0))
+		var tie := CylinderMesh.new()
+		tie.top_radius = 0.34
+		tie.bottom_radius = 0.36
+		tie.height = 0.1
+		tie.radial_segments = 9
+		_part(_harvest_stuff, tie, band, Vector3(p.x, y + 0.85, p.y))
+		var tuft := CylinderMesh.new()
+		tuft.top_radius = 0.22
+		tuft.bottom_radius = 0.1
+		tuft.height = 0.3
+		tuft.radial_segments = 7
+		_part(_harvest_stuff, tuft, straw, Vector3(p.x, y + 1.38, p.y))
+	# The Gatherer's cart, its shafts down, beside him in the lane, with a few sacks in it already.
+	var wood := _planks(Color(0.58, 0.48, 0.36))
+	var sack := StandardMaterial3D.new()
+	sack.albedo_color = Color(0.7, 0.62, 0.47)
+	sack.roughness = 1.0
+	var h := ShirePlan.cotton_farm(hm)
+	var gp := ShirePlan.gatherer_spot(hm)
+	var cp := gp + Vector2(cos(float(h.facing)), -sin(float(h.facing))) * 2.4
+	var cart := Node3D.new()
+	_harvest_stuff.add_child(cart)
+	cart.position = Vector3(cp.x, hm.height(cp.x, cp.y), cp.y)
+	cart.rotation.y = float(h.facing) + 0.4
+	_part(cart, _boxm(Vector3(1.3, 0.12, 2.0)), wood, Vector3(0, 0.75, 0), Vector3(0.1, 0, 0))
+	for sd: float in [-1.0, 1.0]:
+		_part(cart, _boxm(Vector3(0.06, 0.4, 2.0)), wood, Vector3(sd * 0.62, 0.98, 0), Vector3(0.1, 0, 0))
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 0.52
+		wheel.bottom_radius = 0.52
+		wheel.height = 0.08
+		wheel.radial_segments = 14
+		_part(cart, wheel, wood, Vector3(sd * 0.72, 0.52, 0.2), Vector3(0, 0, PI * 0.5))
+		_part(cart, _boxm(Vector3(0.07, 0.07, 1.8)), wood, Vector3(sd * 0.45, 0.4, -1.5), Vector3(-0.3, 0, 0))
+	for k in 3:
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.26
+		cm.height = 0.8
+		_part(cart, cm, sack, Vector3(-0.3 + k * 0.3, 1.1, -0.4 + (k % 2) * 0.6), Vector3(PI * 0.5, 0, 0.2 * k))
+	# The three uncounted sacks by the farm door.
+	var spots := ShirePlan.harvest_sacks(hm)
+	for i in 3:
+		var p: Vector2 = spots[i]
+		var y := hm.height(p.x, p.y)
+		var thing := Node3D.new()
+		add_child(thing)
+		thing.position = Vector3(p.x, y, p.y)
+		thing.rotation.y = float(h.facing) + 0.4 * i
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.27
+		cm.height = 0.85
+		_part(thing, cm, sack, Vector3(0, 0.4, 0))
+		_part(thing, _boxm(Vector3(0.14, 0.12, 0.14)), band, Vector3(0, 0.86, 0))
+		_harvest_sacks.append([thing, "harvest_%d" % (i + 1)])
+		story.add_clue("harvest_%d" % (i + 1), "a sack of barley", Vector3(p.x, y + 0.5, p.y), "pickup", "cotton_harvest", "carry")
+	_harvest_stuff.visible = false
+	for e: Array in _harvest_sacks:
+		(e[0] as Node3D).visible = false
+
+func _harvest(st: QuestState, hp: Vector2) -> void:
+	var h := ShirePlan.cotton_farm(hm)
+	var d := hp.distance_to(h.pos)
+	if d < 60.0:
+		st.flags["near_cotton"] = true
+	else:
+		st.flags.erase("near_cotton")
+	var on := Tale.beat(st) >= Tale.HARVEST
+	var done := st.check({"quest": "cotton_harvest", "done": true})
+	_harvest_stuff.visible = on and not done
+	for e: Array in _harvest_sacks:
+		(e[0] as Node3D).visible = on and not done and not st.flags.has(String(e[1]))
+	# Farmer Cotton at his gate by day, from the beat (and after, a friend).
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var want_cotton := on and (hour >= 7.0 and hour < 20.0 or not done)
+	var cs := ShirePlan.cotton_spot(hm)
+	if want_cotton and _cotton == null and (d > 40.0 or not _seen(cs)):
+		_cotton = story.place_shire_person("cotton", Vector3(cs.x, hm.height(cs.x, cs.y), cs.y), float(h.facing))
+	elif not want_cotton and _cotton and (d > 40.0 or not _seen(cs)):
+		_cotton.queue_free()
+		_cotton = null
+	if _cotton and st.check({"quest": "cotton_harvest", "stage": "go"}) and not _cotton_hailed \
+			and hp.distance_to(cs) < 8.0 and story.talk_page and not story.talk_page.is_open():
+		_cotton_hailed = true
+		Usable.face_for_talk(_cotton, hero)
+		story.talk_to("cotton")
+	# The Gatherer at the wall, from the beat until he is down, paid off and gone, or it is settled.
+	var want_gatherer := on and not done and not st.flags.has("harvest_gatherer_down") and not st.flags.has("harvest_bribed")
+	if not want_gatherer and _gatherer and is_instance_valid(_gatherer) and not _gatherer.is_down() \
+			and (d > 40.0 or not _seen(ShirePlan.gatherer_spot(hm))):
+		story.director.send_away(GATHERER)
+		_gatherer = null
+	if want_gatherer and _gatherer == null:
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(3, 4)
+		var gp := ShirePlan.gatherer_spot(hm)
+		var made: Array = story.director.add_band(get_parent(), band, gp, hm, GATHERER, true)
+		if made.is_empty():
+			return
+		_gatherer = made[0]
+		_gatherer.position = Vector3(gp.x, hm.height(gp.x, gp.y), gp.y)
+		_gatherer.facing = float(h.facing) + PI   # looking at the farm (a foe faces -z)
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "the Gatherer"
+		u.position.y = 1.6
+		u.reach = 4.0
+		u.on_use = func(by: Node3D) -> void:
+			if _gatherer and not _gatherer.is_down() and not _gatherer_hostile:
+				Usable.face_for_talk(_gatherer, by)
+				story.talk_to(GATHERER)
+		_gatherer.add_child(u)
+	if _gatherer == null or not is_instance_valid(_gatherer):
+		_gatherer = null
+		return
+	var g := _gatherer
+	if not _gatherer_hostile and g.fighter.health < g.fighter.health_max:
+		st.fire(QuestBook.TRIGGERS, "struck", GATHERER)
+	if not _gatherer_hostile and st.flags.has("harvest_hostile"):
+		_gatherer_hostile = true
+		story.director.make_hostile(GATHERER)

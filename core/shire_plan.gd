@@ -698,3 +698,41 @@ static func row_stakes() -> Array:
 		for s: float in [-3.5, 0.0, 3.5]:
 			out.append(before_door(h, 6.0, s))
 	return out
+
+## Farmer Cotton's farm: the Bywater house farthest from the Green Dragon, at the top of the lane.
+static func cotton_farm(hm: HeightMap) -> Dictionary:
+	var inn: Vector2 = green_dragon(hm).pos
+	var best := {}
+	for c: Dictionary in cottages(hm, "bywater"):
+		if c.get("name", "") != "" or c.kind != "house":
+			continue
+		if best.is_empty() or inn.distance_to(c.pos) > inn.distance_to(best.pos):
+			best = c
+	return best
+
+## A spot before a house's door, `out` metres out from its front wall and `side` metres to its right.
+static func before_house(h: Dictionary, out: float, side := 0.0) -> Vector2:
+	var f := float(h.facing)
+	return (h.pos as Vector2) + Vector2(sin(f), cos(f)) * ((h.size as Vector2).y * 0.5 + out) + Vector2(cos(f), -sin(f)) * side
+
+## Where Farmer Cotton stands, at his gate.
+static func cotton_spot(hm: HeightMap) -> Vector2:
+	return before_house(cotton_farm(hm), 3.2, 1.2)
+
+## The three sacks of barley by his door, not yet counted.
+static func harvest_sacks(hm: HeightMap) -> Array:
+	var h := cotton_farm(hm)
+	return [before_house(h, 0.9, -1.4), before_house(h, 0.9, -2.2), before_house(h, 1.5, -1.8)]
+
+## Where the Gatherer leans on the wall with his cart, out in the lane before the farm.
+static func gatherer_spot(hm: HeightMap) -> Vector2:
+	return before_house(cotton_farm(hm), 8.0, 3.5)
+
+## Stooks of barley in the field beside the farm: two rows of four, to the house's left.
+static func harvest_stooks(hm: HeightMap) -> Array:
+	var h := cotton_farm(hm)
+	var out: Array = []
+	for row in 2:
+		for k in 4:
+			out.append(before_house(h, -2.0 + row * 3.2, -((h.size as Vector2).x * 0.5 + 4.0 + k * 2.8)))
+	return out

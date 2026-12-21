@@ -98,6 +98,7 @@ func _init() -> void:
 		"test_the_shirriffs_and_the_rules",
 		"test_the_old_mills_stone",
 		"test_bagshot_row",
+		"test_cotton_harvest",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1338,8 +1339,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.HARVEST + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3140,7 +3142,7 @@ func test_bagshot_row() -> void:
 		check(st.check({"quest": "bagshot_row", "outcome": path}), "Bagshot Row: %s" % path)
 		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path)
 		check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "after", "he nods to you after")
-		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "row_after", "the landlord has heard")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["row_after", "harvest"], "the landlord has heard")
 		outcomes[path] = true
 	check(outcomes.size() == 3, "all three endings reached")
 	var poor := QuestState.new(QuestBook.QUESTS)
@@ -3158,6 +3160,81 @@ func test_bagshot_row() -> void:
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "on dry ground, out of the Water")
 	check(ShirePlan.row_foreman_spot().distance_to(gh.pos) < 20.0, "the foreman stands in sight of Number Three")
 	check(not JSON.stringify(QuestBook.DIALOGUES["gaffer"]).contains("Sharkey"), "no Sharkey in June")
+
+## The Gatherers' Share (Tale.HARVEST, 24 August 3019): after Bagshot Row the landlord sends the
+## hero to Farmer Cotton's, whose three uncounted sacks of barley can be hidden in the root-cellar,
+## the Gatherer paid to count short, or fought. All three endings, and the places on dry ground.
+func test_cotton_harvest() -> void:
+	var outcomes := {}
+	for path: String in ["hidden", "bribed", "fought"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.ROW
+		st.gold = 6
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id != "harvest", "no harvest before Bagshot Row")
+		st.apply([{"quest": "bagshot_row", "stage": "go"}, {"quest": "bagshot_row", "complete": "moved"}])
+		check(Tale.next(st, 12.0, false) == Tale.ROW, "nothing until the landlord asks")
+		_talk(st, "dragon_landlord", ["What does he want", "I'll go"])
+		check(st.check({"quest": "cotton_harvest", "stage": "go"}), "the landlord asks")
+		check(Tale.next(st, 12.0, false) == Tale.ROW, "nor until the hero comes to the farm")
+		st.flags["near_cotton"] = true
+		check(Tale.next(st, 22.0, false) == Tale.ROW, "nor by night")
+		check(Tale.next(st, 12.0, false) == Tale.HARVEST, "then the harvest")
+		check(Tale.begin(st, Tale.HARVEST, Tale.DAY[Tale.ROW]) == Tale.DAY[Tale.HARVEST], "the calendar turns on")
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "first", "Farmer Cotton at his gate")
+		var echoes_before := st.echoes.size()
+		match path:
+			"hidden":
+				_talk(st, "cotton", ["before he looked", "carry them"])
+				check(st.check({"quest": "cotton_harvest", "stage": "carry"}), "three sacks to hide")
+				for i in 3:
+					check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "carry_wait", "not until all three are hidden")
+					st.fire(QuestBook.TRIGGERS, "pickup", "harvest_%d" % (i + 1))
+				_talk(st, "cotton", ["Thank you"])
+			"bribed":
+				_talk(st, "gatherer", ["Pay 5", "Go back"])
+				check(st.gold == 1 and st.flags.has("harvest_bribed"), "five pennies to the Gatherer")
+				_talk(st, "cotton", ["Eat well"])
+			"fought":
+				_talk(st, "gatherer", ["Leave the farm", "Draw"])
+				check(st.flags.has("harvest_hostile"), "the Gatherer draws")
+				st.fire(QuestBook.TRIGGERS, "kill", "gatherer_man")
+				_talk(st, "cotton", ["sorry"])
+		check(st.check({"quest": "cotton_harvest", "outcome": path}), "the Gatherers' share: %s" % path)
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path)
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "after", "a place at his table after")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "harvest_after", "the landlord has heard")
+		outcomes[path] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	var d := _talk(poor, "gatherer", [])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")
+	check(Places.date(Tale.DAY[Tale.HARVEST]) == [24, "August"], "24 August, harvest")
+	for stage: String in QuestBook.QUESTS["cotton_harvest"].stages:
+		check(Story.TARGETS["cotton_harvest"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var farm := ShirePlan.cotton_farm(hm)
+	check(not farm.is_empty() and farm.kind == "house" and farm.village == "bywater", "Farmer Cotton's is a Bywater house")
+	var inn: Vector2 = ShirePlan.green_dragon(hm).pos
+	check((farm.pos as Vector2).distance_to(inn) > 30.0, "at the top of the lane, away from the inn")
+	var others: Array = ShirePlan.cottages(hm, "bywater").filter(func(c): return c.pos != farm.pos)
+	var spots: Array = ShirePlan.harvest_sacks(hm) + ShirePlan.harvest_stooks(hm) + [ShirePlan.cotton_spot(hm), ShirePlan.gatherer_spot(hm)]
+	for p: Vector2 in spots:
+		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH and p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS, "on dry ground, out of the Water")
+		check(not others.any(func(c): return _inside_house(p, c, 1.0)), "nothing of the farm's inside another house")
+		check(not _inside_house(p, farm, 0.3), "nor inside the farmhouse")
+		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "nor in a hole's bank")
+	check(ShirePlan.gatherer_spot(hm).distance_to(farm.pos) < 20.0, "the Gatherer stands in sight of the farm")
+	check(not JSON.stringify(QuestBook.DIALOGUES["cotton"]).contains("Sharkey"), "no Sharkey in August")
+
+## Whether a point is within a house's walls (its footprint, turned by its facing), plus a margin.
+func _inside_house(p: Vector2, h: Dictionary, margin: float) -> bool:
+	var f := float(h.facing)
+	var dv: Vector2 = p - (h.pos as Vector2)
+	var along := dv.dot(Vector2(cos(f), -sin(f)))
+	var out := dv.dot(Vector2(sin(f), cos(f)))
+	var sz: Vector2 = h.size
+	return absf(along) < sz.x * 0.5 + margin and absf(out) < sz.y * 0.5 + margin
 
 ## The wilds between the Brandywine and Rivendell are not empty: named ruins and huts (found and
 ## put on the compass), and lesser sites scattered by a rule. Every site stands on wild ground,
