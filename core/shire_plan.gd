@@ -445,3 +445,20 @@ static func journey_end() -> Vector2:
 	var b := WorldLayout.brandywine_bridge()
 	var along := WorldLayout.road_along(b)
 	return WorldLayout.road_at(along + 60.0)
+
+# ---------------------------------------------------------------- the Lockholes (Tale.LOCKHOLES)
+
+## The Lockholes: the last hole east in Michel Delving's row under the White Downs (old
+## store-tunnels; a grating over the door).
+static func lockholes() -> Dictionary:
+	var md := WorldLayout.MICHEL_DELVING
+	var best := {}
+	for h: Dictionary in holes():
+		if h.village == "michel_delving" and h.kind == "hole" and (best.is_empty() or (h.pos as Vector2).x > (best.pos as Vector2).x):
+			best = h
+	return best
+
+## Where the guard sits: beside the door, out in the yard, looking down the row (away from the
+## door's side the hero comes along).
+static func lock_guard_spot() -> Vector2:
+	return before_door(lockholes(), 3.2, -2.6)

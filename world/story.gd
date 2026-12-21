@@ -72,6 +72,7 @@ const TARGETS := {
 	"the_company": {"winter": "elf_1", "watch": "rivendell_gardens"},
 	"word_west": {"go_west": "brandywine_bridge"},
 	"gatherers": {"inn": "green_dragon", "hide": "stores", "dusk": "sister_door", "thain": "great_smials"},
+	"lockholes": {"go": "lockholes", "door": "lockholes"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -502,6 +503,9 @@ func _tale() -> void:
 		elif b == Tale.BOUNDS:
 			state.apply([{"msg": "Dusk comes down cold and still over the bounds. The young Took is crouched behind the hedge with his bow across his knees. \"Nobody's come up from Bywater all day,\" he says softly. \"That's what worries me.\""},
 				{"quest": "thain_bounds", "stage": "wait"}])
+		elif b == Tale.LOCKHOLES:
+			state.apply([{"msg": "Michel Delving is quiet under the White Downs, too quiet for a market town. Doors are shut, and at the end of the row of holes one of the Chief's Men sits on a stool by an iron grating."},
+				{"quest": "lockholes", "stage": "door"}])
 		elif b == Tale.BRIDGE_HELD:
 			state.apply([{"msg": "Far ahead the Road comes down to the Hoarwell and the Last Bridge. On the bridge, black against the grey water, three riders sit their horses, not moving."},
 				{"quest": "last_bridge", "stage": "held"}])
@@ -968,6 +972,10 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["lockholes", "go"]:
+			return "Take the basket to the Lockholes at Michel Delving"
+		["lockholes", "door"]:
+			return "Get the basket through the Lockholes' grating to the Mayor"
 		["thain_bounds", "post"]:
 			return "Be at the bounds-stone on the Bywater lane before dark"
 		["thain_bounds", "wait"]:
@@ -1127,6 +1135,9 @@ func _shire_place(place: String) -> Variant:
 		"great_smials":
 			var tk := ShirePlan.took_spot()
 			return Vector3(tk.x, 0, tk.y)
+		"lockholes":
+			var lk := ShirePlan.before_door(ShirePlan.lockholes(), 2.0)
+			return Vector3(lk.x, 0, lk.y)
 		"bounds_stone":
 			var bs := ShirePlan.bounds_stone()
 			return Vector3(bs.x, 0, bs.y)

@@ -39,6 +39,9 @@ var parley := false
 var goal := Vector2.INF
 ## A routed foe runs from the hero, blade away, and is taken out of the world once far off.
 var fleeing := false
+## A guard dozing at night: a sneaking hero is noticed far more slowly (still at once when close).
+var dozing := false
+const DOZE_QUIET := 0.12
 const FLEE_GONE := 70.0
 signal fell(key: String)
 
@@ -100,7 +103,8 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		_flee(dt, to_hero)
 		return
 	if not alerted:
-		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, false, hero.quiet() if hero.has_method("quiet") else 1.0)
+		var quiet: float = hero.quiet() if hero.has_method("quiet") else 1.0
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, false, quiet * (DOZE_QUIET if dozing else 1.0))
 		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
 			alerted = true
 			awareness = Awareness.SEEN

@@ -8,6 +8,9 @@
 ## Bywater lane. Four of the Chief's Men come up the lane with a lantern; their leader hails the
 ## hedge. Turned back by words (and an arrow at his feet), or fought, the Took shooting from the
 ## hedge, until half are down and the rest run. Tookland holds, as it does in the books.
+## 17 February 3019 (Tale.LOCKHOLES): the Mayor shut in the Lockholes at Michel Delving; the Green
+## Dragon's basket through the grating, past the guard: unseen while he dozes at night, bought, or
+## fought. The Mayor will not come out (the Men would take it out on the town).
 class_name ShireTale
 extends Node3D
 
@@ -32,6 +35,9 @@ const WATCH_NEAR := 30.0      # the hero is at the bounds within this of the sto
 const WATCH_SECONDS := 35.0   # the Men come once the watch has waited this long in the dark
 const MEN_DARK_FROM := 17.4
 const MEN := "bounds_men"
+const GUARD := "lock_guard"
+var _guard: Foe
+var _guard_hostile := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -45,6 +51,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	if _took:
 		_took.give_bow()
 	_build_bounds()
+	_build_lockholes()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -111,6 +118,7 @@ func _process(_dt: float) -> void:
 		_gatherers.clear()
 
 	_bounds(_dt, st, hp)
+	_lockholes(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -219,6 +227,120 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 		if _took_bow and leader != null:
 			_took_bow.loose_at(leader.global_position - Vector3(ShirePlan.bounds_out().x * 0.8, 0.0, ShirePlan.bounds_out().y * 0.8))
 		story.director.rout(MEN)
+
+## An iron grating over the Lockholes' round door, and the guard's stool.
+func _build_lockholes() -> void:
+	var h := ShirePlan.lockholes()
+	if h.is_empty():
+		return
+	var f := float(h.facing)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.13, 0.12, 0.11)
+	iron.metallic = 0.7
+	iron.roughness = 0.55
+	var door := ShirePlan.before_door(h, 0.35)
+	var y := hm.height(door.x, door.y)
+	var right := Vector2(cos(f), -sin(f))
+	# Upright bars and three cross bars, across the door's round.
+	for k in 9:
+		var t := -0.8 + k * 0.2
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.035, 1.7 - absf(t) * 0.5, 0.035)
+		bar.mesh = bm
+		bar.material_override = iron
+		add_child(bar)
+		var p := door + right * t
+		bar.global_position = Vector3(p.x, y + bm.size.y * 0.5, p.y)
+		bar.global_rotation.y = f
+	for k in 3:
+		var cross := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(1.6, 0.05, 0.04)
+		cross.mesh = cm
+		cross.material_override = iron
+		add_child(cross)
+		cross.global_position = Vector3(door.x, y + 0.35 + k * 0.5, door.y)
+		cross.global_rotation.y = f
+	var u := Usable.new()
+	u.verb = "Pass the basket through"
+	u.label = "the grating"
+	u.reach = 3.0
+	add_child(u)
+	u.global_position = Vector3(door.x, y + 1.2, door.y)
+	u.on_use = func(by: Node3D) -> void:
+		if story.state.check({"quest": "lockholes", "stage": "door"}) and story.state.items.has("mayor_basket"):
+			story.talk_to("mayor")
+		elif story.hud:
+			story.hud.say("The grating is locked fast, and it is dark behind it.")
+	# The guard's stool.
+	var gs := ShirePlan.lock_guard_spot()
+	var stool := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.2
+	sm.bottom_radius = 0.22
+	sm.height = 0.45
+	stool.mesh = sm
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.4, 0.28, 0.17)
+	stool.material_override = wood
+	add_child(stool)
+	var sp := gs + Vector2(0.0, 0.6)
+	stool.global_position = Vector3(sp.x, hm.height(sp.x, sp.y) + 0.22, sp.y)
+
+## The guard at the Lockholes: out once the tale has come to Michel Delving; dozing by night.
+func _lockholes(st: QuestState, hp: Vector2) -> void:
+	var h := ShirePlan.lockholes()
+	if h.is_empty():
+		return
+	if hp.distance_to(h.pos) < 80.0:
+		st.flags["near_lockholes"] = true
+	else:
+		st.flags.erase("near_lockholes")
+	var want := st.check({"quest": "lockholes", "stage": "door"}) or (st.check({"quest": "lockholes", "done": true}) and not st.flags.has("lock_guard_down"))
+	if want and _guard == null:
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(1, 2)
+		var made: Array = story.director.add_band(get_parent(), band, ShirePlan.lock_guard_spot(), hm, GUARD, true)
+		if made.is_empty():
+			return
+		_guard = made[0]
+		var gp := ShirePlan.lock_guard_spot()
+		_guard.position = Vector3(gp.x, hm.height(gp.x, gp.y), gp.y)
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "the guard"
+		u.position.y = 1.6
+		u.reach = 4.0
+		u.on_use = func(by: Node3D) -> void:
+			if _guard and not _guard.is_down() and not _guard_hostile:
+				Usable.face_for_talk(_guard, by)
+				story.talk_to("lock_guard")
+		_guard.add_child(u)
+	if _guard == null or not is_instance_valid(_guard):
+		_guard = null
+		return
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var night := hour >= 20.5 or hour < 5.5
+	if not _guard.alerted and not _guard.is_down():
+		_guard.dozing = night
+		# Awake by day he watches the row; dozing at night his chin is on his chest, turned away.
+		_guard.facing = PI * 0.5 if not night else -PI * 0.5
+	if _guard.alerted or _guard.is_down() or st.flags.has("lock_bribed"):
+		st.flags.erase("lock_unseen")
+	else:
+		st.flags["lock_unseen"] = true
+	if not _guard_hostile and _guard.fighter.health < _guard.fighter.health_max:
+		st.fire(QuestBook.TRIGGERS, "struck", GUARD)
+	if not _guard_hostile and st.flags.has("lock_hostile"):
+		_guard_hostile = true
+		story.director.make_hostile(GUARD)
+	# Bought: he sits with his back to the grating and sees nothing.
+	if st.flags.has("lock_bribed") and not _guard_hostile:
+		_guard.parley = true
+		_guard.alerted = false
+		_guard.awareness = 0.0
+		_guard.facing = -PI * 0.5
+		_guard.person.set_drawn(false)
 
 ## Four of the Chief's Men down the lane, walking up to the stone; the first carries a lantern.
 func _make_men() -> void:
