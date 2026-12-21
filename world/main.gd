@@ -154,6 +154,11 @@ func _ready() -> void:
 	add_child(cd)
 	cd.setup(walker, story.state, sky, story)
 	cd.hud = hud
+	# 25 December: the Company sets out at dusk; the hero only watches.
+	var co := CompanySetsOut.new()
+	add_child(co)
+	co.setup(heights, walker, story.state, sky, story._story_info)
+	co.hud = hud
 	# 20 October: the flight to the Ford of Bruinen, and the flood.
 	var ff := FordFlightWorld.new()
 	add_child(ff)
@@ -260,6 +265,8 @@ func _maybe_screenshot() -> void:
 		FordFlightWorld.start_at = float(args.ford)
 	if args.has("party"):   # --party=seconds: the party at the Last Bridge starts this far on (pictures)
 		TrollshawsWorld.start_at = float(args.party)
+	if args.has("company"):   # --company=seconds: the Company that far along their way (pictures)
+		CompanySetsOut.start_at = float(args.company)
 	if args.has("flash"):   # --flash: Weathertop's flashes held bright, for pictures of the night of 3 October
 		WeathertopLights.held = true
 	if args.has("tale"):   # --tale=2: start with the main tale at that beat (core/tale.gd: 2 = the hobbits are here)

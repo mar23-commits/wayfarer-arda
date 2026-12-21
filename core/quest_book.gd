@@ -223,6 +223,19 @@ const QUESTS := {
 			"over": {"after_days": 3, "text": "Elves ride out of the valley in twos and threes, north and south and west, and come back with nothing to tell that they will tell a guest."},
 		},
 	},
+	"the_company": {
+		"title": "The Winter in Rivendell",
+		"stages": {
+			"winter": "Riders go out of the valley in twos and threes and come back with nothing to say. Whatever the Council decided, it will not happen soon. I could stay the winter here; I should tell the Elf of the house if I mean to.",
+			"watch": "It is the day after midwinter, grey and cold. The scouts have come home, and the Elves say that a company sets out from the house tonight, at dusk. I should be on the terrace to see them go.",
+		},
+		"outcomes": {
+			"gone": "At dusk on a cold grey day they came down from the porch, nine of them and a laden pony: the wizard first, the Ranger, the four hobbits, the tall Man from the South, the Elf of the woods and the young Dwarf. No one sang. They crossed the narrow bridge and went away south down the valley in the failing light, and were gone. I do not know where they are going. I think none of the Elves who watched with me expect to see them again soon.",
+		},
+		"echoes": {
+			"gone": {"after_days": 4, "text": "The snow lies deep on the high moors now. The Elves look south and east at night, toward the Mountains, and say nothing."},
+		},
+	},
 	"the_ford": {
 		"title": "The Ford of Bruinen",
 		"stages": {
@@ -299,10 +312,15 @@ const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. 
 const DIALOGUES := {
 	"elf_1": {"id": "elf_1", "speaker": "An Elf of the house",
 		"entries": [{"cond": {"quest": "the_council", "stage": "wait"}, "node": "steps"},
+			{"cond": {"all": [{"quest": "the_company", "stage": "winter"}, {"flag": "winter_rest", "not": true}]}, "node": "winter"},
 			{"cond": {"quest": "rivendell", "done": true}, "node": "again"}, {"node": "first"}],
 		"nodes": {
 			"steps": {"text": "The Elf stands at the foot of the porch steps and does not move aside. \"Not this morning, friend. The Council is for those who were bidden, and what is said there is theirs to keep. Walk in the gardens; it will be over by noon.\"",
 				"options": [{"text": "I understand.", "effects": [{"msg": "You go back down to the gardens."}]}]},
+			"winter": {"text": "\"You are welcome to stay as long as you like,\" the Elf says. \"The winter is long on the Road, and longer in the wild. Many guests have rested here for a season and been the better for it.\"",
+				"options": [{"text": "Then I will stay the winter, and thank you.", "effects": [{"setFlag": "winter_rest"},
+					{"msg": "The weeks go by in the valley: walks by the river, songs in the hall at night, rain and then frost. The first snow comes to the high moors."}]},
+					{"text": "Farewell."}]},
 			"first": {"text": "A tall Elf in grey comes down the porch steps to meet you, and there is no surprise in his face. \"Be welcome to the house of Elrond, traveller. Few find this valley who are not meant to. You have come a long and weary road, I think; there is food within, and rest, and no one here will ask what you cannot tell.\"",
 				"options": [{"text": "A white horse crossed the Ford with a little one on it. Is he here?", "next": "frodo"},
 					{"text": "Thank you. I will rest a while.", "effects": [{"quest": "rivendell", "complete": "guest"}, {"msg": "The Elf bows, and goes back up into the house."}]}]},

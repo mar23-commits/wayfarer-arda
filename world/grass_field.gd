@@ -42,6 +42,12 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("loud_x", WorldLayout.LOUDWATER_X)
 	mat.set_shader_parameter("loud_half", WorldLayout.LOUDWATER_WIDTH * 0.5)
 	mat.set_shader_parameter("loud_level", WorldLayout.LOUDWATER_LEVEL)
+	var paved := PackedVector3Array()
+	for v: Vector3 in WorldLayout.paved_spots():
+		paved.append(v)
+	while paved.size() < 4:
+		paved.append(Vector3(0.0, 0.0, -10.0))   # unused: a negative radius clears nothing
+	mat.set_shader_parameter("paved", paved)
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

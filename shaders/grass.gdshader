@@ -23,6 +23,7 @@ uniform float water_level = 6.0;
 uniform float loud_x = 7860.0;      // the Loudwater's line (core/world_layout.gd loudwater_x)
 uniform float loud_half = 12.0;
 uniform float loud_level = 26.0;
+uniform vec3 paved[4];             // (x, z, radius): no grass on paving (WorldLayout.paved_spots)
 uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
 
 varying float v_h;
@@ -58,6 +59,9 @@ void vertex() {
 	keep *= max(smoothstep(river_half - 1.0, river_half + 1.0, abs(p.x - rx)), smoothstep(water_level + 0.1, water_level + 0.5, h));
 	float lx = loud_x - 0.3 * p.y + sin(p.y / 230.0) * 22.0 + sin(p.y / 71.0) * 5.0;
 	keep *= max(smoothstep(loud_half - 1.0, loud_half + 1.0, abs(p.x - lx) * 0.958), smoothstep(loud_level + 0.1, loud_level + 0.5, h));
+	for (int i = 0; i < 4; i++) {
+		keep *= smoothstep(paved[i].z - 1.0, paved[i].z + 1.0, distance(p, paved[i].xy));
+	}
 	float d = distance(p, centre.xz);
 	keep *= 1.0 - smoothstep(field_size * 0.32, field_size * 0.5, d);
 	float s = keep * (0.7 + r * 0.6);
