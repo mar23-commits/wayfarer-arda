@@ -42,3 +42,14 @@ static func house(hm: HeightMap) -> Dictionary:
 ## Nobody goes in by night (the wights walk the downs in the dark).
 static func open_at(hour: float) -> bool:
 	return hour >= 7.0 and hour < 17.5
+
+## A standing stone on the crown of every barrow on the downs (this one too): [{at, yaw, high}],
+## seeded per barrow so each leans its own way and none changes between runs.
+static func crown_stones() -> Array:
+	var out: Array = []
+	for i in WorldLayout.BARROWS.size():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5501 + i * 31
+		out.append({"at": WorldLayout.BARROWS[i] as Vector2, "yaw": rng.randf() * PI, "high": rng.randf_range(2.6, 3.6),
+			"lean": Vector2(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.06, 0.06))})
+	return out
