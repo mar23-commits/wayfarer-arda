@@ -155,6 +155,16 @@ func _build_hole(h: Dictionary) -> void:
 		var front := BoxMesh.new()
 		front.size = Vector3(front_w, front_h, 0.5)
 		_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
+		# Dressed work on the long front: a plinth along its foot, a cornice under the turf, and
+		# pilasters at its ends, so it reads as built, not as a slab.
+		for band: Array in [[0.2, Vector3(front_w + 0.3, 0.4, 0.7)], [front_h - 0.12, Vector3(front_w + 0.5, 0.26, 0.8)]]:
+			var bm := BoxMesh.new()
+			bm.size = band[1]
+			_mesh(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
+		for px: float in [-front_w * 0.5 + 0.25, front_w * 0.5 - 0.25]:
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.5, front_h - 0.4, 0.66)
+			_mesh(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, front_h * 0.5, 0.25)))
 	else:
 		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
 	var win_z := 0.47 if big else 0.06
@@ -177,6 +187,8 @@ func _build_hole(h: Dictionary) -> void:
 		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
 	# Round windows either side of the doors, in one row (two rows at the greatest warrens).
 	for wpos: Vector2 in lay.windows:
+		if big:   # a ring of dressed stone round each window of a stone front
+			_disc(xf, Vector3(wpos.x, wpos.y, win_z - 0.01), 0.66, 0.06, _mats["stone"])
 		_disc(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
 		_disc(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
 		# Glazing bars: a cross over the glass, so a lit window reads as a window and not a lamp.

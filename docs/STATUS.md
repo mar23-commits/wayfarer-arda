@@ -448,5 +448,23 @@
   Floating Log; talk them round, pay 3, or walk past. A notice board of the Rules by the inn's door
   ("Read"). Places `ShirePlan.shirriff_post/shirriff_spots/rules_board`; test
   `test_the_shirriffs_and_the_rules`.
-- Next step: the rest of the Shire's spring 3019 (calendar now stops at 6 April, beat RULES). Marcus chose
+- Better buildings (21 Dec 2026, Marcus: check the game through, better graphics for buildings). One
+  builder makes every house in Bree, Archet, Staddle, Combe and the Shire (`world/bree.gd`), so all
+  got: thick roof slabs with a ridge (rolled on thatch, tiles on slate) and barge-boards on slate;
+  framed windows with glazing bars, dressed-stone sills and lintels, shutters on some; doors in a
+  frame under a lintel with a step, painted one of five colours (`Bree.PAINTS`); chimney caps and
+  pots; dark oak timber framing on the plastered houses (warm lime, not white); corner stones;
+  inn signs on chains; thatch that never shines; about a third of windows dark at night. The Great
+  Smials' front has a plinth, cornice, end pilasters and stone rings round its windows; the
+  Forsaken Inn's walls are broken in steps, with fallen stones about.
+- Found and fixed on the check: Archet and Combe were built hobbit-low (`TownPlan.hobbit_built`:
+  only the Shire, Buckland and Staddle are; test `test_houses_are_built_for_their_folk`); an engine
+  error from committing empty house surfaces; cart ruts on the Road shone white at a low sun.
+- Picture tour: `godot --resolution 1280x720 --path . -- --shot=/tmp/t.png --tour=views.txt --lite
+  --zoom=0 --wait=3 --tour_wait=8`, one line per view "name x,z look_x,look_z height hour"; about
+  1 to 2 minutes a view here with --lite (full quality is ten times slower).
+- Still to check: Rivendell (the tour's camera spot there was poor), the soft white blob seen again
+  once at Bag End and once at dusk in Bree.
+- Next step: more of the check and the buildings (Rivendell, holes up close, insides), then the rest
+  of the Shire's spring 3019 (calendar now stops at 6 April, beat RULES). Marcus chose
   "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.

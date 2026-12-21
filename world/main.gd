@@ -388,6 +388,10 @@ func _maybe_screenshot() -> void:
 		if args.has("art") and i == int(String(args.art).get_slice(",", 1)):   # --art=slot,frame
 			walker._use_art(int(String(args.art).get_slice(",", 0)))
 			print("art note: ", walker.last_art_note, " spirit ", walker.arts.spirit)
+	if args.has("tour"):   # --tour=views.txt: many pictures in one run (one load), see _tour
+		await _tour(String(args.tour), String(args.shot), int(args.get("tour_wait", "40")))
+		get_tree().quit()
+		return
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(args.shot)
 	print("saved ", args.shot, " sneaking ", walker.sneaking, " act ", walker.fighter.act, " bow out ", walker._body.is_bow_out(), " action ", walker._body.action, " bow parent ", walker._body.bow.get_parent().name if walker._body.bow else "none", " drawing ", walker._drawing)
@@ -395,6 +399,44 @@ func _maybe_screenshot() -> void:
 		for f in fights.foes:
 			print("foe %s at %s mind %d act %d health %.0f" % [f.get_class() if not f.get_script() else f.get_script().get_global_name(), f.position, f.mind, f.fighter.act, f.fighter.health])
 	get_tree().quit()
+
+## A tour for checking the look: each line of the file is "name x,z look_x,look_z height hour"
+## (# starts a comment). Each picture is saved beside --shot as <shot without .png>_<name>.png.
+func _tour(path: String, shot: String, wait: int) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("no tour file " + path)
+		return
+	var base := shot.trim_suffix(".png")
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line == "" or line.begins_with("#"):
+			continue
+		var w := line.split(" ", false)
+		if w.size() < 5:
+			continue
+		var at := w[1].split(",")
+		var lk := w[2].split(",")
+		var up := float(w[3])
+		sky.clock.hour = float(w[4])
+		var x := float(at[0])
+		var z := float(at[1])
+		walker.flying = up > 3.0
+		walker.global_position = Vector3(x, heights.height(x, z) + up - 1.65, z)
+		var target := Vector3(float(lk[0]), 0, float(lk[1]))
+		target.y = heights.height(target.x, target.z) + 2.0
+		var d := target - (walker.global_position + Vector3(0, 1.65, 0))
+		walker.yaw = atan2(-d.x, -d.z)
+		walker.body_yaw = walker.yaw
+		walker.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		terrain.focus = walker.global_position
+		while not terrain.near_ready():
+			await get_tree().process_frame
+		for i in wait:
+			await get_tree().process_frame
+			terrain.focus = walker.cam.global_position
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [base, w[0]])
+		print("tour saved ", w[0])
 
 func _process(_dt: float) -> void:
 	if not _ready_done:
