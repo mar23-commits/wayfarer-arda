@@ -275,3 +275,8 @@ What was decided and why. Newest first.
   Ted is a hobbit and is never fought.
 - Bridges (21 Dec 2026): stone road bridges have their arches over the water only, with solid
   approach walls over dry land, so no arch is half buried in a bank (rule in `StoneBridge.build`).
+- Bagshot Row (21 Dec 2026, Marcus "continue"; card option 1 of 3): the Row dug away for a sand-pit
+  and the Gaffer turned out to one of the new houses are from the books (no day given); the date
+  (20 June 3019, empty by Midsummer), the foreman, the handcart and the three endings are our own.
+  The Gaffer always ends up out of Number Three (or out by autumn if the foreman is paid), as in
+  the books. His words are our own.

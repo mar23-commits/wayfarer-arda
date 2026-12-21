@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -36,6 +36,7 @@ const DAY := [
 	CanonDays.SEPT + 201,  # SOWING: 20 March 3019; Bywater's seed corn out of the Men's shed
 	CanonDays.SEPT + 218,  # RULES: 6 April 3019; the Shirriffs and the Chief's Rules at Frogmorton
 	CanonDays.SEPT + 236,  # MILL: 24 April 3019; the Chief's new mill going up beside the old one at Hobbiton
+	CanonDays.SEPT + 293,  # ROW: 20 June 3019; Bagshot Row to be emptied by Midsummer, the Gaffer turned out
 ]
 
 static func beat(state: QuestState) -> int:
@@ -165,6 +166,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# day, while they are at work (the days between pass unremarked): the new mill.
 			if state.check({"quest": "old_mill", "stage": "go"}) and state.flags.has("near_mill") and hour >= 8.0 and hour < 18.0:
 				return MILL
+		MILL:
+			# Asked to see to old Gamgee, coming to Bagshot Row by day (the days between pass
+			# unremarked): the Row to be dug away, just before Midsummer.
+			if state.check({"quest": "bagshot_row", "stage": "go"}) and state.flags.has("near_bagshot") and hour >= 8.0 and hour < 18.0:
+				return ROW
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

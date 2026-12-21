@@ -82,6 +82,13 @@ var _ted: Person
 var _ted_hailed := false
 const TED_FROM := 8.0          # Ted Sandyman sits by the site from morning...
 const TED_TO := 19.0           # ... till the evening; by night the site is empty
+const FOREMAN := "row_foreman"
+var _row_stuff: Node3D        # stakes and the handcart, from the ROW beat
+var _row_things: Array = []   # [Node3D, flag]
+var _gaffer: Person
+var _gaffer_hailed := false
+var _foreman: Foe
+var _foreman_hostile := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -100,6 +107,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_shed()
 	_build_board()
 	_build_mill_site()
+	_build_row()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -172,6 +180,7 @@ func _process(_dt: float) -> void:
 	_sowing(st, hp)
 	_rules(st, hp)
 	_mill(st, hp)
+	_row(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1238,3 +1247,136 @@ func _seen(p: Vector2) -> bool:
 	if cam == null:
 		return false
 	return cam.is_position_in_frustum(Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y))
+
+## Bagshot Row from the ROW beat: stakes with rags along the front of the holes, the foreman's
+## handcart in the lane, and old Gamgee's chair, tools and sack of seed potatoes on his step.
+func _build_row() -> void:
+	_row_stuff = Node3D.new()
+	_row_stuff.name = "BagshotRowDig"
+	add_child(_row_stuff)
+	var wood := _planks(Color(0.6, 0.5, 0.38))
+	var rag := StandardMaterial3D.new()
+	rag.albedo_color = Color(0.75, 0.68, 0.55)
+	rag.roughness = 1.0
+	rag.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for p: Vector2 in ShirePlan.row_stakes():
+		var y := hm.height(p.x, p.y)
+		_part(_row_stuff, _boxm(Vector3(0.07, 1.2, 0.07)), wood, Vector3(p.x, y + 0.5, p.y))
+		_part(_row_stuff, _boxm(Vector3(0.3, 0.14, 0.01)), rag, Vector3(p.x + 0.15, y + 1.0, p.y), Vector3(0, 0.4, -0.2))
+	# The handcart, its shafts on the ground, by the foreman.
+	var fs := ShirePlan.row_foreman_spot()
+	var cp := fs + Vector2(2.2, 0.8)
+	var cy := hm.height(cp.x, cp.y)
+	var cart := Node3D.new()
+	_row_stuff.add_child(cart)
+	cart.position = Vector3(cp.x, cy, cp.y)
+	cart.rotation.y = 0.5
+	_part(cart, _boxm(Vector3(1.2, 0.5, 1.8)), wood, Vector3(0, 0.75, 0), Vector3(0.12, 0, 0))
+	for sd: float in [-1.0, 1.0]:
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 0.5
+		wheel.bottom_radius = 0.5
+		wheel.height = 0.08
+		wheel.radial_segments = 14
+		_part(cart, wheel, wood, Vector3(sd * 0.68, 0.5, 0.2), Vector3(0, 0, PI * 0.5))
+		_part(cart, _boxm(Vector3(0.07, 0.07, 1.8)), wood, Vector3(sd * 0.45, 0.35, -1.4), Vector3(-0.3, 0, 0))
+	# Old Gamgee's things on his step.
+	var spots := ShirePlan.gaffer_things()
+	var labels := ["old Gamgee's chair", "old Gamgee's tools", "a sack of seed potatoes"]
+	var f := float(ShirePlan.gaffer_hole().facing)
+	var sack := StandardMaterial3D.new()
+	sack.albedo_color = Color(0.66, 0.58, 0.44)
+	sack.roughness = 1.0
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.3, 0.3, 0.3)
+	iron.metallic = 0.6
+	iron.roughness = 0.5
+	for i in 3:
+		var p: Vector2 = spots[i]
+		var y := hm.height(p.x, p.y)
+		var thing := Node3D.new()
+		add_child(thing)
+		thing.position = Vector3(p.x, y, p.y)
+		thing.rotation.y = f + 0.3 * (i - 1)
+		match i:
+			0:   # a low wooden chair with a back
+				_part(thing, _boxm(Vector3(0.5, 0.06, 0.5)), wood, Vector3(0, 0.42, 0))
+				_part(thing, _boxm(Vector3(0.5, 0.5, 0.05)), wood, Vector3(0, 0.7, -0.23))
+				for x: float in [-0.21, 0.21]:
+					for z: float in [-0.21, 0.21]:
+						_part(thing, _boxm(Vector3(0.05, 0.42, 0.05)), wood, Vector3(x, 0.21, z))
+			1:   # spade, hoe and fork leaning together
+				for k in 3:
+					var tool := Node3D.new()
+					thing.add_child(tool)
+					tool.position = Vector3((k - 1) * 0.12, 0, 0)
+					tool.rotation = Vector3(-0.25, 0, (k - 1) * 0.15)
+					_part(tool, _boxm(Vector3(0.04, 1.15, 0.04)), wood, Vector3(0, 0.75, 0))
+					_part(tool, _boxm(Vector3(0.2 if k != 1 else 0.14, 0.24 if k == 0 else 0.06, 0.02)), iron, Vector3(0, 0.12, 0))
+			2:
+				var cm := CapsuleMesh.new()
+				cm.radius = 0.26
+				cm.height = 0.8
+				_part(thing, cm, sack, Vector3(0, 0.38, 0))
+		_row_things.append([thing, "row_%d" % (i + 1)])
+		story.add_clue("row_%d" % (i + 1), labels[i], Vector3(p.x, y + 0.5, p.y), "pickup", "bagshot_row", "carry")
+	_row_stuff.visible = false
+	for e: Array in _row_things:
+		(e[0] as Node3D).visible = false
+
+func _row(st: QuestState, hp: Vector2) -> void:
+	var gh := ShirePlan.gaffer_hole()
+	var d := hp.distance_to(gh.pos)
+	if d < 60.0:
+		st.flags["near_bagshot"] = true
+	else:
+		st.flags.erase("near_bagshot")
+	var on := Tale.beat(st) >= Tale.ROW
+	var done := st.check({"quest": "bagshot_row", "done": true})
+	var stays := st.check({"quest": "bagshot_row", "outcome": "bought"})   # till the autumn
+	_row_stuff.visible = on
+	for e: Array in _row_things:
+		(e[0] as Node3D).visible = on and not st.flags.has(String(e[1])) and (not done or stays)
+	# Old Gamgee on his step from the beat; once he has gone down the lane, no more (unless he stays).
+	var want_gaffer := on and (not done or stays)
+	if want_gaffer and _gaffer == null and (d > 40.0 or not _seen(gh.pos)):
+		var gs := ShirePlan.gaffer_spot()
+		_gaffer = story.place_shire_person("gaffer", Vector3(gs.x, hm.height(gs.x, gs.y), gs.y), float(gh.facing))
+	elif not want_gaffer and _gaffer and (d > 40.0 or not _seen(gh.pos)):
+		_gaffer.queue_free()
+		_gaffer = null
+	if _gaffer and st.check({"quest": "bagshot_row", "stage": "go"}) and not _gaffer_hailed \
+			and hp.distance_to(ShirePlan.gaffer_spot()) < 7.0 and story.talk_page and not story.talk_page.is_open():
+		_gaffer_hailed = true
+		Usable.face_for_talk(_gaffer, hero)
+		story.talk_to("gaffer")
+	# The Men's foreman, by his handcart, from the beat until he is down or it is settled.
+	var want_foreman := on and not done and not st.flags.has("row_foreman_down")
+	if want_foreman and _foreman == null:
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(2, 3)
+		var fs := ShirePlan.row_foreman_spot()
+		var made: Array = story.director.add_band(get_parent(), band, fs, hm, FOREMAN, true)
+		if made.is_empty():
+			return
+		_foreman = made[0]
+		_foreman.position = Vector3(fs.x, hm.height(fs.x, fs.y), fs.y)
+		_foreman.facing = float(gh.facing) + PI   # looking up at the Row (a foe faces -z)
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "the Man with the paper"
+		u.position.y = 1.6
+		u.reach = 4.0
+		u.on_use = func(by: Node3D) -> void:
+			if _foreman and not _foreman.is_down() and not _foreman_hostile:
+				Usable.face_for_talk(_foreman, by)
+				story.talk_to(FOREMAN)
+		_foreman.add_child(u)
+	if _foreman == null or not is_instance_valid(_foreman):
+		_foreman = null
+		return
+	var g := _foreman
+	if not _foreman_hostile and g.fighter.health < g.fighter.health_max:
+		st.fire(QuestBook.TRIGGERS, "struck", FOREMAN)
+	if not _foreman_hostile and st.flags.has("row_hostile"):
+		_foreman_hostile = true
+		story.director.make_hostile(FOREMAN)

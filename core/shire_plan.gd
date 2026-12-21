@@ -667,3 +667,34 @@ static func mill_rubble(s: Dictionary) -> Vector2:
 ## Where Ted Sandyman stands, by a stack of new timber beside the rubble.
 static func ted_spot(s: Dictionary) -> Vector2:
 	return by_mill_site(s, 4.5, 0.5)
+
+## Bagshot Row: the four humbler holes under Bag End on the Hill's south side.
+static func bagshot_row() -> Array:
+	return holes().filter(func(h): return h.village == "hobbiton" and h.kind == "hole")
+
+## Number Three, Bagshot Row: the old Gaffer's hole.
+static func gaffer_hole() -> Dictionary:
+	return bagshot_row()[2]
+
+## Where the Gaffer stands, on his step beside the door.
+static func gaffer_spot() -> Vector2:
+	return before_door(gaffer_hole(), 1.8, -1.2)
+
+## His things set out on the step to go: his chair, his tools and a sack of seed potatoes.
+static func gaffer_things() -> Array:
+	var h := gaffer_hole()
+	return [before_door(h, 2.4, 0.9), before_door(h, 2.6, 1.9), before_door(h, 2.2, 2.8)]
+
+## Where the Men's foreman stands with the Chief's paper: down the slope in front of the Row,
+## between the second and third holes, by a handcart.
+static func row_foreman_spot() -> Vector2:
+	var r := bagshot_row()
+	return (before_door(r[1], 10.0) + before_door(r[2], 10.0)) * 0.5
+
+## Stakes with rags on them along the front of the Row, where the Men mean to dig.
+static func row_stakes() -> Array:
+	var out: Array = []
+	for h: Dictionary in bagshot_row():
+		for s: float in [-3.5, 0.0, 3.5]:
+			out.append(before_door(h, 6.0, s))
+	return out

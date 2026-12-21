@@ -482,6 +482,14 @@
   `mill_rubble`, `ted_spot`). Ted Sandyman (new person `ted`) lets it go when he reads his own
   grandfather's name on it, or sells it for 2; by night the site is empty and it can be taken.
   No fight. Test `test_the_old_mills_stone`.
-- Next step: the rest of the Shire's spring and summer 3019 (calendar now stops at 24 April, beat
-  MILL). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+- Bagshot Row (Tale.ROW, 20 June 3019; Marcus asked to continue, the card's recommended option):
+  after the mill's stone the landlord asks the hero to see to old Gamgee at Number Three, Bagshot
+  Row; the Men mean to dig the bank away and every hole must be empty by Midsummer. Stakes with
+  rags along the Row, a handcart, the Men's foreman (a foe who parleys), old Gamgee (new person
+  `gaffer`) on his step with his chair, tools and seed potatoes. Carry the three down the lane and
+  he goes ("moved"); pay the foreman 5 to leave him till the autumn ("bought"); or fight the
+  foreman ("fought", he goes anyway, head up). Places `ShirePlan.bagshot_row/gaffer_hole/
+  gaffer_spot/gaffer_things/row_foreman_spot/row_stakes`; test `test_bagshot_row`.
+- Next step: the rest of the Shire's summer and autumn 3019 (calendar now stops at 20 June, beat
+  ROW). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
