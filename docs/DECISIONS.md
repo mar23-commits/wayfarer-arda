@@ -224,3 +224,7 @@ What was decided and why. Newest first.
   townsfolk are made-up hobbits of old Shire families (Puddifoot, Greenhand, Hornblower, Noakes);
   no hobbit from the books is met there yet. What they say fits the autumn of the story (Frodo
   sold Bag End and went to Buckland; riders in black asked for Baggins; Lotho buying land).
+- Size budget (21 Dec 2026): the game-data zip must stay under 500 MB. Only the ground keeps 2048
+  normal maps; walls, roofs, wood, bark and cloth use 1024, teeth 512 (test
+  `test_textures_keep_to_their_budget`). Unused skin pictures left from older builds are deleted.
+  The Shire build's data zip is 497 MB, so the next big addition needs more savings first.
