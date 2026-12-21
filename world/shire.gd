@@ -1,0 +1,293 @@
+## The hobbit-holes of the Shire and Buckland (core/shire_plan.gd): each a turfed bank with a round
+## door and round windows in its face, a chimney pot poking up through the grass; Bag End at the top
+## of the Hill, Brandy Hall's long front under Buck Hill. Also the mill-wheel on the Water, the Party
+## Tree, and the Bucklebury Ferry's raft and landing stages. The cottages are built with Bree's
+## houses (world/bree.gd). Windows glow at night.
+class_name Shire
+extends Node3D
+
+var hm: HeightMap
+var window_mat: StandardMaterial3D
+var _mats := {}
+var on_ferry: Callable          # (by: Node3D, to: Vector2) -> void: carries the hero over
+
+func setup(heights: HeightMap) -> void:
+	hm = heights
+	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.6, 0.78, 0.44))   # as the terrain shader tints its grass
+	(_mats["turf"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["earth"] = _tex_mat("brown_mud_02", 0.3, Color(0.8, 0.72, 0.6))
+	_mats["bed"] = _tex_mat("brown_mud_02", 0.5, Color(0.55, 0.45, 0.36))
+	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.45, Color(0.85, 0.8, 0.72))
+	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6, Color(0.6, 0.48, 0.36))
+	_mats["brass"] = _plain(Color(0.78, 0.62, 0.28), 0.8, 0.3)
+	_mats["pot"] = _plain(Color(0.55, 0.32, 0.22), 0.0, 0.8)
+	window_mat = StandardMaterial3D.new()
+	window_mat.albedo_color = Color(0.12, 0.12, 0.1)
+	window_mat.emission_enabled = true
+	window_mat.emission = Color(1.0, 0.72, 0.4)
+	window_mat.emission_energy_multiplier = 0.0
+	for h: Dictionary in ShirePlan.holes():
+		_build_hole(h)
+	_build_mill_wheel()
+	_build_party_tree()
+	_build_ferry()
+
+func set_night(amount: float) -> void:
+	window_mat.emission_energy_multiplier = amount * 2.2
+
+const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
+var _flower_mats := {}
+
+func _flower_mat(c: Color) -> StandardMaterial3D:
+	if not _flower_mats.has(c):
+		_flower_mats[c] = _plain(c, 0.0, 0.8)
+	return _flower_mats[c]
+
+func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var p := "res://assets/textures/%s/%s" % [n, n]
+	m.albedo_texture = load(p + "_diff.jpg")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(p + "_nor.jpg")
+	m.roughness_texture = load(p + "_rough.jpg")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	return m
+
+func _plain(c: Color, metal: float, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = rough
+	return m
+
+func _mesh(mesh: Mesh, mat: Material, xf: Transform3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.transform = xf
+	add_child(mi)
+	return mi
+
+func _solid(xf: Transform3D, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	body.add_child(cs)
+	body.transform = xf
+	add_child(body)
+
+## A disc facing +z in the frame `xf`, at `at`, radius r, thickness t.
+func _disc(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> void:
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = t
+	cm.radial_segments = 28
+	_mesh(cm, mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+
+## One hole: the bank (the back half of a low dome, turfed), its face (earth and stone, a half
+## ellipse), the round door with its frame and knob, round windows, and a chimney pot on top.
+func _build_hole(h: Dictionary) -> void:
+	var p: Vector2 = h.pos
+	var w: float = h.width
+	var big := ShirePlan.is_big(h)
+	# The bank and the yard are dug into the land itself (core/terrain_height.gd); here, the face.
+	var sh := ShirePlan.hole_shape(h)
+	var rx: float = sh.rx
+	var ry: float = sh.ry
+	var rz: float = sh.rz
+	var floor_y := hm.height(p.x, p.y)
+	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(p.x, floor_y, p.y))
+	# The face: a half ellipse of earth from below the yard to the bank's brow, with a stone front
+	# round the door.
+	var nt := 20
+	var face := SurfaceTool.new()
+	face.begin(Mesh.PRIMITIVE_TRIANGLES)
+	face.set_normal(Vector3(0, 0, 1))
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01)]:
+			face.add_vertex(v)
+	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
+		face.add_vertex(v)
+	_mesh(face.commit(), _mats["earth"], xf)
+	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
+	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
+	var hood := SurfaceTool.new()
+	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := -ShirePlan.HOOD - 0.6
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
+		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
+		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
+		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
+		for q in [[p0, n0, 0.0], [p1, n1, back], [p1, n1, 0.0], [p0, n0, 0.0], [p0, n0, back], [p1, n1, back]]:
+			hood.set_normal(q[1])
+			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
+			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
+	_mesh(hood.commit(), _mats["turf"], xf)
+	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
+	var front_w := minf(w * 0.86, rx * 1.5)
+	var front_h := minf(2.7, ry - 0.3) if not big else ry * 0.55
+	var doors := int(h.doors)
+	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
+	# its windows set straight into the earth of the face.
+	if big:
+		var front := BoxMesh.new()
+		front.size = Vector3(front_w, front_h, 0.5)
+		_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
+	else:
+		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
+	var win_z := 0.47 if big else 0.06
+	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
+	for k in doors:
+		var dx := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(k) / (doors - 1))
+		var dc := door_r + 0.05
+		_disc(xf, Vector3(dx, dc, 0.47), door_r + 0.14, 0.08, _mats["wood"])
+		_disc(xf, Vector3(dx, dc, 0.52), door_r, 0.06, _plain(h.door, 0.0, 0.55))
+		var knob := SphereMesh.new()
+		knob.radius = 0.08
+		knob.height = 0.16
+		var kx := dx if h.kind == "bag_end" else dx + door_r * 0.6
+		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6)))
+		# A step and a little path out from the door.
+		var step := BoxMesh.new()
+		step.size = Vector3(1.6, 0.18, 0.8)
+		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
+	# Round windows either side of the doors, in one row (two rows at Brandy Hall).
+	var n := int(h.windows)
+	var rows := 2 if h.kind in ["brandy_hall", "great_smials"] else 1
+	var per := int(ceil(float(n) / rows))
+	for row in rows:
+		var y := 1.55 + row * 2.4
+		for k in per:
+			var x := lerpf(-front_w * 0.44, front_w * 0.44, (k + 0.5) / per)
+			if not big:   # small holes: out either side of the door's stone ring
+				x = (-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3)
+			if row == 0 and doors > 0:
+				var clash := false
+				for dk in doors:
+					var dx2 := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(dk) / (doors - 1))
+					clash = clash or absf(x - dx2) < door_r + (0.75 if big else 1.2)
+				if clash:
+					continue
+			if absf(x) > rx * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y + 0.5) / ry, 2.0))):
+				continue
+			_disc(xf, Vector3(x, y, win_z), 0.5, 0.08, _mats["wood"])
+			_disc(xf, Vector3(x, y, win_z + 0.03), 0.42, 0.06, window_mat)
+	# A garden: flower beds either side of the door and stepping stones down the yard.
+	if not big:
+		var bed_x := front_w * 0.5 + 0.9
+		for side in [-1.0, 1.0]:
+			var bed := BoxMesh.new()
+			bed.size = Vector3(1.5, 0.22, 1.1)
+			_mesh(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(p.x * 13.0 + p.y * 7.0 + side * 3.0)
+			for f in 9:
+				var bloom := SphereMesh.new()
+				bloom.radius = rng.randf_range(0.09, 0.15)
+				bloom.height = bloom.radius * 1.6
+				bloom.radial_segments = 6
+				bloom.rings = 3
+				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
+				_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4))))
+		var sh2 := ShirePlan.hole_shape(h)
+		for k in int(float(sh2.yard) / 1.1):
+			var stone := CylinderMesh.new()
+			stone.top_radius = 0.32
+			stone.bottom_radius = 0.34
+			stone.height = 0.08
+			stone.radial_segments = 8
+			_mesh(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
+	# Chimney pots poking up through the turf.
+	for k in (3 if big else 1):
+		var cx := lerpf(-rx * 0.4, rx * 0.4, 0.5 if k == 0 and not big else float(k) / 2.0)
+		var top := float(sh.bank) * sqrt(maxf(0.0, 1.0 - pow(cx / rx, 2.0) - 0.16))
+		var pot := CylinderMesh.new()
+		pot.top_radius = 0.22
+		pot.bottom_radius = 0.28
+		pot.height = 1.4
+		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
+
+## The mill-wheel on the Water beside Hobbiton's mill.
+func _build_mill_wheel() -> void:
+	for c: Dictionary in ShirePlan.cottages(hm, "hobbiton"):
+		if c.kind != "mill":
+			continue
+		var p: Vector2 = c.pos
+		var w := ShirePlan._water_bank(p, 0.0)
+		var dir := (w - p).normalized()
+		var at := p + dir * (float(c.size.y) * 0.5 + 0.6)
+		var y := hm.height(at.x, at.y)
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 2.4
+		wheel.bottom_radius = 2.4
+		wheel.height = 0.9
+		wheel.radial_segments = 20
+		var side := Vector2(-dir.y, dir.x)
+		var yaw := atan2(side.x, side.y)
+		_mesh(wheel, _mats["wood"], Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(at.x + side.x * 2.0, y + 1.6, at.y + side.y * 2.0)))
+
+## The Party Tree: a great old tree alone in the Party Field.
+func _build_party_tree() -> void:
+	var p := ShirePlan.party_tree()
+	var mi := MeshInstance3D.new()
+	mi.mesh = TreeFactory.build(TreeFactory.Kind.OAK, 3018, 2)
+	mi.scale = Vector3.ONE * 1.7
+	mi.position = Vector3(p.x, hm.height(p.x, p.y) - 0.2, p.y)
+	add_child(mi)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.9
+	cyl.height = 6.0
+	cs.shape = cyl
+	body.add_child(cs)
+	body.position = mi.position + Vector3(0, 3.0, 0)
+	add_child(body)
+
+## The Bucklebury Ferry: landing stages on both banks and a flat raft at the east stage; using it
+## carries the hero over to the other side.
+func _build_ferry() -> void:
+	var e := ShirePlan.ferry_east()
+	var w := ShirePlan.ferry_west()
+	var lvl := WorldLayout.BRANDYWINE_LEVEL
+	for s: Vector2 in [e, w]:
+		var out := (Vector2(WorldLayout.brandywine_x(s.y), s.y) - s).normalized()
+		var stage := BoxMesh.new()
+		stage.size = Vector3(6.0, 0.3, 3.2)
+		var at := s + out * 1.5
+		var y := maxf(hm.height(s.x, s.y), lvl + 0.6)
+		var xf := Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) + PI * 0.5), Vector3(at.x, y, at.y))
+		_mesh(stage, _mats["wood"], xf)
+		_solid(xf, stage.size)
+		for k in [-1.0, 1.0]:
+			var post := BoxMesh.new()
+			post.size = Vector3(0.25, 2.2, 0.25)
+			_mesh(post, _mats["wood"], xf * Transform3D(Basis(), Vector3(2.6 * k, -0.6, 1.4)))
+	var raft := BoxMesh.new()
+	raft.size = Vector3(4.0, 0.35, 6.5)
+	var re := e + (Vector2(WorldLayout.brandywine_x(e.y), e.y) - e).normalized() * 6.0
+	_mesh(raft, _mats["wood"], Transform3D(Basis(), Vector3(re.x, lvl - 0.05, re.y)))
+	# A usable at each landing stage: the ferry carries the hero over to the other one.
+	for s: Vector2 in [e, w]:
+		var u := Usable.new()
+		u.verb = "Cross"
+		u.label = "on the Bucklebury Ferry"
+		u.reach = 4.0
+		add_child(u)
+		u.global_position = Vector3(s.x, maxf(hm.height(s.x, s.y), lvl + 0.6) + 1.2, s.y)
+		var to: Vector2 = w if s == e else e
+		u.on_use = func(by: Node3D) -> void:
+			if on_ferry.is_valid():
+				on_ferry.call(by, to)

@@ -417,6 +417,11 @@ STORY = {
                     tunic="green", breeches="brown", hem="knee",
                     gear=dict(cloak="wool_boucle", hood="down", cloak_len="knee", tint_cloak=(0.42, 0.36, 0.26),
                               tint_boots=(0.4, 0.32, 0.24))),
+    # Farmer Maggot of Bamfurlong in the Marish: a broad, thick-set hobbit with a round red face,
+    # in a farmer's working clothes.
+    "maggot": dict(gender=1.0, age=0.82, kind="hobbit", muscle=0.6, weight=0.95, height=0.0, hair="short02", hair_tint="saltpepper",
+                   tunic="brown", breeches="undyed", hem="knee",
+                   gear=dict(apron="brown_leather", tint_apron=(0.6, 0.48, 0.36), pouch=True)),
 }
 # How each story person looks, from the books where the books say (Marcus, 20 Dec 2026: canon
 # people should look as they are described), in our own words; the rest are our own people.
@@ -539,6 +544,10 @@ LOOKS = {
                           "nose-scale-horiz-decr": 0.5, "chin-height-decr": 0.2, "mouth-angles-up": 0.2},
                     more={"ears/l-ear-shape-pointed.target.gz": 0.35, "ears/r-ear-shape-pointed.target.gz": 0.35},
                     complexion=dict(tint=(1.0, 0.96, 0.92)), eye_color="green", facial="clean"),
+    # Broad and thick-set; a round red face, weathered by the fields.
+    "maggot": dict(face={"head": "round", "head-fat-incr": 0.8, "cheek-volume-incr": 0.7, "chin-width-incr": 0.6,
+                         "nose-volume-incr": 0.6, "nose-point-width-incr": 0.4, "eyebrows-trans-down": 0.3, "neck-scale-horiz-incr": 0.8},
+                   complexion=dict(tint=(1.04, 0.92, 0.86), ruddy=1.8), eye_color="brownlight", facial="clean"),
     "fenn": dict(face={"head": "triangular", "head-fat-decr": 0.7, "cheek-volume-decr": 0.8, "nose-scale-vert-incr": 0.6,
                        "nose-point-down": 0.6, "eye-bag-incr": 0.8, "ear-scale-incr": 0.6},
                  complexion=dict(tint=(0.9, 0.84, 0.76), ruddy=1.0, stubble=0.7), facial="stubble", hair_tint="white", hair_len=1.4),
@@ -613,6 +622,35 @@ with open(os.path.join(ROOT, "assets", "people", "story.json"), "w") as f:
     json.dump(story, f, indent=1)
 print("wrote", len(story), "story people")
 
+# The hobbits who live in the Shire (21 Dec 2026): six, each made to differ from all the others
+# (hair, colour, cut, dress), in the bright colours hobbits like. Written after the story people
+# so nobody made before changes.
+SHIRE_HAIR_M = ["afro01", "short04", "short03"]
+SHIRE_HAIR_F = ["braid01", "ponytail01", "bob02"]
+SHIRE_TINTS = ["goldbrown", "auburn", "darkbrown", "sandy", "chestnut", "grey"]
+SHIRE_TUNICS = ["green", "yellow", "madder", "woad", "ochre", "darkgreen"]
+shirefolk = []
+rng = random.Random("shirefolk")   # their own numbers: adding story people never changes them
+for i in range(6):
+    male = i % 2 == 0
+    age = [0.55, 0.6, 0.72, 0.52, 0.86, 0.66][i]
+    spec, entry = person("shirefolk_%02d" % i, 1.0 if male else 0.0, age, "hobbit")
+    spec["hair"] = (SHIRE_HAIR_M if male else SHIRE_HAIR_F)[i // 2]
+    tint = SHIRE_TINTS[i]
+    entry["tints"]["hair"] = HAIR[tint]
+    entry["tints"]["beard"] = tuple(c * 0.85 for c in HAIR[tint])
+    entry["tints"]["tunic"] = DYES[SHIRE_TUNICS[i]]
+    spec["weight"] = [0.9, 0.7, 0.8, 0.65, 0.95, 0.75][i]   # some stout, some slight
+    spec["clothes"]["hem"] = "knee" if male else "ankle"
+    entry["kind"] = "shire"
+    dress(spec, entry, "hobbit", entry["name"])
+    with open(os.path.join(SPECS, entry["name"] + ".json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    shirefolk.append(entry)
+with open(os.path.join(ROOT, "assets", "people", "shirefolk.json"), "w") as f:
+    json.dump(shirefolk, f, indent=1)
+print("wrote", len(shirefolk), "shirefolk specs")
+
 # No two people alike at a glance: besides the face, no two share more than four of hair style,
 # hair colour, facial hair, complexion, eye colour and baldness. Where two townsfolk or brigands
 # do, the later one gets other eyes and another complexion (its own random numbers, so nobody
@@ -624,7 +662,7 @@ def features(spec, entry):
 
 def make_distinct():
     everyone = []
-    for e in list(story.values()) + people + brigands:
+    for e in list(story.values()) + people + brigands + shirefolk:
         everyone.append((e, json.load(open(os.path.join(SPECS, e["name"] + ".json")))))
     for i, (e, sp) in enumerate(everyone):
         if e["kind"] == "story":

@@ -12,16 +12,25 @@ var data := PackedFloat32Array()
 static func path_heights() -> String:
 	return "res://world/data/height.f32"
 
+## Heights are kept to 1/256 m and stored zstd-compressed (the steps cost nothing to the eye and
+## the file shrinks by a third, keeping the build under the size limit).
+const QUANTUM := 1.0 / 256.0
+
 func load_baked() -> bool:
-	var f := FileAccess.open(path_heights(), FileAccess.READ)
+	var f := FileAccess.open_compressed(path_heights(), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return false
-	var bytes := f.get_buffer(f.get_length())
+	var bytes := f.get_buffer(RES_X * RES_Z * 4)
 	data = bytes.to_float32_array()
 	return data.size() == RES_X * RES_Z
 
 func save_baked(path: String) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var q := PackedFloat32Array()
+	q.resize(data.size())
+	for i in data.size():
+		q[i] = roundf(data[i] / QUANTUM) * QUANTUM
+	data = q
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	f.store_buffer(data.to_byte_array())
 
 static func world_to_grid(x: float, z: float) -> Vector2:

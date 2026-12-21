@@ -1,5 +1,5 @@
 ## Bakes the world data the game loads at start:
-##   world/data/height.f32      terrain heights, HeightMap.RES_X x RES_Z samples, 2 m apart (float32)
+##   world/data/height.f32      terrain heights, HeightMap.RES_X x RES_Z samples, 2 m apart (float32 to 1/256 m, zstd)
 ##   world/data/ground_mask.png GroundMask.RES_X x RES_Z: R = road, G = town ground, B = woodland
 ##   world/data/horizon.f32     the country past the edges (Horizon.grid_size(), Horizon.STEP apart)
 ##   world/data/horizon_trees.f32  the far trees there (x, y, z, size, turn)
@@ -20,6 +20,7 @@ func _init() -> void:
 	_th = TerrainHeight.new()
 	WorldLayout.road_path()   # build the Road's line once, before the worker threads read it
 	_th.water_level(0.0)      # and the Water's levels
+	_th.hole_floors()         # and the floors of the hobbit-holes
 	_out = PackedFloat32Array()
 	_out.resize(HeightMap.RES_X * HeightMap.RES_Z)
 	var task := WorkerThreadPool.add_group_task(_row, HeightMap.RES_Z, 4)

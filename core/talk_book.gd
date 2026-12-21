@@ -11,6 +11,9 @@ const NAMES := {
 	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort"],
 	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver"],
 	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse"],
+	# The Shire's own hobbits (made-up folk of old Shire families, none from the books).
+	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower"],
+	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand"],
 }
 
 const TALKS := [
@@ -77,11 +80,65 @@ const TALKS := [
 	},
 ]
 
+const SHIRE_TALKS := [
+	{
+		"kinds": ["shire"],
+		"hello": "Good morning! Or is it afternoon already? You're a long way from wherever big folk come from.",
+		"goodbye": "Well, I'll not keep you.",
+		"farewell": "Mind the hedges, and shut every gate behind you.",
+		"start": ["bag_end", "news", "inn"],
+		"topics": {
+			"bag_end": {"ask": "Who lives in the hole at the top of the Hill?",
+				"say": "Bag End? That was the Bagginses' since before my grandad's time. Young Mr Frodo sold it this autumn, to the Sackville-Bagginses of all people, and took himself off to Buckland. Folk are still talking about it.",
+				"then": ["bilbo"]},
+			"bilbo": {"ask": "Was there not an older Baggins?",
+				"say": "Old Mr Bilbo. He gave a party in that field, the grandest you ever saw, made a speech, and then he was gone. Clean gone, in front of everyone. Mad as a hatter, some say. I say he was the best neighbour a body could want."},
+			"news": {"ask": "Any news in the Shire?",
+				"say": "There were riders in black on the roads this autumn, asking at every door for Baggins. Nasty, sniffing sort of folk. Nobody told them anything, I'm glad to say. Not much, anyway."},
+			"inn": {"ask": "Where can a traveller get a drink?",
+				"say": "The Green Dragon, over at Bywater on the Road. Good beer and better talk, and nobody minds a stranger if he pays."},
+		},
+	},
+	{
+		"kinds": ["shire"],
+		"hello": "Oh, hello. I don't think I know your face. Not from Michel Delving, are you? No, I'd have heard.",
+		"goodbye": "I've a pie in the oven.",
+		"farewell": "Go carefully. And if you pass the Water, the mushrooms are best on the far side.",
+		"start": ["lotho", "family", "outside"],
+		"topics": {
+			"lotho": {"ask": "Who owns the land round here?",
+				"say": "More of it every month is young Lotho Sackville-Baggins's. Buying up farms and mills with money nobody can account for, and sending wagons of pipe-weed off south. My father says no good will come of it.",
+				"then": ["south"]},
+			"south": {"ask": "Where do the wagons go?",
+				"say": "South, down the Greenway, and that's all anybody knows. The drivers aren't Shire-folk and they don't stop for a pint, which tells you something."},
+			"family": {"ask": "Have you a big family?",
+				"say": "Only nine of us in the hole now, since my eldest sister married a Bolger. It's terribly quiet. You can hear yourself think, which I don't care for."},
+			"outside": {"ask": "Have you ever been outside the Shire?",
+				"say": "Me? I went to Bree once, and once was plenty. Big folk everywhere, and none of them could tell a decent cheese from a cartwheel."},
+		},
+	},
+	{
+		"kinds": ["shire"],
+		"hello": "Afternoon. You'll be wanting the Road, I expect. Everyone who looks like you is wanting the Road.",
+		"goodbye": "Off you go, then.",
+		"farewell": "Safe home, wherever that is.",
+		"start": ["buckland", "road", "bounders"],
+		"topics": {
+			"buckland": {"ask": "What are the folk of Buckland like?",
+				"say": "Queer, some would say. They go boating on the river and live right up against the Old Forest with only a hedge between. The Brandybucks are decent enough, mind, for folk who know which end of a boat floats."},
+			"road": {"ask": "Is the Road quiet?",
+				"say": "Quieter than it was. More strangers than there used to be, going west to the Havens, or so they say. Dwarves, mostly, and they never stop to talk."},
+			"bounders": {"ask": "Who keeps the borders?",
+				"say": "The Bounders, though there's more of them walking the borders this year than I can remember. The Thain's folk don't say why. They don't need to, with strange folk prowling about the edges of the Shire."},
+		},
+	},
+]
+
 ## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
 ## name that fits them filled in as `who`.
 static func for_person(i: int, kind: String, female := false) -> Dictionary:
 	var names: Array = NAMES.get(kind + ("_f" if female else ""), NAMES["man"])
-	var fits: Array = TALKS.filter(func(t): return kind in t.get("kinds", []))
+	var fits: Array = (TALKS + SHIRE_TALKS).filter(func(t): return kind in t.get("kinds", []))
 	if fits.is_empty():
 		fits = TALKS
 	var d: Dictionary = fits[i % fits.size()].duplicate(true)

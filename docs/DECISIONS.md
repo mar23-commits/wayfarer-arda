@@ -219,3 +219,8 @@ What was decided and why. Newest first.
   32 m to the books' mile): Hobbiton about 100 miles west of Bree, the Brandywine Bridge about 50.
   The Barrow-downs moved east to lie between the Old Forest and Bree, as in the books. The High Hay
   has one gate into the Old Forest. Old builds deleted (kept the newest two), Marcus's choice.
+- The Shire's villages (21 Dec 2026): Bag End, the Green Dragon, the Floating Log, the mill, the
+  Town Hole, Brandy Hall and the ferry are where the books put them, drawn our own way. The Shire's
+  townsfolk are made-up hobbits of old Shire families (Puddifoot, Greenhand, Hornblower, Noakes);
+  no hobbit from the books is met there yet. What they say fits the autumn of the story (Frodo
+  sold Bag End and went to Buckland; riders in black asked for Baggins; Lotho buying land).
