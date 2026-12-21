@@ -358,5 +358,9 @@
   (`assets/people/shirefolk.json`, made at the end of make_townsfolk.py), placed by
   `ShirePlan.folk_plan` and run by the same `Townsfolk` crowd code; three Shire talks in
   `TalkBook.SHIRE_TALKS`. Heights are now stored zstd-compressed and quantized to 1/256 m.
-  Tests `test_the_shire_villages`, `test_the_shire_hobbits`.
+  Holes are dug into the land (`TerrainHeight._dug`: a level yard, the bank behind under a turfed
+  hood; shape from `ShirePlan.hole_shape`). Also Stock, Bamfurlong with Farmer Maggot (story person,
+  talk "maggot"), Crickhollow, Tuckborough and the Great Smials. Shire cottages are lower than
+  Men's, with golden thatch. Tests `test_the_shire_villages`, `test_the_shire_hobbits`; rule tests
+  `test_every_script_loads` and every test being in the run list.
 - Next step: the hero's tales in the Shire (ask Marcus what the hero does there).

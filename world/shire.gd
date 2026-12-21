@@ -13,7 +13,7 @@ var on_ferry: Callable          # (by: Node3D, to: Vector2) -> void: carries the
 
 func setup(heights: HeightMap) -> void:
 	hm = heights
-	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.78, 0.86, 0.62))
+	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.6, 0.78, 0.44))   # as the terrain shader tints its grass
 	(_mats["turf"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["earth"] = _tex_mat("brown_mud_02", 0.3, Color(0.8, 0.72, 0.6))
 	_mats["bed"] = _tex_mat("brown_mud_02", 0.5, Color(0.55, 0.45, 0.36))
@@ -137,12 +137,18 @@ func _build_hole(h: Dictionary) -> void:
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	var front_w := minf(w * 0.86, rx * 1.5)
 	var front_h := minf(2.7, ry - 0.3) if not big else ry * 0.55
-	var front := BoxMesh.new()
-	front.size = Vector3(front_w, front_h, 0.5)
-	_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
-	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
 	var doors := int(h.doors)
 	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
+	# its windows set straight into the earth of the face.
+	if big:
+		var front := BoxMesh.new()
+		front.size = Vector3(front_w, front_h, 0.5)
+		_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
+	else:
+		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
+	var win_z := 0.47 if big else 0.06
+	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
 	for k in doors:
 		var dx := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(k) / (doors - 1))
 		var dc := door_r + 0.05
@@ -165,17 +171,19 @@ func _build_hole(h: Dictionary) -> void:
 		var y := 1.55 + row * 2.4
 		for k in per:
 			var x := lerpf(-front_w * 0.44, front_w * 0.44, (k + 0.5) / per)
+			if not big:   # small holes: out either side of the door's stone ring
+				x = (-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3)
 			if row == 0 and doors > 0:
 				var clash := false
 				for dk in doors:
 					var dx2 := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(dk) / (doors - 1))
-					clash = clash or absf(x - dx2) < door_r + 0.75
+					clash = clash or absf(x - dx2) < door_r + (0.75 if big else 1.2)
 				if clash:
 					continue
 			if absf(x) > rx * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y + 0.5) / ry, 2.0))):
 				continue
-			_disc(xf, Vector3(x, y, 0.47), 0.5, 0.06, _mats["wood"])
-			_disc(xf, Vector3(x, y, 0.5), 0.42, 0.06, window_mat)
+			_disc(xf, Vector3(x, y, win_z), 0.5, 0.08, _mats["wood"])
+			_disc(xf, Vector3(x, y, win_z + 0.03), 0.42, 0.06, window_mat)
 	# A garden: flower beds either side of the door and stepping stones down the yard.
 	if not big:
 		var bed_x := front_w * 0.5 + 0.9

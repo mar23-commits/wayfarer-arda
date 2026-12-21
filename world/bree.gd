@@ -24,10 +24,12 @@ func _build(house_list: Array, town: bool) -> void:
 	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plaster := SurfaceTool.new(); plaster.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var thatch := SurfaceTool.new(); thatch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var straw := SurfaceTool.new(); straw.begin(Mesh.PRIMITIVE_TRIANGLES)   # the Shire's newer, golden thatch
 	var slate := SurfaceTool.new(); slate.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glass := SurfaceTool.new(); glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var smoke_points: Array = []
+	var used := {}    # roof surfaces that got any roof (an empty surface cannot be committed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 29
 	for h in house_list:
@@ -38,7 +40,10 @@ func _build(house_list: Array, town: bool) -> void:
 			base = minf(base, y)
 			top = maxf(top, y)
 		var floor_y := TownPlan.floor_height(hm, h)
-		var storey_h := 3.0
+		# Hobbits build lower than Men: the Shire's cottages (they carry a village) have low
+		# storeys, small doors and low windows.
+		var hob: bool = h.has("village")
+		var storey_h := 2.4 if hob else 3.0
 		var wall_h: float = storey_h * h.storeys
 		var xf := Transform3D(Basis(Vector3.UP, h.facing), Vector3(h.pos.x, floor_y, h.pos.y))
 		var w: float = h.size.x
@@ -56,8 +61,13 @@ func _build(house_list: Array, town: bool) -> void:
 			# The lamp over the door and the sign on its bracket.
 			_box(wood, xf, Vector3(3.0, 3.6, d * 0.5 + 0.9), Vector3(0.12, 0.12, 1.8), 1.0)
 			_box(wood, xf, Vector3(3.0, 2.7, d * 0.5 + 1.6), Vector3(1.3, 1.0, 0.08), 1.0)
-		var roof_st := thatch if h.roof == "thatch" else slate
-		var pitch := 4.2 if h.roof == "thatch" else 3.4
+		if h.kind == "inn_small":
+			# A Shire inn's sign, hanging from a bracket by the door.
+			_box(wood, xf, Vector3(2.4, 2.9, d * 0.5 + 0.8), Vector3(0.1, 0.1, 1.6), 1.0)
+			_box(wood, xf, Vector3(2.4, 2.2, d * 0.5 + 1.4), Vector3(1.1, 0.9, 0.08), 1.0)
+		var roof_st := (straw if hob else thatch) if h.roof == "thatch" else slate
+		used[roof_st] = true
+		var pitch := (3.4 if hob else 4.2) if h.roof == "thatch" else 3.4
 		_gable_roof(roof_st, xf, Vector3(0, wall_h, 0), Vector3(w, 0, d), pitch, false)
 		# Chimney on one gable end.
 		var cx := w * 0.5 - 1.0
@@ -65,12 +75,13 @@ func _build(house_list: Array, town: bool) -> void:
 		if rng.randf() < 0.6 or h.kind != "house":
 			smoke_points.append(xf * Vector3(cx, wall_h + pitch * 1.25 + 0.6, -d * 0.15))
 		# Door and windows on the front (+Z), windows on the back too.
-		_box(wood, xf, Vector3(w * TownPlan.DOOR_X, 1.05, d * 0.5 + 0.03), Vector3(1.1, 2.1, 0.08), 1.0)
+		var door_h := 1.75 if hob else 2.1
+		_box(wood, xf, Vector3(w * TownPlan.DOOR_X, door_h * 0.5, d * 0.5 + 0.03), Vector3(1.0 if hob else 1.1, door_h, 0.08), 1.0)
 		# Steps down from the door where the ground falls away in front of it.
 		for st: Array in TownPlan.door_steps(hm, h):
 			_box(walls, xf, st[0], st[1], 0.5)
 		for s in range(h.storeys):
-			var y := 1.6 + s * storey_h
+			var y := (1.3 if hob else 1.6) + s * storey_h
 			var n := maxi(2, int(w / 3.2))
 			for k in range(n):
 				var x := -w * 0.5 + (k + 0.5) * w / n
@@ -84,8 +95,10 @@ func _build(house_list: Array, town: bool) -> void:
 	if town:
 		_hedge_and_gates(wood, walls)
 	var mesh := ArrayMesh.new()
-	for pair in [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [slate, "slate"], [wood, "wood"], [glass, "glass"]]:
+	for pair in [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [straw, "straw"], [slate, "slate"], [wood, "wood"], [glass, "glass"]]:
 		var st: SurfaceTool = pair[0]
+		if st in [thatch, straw, slate] and not used.has(st) and not (town and st == slate):
+			continue
 		st.generate_tangents()
 		st.commit(mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[pair[1]])
@@ -99,6 +112,8 @@ func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33)
 	_mats["thatch"] = _tex_mat("thatch_roof_angled", 0.3)
+	_mats["straw"] = _tex_mat("thatch_roof_angled", 0.3)
+	(_mats["straw"] as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.55)
 	_mats["slate"] = _tex_mat("roof_slates_02", 0.4)
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6)
 	window_mat = StandardMaterial3D.new()

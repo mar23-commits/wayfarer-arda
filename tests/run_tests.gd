@@ -84,6 +84,7 @@ func _init() -> void:
 		"test_the_road_is_never_indexed_by_number",
 		"test_the_shire_villages",
 		"test_the_shire_hobbits",
+		"test_every_script_loads",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -2366,6 +2367,15 @@ func test_the_shire_hobbits() -> void:
 	for i in list.size():
 		who[TalkBook.for_person(i, "shire", bool(list[i].female)).who] = true
 	check(who.size() == list.size(), "each has their own name")
+
+## Every script in the game parses and loads: a script the tests never touch (like the drawing in
+## world/) must not be able to hide a parse error until the game is run.
+func test_every_script_loads() -> void:
+	for dir: String in ["res://core", "res://world", "res://tools"]:
+		for f: String in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				var sc := load(dir + "/" + f) as GDScript
+				check(sc != null and sc.can_instantiate(), "%s/%s loads" % [dir, f])
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.
