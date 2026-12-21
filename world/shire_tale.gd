@@ -7,7 +7,7 @@
 class_name ShireTale
 extends Node3D
 
-const GATHER_FROM := 17.5      # the gatherers come at dusk (late January: the sun sets about 16:40)
+const GATHER_FROM := 15.6      # the gatherers come at dusk (late January: the sun is down soon after 16)
 
 var hm: HeightMap
 var hero: Node3D
