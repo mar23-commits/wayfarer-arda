@@ -34,11 +34,13 @@ static func to_tints(raw: Dictionary) -> Dictionary:
 		out[k] = Color(c[0], c[1], c[2])
 	return out
 
-func setup(heights: HeightMap, houses: Array, the_hero: Node3D) -> void:
+## `list_path` and `made_plan` let the same crowd code serve another place (the Shire's hobbits:
+## assets/people/shirefolk.json placed by ShirePlan.folk_plan).
+func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MANIFEST, made_plan: Array = []) -> void:
 	hm = heights
 	hero = the_hero
-	var list := read_manifest()
-	plan = TownsfolkPlan.plan(list, houses)
+	var list := read_list(list_path)
+	plan = made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses)
 	for entry: Dictionary in plan:
 		var info: Dictionary = list[entry.person]
 		var p := Person.new()

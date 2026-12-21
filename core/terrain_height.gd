@@ -63,6 +63,10 @@ func _west_land(p: Vector2) -> float:
 	if gh > 0.0:
 		add += gh * WorldLayout.GREEN_HILLS_HEIGHT * (0.45 + 0.55 * (_mid.get_noise_2d(p.x * 0.7 + 2200.0, p.y * 0.7) * 0.5 + 0.5))
 	add += WorldLayout.old_forest(p) * _mid.get_noise_2d(p.x * 1.3, p.y * 1.3) * 9.0
+	# Buck Hill, with Brandy Hall dug into its west side above the river.
+	var db := p.distance_to(ShirePlan.buck_hill()) / ShirePlan.BUCK_HILL_RADIUS
+	if db < 2.5:
+		add += ShirePlan.BUCK_HILL_HEIGHT * exp(-db * db * 2.4)
 	return add
 
 ## The Water's surface along its course, every WATER_STEP metres from its source: never rising,

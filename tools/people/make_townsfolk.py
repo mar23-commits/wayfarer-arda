@@ -613,6 +613,34 @@ with open(os.path.join(ROOT, "assets", "people", "story.json"), "w") as f:
     json.dump(story, f, indent=1)
 print("wrote", len(story), "story people")
 
+# The hobbits who live in the Shire (21 Dec 2026): six, each made to differ from all the others
+# (hair, colour, cut, dress), in the bright colours hobbits like. Written after the story people
+# so nobody made before changes.
+SHIRE_HAIR_M = ["afro01", "short04", "short03"]
+SHIRE_HAIR_F = ["braid01", "ponytail01", "bob02"]
+SHIRE_TINTS = ["goldbrown", "auburn", "darkbrown", "sandy", "chestnut", "grey"]
+SHIRE_TUNICS = ["green", "yellow", "madder", "woad", "ochre", "darkgreen"]
+shirefolk = []
+for i in range(6):
+    male = i % 2 == 0
+    age = [0.55, 0.6, 0.72, 0.52, 0.86, 0.66][i]
+    spec, entry = person("shirefolk_%02d" % i, 1.0 if male else 0.0, age, "hobbit")
+    spec["hair"] = (SHIRE_HAIR_M if male else SHIRE_HAIR_F)[i // 2]
+    tint = SHIRE_TINTS[i]
+    entry["tints"]["hair"] = HAIR[tint]
+    entry["tints"]["beard"] = tuple(c * 0.85 for c in HAIR[tint])
+    entry["tints"]["tunic"] = DYES[SHIRE_TUNICS[i]]
+    spec["weight"] = [0.9, 0.7, 0.8, 0.65, 0.95, 0.75][i]   # some stout, some slight
+    spec["clothes"]["hem"] = "knee" if male else "ankle"
+    entry["kind"] = "shire"
+    dress(spec, entry, "hobbit", entry["name"])
+    with open(os.path.join(SPECS, entry["name"] + ".json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    shirefolk.append(entry)
+with open(os.path.join(ROOT, "assets", "people", "shirefolk.json"), "w") as f:
+    json.dump(shirefolk, f, indent=1)
+print("wrote", len(shirefolk), "shirefolk specs")
+
 # No two people alike at a glance: besides the face, no two share more than four of hair style,
 # hair colour, facial hair, complexion, eye colour and baldness. Where two townsfolk or brigands
 # do, the later one gets other eyes and another complexion (its own random numbers, so nobody
@@ -624,7 +652,7 @@ def features(spec, entry):
 
 def make_distinct():
     everyone = []
-    for e in list(story.values()) + people + brigands:
+    for e in list(story.values()) + people + brigands + shirefolk:
         everyone.append((e, json.load(open(os.path.join(SPECS, e["name"] + ".json")))))
     for i, (e, sp) in enumerate(everyone):
         if e["kind"] == "story":

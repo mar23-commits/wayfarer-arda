@@ -554,7 +554,7 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	if water_closest(p).x < WATER_WIDTH * 1.5 or p.distance_to(BYWATER_POOL) < BYWATER_POOL_RADIUS + 8.0:
 		dens = 0.0
-	if p.distance_to(HOBBITON) < 120.0 or p.distance_to(BYWATER) < 90.0 or p.distance_to(FROGMORTON) < 80.0 or p.distance_to(MICHEL_DELVING) < 120.0 or p.distance_to(BRANDY_HALL) < 90.0:
+	if ShirePlan.near_village(p) or p.distance_to(HOBBITON) < 120.0 or p.distance_to(BYWATER) < 90.0 or p.distance_to(FROGMORTON) < 80.0 or p.distance_to(MICHEL_DELVING) < 120.0 or p.distance_to(BRANDY_HALL) < 90.0:
 		dens = 0.0
 	if absf(p.x - high_hay_x(p.y)) < 8.0 and p.y > BUCKLAND_Z.x and p.y < BUCKLAND_Z.y:
 		dens = 0.0

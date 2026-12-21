@@ -82,10 +82,19 @@ func _init() -> void:
 		"test_the_company_sets_out",
 		"test_the_shire_and_the_west",
 		"test_the_road_is_never_indexed_by_number",
+		"test_the_shire_villages",
+		"test_the_shire_hobbits",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
 	]
+	# Every test in this file is in the list above: one left out never runs (as nearly happened
+	# to test_the_shire_hobbits).
+	_current = "every_test_is_run"
+	for m: Dictionary in get_script().get_script_method_list():
+		var n := String(m.name)
+		if n.begins_with("test_"):
+			check(n in tests, "%s is in the list of tests" % n)
 	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
 	for t in tests:
 		if only != "" and t != only:
@@ -905,7 +914,7 @@ func test_e_to_use() -> void:
 	check(UsePick.prompt(c[0]) == "E  Talk to Hal", "the prompt says what E will do")
 
 func test_talk_rules() -> void:
-	var book: Array = TalkBook.TALKS
+	var book: Array = TalkBook.TALKS + TalkBook.SHIRE_TALKS
 	check(book.size() >= 3, "the townsfolk have different things to say")
 	for d: Dictionary in book:
 		var topics: Dictionary = d.topics
@@ -1766,7 +1775,7 @@ func _specs() -> Dictionary:
 
 func _looks() -> Dictionary:
 	var out := {}
-	for j in ["townsfolk", "brigands"]:
+	for j in ["townsfolk", "brigands", "shirefolk"]:
 		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/%s.json" % j)):
 			out[e.name] = e
 	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
@@ -2269,6 +2278,87 @@ func test_the_shire_and_the_west() -> void:
 			var bank := hm.height(rx + side * (WorldLayout.BRANDYWINE_WIDTH * 0.5 + 25.0), z)
 			check(bank > WorldLayout.BRANDYWINE_LEVEL + 0.5, "its banks stand over the water at z %.0f (%.1f)" % [z, bank])
 	check(Places.all().any(func(pl): return pl.id == "hobbiton") and Places.all().any(func(pl): return pl.id == "brandywine_bridge"), "the new places are on the compass")
+
+## The Shire's villages (core/shire_plan.gd): hobbit-holes dug into banks with their doors clear,
+## Bag End at the top of the Hill looking south, cottages and inns off the Road and out of the water,
+## the mill by the Water, and the Bucklebury Ferry from bank to bank.
+func test_the_shire_villages() -> void:
+	var hm := heights()
+	var holes := ShirePlan.holes()
+	var bag: Dictionary = holes.filter(func(h): return h.kind == "bag_end")[0]
+	check(bag.pos.y > WorldLayout.HOBBITON_HILL.y and bag.pos.distance_to(WorldLayout.HOBBITON_HILL) < WorldLayout.HOBBITON_HILL_RADIUS * 0.6, "Bag End is high on the Hill's south side")
+	check(absf(float(bag.facing)) < 0.1, "its door looks south, over the Water")
+	for h: Dictionary in holes:
+		if h.kind == "bag_end":
+			continue
+		if h.village == "hobbiton":
+			check(hm.height(h.pos.x, h.pos.y) < hm.height(bag.pos.x, bag.pos.y), "Bag End is the highest hole on the Hill")
+	check(holes.any(func(h): return h.kind == "brandy_hall") and holes.any(func(h): return h.kind == "town_hole"), "Brandy Hall and the Town Hole")
+	var all_spots: Array = []
+	for h: Dictionary in holes:
+		var p: Vector2 = h.pos
+		var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+		var floor_y := hm.height(p.x, p.y)
+		check(hm.height(p.x + fwd.x * 2.5, p.y + fwd.y * 2.5) < floor_y + 0.7, "the ground does not bury the door at %s" % p)
+		check(WorldLayout.road_distance(p) > float(h.width) * 0.6 + 4.0, "the hole at %s is off the Road" % p)
+		check(WorldLayout.water_closest(p).x > 10.0 and WorldLayout.brandywine_distance(p) > WorldLayout.BRANDYWINE_WIDTH * 0.5 + 8.0, "and out of the water")
+		check(Scatter.is_kept_clear(p), "no tree grows on the hole at %s" % p)
+		all_spots.append([p, float(h.width) * 0.6])
+	for id: String in ShirePlan.VILLAGES:
+		var cs := ShirePlan.cottages(hm, id)
+		check(cs.size() >= int(ShirePlan.VILLAGES[id].cottages), "%s has its cottages" % id)
+		for c: Dictionary in cs:
+			check(WorldLayout.road_distance(c.pos) > 6.0, "a cottage in %s is off the Road" % id)
+			if c.kind != "mill":
+				check(WorldLayout.water_closest(c.pos).x > 10.0, "and out of the Water")
+			all_spots.append([c.pos, (c.size as Vector2).length() * 0.5])
+	for i in all_spots.size():
+		for j in range(i + 1, all_spots.size()):
+			var a: Array = all_spots[i]
+			var b: Array = all_spots[j]
+			check((a[0] as Vector2).distance_to(b[0]) > (float(a[1]) + float(b[1])) * 0.7, "no two buildings in one spot (%s, %s)" % [a[0], b[0]])
+	check(ShirePlan.cottages(hm, "bywater").any(func(c): return c.get("name", "") == "The Green Dragon"), "the Green Dragon at Bywater")
+	check(ShirePlan.cottages(hm, "frogmorton").any(func(c): return c.get("name", "") == "The Floating Log"), "the Floating Log at Frogmorton")
+	var mill: Array = ShirePlan.cottages(hm, "hobbiton").filter(func(c): return c.kind == "mill")
+	check(mill.size() == 1 and WorldLayout.water_closest(mill[0].pos).x < 14.0, "Hobbiton's mill stands by the Water")
+	var e := ShirePlan.ferry_east()
+	var w := ShirePlan.ferry_west()
+	check(e.x > WorldLayout.brandywine_x(e.y) and w.x < WorldLayout.brandywine_x(w.y), "the ferry's stages are on both banks")
+	check(hm.height(e.x, e.y) > WorldLayout.BRANDYWINE_LEVEL and hm.height(w.x, w.y) > WorldLayout.BRANDYWINE_LEVEL, "both out of the water")
+	check(WorldLayout.in_buckland(Vector2(e.x + 5.0, e.y)), "the east stage is in Buckland, below the Hall")
+
+## The hobbits who live in the Shire: six, each their own, in the villages, strolling between doors
+## without walking through a wall or the water, or standing at a door.
+func test_the_shire_hobbits() -> void:
+	var hm := heights()
+	var list := Townsfolk.read_list("res://assets/people/shirefolk.json")
+	check(list.size() == 6, "six hobbits live in the Shire")
+	for e: Dictionary in list:
+		check(e.kind == "shire" and float(e.scale) < 0.85, "%s is a hobbit of the Shire" % e.name)
+		check(FileAccess.file_exists(String(e.model)), "%s has a model" % e.name)
+	var plan := ShirePlan.folk_plan(hm, list.size())
+	check(plan.size() == list.size(), "everyone has a place")
+	var villages := {}
+	for e: Dictionary in plan:
+		villages[e.village] = true
+		if e.mode == "walk":
+			var path: PackedVector2Array = e.path
+			for k in range(1, path.size()):
+				check(ShirePlan.clear_walk(hm, e.village, path[k - 1], path[k]), "%d walks clear of walls and water" % e.person)
+			check(TownsfolkPlan.path_length(path) > 15.0, "and walks somewhere")
+		else:
+			var p: Vector2 = e.pos
+			check((ShirePlan.VILLAGES[e.village].centre as Vector2).distance_to(p) < 160.0, "%d stands in their village" % e.person)
+			check(WorldLayout.water_closest(p).x > 5.0, "and not in the water")
+	check(villages.size() >= 4, "they live in several villages")
+	check(plan.filter(func(e): return e.mode == "walk").size() == 3, "three of them walk about (a clear way was found)")
+	for i in list.size():
+		var t := TalkBook.for_person(i, "shire", bool(list[i].female))
+		check(String(t.hello) != "" and TalkBook.SHIRE_TALKS.any(func(x): return x.hello == t.hello), "%d talks like Shire-folk" % i)
+	var who := {}
+	for i in list.size():
+		who[TalkBook.for_person(i, "shire", bool(list[i].female)).who] = true
+	check(who.size() == list.size(), "each has their own name")
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

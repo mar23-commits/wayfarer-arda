@@ -348,5 +348,15 @@
   Frogmorton, Bywater and Waymeet to Michel Delving. Places added to the compass. Test
   `test_the_shire_and_the_west`; rule test `test_the_road_is_never_indexed_by_number`.
   `road_along()` now measures the Road as drawn. The bake takes about 18 minutes.
-- Next step: the Shire, part 2: villages and hobbit-holes (Hobbiton and Bag End, Bywater, Frogmorton,
-  Michel Delving), Brandy Hall and Bucklebury, the Bucklebury Ferry; then the hero's tales there.
+- The Shire, part 2: villages and hobbits (`core/shire_plan.gd`, `world/shire.gd`). Hobbit-holes
+  (turfed banks, round painted doors and windows lit at night, chimney pots): Bag End near the top
+  of the Hill with Bagshot Row below, the Party Tree in its field, Hobbiton's mill on the Water;
+  Bywater with the Green Dragon by the pool; Frogmorton with the Floating Log on the Road; Michel
+  Delving's holes and the Town Hole under the White Downs; Brandy Hall (three doors, two rows of
+  windows) in Buck Hill with Bucklebury round it, and the Bucklebury Ferry (E at either stage).
+  Thatched cottages from `ShirePlan.cottages`, built by `world/bree.gd`. Six Shire hobbits
+  (`assets/people/shirefolk.json`, made at the end of make_townsfolk.py), placed by
+  `ShirePlan.folk_plan` and run by the same `Townsfolk` crowd code; three Shire talks in
+  `TalkBook.SHIRE_TALKS`. Heights are now stored zstd-compressed and quantized to 1/256 m.
+  Tests `test_the_shire_villages`, `test_the_shire_hobbits`.
+- Next step: the hero's tales in the Shire (ask Marcus what the hero does there).

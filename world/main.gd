@@ -7,9 +7,12 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var shire: Shire
 var marsh: Midgewater
 var horizon: Horizon
 var townsfolk: Townsfolk
+var shirefolk: Townsfolk
+const SHIREFOLK := "res://assets/people/shirefolk.json"
 var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
 const WOLVES := 4
@@ -63,10 +66,17 @@ func _ready() -> void:
 	var west := WestLand.new()
 	add_child(west)
 	west.setup(heights)
+	shire = Shire.new()
+	add_child(shire)
+	shire.setup(heights)
 	quality = Quality.load_level()
 	apply_quality()
 	walker = Hero.new()
 	add_child(walker)
+	shire.on_ferry = func(by: Node3D, to: Vector2) -> void:
+		if by is Hero:
+			hud.say("The ferry-raft is poled out over the slow brown water, and grounds on the far side.", 4.0)
+			by.global_position = Vector3(to.x, maxf(heights.height(to.x, to.y), WorldLayout.BRANDYWINE_LEVEL + 0.6) + 0.4, to.y)
 	var solids := Solids.new()
 	solids.flora = flora
 	solids.focus = walker
@@ -74,6 +84,11 @@ func _ready() -> void:
 	townsfolk = Townsfolk.new()
 	add_child(townsfolk)
 	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	# The hobbits who live in the Shire's villages: the same crowd code, their own list and places.
+	shirefolk = Townsfolk.new()
+	add_child(shirefolk)
+	var shire_list := Townsfolk.read_list(SHIREFOLK)
+	shirefolk.setup(heights, [], walker, SHIREFOLK, ShirePlan.folk_plan(heights, shire_list.size()))
 	# Stage 3: a band of brigands lying in wait by the Road west of Bree.
 	fights = FightDirector.new()
 	add_child(fights)
@@ -94,7 +109,7 @@ func _ready() -> void:
 	story.setup(heights, walker, fights)
 	story.sky = sky
 	story.pony.sky = sky
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, east, horizon]   # (the marsh is added once built)
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon]   # (the marsh is added once built)
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -104,9 +119,10 @@ func _ready() -> void:
 	# Stage 5: E on a townsperson opens the talk page; time stops while you talk.
 	talk_page = TalkPage.new()
 	add_child(talk_page)
-	townsfolk.talk_requested.connect(func(t: Talk):
-		hud.visible = false     # a page hides the HUD
-		talk_page.open(t))
+	for crowd: Townsfolk in [townsfolk, shirefolk]:
+		crowd.talk_requested.connect(func(t: Talk):
+			hud.visible = false     # a page hides the HUD
+			talk_page.open(t))
 	story.hud = hud
 	story.talk_page = talk_page
 	# Hunting and the hearth: deer and boar on the land, cooking at fires, Q to eat.
@@ -362,6 +378,7 @@ func _process(_dt: float) -> void:
 	terrain.focus = walker.cam.global_position
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
+	shire.set_night(night)
 	if _show_stats:
 		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),

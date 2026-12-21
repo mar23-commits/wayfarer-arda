@@ -15,6 +15,9 @@ func setup(heights: HeightMap) -> void:
 	# The villages of Bree-land (chapter 1): Archet by the Chetwood, Staddle on the hill's slope.
 	for id: String in VillagePlan.VILLAGES:
 		_build(VillagePlan.houses(hm, id), false)
+	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
+	for id: String in ShirePlan.VILLAGES:
+		_build(ShirePlan.cottages(hm, id), false)
 
 ## Builds one settlement's houses as one mesh (so each is culled on its own), solid to walk into.
 func _build(house_list: Array, town: bool) -> void:
