@@ -9,6 +9,7 @@ uniform vec3 leaf_b : source_color = vec3(0.30, 0.36, 0.11);
 uniform vec3 autumn : source_color = vec3(0.42, 0.36, 0.14);
 uniform float autumn_amount = 0.07;   // late September: the first leaves turning
 uniform float needles = 0.0;          // 1 for pine needles
+uniform float leaf_left = 1.0;        // share of broad leaves still on the tree (core/season.gd)
 uniform float wind_strength = 0.12;
 uniform float alpha_cut = 0.5;
 
@@ -29,6 +30,10 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(atlas, v_quad + clamp(UV, 0.01, 0.99) * 0.5);
 	ALPHA = t.a;
+	// Fallen leaves: whole sprays go, by their own random number, as the share left drops.
+	if (needles < 0.5 && fract(v_rand * 13.17) >= leaf_left) {
+		discard;
+	}
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	float pick = t.r;
 	vec3 c = mix(leaf_a, leaf_b, pick);

@@ -350,6 +350,15 @@ static func road_along(p: Vector2) -> float:
 	var j: int = rc[2]
 	return lerpf(_path_s[j], _path_s[mini(j + 1, _path_s.size() - 1)], rc[3])
 
+## The Road's point `s` metres along it from its west end (the inverse of road_along).
+static func road_at(s: float) -> Vector2:
+	var path := road_path()
+	for j in range(path.size() - 1):
+		if s <= _path_s[j + 1] or j == path.size() - 2:
+			var seg := maxf(_path_s[j + 1] - _path_s[j], 0.001)
+			return path[j].lerp(path[j + 1], clampf((s - _path_s[j]) / seg, 0.0, 1.0))
+	return path[0]
+
 ## Points along the Road every `step` metres, for building meshes and tests.
 static func road_samples(step: float) -> PackedVector2Array:
 	var path := road_path()

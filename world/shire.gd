@@ -28,6 +28,7 @@ func setup(heights: HeightMap) -> void:
 	window_mat.emission_energy_multiplier = 0.0
 	for h: Dictionary in ShirePlan.holes():
 		_build_hole(h)
+	Bree.add_smoke(self, _smoke)
 	_build_mill_wheel()
 	_build_party_tree()
 	_build_ferry()
@@ -37,6 +38,13 @@ func set_night(amount: float) -> void:
 
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
 var _flower_mats := {}
+var _blooms: Array[Node3D] = []
+var _smoke: Array = []
+
+## Garden flowers only in their season (core/season.gd).
+func set_blooms(on: bool) -> void:
+	for b in _blooms:
+		b.visible = on
 
 func _flower_mat(c: Color) -> StandardMaterial3D:
 	if not _flower_mats.has(c):
@@ -135,10 +143,12 @@ func _build_hole(h: Dictionary) -> void:
 			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
 	_mesh(hood.commit(), _mats["turf"], xf)
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
-	var front_w := minf(w * 0.86, rx * 1.5)
-	var front_h := minf(2.7, ry - 0.3) if not big else ry * 0.55
+	# Where the front, doors and windows go: ShirePlan.hole_layout (tested).
+	var lay := ShirePlan.hole_layout(h)
+	var front_w: float = lay.front_w
+	var front_h: float = lay.front_h
 	var doors := int(h.doors)
-	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	var door_r: float = lay.door_r
 	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
 	# its windows set straight into the earth of the face.
 	if big:
@@ -149,41 +159,26 @@ func _build_hole(h: Dictionary) -> void:
 		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
 	var win_z := 0.47 if big else 0.06
 	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
-	for k in doors:
-		var dx := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(k) / (doors - 1))
+	for dx: float in lay.doors:
 		var dc := door_r + 0.05
-		_disc(xf, Vector3(dx, dc, 0.47), door_r + 0.14, 0.08, _mats["wood"])
-		_disc(xf, Vector3(dx, dc, 0.52), door_r, 0.06, _plain(h.door, 0.0, 0.55))
+		var dz := 0.12 if big else 0.0   # great doors sit out on their stone rings
+		if big:   # a ring of dressed stone round each great door, standing proud of the front
+			_disc(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
+		_disc(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
+		_disc(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _plain(h.door, 0.0, 0.55))
 		var knob := SphereMesh.new()
 		knob.radius = 0.08
 		knob.height = 0.16
 		var kx := dx if h.kind == "bag_end" else dx + door_r * 0.6
-		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6)))
+		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
 		# A step and a little path out from the door.
 		var step := BoxMesh.new()
 		step.size = Vector3(1.6, 0.18, 0.8)
 		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
-	# Round windows either side of the doors, in one row (two rows at Brandy Hall).
-	var n := int(h.windows)
-	var rows := 2 if h.kind in ["brandy_hall", "great_smials"] else 1
-	var per := int(ceil(float(n) / rows))
-	for row in rows:
-		var y := 1.55 + row * 2.4
-		for k in per:
-			var x := lerpf(-front_w * 0.44, front_w * 0.44, (k + 0.5) / per)
-			if not big:   # small holes: out either side of the door's stone ring
-				x = (-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3)
-			if row == 0 and doors > 0:
-				var clash := false
-				for dk in doors:
-					var dx2 := 0.0 if doors == 1 else lerpf(-front_w * 0.32, front_w * 0.32, float(dk) / (doors - 1))
-					clash = clash or absf(x - dx2) < door_r + (0.75 if big else 1.2)
-				if clash:
-					continue
-			if absf(x) > rx * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y + 0.5) / ry, 2.0))):
-				continue
-			_disc(xf, Vector3(x, y, win_z), 0.5, 0.08, _mats["wood"])
-			_disc(xf, Vector3(x, y, win_z + 0.03), 0.42, 0.06, window_mat)
+	# Round windows either side of the doors, in one row (two rows at the greatest warrens).
+	for wpos: Vector2 in lay.windows:
+		_disc(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
+		_disc(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
 	# A garden: flower beds either side of the door and stepping stones down the yard.
 	if not big:
 		var bed_x := front_w * 0.5 + 0.9
@@ -200,7 +195,7 @@ func _build_hole(h: Dictionary) -> void:
 				bloom.radial_segments = 6
 				bloom.rings = 3
 				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
-				_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4))))
+				_blooms.append(_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4)))))
 		var sh2 := ShirePlan.hole_shape(h)
 		for k in int(float(sh2.yard) / 1.1):
 			var stone := CylinderMesh.new()
@@ -218,6 +213,8 @@ func _build_hole(h: Dictionary) -> void:
 		pot.bottom_radius = 0.28
 		pot.height = 1.4
 		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
+		if k == 0:   # lived in: smoke from the first pot (Bree's smoke)
+			_smoke.append(xf * Vector3(cx, top + 1.3, -rz * 0.4))
 
 ## The mill-wheel on the Water beside Hobbiton's mill.
 func _build_mill_wheel() -> void:

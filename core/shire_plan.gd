@@ -65,7 +65,7 @@ static func holes() -> Array:
 		out.append({"pos": p, "facing": (k - 1.5) * 0.12, "width": 6.0, "door": [Color(0.6, 0.18, 0.14), Color(0.75, 0.6, 0.2), Color(0.2, 0.3, 0.5), Color(0.45, 0.3, 0.2)][k], "kind": "hole", "doors": 1, "windows": 2, "village": "hobbiton"})
 	# Michel Delving: holes along the foot of the White Downs, and the Town Hole, the largest.
 	var md := WorldLayout.MICHEL_DELVING
-	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 6, "village": "michel_delving"})
+	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 3, "village": "michel_delving"})
 	var md_cols := [Color(0.25, 0.4, 0.25), Color(0.6, 0.2, 0.15), Color(0.7, 0.58, 0.25), Color(0.3, 0.35, 0.55), Color(0.5, 0.3, 0.2), Color(0.2, 0.45, 0.45)]
 	for k in 6:
 		var side := -1.0 if k % 2 == 0 else 1.0
@@ -78,7 +78,7 @@ static func holes() -> Array:
 		out.append({"pos": c + (v[1] as Vector2), "facing": float(v[2]), "width": 6.0, "door": Color(0.55, 0.4, 0.22), "kind": "hole", "doors": 1, "windows": 2, "village": v[0]})
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
-	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 14, "village": "bucklebury"})
+	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 16, "village": "bucklebury"})
 	# The Great Smials: dug into the hillside above Tuckborough, looking south.
 	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
 	return out
@@ -94,6 +94,74 @@ static func hole_shape(h: Dictionary) -> Dictionary:
 	var ry := 6.6 if h.kind in ["brandy_hall", "great_smials"] else (3.9 if big else 3.0)
 	return {"rx": w * 0.62, "rz": w * (0.55 if big else 0.95), "ry": ry, "bank": ry + 0.25,
 		"yard": 9.0 if big else 5.0, "yard_half": w * 0.62 + 1.5}
+
+const WINDOW_R := 0.5   # a round window with its frame
+
+## Where a hole's front, doors and round windows go, in the face's own frame (x across, y up
+## from the floor): {front_w, front_h, door_r, doors: [x], windows: [Vector2]}. A great warren's
+## windows all sit on its stone front; a small hole's in the earth of its face, under the brow;
+## none on a door's stone ring.
+static func hole_layout(h: Dictionary) -> Dictionary:
+	var sh := hole_shape(h)
+	var rx: float = sh.rx
+	var ry: float = sh.ry
+	var big := is_big(h)
+	var two_rows: bool = h.kind in ["brandy_hall", "great_smials"]
+	var front_w := minf(float(h.width) * 0.86, rx * 1.5)
+	var front_h := minf(2.7, ry - 0.3) if not big else (5.1 if two_rows else ry * 0.62)
+	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	var n_doors := int(h.doors)
+	var doors: Array = []
+	for k in n_doors:
+		# A pair of doors out towards the ends, but every door's stone ring on the front.
+		var spread := minf(front_w * (0.4 if n_doors == 2 else 0.32), front_w * 0.5 - (door_r + 0.5) - 0.3)
+		doors.append(0.0 if n_doors == 1 else lerpf(-spread, spread, float(k) / (n_doors - 1)))
+	var windows: Array = []
+	var rows := 2 if two_rows else 1
+	var per := int(ceil(float(int(h.windows)) / rows))
+	var ring := door_r + (0.5 if big else 0.6)    # the stone ring round each door
+	for row in rows:
+		var y := 1.55 + row * 2.4
+		if not big:   # small holes: out either side of the door's stone ring
+			for k in per:
+				var p := Vector2((-1.0 if k % 2 == 0 else 1.0) * (door_r + 1.25 + (k / 2) * 1.3), y)
+				if absf(p.x) <= (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0))):
+					windows.append(p)
+			continue
+		if y + WINDOW_R > front_h:
+			continue
+		# A great front: the stretches of wall between the doors' rings (on the door row), the
+		# windows shared out over them by their length and spaced evenly along each.
+		var half := minf(front_w * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
+		var cuts: Array = [[-half, half]]
+		for dx: float in doors:
+			var reach := sqrt(maxf(0.0, pow(ring + WINDOW_R + 0.15, 2.0) - pow(y - (door_r + 0.05), 2.0)))
+			if reach <= 0.0:
+				continue
+			var next: Array = []
+			for c: Array in cuts:
+				if dx + reach <= float(c[0]) or dx - reach >= float(c[1]):
+					next.append(c)
+					continue
+				if dx - reach > float(c[0]):
+					next.append([c[0], dx - reach])
+				if dx + reach < float(c[1]):
+					next.append([dx + reach, c[1]])
+			cuts = next
+		var total := 0.0
+		for c: Array in cuts:
+			total += float(c[1]) - float(c[0])
+		var left := per
+		for ci in cuts.size():
+			var c: Array = cuts[ci]
+			var length := float(c[1]) - float(c[0])
+			var n := left if ci == cuts.size() - 1 else mini(left, int(round(per * length / maxf(total, 0.01))))
+			n = mini(n, int(length / (WINDOW_R * 2.0 + 0.6)) + 1)
+			left -= n
+			for k in n:
+				var x := lerpf(float(c[0]), float(c[1]), 0.5) if n == 1 else lerpf(float(c[0]), float(c[1]), float(k) / (n - 1))
+				windows.append(Vector2(x, y))
+	return {"front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
@@ -370,3 +438,10 @@ static func on_bounds_lane(p: Vector2) -> bool:
 	var o := bounds_out()
 	var rel := p - bounds_stone()
 	return absf(rel.dot(o)) < 4.0 and absf(rel.dot(Vector2(o.y, -o.x))) < BOUNDS_HEDGE_HALF + 2.0
+## The journey west from Rivendell, when the hero lets it pass: about a month on the Road in
+## winter, ending on the Road a little east of the Brandywine Bridge.
+const JOURNEY_DAYS := 28
+static func journey_end() -> Vector2:
+	var b := WorldLayout.brandywine_bridge()
+	var along := WorldLayout.road_along(b)
+	return WorldLayout.road_at(along + 60.0)

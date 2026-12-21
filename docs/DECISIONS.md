@@ -240,3 +240,6 @@ What was decided and why. Newest first.
   night, the stone and the four Men are our own. The Men are beaten off or bluffed, never ended:
   the rest of the Shire stays in their hold until November. The Chief's Men reuse the brigand
   models (foes, as before with the pony thieves and Ferny's friends).
+- Hobbit-hole windows (21 Dec 2026): every window sits on a stone front or in the hill's face,
+  never on a door, and the great fronts are mirrored about the middle. A rule test checks every
+  hole, so a new hole cannot break it.

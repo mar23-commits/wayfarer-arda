@@ -7,6 +7,17 @@ const MANIFEST := "res://assets/people/townsfolk.json"
 const SHOW_WITHIN := 160.0     # metres: further than this they are hidden and not animated
 const MAKE_ROOM := 1.4         # a walker stops when the hero is this close in front
 const TURN_RATE := 6.0
+const SEEN_WITHIN := 30.0      # metres: going home or coming out waits until the hero is further off
+
+## The hour of day (set by main every frame): people are out only in their hours.
+var hour := 12.0:
+	set(v):
+		if not _hour_known:
+			_hour_known = true
+			_settle_all = true
+		hour = v
+var _hour_known := false
+var _settle_all := true
 
 var hm: HeightMap
 var hero: Node3D
@@ -40,7 +51,7 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MAN
 	hm = heights
 	hero = the_hero
 	var list := read_list(list_path)
-	plan = made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses)
+	plan = TownsfolkPlan.with_hours(made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses))
 	for entry: Dictionary in plan:
 		var info: Dictionary = list[entry.person]
 		var p := Person.new()
@@ -68,11 +79,16 @@ func _make_talkable(p: Person, talk_data: Dictionary) -> void:
 	p.add_child(u)
 
 func _place_walkers(dt: float) -> void:
-	var hp := hero.global_position if hero else Vector3(INF, 0, INF)
+	var hp := (hero.global_position if hero.is_inside_tree() else hero.position) if hero else Vector3(INF, 0, INF)
 	for i in plan.size():
 		var e: Dictionary = plan[i]
 		var p := people[i]
-		var near := p.position.distance_to(hp) < SHOW_WITHIN
+		var dist := p.position.distance_to(hp)
+		# Home at night: the change waits until the hero is not close by, so no one vanishes in
+		# front of them (when the hour is first known, everyone is set at once).
+		if _settle_all or dist > SEEN_WITHIN:
+			e["home"] = not TownsfolkPlan.is_out(e, hour)
+		var near := dist < SHOW_WITHIN and not bool(e.get("home", false))
 		p.visible = near
 		if e.mode != "walk":
 			if near:
@@ -96,3 +112,5 @@ func _place_walkers(dt: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_place_walkers(dt)
+	if _hour_known:
+		_settle_all = false

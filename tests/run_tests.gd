@@ -38,6 +38,7 @@ func _init() -> void:
 		"test_hud_lines_never_run_off_the_screen",
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
+		"test_folk_go_home_at_night",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
 		"test_fight_rolls_and_breath",
@@ -88,6 +89,8 @@ func _init() -> void:
 		"test_textures_keep_to_their_budget",
 		"test_the_gatherers",
 		"test_the_thains_bounds",
+		"test_the_seasons_turn",
+		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -564,6 +567,50 @@ func test_first_person_sees_from_the_eyes() -> void:
 	p.first_person = false
 	check(not p._hider.active, "third person shows the head")
 	holder.free()
+
+## Out by day, home by night, in every crowd (Bree's and the Shire's): nobody about at 3 in the
+## morning, nearly everyone at noon, a few night owls (never walkers) still out at 22.30, and the
+## crowd node really hides those at home.
+func test_folk_go_home_at_night() -> void:
+	var hm := heights()
+	var bree_list := Townsfolk.read_manifest()
+	var shire_list := Townsfolk.read_list("res://assets/people/shirefolk.json")
+	var crowds := {
+		"Bree": TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))),
+		"the Shire": TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size())),
+	}
+	var owls := 0
+	for where: String in crowds:
+		var plan: Array = crowds[where]
+		var noon := 0
+		for e: Dictionary in plan:
+			check(e.has("out"), "%s: everyone has hours" % where)
+			check(not TownsfolkPlan.is_out(e, 3.0), "%s: nobody about at 3 in the morning" % where)
+			check(not TownsfolkPlan.is_out(e, 5.5), "%s: nobody about before dawn" % where)
+			noon += int(TownsfolkPlan.is_out(e, 12.0))
+			if TownsfolkPlan.is_out(e, 22.5):
+				owls += 1
+				check(e.mode == "stand", "%s: only those who stand about stay out late" % where)
+		check(noon == plan.size(), "%s: everyone is about at noon" % where)
+		var again := TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))) if where == "Bree" else TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
+		check(again.map(func(e): return e.out) == plan.map(func(e): return e.out), "%s: the hours are the same every run" % where)
+	check(owls >= 1, "a night owl or two (%d)" % owls)
+	# The crowd node: at 2 in the morning, everyone is hidden; at noon, the near ones show.
+	var hero := Node3D.new()
+	get_root().add_child(hero)
+	hero.position = Vector3(WorldLayout.TOWN_CENTRE.x, 0.0, WorldLayout.TOWN_CENTRE.y)
+	var t := Townsfolk.new()
+	get_root().add_child(t)
+	t.setup(hm, TownPlan.houses(hm), hero)
+	t.hour = 2.0
+	t._physics_process(0.016)
+	check(t.people.all(func(p): return not p.visible), "at 2 in the morning Bree's lanes are empty")
+	t._settle_all = true
+	t.hour = 12.0
+	t._physics_process(0.016)
+	check(t.people.any(func(p): return p.visible), "at noon the townsfolk are back")
+	t.free()
+	hero.free()
 
 ## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
 ## where there is room (never inside a house, never two on one spot).
@@ -2434,6 +2481,19 @@ func test_the_gatherers() -> void:
 	_talk(st, "took", ["Green Dragon", "carry it"])
 	check(st.check({"quest": "gatherers", "outcome": "warned"}), "the Tooks are warned")
 	check(Tale.next(st, 10.0, false) == Tale.RUFFIANS, "and the Men still hold the Shire: nothing ends here")
+	# The journey west can pass as a rest: the Elf offers it once word has come.
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "word_west", "stage": "go_west"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["elf_1"], st2).node_id == "west", "the Elf offers the journey west")
+	_talk(st2, "elf_1", ["set out now"])
+	check(st2.flags.has("journey_west"), "and the hero takes it")
+	check(Dialogue.new(QuestBook.DIALOGUES["elf_1"], st2).node_id != "west", "not offered twice")
+	var je := ShirePlan.journey_end()
+	var bb := WorldLayout.brandywine_bridge()
+	check(WorldLayout.road_distance(je) < 1.0 and je.x > bb.x + 40.0 and je.distance_to(bb) < 90.0, "the journey ends on the Road just east of the Brandywine Bridge")
+	check(hm.height(je.x, je.y) > WorldLayout.BRANDYWINE_LEVEL + 0.5, "on dry land")
+	for s_: float in [0.0, 500.0, 3000.0]:
+		check(WorldLayout.road_along(WorldLayout.road_at(s_)) - s_ < 1.0, "road_at is road_along's inverse (%.0f)" % s_)
 	# Canon: the gatherers say Lotho is the Chief; nobody in the tale names Sharkey yet (he comes in the autumn).
 	for id: String in ["dragon_landlord", "gatherers", "took"]:
 		check(not JSON.stringify(QuestBook.DIALOGUES[id]).contains("Sharkey"), "no Sharkey in January (%s)" % id)
@@ -2513,6 +2573,52 @@ func test_the_thains_bounds() -> void:
 		var b := from.lerp(stone, (i + 1) / 60.0)
 		worst = maxf(worst, absf(hm.height(b.x, b.y) - hm.height(a.x, a.y)) / a.distance_to(b))
 	check(worst < 0.35, "the lane rises gently (steepest %.2f)" % worst)
+## The land follows the year: green in late September, turning in October, bare broad trees from
+## December to April, straw in the winter grass, flowers only from April to October.
+func test_the_seasons_turn() -> void:
+	var sept := Tale.DAY[Tale.START]
+	check(Season.leaves_left(sept) == 1.0 and Season.leaves_turned(sept) < 0.2, "late September: green, the first leaves turning")
+	check(Season.leaves_turned(CanonDays.SEPT + 50) > 0.5, "20 October: most leaves turned")
+	check(Season.leaves_left(Tale.DAY[Tale.COMPANY]) == 0.0, "25 December: the broad trees are bare")
+	check(Season.leaves_left(Tale.DAY[Tale.RUFFIANS]) == 0.0, "and still in January 3019")
+	check(Season.leaves_left(365 + 160) == 1.0 and Season.leaves_turned(365 + 160) == 0.0, "June 3019: full and green again")
+	check(Season.grass_dryness(Tale.DAY[Tale.RUFFIANS]) > Season.grass_dryness(sept), "more straw in winter")
+	check(not Season.blooms(Tale.DAY[Tale.RUFFIANS]) and Season.blooms(365 + 160) and Season.blooms(sept), "flowers in their season")
+	var prev := 2.0
+	for d in range(sept, Tale.DAY[Tale.COMPANY]):
+		var l := Season.leaves_left(d)
+		check(l <= prev, "leaves only fall in autumn (day %d)" % d)
+		prev = l
+	var src := FileAccess.get_file_as_string("res://shaders/leaves.gdshader")
+	check(src.contains("uniform float leaf_left") and src.contains("discard"), "the leaf shader drops leaves")
+	check(FileAccess.get_file_as_string("res://world/main.gd").contains("SeasonRig.new()"), "the game shows the season")
+
+## Every hole's windows sit where they can be: on a great warren's stone front, inside a small
+## hole's face below its brow, never on a door or its stone ring, never on each other. (The Great
+## Smials' top row once stood out above its front.)
+func test_hole_windows_sit_in_their_faces() -> void:
+	for h: Dictionary in ShirePlan.holes():
+		var lay := ShirePlan.hole_layout(h)
+		var sh := ShirePlan.hole_shape(h)
+		var wins: Array = lay.windows
+		check(wins.size() == int(h.windows), "%s gets every window it is planned with (%d of %d)" % [h.kind, wins.size(), int(h.windows)])
+		check((lay.doors as Array).size() == int(h.doors), "%s has its doors" % h.kind)
+		if ShirePlan.is_big(h):
+			for dx: float in lay.doors:
+				check(absf(dx) + float(lay.door_r) + 0.5 <= float(lay.front_w) * 0.5, "%s: each door's stone ring on the front" % h.kind)
+		for w0: Vector2 in wins:   # the fronts are symmetric: so are their windows
+			check(wins.any(func(o: Vector2): return o.distance_to(Vector2(-w0.x, w0.y)) < 0.05), "%s: windows mirror about the middle" % h.kind)
+		for i in wins.size():
+			var w: Vector2 = wins[i]
+			var r := ShirePlan.WINDOW_R
+			if ShirePlan.is_big(h):
+				check(absf(w.x) + r <= float(lay.front_w) * 0.5 and w.y + r <= float(lay.front_h), "%s: a window on the stone front" % h.kind)
+			var e := pow((absf(w.x) + r) / float(sh.rx), 2.0) + pow((w.y + r) / float(sh.ry), 2.0)
+			check(e <= 1.01, "%s: a window inside the face (%.2f)" % [h.kind, e])
+			for dx: float in lay.doors:
+				check(w.distance_to(Vector2(dx, float(lay.door_r) + 0.05)) > float(lay.door_r) + 0.5 + r, "%s: no window on a door" % h.kind)
+			for j in range(i + 1, wins.size()):
+				check(w.distance_to(wins[j]) > r * 2.0, "%s: windows apart" % h.kind)
 
 ## The Road's points are named by their place in the list (West-gate and so on), never by a bare
 ## number, so adding points to the Road (as the west did) moves nothing in Bree.

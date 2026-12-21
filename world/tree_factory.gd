@@ -21,7 +21,7 @@ static func bark_material(kind: int) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load("res://assets/textures/%s/%s_nor.jpg" % [n, n])
 	m.roughness_texture = load("res://assets/textures/%s/%s_rough.jpg" % [n, n])
-	m.albedo_color = Color(0.62, 0.52, 0.42) if not pine else Color(0.8, 0.62, 0.5)
+	m.albedo_color = Color(0.5, 0.42, 0.34) if not pine else Color(0.8, 0.62, 0.5)   # darker: bare in winter it shows
 	if pine:
 		_bark_pine = m
 	else:

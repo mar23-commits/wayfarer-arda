@@ -179,6 +179,12 @@ func _ready() -> void:
 	add_child(co)
 	co.setup(heights, walker, story.state, sky, story._story_info)
 	co.hud = hud
+	# The year turning: leaves turn and fall, the grass goes to straw, flowers come and go.
+	var seasons := SeasonRig.new()
+	seasons.sky = sky
+	seasons.grass = grass
+	seasons.shire = shire
+	add_child(seasons)
 	# January 3019: the Chief's Men in the Shire; the gatherers; word to the Tooks.
 	var shire_tale := ShireTale.new()
 	add_child(shire_tale)
@@ -388,6 +394,8 @@ func _process(_dt: float) -> void:
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
 	shire.set_night(night)
+	townsfolk.hour = sky.clock.hour
+	shirefolk.hour = sky.clock.hour
 	if _show_stats:
 		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),

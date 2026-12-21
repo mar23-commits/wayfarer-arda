@@ -86,6 +86,19 @@ func _process(_dt: float) -> void:
 	if st.check({"quest": "the_company", "done": true}) and st.check({"quest": "word_west", "notStarted": true}):
 		st.apply([{"quest": "word_west", "stage": "go_west"},
 			{"msg": "In the days after, two Rangers come up the valley from the south-west, grim and tired. There is trouble in the Shire, they say: Men from the south, and wagons going out laden."}])
+	# The journey west, taken as a rest (as the winter was): the hero comes to the Brandywine
+	# Bridge's east end, by day, some weeks on.
+	if st.flags.has("journey_west") and not st.flags.has("journey_done"):
+		st.flags["journey_done"] = true
+		var at := ShirePlan.journey_end()
+		hero.global_position = Vector3(at.x, hm.height(at.x, at.y) + 0.3, at.y)
+		if hero is Hero:
+			var to := WorldLayout.brandywine_bridge() - at
+			(hero as Hero).yaw = atan2(-to.x, -to.y)
+			(hero as Hero).body_yaw = (hero as Hero).yaw
+		if story.sky:
+			story.sky.clock.hour = 10.0
+			story.sky.clock.days_lived += ShirePlan.JOURNEY_DAYS
 	for e: Array in _stores:
 		(e[0] as Node3D).visible = not st.flags.has(String(e[1]))
 	var dusk := story.sky != null and (story.sky.clock.hour >= GATHER_FROM or story.sky.clock.hour < 5.0)
