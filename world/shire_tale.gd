@@ -96,6 +96,11 @@ var _cotton: Person
 var _cotton_hailed := false
 var _gatherer: Foe
 var _gatherer_hostile := false
+const SEARCHER := "searcher"
+const SEARCH_FROM := 8.0       # the Man stops folk in the top lane from morning...
+const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Dragon's back door
+var _searcher: Foe
+var _searcher_hostile := false
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -190,6 +195,7 @@ func _process(_dt: float) -> void:
 	_mill(st, hp)
 	_row(st, hp)
 	_harvest(st, hp)
+	_arms(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1485,7 +1491,7 @@ func _harvest(st: QuestState, hp: Vector2) -> void:
 		(e[0] as Node3D).visible = on and not done and not st.flags.has(String(e[1]))
 	# Farmer Cotton at his gate by day, from the beat (and after, a friend).
 	var hour := story.sky.clock.hour if story.sky else 12.0
-	var want_cotton := on and (hour >= 7.0 and hour < 20.0 or not done)
+	var want_cotton := on and (hour >= 7.0 and hour < 20.0 or not done or st.check({"quest": "bows_for_bywater", "stage": "carry"}))
 	var cs := ShirePlan.cotton_spot(hm)
 	if want_cotton and _cotton == null and (d > 40.0 or not _seen(cs)):
 		_cotton = story.place_shire_person("cotton", Vector3(cs.x, hm.height(cs.x, cs.y), cs.y), float(h.facing))
@@ -1531,3 +1537,44 @@ func _harvest(st: QuestState, hp: Vector2) -> void:
 	if not _gatherer_hostile and st.flags.has("harvest_hostile"):
 		_gatherer_hostile = true
 		story.director.make_hostile(GATHERER)
+
+
+## The Man stopping folk in Farmer Cotton's lane from the ARMS beat, by day only, until he is
+## down, paid off and gone, or the bows are hidden.
+func _arms(st: QuestState, hp: Vector2) -> void:
+	var gp := ShirePlan.gatherer_spot(hm)
+	var d := hp.distance_to(gp)
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var by_day := hour >= SEARCH_FROM and hour < SEARCH_TO
+	var want := Tale.beat(st) >= Tale.ARMS and by_day and not st.check({"quest": "bows_for_bywater", "done": true}) \
+			and not st.flags.has("arms_searcher_down") and not st.flags.has("arms_bribed")
+	if _searcher and not is_instance_valid(_searcher):
+		_searcher = null
+	if not want and _searcher and not _searcher.is_down() and not _searcher_hostile and (d > 40.0 or not _seen(gp)):
+		story.director.send_away(SEARCHER)
+		_searcher = null
+	if want and _searcher == null and (d > 40.0 or not _seen(gp)):
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(0, 1)
+		var made: Array = story.director.add_band(get_parent(), band, gp, hm, SEARCHER, true)
+		if made.is_empty():
+			return
+		_searcher = made[0]
+		_searcher.position = Vector3(gp.x, hm.height(gp.x, gp.y), gp.y)
+		_searcher.facing = float(ShirePlan.cotton_farm(hm).facing)   # his back to the farm, watching the lane
+		var u := Usable.new()
+		u.verb = "Talk to"
+		u.label = "the Man in the lane"
+		u.position.y = 1.6
+		u.reach = 4.0
+		u.on_use = func(by: Node3D) -> void:
+			if _searcher and not _searcher.is_down() and not _searcher_hostile:
+				Usable.face_for_talk(_searcher, by)
+				story.talk_to(SEARCHER)
+		_searcher.add_child(u)
+	if _searcher == null:
+		return
+	if not _searcher_hostile and _searcher.fighter.health < _searcher.fighter.health_max:
+		st.fire(QuestBook.TRIGGERS, "struck", SEARCHER)
+	if not _searcher_hostile and st.flags.has("arms_hostile"):
+		_searcher_hostile = true
+		story.director.make_hostile(SEARCHER)
