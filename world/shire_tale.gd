@@ -238,41 +238,60 @@ func _build_lockholes() -> void:
 	iron.albedo_color = Color(0.13, 0.12, 0.11)
 	iron.metallic = 0.7
 	iron.roughness = 0.55
-	var door := ShirePlan.before_door(h, 0.35)
-	var y := hm.height(door.x, door.y)
+	# Bars across the round door, just proud of it (the door sits ~0.5 m out from the hole's
+	# centre, its middle door_r above the yard: world/shire.gd).
+	var lay := ShirePlan.hole_layout(h)
+	var r: float = float(lay.door_r) + 0.06
+	var door := ShirePlan.before_door(h, 0.68)
+	var y := hm.height((h.pos as Vector2).x, (h.pos as Vector2).y) + float(lay.door_r) + 0.05
 	var right := Vector2(cos(f), -sin(f))
-	# Upright bars and three cross bars, across the door's round.
 	for k in 9:
-		var t := -0.8 + k * 0.2
+		var t := -0.8 * r + k * 0.2 * r
+		var half := sqrt(maxf(0.0, r * r - t * t))
 		var bar := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.035, 1.7 - absf(t) * 0.5, 0.035)
+		bm.size = Vector3(0.035, half * 2.0, 0.035)
 		bar.mesh = bm
 		bar.material_override = iron
 		add_child(bar)
 		var p := door + right * t
-		bar.global_position = Vector3(p.x, y + bm.size.y * 0.5, p.y)
+		bar.global_position = Vector3(p.x, y, p.y)
 		bar.global_rotation.y = f
 	for k in 3:
+		var dy := (k - 1) * 0.45 * r
 		var cross := MeshInstance3D.new()
 		var cm := BoxMesh.new()
-		cm.size = Vector3(1.6, 0.05, 0.04)
+		cm.size = Vector3(2.0 * sqrt(maxf(0.0, r * r - dy * dy)), 0.05, 0.04)
 		cross.mesh = cm
 		cross.material_override = iron
 		add_child(cross)
-		cross.global_position = Vector3(door.x, y + 0.35 + k * 0.5, door.y)
+		cross.global_position = Vector3(door.x, y + dy, door.y)
 		cross.global_rotation.y = f
 	var u := Usable.new()
 	u.verb = "Pass the basket through"
 	u.label = "the grating"
 	u.reach = 3.0
 	add_child(u)
-	u.global_position = Vector3(door.x, y + 1.2, door.y)
+	u.global_position = Vector3(door.x, y + 0.2, door.y)
 	u.on_use = func(by: Node3D) -> void:
 		if story.state.check({"quest": "lockholes", "stage": "door"}) and story.state.items.has("mayor_basket"):
 			story.talk_to("mayor")
 		elif story.hud:
 			story.hud.say("The grating is locked fast, and it is dark behind it.")
+	# A lantern on a post by the door, so the guard can see who comes at night.
+	var lp := ShirePlan.before_door(h, 1.0, 1.7)
+	var post := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.09, 1.8, 0.09)
+	post.mesh = pm
+	var post_wood := StandardMaterial3D.new()
+	post_wood.albedo_color = Color(0.3, 0.22, 0.14)
+	post.material_override = post_wood
+	add_child(post)
+	post.global_position = Vector3(lp.x, hm.height(lp.x, lp.y) + 0.9, lp.y)
+	var lamp := _make_lantern()
+	add_child(lamp)
+	lamp.global_position = Vector3(lp.x, hm.height(lp.x, lp.y) + 1.62, lp.y) + Vector3(sin(f), 0.0, cos(f)) * 0.12
 	# The guard's stool.
 	var gs := ShirePlan.lock_guard_spot()
 	var stool := MeshInstance3D.new()

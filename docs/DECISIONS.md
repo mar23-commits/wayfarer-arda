@@ -243,3 +243,8 @@ What was decided and why. Newest first.
 - Hobbit-hole windows (21 Dec 2026): every window sits on a stone front or in the hill's face,
   never on a door, and the great fronts are mirrored about the middle. A rule test checks every
   hole, so a new hole cannot break it.
+- The Lockholes (21 Dec 2026, same option): Will Whitfoot shut in the Lockholes is from the books,
+  which do not give the day; we put it in February 3019. The hero gets food to him but cannot free
+  him (he is freed in November); he refuses to come out so the Men will not punish Michel Delving.
+  He is only a voice and a face behind the grating (no model). The guard, the basket and the
+  Green Dragon's part are our own.
