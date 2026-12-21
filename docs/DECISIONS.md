@@ -228,13 +228,13 @@ What was decided and why. Newest first.
   normal maps; walls, roofs, wood, bark and cloth use 1024, teeth 512 (test
   `test_textures_keep_to_their_budget`). Unused skin pictures left from older builds are deleted.
   The Shire build's data zip is 497 MB, so the next big addition needs more savings first.
-- The Shire's tale (21 Dec 2026, going ahead on the recommended option while Marcus's card waits):
+- The Shire's tale (Marcus chose "Ruffians move in (winter 3019)" on 21 Dec 2026):
   in January 3019 the Chief's Men gather in the Shire; the hero helps in small ways and never ends
   their hold. Bill Ferny and the squint-eyed southerner gathering for Lotho is our own story (the
   books have them go off with the ruffians); after the new year Ferny is gone from Bree. The
   landlord of the Green Dragon and the young Took are our own, unnamed in the books. Sharkey is
   not named before the autumn of 3019.
-- The Thain's Bounds (21 Dec 2026, still on the recommended option while Marcus's card waits): the
+- The Thain's Bounds (21 Dec 2026, Marcus's chosen option): the
   hero stands one night's watch with the young Took on the bounds of Tookland, 2 February 3019. The
   Tooks holding the Green Hill Country against the Chief's Men, with bows, is from the books; this
   night, the stone and the four Men are our own. The Men are beaten off or bluffed, never ended:

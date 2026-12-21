@@ -438,5 +438,5 @@
   bucket by night; lift the bar unseen, pay him 5 to look at the pool, or fight. Test
   `test_seed_for_the_sowing` (incl. the shed's place rules).
 - Pony.setup works before the pony is in the scene tree (the engine error on every test run is gone).
-- Next step: the rest of the Shire's spring 3019 (calendar now stops at 20 March, beat SOWING), or whatever Marcus
-  picks on the card (ruffians / quiet errands / wait for the Scouring; still unanswered).
+- Next step: the rest of the Shire's spring 3019 (calendar now stops at 20 March, beat SOWING). Marcus chose
+  "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.
