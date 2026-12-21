@@ -82,14 +82,49 @@ func _windows_on(local: Vector3, w: float, count: int, face_z: float, height: fl
 	m.emission = Color(1.0, 0.72, 0.4)
 	m.emission_energy_multiplier = 0.0
 	_windows.append(m)
+	var out := signf(face_z)
 	for k in count:
 		var x := -w * 0.5 + w * (k + 0.5) / count
-		var mi := _box(local + Vector3(x, height, face_z), Vector3(0.9, 2.2, 0.12), "", false)
+		var c := local + Vector3(x, height, face_z)
+		var mi := _box(c, Vector3(0.9, 2.2, 0.12), "", false)
 		mi.material_override = m
+		# The arch over it, a pale stone surround, and a sill.
+		var arch := _disc(c + Vector3(0, 1.1, 0), 0.45, 0.12)
+		arch.material_override = m
+		var ring := _disc(c + Vector3(0, 1.1, -out * 0.02), 0.62, 0.1)
+		ring.material_override = _mats["dark_stone"]
+		for side: float in [-1.0, 1.0]:
+			_box(c + Vector3(side * 0.56, 0, -out * 0.02), Vector3(0.22, 2.2, 0.1), "dark_stone", false)
+		_box(c + Vector3(0, -1.18, out * 0.05), Vector3(1.3, 0.12, 0.26), "dark_stone", false)
+
+## A thin disc facing along local z (an arch's round head, a ring of stone), in the house's frame.
+func _disc(local: Vector3, r: float, t: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = t
+	cm.radial_segments = 24
+	mi.mesh = cm
+	mi.transform = frame() * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), local)
+	add_child(mi)
+	return mi
+
+## Dressed work on a block of walls (centre `c`, size `size`): a plinth at the foot, a string
+## course at `courses` heights, and slim pilasters at the corners.
+func _dress(c: Vector3, size: Vector3, courses: Array) -> void:
+	var foot := c.y - size.y * 0.5
+	_box(Vector3(c.x, foot + 0.3, c.z), Vector3(size.x + 0.3, 0.6, size.z + 0.3), "dark_stone", false)
+	for y: float in courses:
+		_box(Vector3(c.x, foot + y, c.z), Vector3(size.x + 0.16, 0.18, size.z + 0.16), "dark_stone", false)
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			_box(Vector3(c.x + cx * size.x * 0.5, c.y, c.z + cz * size.z * 0.5), Vector3(0.5, size.y, 0.5), "dark_stone", false)
 
 func _build_house() -> void:
 	# The great hall: long and high, its front to the river.
 	_box(Vector3(0, 3.5, 0), Vector3(24, 7, 12), "stone")
+	_dress(Vector3(0, 3.5, 0), Vector3(24, 7, 12), [6.9])
 	_roof(Vector3(0, 7, 0), 24, 12, 8.0)
 	# A gallery along the hall's front, over the porch: a walk with a carved rail.
 	_box(Vector3(0, 6.0, 6.9), Vector3(24, 0.25, 1.8), "wood", false)
@@ -115,14 +150,19 @@ func _build_house() -> void:
 		col.material_override = _mats["stone"]
 		col.transform = frame() * Transform3D(Basis(), Vector3(x, 2.85, 10.6))
 		add_child(col)
+		# A carved base and a capital where it meets the porch roof.
+		_box(Vector3(x, 0.45, 10.6), Vector3(0.7, 0.3, 0.7), "dark_stone", false)
+		_box(Vector3(x, 5.3, 10.6), Vector3(0.62, 0.22, 0.62), "dark_stone", false)
 	# Two wings, set back, lower.
 	for side in [-1.0, 1.0]:
 		var c := Vector3(side * 17.5, 2.8, -3.0)
 		_box(c, Vector3(11, 5.6, 10), "stone")
+		_dress(c, Vector3(11, 5.6, 10), [5.5])
 		_roof(c + Vector3(0, 2.8, 0), 11, 10, 6.5)
 		_windows_on(c - Vector3(0, 2.8, 0), 9, 3, 5.02, 3.0)
 	# A tower at the north end, slim, with a high roof: a look-out over the valley.
 	_box(Vector3(24.5, 6.5, -4.0), Vector3(5, 13, 5), "stone")
+	_dress(Vector3(24.5, 6.5, -4.0), Vector3(5, 13, 5), [6.5, 12.9])
 	_roof(Vector3(24.5, 13.0, -4.0), 5, 5, 7.0)
 	_windows_on(Vector3(24.5, 0, -4.0), 3, 2, 2.52, 9.5)
 	# Terraces: a paved walk before the porch, and low walls round the shelf's river side.

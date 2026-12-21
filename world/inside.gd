@@ -379,5 +379,11 @@ func _build_lights() -> void:
 		lamp.omni_attenuation = 1.2
 		lamp.position = Vector3(l.x, plan.size.y - 0.9, l.y)
 		add_child(lamp)
-		_box(lamp.position, Vector3(0.18, 0.26, 0.18), "glow", false)
+		_box(lamp.position, Vector3(0.16, 0.22, 0.16), "glow", false)
 		_box(lamp.position + Vector3(0, 0.45, 0), Vector3(0.02, 0.62, 0.02), "dark", false)
+		# The lantern's frame: a cap and a foot, and an upright at each corner of the horn panes.
+		_box(lamp.position + Vector3(0, 0.14, 0), Vector3(0.24, 0.05, 0.24), "dark", false)
+		_box(lamp.position - Vector3(0, 0.13, 0), Vector3(0.22, 0.04, 0.22), "dark", false)
+		for cx: float in [-1.0, 1.0]:
+			for cz: float in [-1.0, 1.0]:
+				_box(lamp.position + Vector3(cx * 0.095, 0, cz * 0.095), Vector3(0.025, 0.26, 0.025), "dark", false)

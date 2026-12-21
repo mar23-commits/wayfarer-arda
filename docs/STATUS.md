@@ -463,8 +463,11 @@
 - Picture tour: `godot --resolution 1280x720 --path . -- --shot=/tmp/t.png --tour=views.txt --lite
   --zoom=0 --wait=3 --tour_wait=8`, one line per view "name x,z look_x,look_z height hour"; about
   1 to 2 minutes a view here with --lite (full quality is ten times slower).
-- Still to check: Rivendell (the tour's camera spot there was poor), the soft white blob seen again
-  once at Bag End and once at dusk in Bree.
-- Next step: more of the check and the buildings (Rivendell, holes up close, insides), then the rest
+- Rivendell (round 2): tall arched windows with pale stone surrounds and sills, a plinth, string
+  courses and corner pilasters on the hall, wings and tower, bases and capitals on the porch's
+  columns. The Pony's hanging lamps have lantern frames. Checked: Bag End up close, the Pony's
+  common room, Rivendell by day and dusk.
+- Still open: the soft white blob, seen again once at Bag End and once at dusk in Bree.
+- Next step: more of the check if Marcus wants (Archet, Combe, Michel Delving, the Bridge), then the rest
   of the Shire's spring 3019 (calendar now stops at 6 April, beat RULES). Marcus chose
   "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has been built.
