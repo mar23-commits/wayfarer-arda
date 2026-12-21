@@ -2801,9 +2801,18 @@ func test_word_to_buckland() -> void:
 		check(st.check({"quest": "word_buckland", "outcome": path[0]}), "the letter goes over the river: %s" % path[0])
 		check(not st.items.has("thain_letter"), "the letter is given")
 		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
-		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "letter_after", "Maggot remembers it")
 		outcomes[path[0]] = true
+		# Buckland's answer comes back by Maggot; carried to the Took, it ends the errand.
+		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "answer", "an answer has come back")
+		_talk(st, "maggot", ["carry it"])
+		check(st.check({"quest": "buckland_answer", "stage": "took"}) and st.items.has("buckland_reply"), "the hero carries the answer")
+		var gold := st.gold
+		_talk(st, "took", ["Thank you"])
+		check(st.check({"quest": "buckland_answer", "outcome": "carried"}) and st.gold == gold + 10 and not st.items.has("buckland_reply"), "the Thain's thanks")
+		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "letter_after", "Maggot remembers it")
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "answer_after", "and the Took")
 	check(outcomes.size() == 3, "all three endings reached")
+	check(Story.TARGETS["buckland_answer"].has("took"), "the compass points the answer home")
 	var struck := QuestState.new(QuestBook.QUESTS)
 	struck.fire(QuestBook.TRIGGERS, "struck", "watchers")
 	check(struck.flags.has("watch_hostile") and struck.flags.has("watch_saw"), "striking a watcher starts the fight")

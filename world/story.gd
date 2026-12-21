@@ -77,6 +77,7 @@ const TARGETS := {
 	"lockholes": {"go": "lockholes", "door": "lockholes"},
 	"bridge_gate": {"gate": "bridge_gate"},
 	"word_buckland": {"maggot": "maggot", "watch": "maggot"},
+	"buckland_answer": {"took": "great_smials"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
 const GARDEN_RADIUS := 7.0
@@ -1041,6 +1042,8 @@ func _task(id: String, stage: String) -> String:
 			return "Carry the stores from the step into the inn's cellar"
 		["gatherers", "dusk"]:
 			return "Be at her door at dusk, when the gatherers come"
+		["buckland_answer", "took"]:
+			return "Carry Buckland's answer to the young Took at the Great Smials"
 		["word_buckland", "maggot"]:
 			return "Take the Thain's letter to Farmer Maggot at Bamfurlong"
 		["word_buckland", "watch"]:
