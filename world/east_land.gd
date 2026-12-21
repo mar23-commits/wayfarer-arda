@@ -130,76 +130,15 @@ func _build_river() -> void:
 	add_child(lmi)
 
 ## The Last Bridge: a stone deck on three arches across the river, level with the Road at both
-## ends, with low parapets. Solid, so the hero walks over it.
+## ends, with low parapets (world/stone_bridge.gd). Solid, so the hero walks over it.
 func _build_last_bridge() -> void:
 	var c := WorldLayout.LAST_BRIDGE
 	var rx := WorldLayout.river_x(c.y)
 	var half_span := WorldLayout.BRIDGE_HALF_SPAN
 	var west := Vector2(rx - half_span, WorldLayout.road_closest(Vector2(rx - half_span, c.y))[1].y)
 	var east := Vector2(rx + half_span, WorldLayout.road_closest(Vector2(rx + half_span, c.y))[1].y)
-	var deck_y := maxf(_ground(west), _ground(east)) + 0.1
-	var mid := (west + east) * 0.5
-	var length := west.distance_to(east) + 4.0
-	var yaw := -atan2(east.y - west.y, east.x - west.x)
-	var along := (east - west).normalized()
-	var across := Vector2(-along.y, along.x)
-	var bed := WorldLayout.RIVER_LEVEL - 2.5
-	_box(Vector3(mid.x, deck_y - 0.6, mid.y), Vector3(length, 1.2, 7.0), "stone", yaw)
-	for s in [-1.0, 1.0]:
-		var p: Vector2 = mid + across * 3.3 * s
-		_box(Vector3(p.x, deck_y + 0.45, p.y), Vector3(length, 0.9, 0.5), "stone", yaw)
-	# Three arches: two piers in the stream and abutments on the banks; the spandrels above each arch.
-	var span := length / 3.0
-	for k in [-1.5, -0.5, 0.5, 1.5]:
-		var p: Vector2 = mid + along * span * k
-		var top := deck_y - 1.2
-		var h := top - bed
-		_box(Vector3(p.x, bed + h * 0.5, p.y), Vector3(3.2, h, 7.4), "old_stone", yaw)
-	# Three segmental arches with open waterways under them: each a vault (the arch's underside)
-	# and the walls on both faces filling the spandrels between the arch and the deck.
-	var top := deck_y - 1.0
-	var w := span - 3.2
-	var rise := clampf(top - (WorldLayout.RIVER_LEVEL + 0.8), 1.5, w * 0.5)
-	var big_r := (w * w * 0.25 + rise * rise) / (2.0 * rise)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in [-1.0, 0.0, 1.0]:
-		var p: Vector2 = mid + along * span * k
-		var steps := 16
-		for i in steps:
-			var u0 := -w * 0.5 + w * i / steps
-			var u1 := -w * 0.5 + w * (i + 1) / steps
-			var y0 := top - big_r + sqrt(maxf(0.0, big_r * big_r - u0 * u0))
-			var y1 := top - big_r + sqrt(maxf(0.0, big_r * big_r - u1 * u1))
-			# The vault: from one face to the other, facing down into the waterway.
-			var a0: Vector2 = p + along * u0 - across * 3.5
-			var a1: Vector2 = p + along * u1 - across * 3.5
-			var b0: Vector2 = p + along * u0 + across * 3.5
-			var b1: Vector2 = p + along * u1 + across * 3.5
-			_quad(st, Vector3(a0.x, y0, a0.y), Vector3(a1.x, y1, a1.y), Vector3(b1.x, y1, b1.y), Vector3(b0.x, y0, b0.y))
-			# The spandrel walls: from the arch up to the deck, on both faces.
-			for side in [-1.0, 1.0]:
-				var c0: Vector2 = p + along * u0 + across * 3.5 * side
-				var c1: Vector2 = p + along * u1 + across * 3.5 * side
-				_quad(st, Vector3(c0.x, y0, c0.y), Vector3(c1.x, y1, c1.y), Vector3(c1.x, deck_y, c1.y), Vector3(c0.x, deck_y, c0.y))
-	st.generate_normals()
-	st.generate_tangents()
-	var arches := MeshInstance3D.new()
-	arches.mesh = st.commit()
-	var m := (_mats["old_stone"] as BaseMaterial3D).duplicate() as BaseMaterial3D
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_triplanar = true
-	arches.material_override = m
-	arches.name = "BridgeArches"
-	add_child(arches)
+	StoneBridge.build(self, west, east, maxf(_ground(west), _ground(east)) + 0.1, WorldLayout.RIVER_LEVEL, _mats["stone"], _mats["old_stone"])
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	for v in [a, b, c, a, c, d]:
-		st.set_uv(Vector2(v.x + v.z, v.y) * 0.25)
-		st.add_vertex(v)
-
-## The Forsaken Inn: four broken walls of field-stone, a doorway on the Road side, no roof, a fallen
-## chimney stack and the stumps of the stable posts.
 func _build_forsaken_inn() -> void:
 	var c := WorldLayout.FORSAKEN_INN
 	var rc: Vector2 = WorldLayout.road_closest(c)[1]

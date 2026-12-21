@@ -44,8 +44,8 @@ static func houses(hm: HeightMap) -> Array:
 	return out
 
 static func inn() -> Dictionary:
-	var a: Vector2 = WorldLayout.ROAD[5]
-	var b: Vector2 = WorldLayout.ROAD[6]
+	var a: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 1]
+	var b: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 2]
 	var cp := a.lerp(b, 0.45)
 	var along := (b - a).normalized()
 	var n := Vector2(along.y, -along.x)          # left of the Road's direction

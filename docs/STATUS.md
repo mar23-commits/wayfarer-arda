@@ -336,5 +336,17 @@
   valley's west side (quest "The Winter in Rivendell", ending "gone"). The hero only watches.
   Test `test_the_company_sets_out`. Pictures: `--tale=18 --company=75`.
 - Builds are now two zips (exe, and the game data) because one zip passed the 500 MB limit.
-- Next step: waiting on Marcus's choice (card): the Shire and the west (recommended), region 2 to
-  the east, or the hero's own tales in Eriador.
+- The Shire and the west, part 1: the land (Marcus chose the Shire, at the east's scale, 21 Dec).
+  The land is 4 km wider to the west (x from -6144). `WorldLayout`: the Brandywine (`brandywine_x`,
+  46 m wide, level 9) and the Brandywine Bridge on the Road (`world/stone_bridge.gd`, shared with
+  the Last Bridge); Buckland on the east bank behind the High Hay (`high_hay_x`, a tall hedge with
+  unseen walls and one gate at z 640); the Old Forest (dense) between the Hay and the Barrow-downs,
+  which moved to (-640, 1320) between the Forest and Bree; the Water (`THE_WATER`, its level from
+  `TerrainHeight.water_level`, never rising) past Hobbiton and through Bywater's pool to the
+  Brandywine; the Hill at Hobbiton; the White Downs by Michel Delving; the wooded Green Hill
+  Country. The Shire's land is gentler (`WorldLayout.shire`). The Road runs on west past
+  Frogmorton, Bywater and Waymeet to Michel Delving. Places added to the compass. Test
+  `test_the_shire_and_the_west`; rule test `test_the_road_is_never_indexed_by_number`.
+  `road_along()` now measures the Road as drawn. The bake takes about 18 minutes.
+- Next step: the Shire, part 2: villages and hobbit-holes (Hobbiton and Bag End, Bywater, Frogmorton,
+  Michel Delving), Brandy Hall and Bucklebury, the Bucklebury Ferry; then the hero's tales there.

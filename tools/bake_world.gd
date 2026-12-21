@@ -19,6 +19,7 @@ func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	_th = TerrainHeight.new()
 	WorldLayout.road_path()   # build the Road's line once, before the worker threads read it
+	_th.water_level(0.0)      # and the Water's levels
 	_out = PackedFloat32Array()
 	_out.resize(HeightMap.RES_X * HeightMap.RES_Z)
 	var task := WorkerThreadPool.add_group_task(_row, HeightMap.RES_Z, 4)

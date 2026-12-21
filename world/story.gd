@@ -345,7 +345,7 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 	var door := TownPlan.door_point(inn) + fwd * 3.0
 	_inn_door = door
 	_leave_path.append(door)
-	for i in range(6, 12):
+	for i in range(WorldLayout.WEST_GATE_INDEX + 2, WorldLayout.WEST_GATE_INDEX + 8):
 		_leave_path.append(WorldLayout.ROAD[i])
 
 var _inn_door := Vector2.INF
@@ -540,8 +540,8 @@ var _at_gate := false
 
 ## Where Ferny's friends sit on a log: by the Road east of the South-gate, toward the Chetwood.
 func _ferny_road() -> Vector2:
-	var a: Vector2 = WorldLayout.ROAD[10]
-	var b: Vector2 = WorldLayout.ROAD[11]
+	var a: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 6]
+	var b: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 7]
 	var m := a.lerp(b, 0.5)
 	var n := (b - a).normalized()
 	return m + Vector2(n.y, -n.x) * 16.0
