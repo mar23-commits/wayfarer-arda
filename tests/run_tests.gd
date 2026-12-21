@@ -40,6 +40,7 @@ func _init() -> void:
 		"test_townsfolk_of_bree",
 		"test_folk_go_home_at_night",
 		"test_the_fallen_door_stone",
+		"test_the_bonfire_glade",
 		"test_fight_blows_and_timing",
 		"test_fight_blocking",
 		"test_fight_rolls_and_breath",
@@ -1455,6 +1456,32 @@ func _check_inside(plan: Dictionary) -> void:
 	for key in ["gold", "cold"]:
 		if plan.has(key):
 			check(InsidePlan.reachable(plan, plan.arrive, (plan[key] as Vector2) + Vector2(0.0, 1.6)), "%s: the %s can be reached from the door" % [plan.name, key])
+
+## The Bonfire Glade: inside the Old Forest, a short walk from the gate in the Hay; no tree grows in
+## it or on the path to it; its burnt places lie inside it; it is on the compass. And every barrow
+## has a standing stone on its crown.
+func test_the_bonfire_glade() -> void:
+	var g := OldForest.glade()
+	check(WorldLayout.old_forest(g) > 0.9, "the glade is in the Old Forest")
+	var gate := OldForest.gate()
+	check(g.x > gate.x and g.distance_to(gate) < 160.0, "east of the Hay, a short walk in from its gate")
+	var pts := OldForest.path()
+	check(pts[0].distance_to(gate) < 6.0 and pts[pts.size() - 1].distance_to(g) < 1.0, "the path runs from the gate to the glade")
+	for i in 40:
+		check(Scatter.is_kept_clear(OldForest.glade() + Vector2(cos(i), sin(i)) * (OldForest.GLADE_RADIUS - 1.0)), "nothing grows in the glade")
+	for q in pts:
+		check(Scatter.is_kept_clear(q), "nothing grows on the path")
+	check(not Scatter.is_kept_clear(g + Vector2(0.0, OldForest.GLADE_RADIUS + 25.0)), "the forest closes round the glade")
+	for b: Array in OldForest.burns():
+		check((b[0] as Vector2).distance_to(g) + float(b[1]) < OldForest.GLADE_RADIUS, "the burnt ground lies inside the glade")
+	check(Places.all().any(func(p): return p.id == "bonfire_glade"), "the glade is on the compass")
+	var stones := FallenBarrow.crown_stones()
+	check(stones.size() == WorldLayout.BARROWS.size(), "a standing stone on every barrow")
+	check(stones == FallenBarrow.crown_stones(), "the same every run")
+	var built := BonfireGlade.new()
+	built.setup(heights())
+	check(built.find_children("*", "StaticBody3D", true, false).size() >= 8, "logs and stumps are solid")
+	built.free()
 
 ## The barrow with the fallen door-stone: its door at the foot of its mound facing the Road, the
 ## fallen stone in front but not in the way, by day only; inside, the gold is a choice (take it and

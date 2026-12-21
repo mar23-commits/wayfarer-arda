@@ -33,6 +33,7 @@ static func all() -> Array:
 		{"id": "buckland", "name": "Buckland", "kind": "town", "pos": WorldLayout.BRANDY_HALL, "found_within": 260.0},
 		{"id": "high_hay", "name": "the High Hay", "kind": "wood", "pos": Vector2(WorldLayout.high_hay_x(640.0), 640.0), "found_within": 60.0},
 		{"id": "old_forest", "name": "the Old Forest", "kind": "wood", "pos": WorldLayout.OLD_FOREST, "found_within": 320.0},
+		{"id": "bonfire_glade", "name": "the Bonfire Glade", "kind": "wood", "pos": OldForest.glade(), "found_within": 30.0},
 		{"id": "frogmorton", "name": "Frogmorton", "kind": "town", "pos": WorldLayout.FROGMORTON, "found_within": 120.0},
 		{"id": "bywater", "name": "Bywater", "kind": "town", "pos": WorldLayout.BYWATER, "found_within": 120.0},
 		{"id": "hobbiton", "name": "Hobbiton", "kind": "town", "pos": WorldLayout.HOBBITON, "found_within": 150.0},

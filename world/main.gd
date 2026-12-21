@@ -66,6 +66,10 @@ func _ready() -> void:
 	var west := WestLand.new()
 	add_child(west)
 	west.setup(heights)
+	# The Bonfire Glade inside the Old Forest, a little way in from the gate in the Hay.
+	var glade := BonfireGlade.new()
+	add_child(glade)
+	glade.setup(heights)
 	shire = Shire.new()
 	add_child(shire)
 	shire.setup(heights)

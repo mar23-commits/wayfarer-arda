@@ -86,9 +86,7 @@ func _build() -> void:
 	cs.shape = sm.create_convex_shape()
 	body.add_child(cs)
 	turf.add_child(body)
-	# A single standing stone on the crown of the mound, as on many of the barrows, seen from afar.
-	var crown := f_local(FallenBarrow.MOUND)
-	_block(crown + Vector3(0.0, 1.3, 0.0), Vector3(0.8, 3.2, 0.55), "stone", Vector3(0.04, 0.5, -0.05))
+	_crown_stones()
 	# The door-stone that shut it, fallen outward long ago, half sunk in the grass.
 	var fs := FallenBarrow.fallen_stone()
 	var f := frame()
@@ -98,3 +96,25 @@ func _build() -> void:
 ## A ground point (x, z) in the doorway's own frame.
 func f_local(p: Vector2) -> Vector3:
 	return frame().affine_inverse() * Vector3(p.x, hm.height(p.x, p.y), p.y)
+
+## A standing stone on the crown of every barrow on the downs (this one's included).
+func _crown_stones() -> void:
+	for crown: Dictionary in FallenBarrow.crown_stones():
+		var at: Vector2 = crown.at
+		var tall: float = crown.high
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.8, tall, 0.55)
+		mi.mesh = bm
+		mi.material_override = _mats["stone"]
+		mi.name = "CrownStone"
+		add_child(mi)
+		var lean: Vector2 = crown.lean
+		mi.transform = Transform3D(Basis.from_euler(Vector3(lean.x, float(crown.yaw), lean.y)), Vector3(at.x, hm.height(at.x, at.y) + tall * 0.5 - 0.4, at.y))
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = bm.size
+		shape.shape = box
+		body.add_child(shape)
+		mi.add_child(body)
