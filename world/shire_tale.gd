@@ -172,11 +172,15 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 		for f: Foe in _men:
 			var p: Vector2 = f.goal + ShirePlan.bounds_out() * (0.0 if stage == "fight" else 6.0)
 			f.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+	# The lantern left burning in the lane goes out once the night is over and the hero has gone.
+	if _lantern and is_instance_valid(_lantern) and _lantern.get_parent() == self and st.check({"quest": "thain_bounds", "done": true}) and not near:
+		_lantern.queue_free()
+		_lantern = null
 	if _men.is_empty():
 		return
-	var leader: Foe = _men[0]
+	var leader: Foe = _men[0] if is_instance_valid(_men[0]) else null
 	# The leader hails the hedge once they have halted and the hero is near.
-	if stage == "men" and not _hailed and near and is_instance_valid(leader) and leader.ground_pos().distance_to(leader.goal) < 1.0 and story.talk_page and not story.talk_page.is_open():
+	if stage == "men" and not _hailed and near and leader != null and (leader.alerted or leader.ground_pos().distance_to(leader.goal) < 1.0) and story.talk_page and not story.talk_page.is_open():
 		_hailed = true
 		Usable.face_for_talk(leader, hero)
 		story.talk_to("bounds_leader")
@@ -186,7 +190,7 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 			if is_instance_valid(f) and f.fighter.health < f.fighter.health_max:
 				st.fire(QuestBook.TRIGGERS, "struck", MEN)
 				break
-	if st.flags.has("bounds_hostile") and stage == "fight" and leader.parley:
+	if st.flags.has("bounds_hostile") and stage == "fight" and leader != null and leader.parley:
 		_drop_lantern()
 		story.director.make_hostile(MEN)
 	if stage == "fight" and _took_bow:
@@ -199,8 +203,8 @@ func _bounds(dt: float, st: QuestState, hp: Vector2) -> void:
 		st.fire(QuestBook.TRIGGERS, "cleared", MEN)
 	if not _routed and st.flags.has("bounds_turned"):
 		_routed = true
-		if _took_bow and is_instance_valid(leader):
-			_took_bow.loose_at(leader.global_position + Vector3(ShirePlan.bounds_out().x * 0.8, 0.0, ShirePlan.bounds_out().y * 0.8))
+		if _took_bow and leader != null:
+			_took_bow.loose_at(leader.global_position - Vector3(ShirePlan.bounds_out().x * 0.8, 0.0, ShirePlan.bounds_out().y * 0.8))
 		story.director.rout(MEN)
 
 ## Four of the Chief's Men down the lane, walking up to the stone; the first carries a lantern.
@@ -218,7 +222,7 @@ func _make_men() -> void:
 	var leader: Foe = _men[0]
 	_lantern = _make_lantern()
 	leader.add_child(_lantern)
-	_lantern.position = Vector3(0.35, 0.95, -0.25)
+	_lantern.position = Vector3(0.38, 0.72, -0.1)
 	var u := Usable.new()
 	u.verb = "Talk to"
 	u.label = "the big Man"
@@ -237,21 +241,58 @@ func _make_men() -> void:
 
 func _make_lantern() -> Node3D:
 	var n := Node3D.new()
-	var box := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.16, 0.24, 0.16)
-	box.mesh = bm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.8, 0.45)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.7, 0.35)
-	m.emission_energy_multiplier = 3.0
-	box.material_override = m
-	n.add_child(box)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.12, 0.11, 0.1)
+	iron.metallic = 0.6
+	iron.roughness = 0.6
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.78, 0.45)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.62, 0.28)
+	glow.emission_energy_multiplier = 1.4
+	# Horn panes lit from within, an iron cap and foot, corner posts and a ring to carry it by.
+	var pane := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.055
+	pm.bottom_radius = 0.065
+	pm.height = 0.15
+	pm.radial_segments = 6
+	pane.mesh = pm
+	pane.material_override = glow
+	n.add_child(pane)
+	for y: float in [-0.085, 0.085]:
+		var cap := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.03 if y > 0.0 else 0.075
+		cm.bottom_radius = 0.075
+		cm.height = 0.035 if y < 0.0 else 0.05
+		cm.radial_segments = 6
+		cap.mesh = cm
+		cap.material_override = iron
+		cap.position.y = y + (0.01 if y > 0.0 else 0.0)
+		n.add_child(cap)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var post := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.012, 0.16, 0.012)
+		post.mesh = bm
+		post.material_override = iron
+		post.position = Vector3(cos(a) * 0.064, 0.0, sin(a) * 0.064)
+		n.add_child(post)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.02
+	tm.outer_radius = 0.03
+	ring.mesh = tm
+	ring.material_override = iron
+	ring.rotation.x = PI * 0.5
+	ring.position.y = 0.14
+	n.add_child(ring)
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.72, 0.4)
-	light.light_energy = 2.2
-	light.omni_range = 9.0
+	light.light_color = Color(1.0, 0.7, 0.38)
+	light.light_energy = 1.8
+	light.omni_range = 8.0
 	light.shadow_enabled = false
 	n.add_child(light)
 	return n
