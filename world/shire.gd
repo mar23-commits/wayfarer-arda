@@ -37,6 +37,12 @@ func set_night(amount: float) -> void:
 
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
 var _flower_mats := {}
+var _blooms: Array[Node3D] = []
+
+## Garden flowers only in their season (core/season.gd).
+func set_blooms(on: bool) -> void:
+	for b in _blooms:
+		b.visible = on
 
 func _flower_mat(c: Color) -> StandardMaterial3D:
 	if not _flower_mats.has(c):
@@ -200,7 +206,7 @@ func _build_hole(h: Dictionary) -> void:
 				bloom.radial_segments = 6
 				bloom.rings = 3
 				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
-				_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4))))
+				_blooms.append(_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4)))))
 		var sh2 := ShirePlan.hole_shape(h)
 		for k in int(float(sh2.yard) / 1.1):
 			var stone := CylinderMesh.new()

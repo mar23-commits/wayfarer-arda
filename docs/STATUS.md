@@ -370,4 +370,7 @@
   her door at dusk, and word carried to a young Took at the Great Smials. The Men keep their hold
   (the four hobbits end it in November). The calendar now counts on past 31 December
   (`Places.in_year`). Test `test_the_gatherers`. Picture flags: `--tale=19 --quest=gatherers:dusk`.
+- The seasons (`core/season.gd`, `world/season_rig.gd`): broad leaves turn in October and fall
+  in November, bare until April; the grass goes to straw in winter; the Shire's garden flowers
+  bloom April to October. Test `test_the_seasons_turn`.
 - Next step: more of the Shire's winter, or whatever Marcus picks on the card.

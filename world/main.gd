@@ -179,6 +179,12 @@ func _ready() -> void:
 	add_child(co)
 	co.setup(heights, walker, story.state, sky, story._story_info)
 	co.hud = hud
+	# The year turning: leaves turn and fall, the grass goes to straw, flowers come and go.
+	var seasons := SeasonRig.new()
+	seasons.sky = sky
+	seasons.grass = grass
+	seasons.shire = shire
+	add_child(seasons)
 	# January 3019: the Chief's Men in the Shire; the gatherers; word to the Tooks.
 	var shire_tale := ShireTale.new()
 	add_child(shire_tale)
