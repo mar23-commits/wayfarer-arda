@@ -215,3 +215,7 @@ What was decided and why. Newest first.
   still waits on the hero. The hero only watches the Company go and never joins it.
 - Builds: from the Council build on, the Windows build ships as two zips (the exe, and the .pck)
   to stay under the 500 MB file limit. Unzip both into one folder.
+- The Shire and the west (21 Dec 2026, Marcus): built next, at the same scale as the east (about
+  32 m to the books' mile): Hobbiton about 100 miles west of Bree, the Brandywine Bridge about 50.
+  The Barrow-downs moved east to lie between the Old Forest and Bree, as in the books. The High Hay
+  has one gate into the Old Forest. Old builds deleted (kept the newest two), Marcus's choice.

@@ -80,6 +80,8 @@ func _init() -> void:
 		"test_rivendell",
 		"test_the_council_of_elrond",
 		"test_the_company_sets_out",
+		"test_the_shire_and_the_west",
+		"test_the_road_is_never_indexed_by_number",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_canon_people_look_as_described",
@@ -260,7 +262,7 @@ func test_world_has_natural_edges() -> void:
 			worst = maxf(worst, th.height(p.x, p.y))
 	check(worst < 220.0, "no mountains at the land's edges (highest %.0f m)" % worst)
 	var lone := th.smooth_height(4400.0, -600.0)
-	check(th.smooth_height(-1500.0, 1300.0) > lone + 25.0, "the Barrow-downs rise south-west of Bree")
+	check(th.smooth_height(WorldLayout.BARROWS[1].x, WorldLayout.BARROWS[1].y) > lone + 25.0, "the Barrow-downs rise south-west of Bree")
 	var sd := 0.0
 	for q in [Vector2(800, 1800), Vector2(1300, 1700), Vector2(1300, 1900), Vector2(1800, 1900), Vector2(2200, 1800)]:
 		sd += th.smooth_height(q.x, q.y) / 5.0
@@ -1969,8 +1971,9 @@ func test_the_last_bridge() -> void:
 	var layout := FileAccess.get_file_as_string("res://core/world_layout.gd")
 	check(grass.contains("sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0") and layout.contains("sin(z / 310.0) * 38.0 + sin(z / 97.0) * 9.0"), "no grass in the river (the shader keeps the river's line)")
 	# The arches stay under the deck, with open waterways (none rise through the Road).
-	var east := FileAccess.get_file_as_string("res://world/east_land.gd")
+	var east := FileAccess.get_file_as_string("res://world/stone_bridge.gd")
 	check(east.contains("var top := deck_y - 1.0") and not east.contains("CylinderMesh"), "the bridge's arches are vaults under the deck")
+	check(FileAccess.get_file_as_string("res://world/east_land.gd").contains("StoneBridge.build(") and FileAccess.get_file_as_string("res://world/west_land.gd").contains("StoneBridge.build("), "every road bridge is built the same way")
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	check(story.has("glorfindel") and story.has("wraith"), "the white rider and the black riders have their people")
 	if story.has("glorfindel"):
@@ -2207,6 +2210,78 @@ func test_the_company_sets_out() -> void:
 	st.flags["tale"] = Tale.COMPANY
 	st.apply([{"quest": "the_company", "stage": "watch"}, {"quest": "the_company", "complete": "gone"}])
 	check(st.check({"quest": "the_company", "outcome": "gone"}), "the hero sees them go")
+
+## The Shire and the west (21 Dec 2026), placed as the books place them, at the scale of the east
+## (about 32 m to the books' mile): the Brandywine west of Bree, the Bridge on the Road, Buckland
+## on the east bank behind the High Hay, the Old Forest east of the Hay and west of the
+## Barrow-downs, Hobbiton north of the Water and west of Bywater, Michel Delving further west.
+func test_the_shire_and_the_west() -> void:
+	var hm := heights()
+	var th := TerrainHeight.new()
+	var bree := WorldLayout.TOWN_CENTRE
+	var bridge := WorldLayout.brandywine_bridge()
+	check(bridge.x < bree.x - 1300.0 and bridge.x > bree.x - 2100.0, "the Brandywine Bridge lies about 50 miles west of Bree (%.0f m)" % (bree.x - bridge.x))
+	check(WorldLayout.road_distance(bridge) < 1.0, "on the Road")
+	check(WorldLayout.brandywine_distance(bridge) < 2.0, "over the river")
+	var hob := WorldLayout.HOBBITON
+	var miles := (bree - hob).length() / 32.0
+	check(miles > 85.0 and miles < 130.0, "Hobbiton is about a hundred miles west of Bree (%.0f)" % miles)
+	check(hob.x < WorldLayout.BYWATER.x and hob.y < WorldLayout.BYWATER.y, "Hobbiton lies north-west of Bywater")
+	var wc := WorldLayout.water_closest(hob)
+	check(wc.x < 160.0, "Hobbiton is by the Water")
+	check(WorldLayout.HOBBITON_HILL.y < hob.y, "the Hill stands north of the village")
+	check(th.height(WorldLayout.HOBBITON_HILL.x, WorldLayout.HOBBITON_HILL.y) > th.height(hob.x, hob.y) + 15.0, "the Hill rises over Hobbiton")
+	check(WorldLayout.MICHEL_DELVING.x < hob.x - 800.0, "Michel Delving lies well west, on the White Downs")
+	check(WorldLayout.downs(WorldLayout.MICHEL_DELVING, WorldLayout.WHITE_DOWNS, WorldLayout.WHITE_DOWNS_RADII) < 0.5, "under the Downs, not on their top")
+	check(WorldLayout.FROGMORTON.x > WorldLayout.BYWATER.x and WorldLayout.FROGMORTON.x < bridge.x, "Frogmorton between Bywater and the Bridge")
+	for place: Vector2 in [hob, WorldLayout.BYWATER, WorldLayout.FROGMORTON, WorldLayout.MICHEL_DELVING]:
+		check(WorldLayout.shire(place) > 0.99, "%s is in the Shire" % place)
+		check(WorldLayout.forest_density(place, 0.9) == 0.0, "no wood over the village at %s" % place)
+		check(WorldLayout.rim_distance(place) > WorldLayout.EDGE_RISE, "inside the land, well clear of its rim")
+	check(WorldLayout.shire(bree) == 0.0 and WorldLayout.shire(WorldLayout.BRANDY_HALL) == 0.0, "Bree and Buckland are outside the Shire")
+	# Buckland: east bank, south of the Road, behind the High Hay; the Old Forest beyond; then the downs.
+	check(WorldLayout.in_buckland(WorldLayout.BRANDY_HALL), "Brandy Hall is in Buckland")
+	check(WorldLayout.BRANDY_HALL.x > WorldLayout.brandywine_x(WorldLayout.BRANDY_HALL.y) and WorldLayout.BRANDY_HALL.y > bridge.y + 300.0, "on the east bank, south of the Bridge")
+	check(WorldLayout.OLD_FOREST.x > WorldLayout.high_hay_x(WorldLayout.OLD_FOREST.y), "the Old Forest lies east of the Hay")
+	check(WorldLayout.OLD_FOREST.x < WorldLayout.BARROW_DOWNS.x and WorldLayout.BARROW_DOWNS.x < bree.x, "the Barrow-downs lie between the Forest and Bree")
+	check(WorldLayout.BARROW_DOWNS.y > WorldLayout.road_closest(WorldLayout.BARROW_DOWNS)[1].y, "south of the Road")
+	check(WorldLayout.forest_density(WorldLayout.OLD_FOREST, 0.2) > 0.8, "the Old Forest is thick")
+	check(not WorldLayout.in_buckland(Vector2(WorldLayout.high_hay_x(600.0) + 5.0, 600.0)), "Buckland ends at the Hay")
+	for b: Vector2 in WorldLayout.BARROWS:
+		check(WorldLayout.downs(b, WorldLayout.BARROW_DOWNS, WorldLayout.BARROW_DOWNS_RADII) > 0.9, "barrow at %s stands on the downs" % b)
+	# The water: the river's banks over its surface, the Water falling all the way, its pool level.
+	var prev := INF
+	var total := WorldLayout.water_length()
+	for k in 41:
+		var s := total * k / 40.0
+		var lvl := th.water_level(s)
+		check(lvl <= prev + 0.001, "the Water never runs uphill (%.0f m)" % s)
+		prev = lvl
+		var q := TerrainHeight._water_point(s)
+		if k < 38:
+			check(th.smooth_height(q.x, q.y) > lvl + 1.5, "the Water runs below the land round about (%.0f m)" % s)
+	check(absf(th.water_level(total) - (WorldLayout.BRANDYWINE_LEVEL + 0.4)) < 0.2, "and meets the Brandywine at its level")
+	check(hm.height(WorldLayout.BYWATER_POOL.x, WorldLayout.BYWATER_POOL.y) < th.pool_level() - 1.0, "Bywater's pool holds water")
+	for z in [-1500.0, -600.0, 400.0, 900.0, 1500.0]:
+		var rx := WorldLayout.brandywine_x(z)
+		check(hm.height(rx, z) < WorldLayout.BRANDYWINE_LEVEL - 1.0, "the Brandywine's bed is under water at z %.0f" % z)
+		for side in [-1.0, 1.0]:
+			var bank := hm.height(rx + side * (WorldLayout.BRANDYWINE_WIDTH * 0.5 + 25.0), z)
+			check(bank > WorldLayout.BRANDYWINE_LEVEL + 0.5, "its banks stand over the water at z %.0f (%.1f)" % [z, bank])
+	check(Places.all().any(func(pl): return pl.id == "hobbiton") and Places.all().any(func(pl): return pl.id == "brandywine_bridge"), "the new places are on the compass")
+
+## The Road's points are named by their place in the list (West-gate and so on), never by a bare
+## number, so adding points to the Road (as the west did) moves nothing in Bree.
+func test_the_road_is_never_indexed_by_number() -> void:
+	var re := RegEx.create_from_string("ROAD\\[[0-9]")
+	for dir: String in ["res://core", "res://world"]:
+		for f: String in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"):
+				continue
+			var src := FileAccess.get_file_as_string(dir + "/" + f)
+			check(re.search(src) == null, "%s indexes the Road by a bare number" % f)
+	check(WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX].distance_to(Vector2(-210.0, 32.0)) < 0.1, "the West-gate is where it was")
+	check(WorldLayout.ROAD[WorldLayout.SOUTH_GATE_INDEX].distance_to(Vector2(110.0, 210.0)) < 0.1, "the South-gate is where it was")
 
 func test_rivendell() -> void:
 	var hm := heights()

@@ -23,6 +23,12 @@ uniform float water_level = 6.0;
 uniform float loud_x = 7860.0;      // the Loudwater's line (core/world_layout.gd loudwater_x)
 uniform float loud_half = 12.0;
 uniform float loud_level = 26.0;
+uniform float bw_x = -1640.0;       // the Brandywine (core/world_layout.gd brandywine_x)
+uniform float bw_half = 23.0;
+uniform float bw_level = 9.0;
+uniform vec2 water_pts[9];          // the Water's line (WorldLayout.THE_WATER)
+uniform float water_half = 4.0;
+uniform vec3 pool = vec3(0.0, 0.0, -10.0);   // Bywater's pool (x, z, radius)
 uniform vec3 paved[4];             // (x, z, radius): no grass on paving (WorldLayout.paved_spots)
 uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
 
@@ -59,6 +65,17 @@ void vertex() {
 	keep *= max(smoothstep(river_half - 1.0, river_half + 1.0, abs(p.x - rx)), smoothstep(water_level + 0.1, water_level + 0.5, h));
 	float lx = loud_x - 0.3 * p.y + sin(p.y / 230.0) * 22.0 + sin(p.y / 71.0) * 5.0;
 	keep *= max(smoothstep(loud_half - 1.0, loud_half + 1.0, abs(p.x - lx) * 0.958), smoothstep(loud_level + 0.1, loud_level + 0.5, h));
+	float bx = bw_x + 0.1 * (p.y - 105.0) + sin(p.y / 420.0) * 40.0 + sin(p.y / 133.0) * 9.0 - sin(105.0 / 420.0) * 40.0 - sin(105.0 / 133.0) * 9.0;
+	keep *= max(smoothstep(bw_half - 1.0, bw_half + 1.0, abs(p.x - bx) * 0.995), smoothstep(bw_level + 0.1, bw_level + 0.5, h));
+	float wd = 1e9;
+	for (int i = 0; i < 8; i++) {
+		vec2 a = water_pts[i];
+		vec2 ab = water_pts[i + 1] - a;
+		float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
+		wd = min(wd, distance(p, a + ab * t));
+	}
+	keep *= smoothstep(water_half - 0.5, water_half + 0.8, wd);
+	keep *= smoothstep(pool.z - 0.5, pool.z + 1.0, distance(p, pool.xy));
 	for (int i = 0; i < 4; i++) {
 		keep *= smoothstep(paved[i].z - 1.0, paved[i].z + 1.0, distance(p, paved[i].xy));
 	}

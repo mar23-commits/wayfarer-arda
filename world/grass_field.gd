@@ -42,6 +42,15 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("loud_x", WorldLayout.LOUDWATER_X)
 	mat.set_shader_parameter("loud_half", WorldLayout.LOUDWATER_WIDTH * 0.5)
 	mat.set_shader_parameter("loud_level", WorldLayout.LOUDWATER_LEVEL)
+	mat.set_shader_parameter("bw_x", WorldLayout.BRANDYWINE_X)
+	mat.set_shader_parameter("bw_half", WorldLayout.BRANDYWINE_WIDTH * 0.5)
+	mat.set_shader_parameter("bw_level", WorldLayout.BRANDYWINE_LEVEL)
+	var wp := PackedVector2Array()
+	for q: Vector2 in WorldLayout.THE_WATER:
+		wp.append(q)
+	mat.set_shader_parameter("water_pts", wp)
+	mat.set_shader_parameter("water_half", WorldLayout.WATER_WIDTH * 0.5)
+	mat.set_shader_parameter("pool", Vector3(WorldLayout.BYWATER_POOL.x, WorldLayout.BYWATER_POOL.y, WorldLayout.BYWATER_POOL_RADIUS))
 	var paved := PackedVector3Array()
 	for v: Vector3 in WorldLayout.paved_spots():
 		paved.append(v)

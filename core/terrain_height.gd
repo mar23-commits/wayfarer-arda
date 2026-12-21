@@ -34,7 +34,9 @@ func _init(seed_value: int = 3018) -> void:
 ## Smooth land with no fine detail: used under the Road and the town so they lie level.
 func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	var p := Vector2(x, z)
-	var h := 22.0 + _broad.get_noise_2d(x, z) * 26.0 + _mid.get_noise_2d(x, z) * 7.0 * mid_amount
+	# The Shire's land is gentler: long low swells, farmed and lived-in.
+	var calm := 1.0 - 0.45 * WorldLayout.shire(p)
+	var h := 22.0 + _broad.get_noise_2d(x, z) * 26.0 * calm + _mid.get_noise_2d(x, z) * 7.0 * mid_amount * calm
 	# Bree-hill: a broad dome, steeper on the east and north than on the town's western side.
 	var d := p - WorldLayout.HILL_TOP
 	d.x *= 1.0 if d.x > 0.0 else 0.8
@@ -43,7 +45,61 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	h += WorldLayout.HILL_HEIGHT * exp(-r * r * 2.2)
 	h += _east_land(p)
 	h += _country(p)
+	h += _west_land(p)
 	return h
+
+## The west (21 Dec 2026): the Shire a little higher than the river lands, the Hill at Hobbiton,
+## the White Downs round Michel Delving, the wooded Green Hill Country, the Old Forest's uneven floor.
+func _west_land(p: Vector2) -> float:
+	if p.x > -600.0:
+		return 0.0
+	var add := (1.0 - smoothstep(-1300.0, -700.0, p.x)) * 12.0
+	var dh := p.distance_to(WorldLayout.HOBBITON_HILL) / WorldLayout.HOBBITON_HILL_RADIUS
+	if dh < 2.5:
+		add += WorldLayout.HOBBITON_HILL_HEIGHT * exp(-dh * dh * 2.4)
+	var swell := smoothstep(-0.5, 0.7, _broad.get_noise_2d(p.x * 3.2 + 900.0, p.y * 3.2))
+	add += WorldLayout.downs(p, WorldLayout.WHITE_DOWNS, WorldLayout.WHITE_DOWNS_RADII) * WorldLayout.WHITE_DOWNS_HEIGHT * (0.5 + 0.5 * swell)
+	var gh := WorldLayout.downs(p, WorldLayout.GREEN_HILLS, WorldLayout.GREEN_HILLS_RADII)
+	if gh > 0.0:
+		add += gh * WorldLayout.GREEN_HILLS_HEIGHT * (0.45 + 0.55 * (_mid.get_noise_2d(p.x * 0.7 + 2200.0, p.y * 0.7) * 0.5 + 0.5))
+	add += WorldLayout.old_forest(p) * _mid.get_noise_2d(p.x * 1.3, p.y * 1.3) * 9.0
+	return add
+
+## The Water's surface along its course, every WATER_STEP metres from its source: never rising,
+## always a little under the land it runs through, meeting the Brandywine at the river's level.
+const WATER_STEP := 10.0
+var _water_levels := PackedFloat32Array()
+func water_level(along: float) -> float:
+	if _water_levels.is_empty():
+		var total := WorldLayout.water_length()
+		var n := int(total / WATER_STEP) + 2
+		var lvl := INF
+		var src := _water_point(0.0)
+		var top := smooth_height(src.x, src.y) - 2.6
+		for i in n:
+			var s := minf(i * WATER_STEP, total)
+			var q := _water_point(s)
+			lvl = minf(lvl, smooth_height(q.x, q.y) - 2.6)
+			# Never flat for long: at most a steady fall from the source to the Brandywine.
+			lvl = minf(lvl, lerpf(top, WorldLayout.BRANDYWINE_LEVEL + 0.4, s / total))
+			# The last stretch comes down to meet the Brandywine.
+			var end_k := smoothstep(total - 260.0, total, s)
+			_water_levels.append(maxf(lerpf(lvl, WorldLayout.BRANDYWINE_LEVEL + 0.4, end_k), WorldLayout.BRANDYWINE_LEVEL + 0.4))
+		for i in range(1, _water_levels.size()):
+			_water_levels[i] = minf(_water_levels[i], _water_levels[i - 1])
+	var f := clampf(along / WATER_STEP, 0.0, float(_water_levels.size() - 1))
+	var i0 := int(f)
+	var i1 := mini(i0 + 1, _water_levels.size() - 1)
+	return lerpf(_water_levels[i0], _water_levels[i1], f - i0)
+
+static func _water_point(s: float) -> Vector2:
+	var pts := WorldLayout.THE_WATER
+	for i in pts.size() - 1:
+		var l := (pts[i] as Vector2).distance_to(pts[i + 1])
+		if s <= l:
+			return (pts[i] as Vector2).lerp(pts[i + 1], s / maxf(l, 0.01))
+		s -= l
+	return pts[pts.size() - 1]
 
 ## The country round Bree-land as the books have it: rounded downs south-west and south-east, a
 ## deep little valley for Combe, rising heath to the north and the Trollshaws' hills in the east.
@@ -172,6 +228,41 @@ func _wet_land(p: Vector2, h: float) -> float:
 		var bed := WorldLayout.RIVER_LEVEL - 2.2 * (1.0 - smoothstep(0.0, half, rd))
 		var k := 1.0 - smoothstep(half, half + 10.0, rd)
 		h = lerpf(h, minf(h, bed), k)
+	# The Brandywine: a broad valley falling gently to low banks a little over the water, and a
+	# deep channel (the Road crosses on the Brandywine Bridge).
+	var bw := WorldLayout.brandywine_distance(p)
+	var bhalf := WorldLayout.BRANDYWINE_WIDTH * 0.5
+	if bw < WorldLayout.BRANDYWINE_VALLEY:
+		var bside := WorldLayout.BRANDYWINE_LEVEL + 3.5 + maxf(0.0, bw - bhalf - 14.0) * 0.06
+		var bkv := 1.0 - smoothstep(WorldLayout.BRANDYWINE_VALLEY * 0.6, WorldLayout.BRANDYWINE_VALLEY, bw)
+		h = lerpf(h, minf(h, bside), bkv)
+		if bw < bhalf + 60.0:
+			h = maxf(h, WorldLayout.BRANDYWINE_LEVEL + 1.0)   # no dry hollows under the water's level by the banks
+	if bw < bhalf + 10.0:
+		var bbed := WorldLayout.BRANDYWINE_LEVEL - 3.0 * (1.0 - smoothstep(0.0, bhalf, bw))
+		var bk := 1.0 - smoothstep(bhalf, bhalf + 10.0, bw)
+		h = lerpf(h, minf(h, bbed), bk)
+	# The Water: a small river in a shallow valley, its banks a little over the stream; Bywater's pool.
+	var wc := WorldLayout.water_closest(p)
+	if wc.x < 130.0:
+		var wl := water_level(wc.y)
+		var wside := wl + 1.0 + maxf(0.0, wc.x - WorldLayout.WATER_WIDTH * 0.5 - 6.0) * 0.08
+		var wk := 1.0 - smoothstep(80.0, 130.0, wc.x)
+		h = lerpf(h, minf(h, wside), wk)
+		if wc.x < 40.0:
+			h = maxf(h, wl + 0.5)
+		var whalf := WorldLayout.WATER_WIDTH * 0.5
+		if wc.x < whalf + 4.0:
+			var wbed := wl - 1.1 * (1.0 - smoothstep(0.0, whalf, wc.x))
+			h = lerpf(h, minf(h, wbed), 1.0 - smoothstep(whalf, whalf + 4.0, wc.x))
+	var pd := p.distance_to(WorldLayout.BYWATER_POOL)
+	if pd < WorldLayout.BYWATER_POOL_RADIUS + 14.0:
+		var pl := pool_level()
+		var r := pd / WorldLayout.BYWATER_POOL_RADIUS
+		var pool_floor := pl - 1.8 * maxf(0.0, 1.0 - r * r)
+		h = lerpf(h, minf(maxf(h, pl + 0.5), pl + 0.5 + maxf(0.0, pd - WorldLayout.BYWATER_POOL_RADIUS) * 0.1), 1.0 - smoothstep(WorldLayout.BYWATER_POOL_RADIUS, WorldLayout.BYWATER_POOL_RADIUS + 14.0, pd))
+		if r < 1.0:
+			h = minf(h, lerpf(pool_floor, pl + 0.5, smoothstep(0.75, 1.0, r)))
 	# The Loudwater: a valley falling to low banks, a channel with a stony bed; at the Ford the
 	# banks come down gently on both sides and the bed lies shallow, so the Road wades across.
 	var ld := WorldLayout.loudwater_distance(p)
@@ -194,6 +285,10 @@ func _wet_land(p: Vector2, h: float) -> float:
 	if hd < WorldLayout.RIVENDELL_SHELF * 1.7:
 		h = lerpf(h, WorldLayout.LOUDWATER_LEVEL + 7.0, 1.0 - smoothstep(WorldLayout.RIVENDELL_SHELF, WorldLayout.RIVENDELL_SHELF * 1.7, hd))
 	return h
+
+## Bywater's pool lies level with the Water where the stream passes it.
+func pool_level() -> float:
+	return water_level(WorldLayout.water_closest(WorldLayout.BYWATER_POOL).y)
 
 var _marsh_level := NAN
 ## The Midgewater's water level: a little under the broad land at its heart.

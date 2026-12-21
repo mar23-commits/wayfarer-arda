@@ -1,13 +1,14 @@
 ## Layout of the land: Bree-land (4 x 4 km round Bree) and, from chapter 2, the Road east past
-## the Midgewater and Weathertop to the Last Bridge (decision 20 Dec 2026: 8 x 4 km).
+## the Midgewater and Weathertop to the Last Bridge and Rivendell; from 21 Dec 2026 the Shire and
+## the west (Buckland, the Old Forest, the Brandywine, Hobbiton, Michel Delving), at the same scale.
 ## Pure data and geometry helpers. No nodes, no scene access, so it can be tested headless.
 ## Axes: +X is east, -Z is north, +Y is up. One unit is one metre.
 class_name WorldLayout
 extends RefCounted
 
 ## The land is a rectangle from MIN to MAX (it can grow east along the Road, chapter by chapter).
-const MIN := Vector2(-2048.0, -2048.0)
-const EXTENT := Vector2(10240.0, 4096.0)   # metres east-west, north-south
+const MIN := Vector2(-6144.0, -2048.0)
+const EXTENT := Vector2(14336.0, 4096.0)   # metres east-west, north-south
 const MAX := MIN + EXTENT
 const EDGE_RISE := 380.0        # the rim zone: no herds, camps or tests of the Road this near the edge
 const EDGE_WALL := 30.0         # an unseen wall keeps the hero this far inside the land
@@ -15,10 +16,54 @@ const EDGE_WALL := 30.0         # an unseen wall keeps the hero this far inside 
 ## The country round about, as in the books (no mountains anywhere near: the Misty Mountains lie
 ## far beyond the eastern edge). The land carries on past the edges to the horizon (world/horizon.gd).
 ## The Barrow-downs: bare rounded downs south-west of Bree, south of the Road, crowned with barrows.
-const BARROW_DOWNS := Vector2(-2000.0, 1250.0)
-const BARROW_DOWNS_RADII := Vector2(1500.0, 1300.0)
+## They lie between the Old Forest (west) and Bree, south of the Road.
+const BARROW_DOWNS := Vector2(-640.0, 1320.0)
+const BARROW_DOWNS_RADII := Vector2(420.0, 760.0)
 const BARROW_DOWNS_HEIGHT := 75.0
-const BARROWS := [Vector2(-1650.0, 880.0), Vector2(-1420.0, 1320.0), Vector2(-1800.0, 1560.0), Vector2(-1250.0, 1750.0)]
+const BARROWS := [Vector2(-660.0, 960.0), Vector2(-540.0, 1240.0), Vector2(-740.0, 1460.0), Vector2(-600.0, 1700.0)]
+
+## The west (21 Dec 2026), at the same scale as the east (about 32 m to the books' mile).
+## The Brandywine (the Baranduin): a broad slow river running south, the Shire's eastern border,
+## crossed by the Road at the Brandywine Bridge.
+const BRANDYWINE_X := -1640.0
+const BRANDYWINE_WIDTH := 46.0
+const BRANDYWINE_LEVEL := 9.0
+const BRANDYWINE_VALLEY := 420.0
+## Buckland: the east bank south of the Bridge, between the river and the High Hay, a great hedge
+## that keeps out the Old Forest. Brandy Hall stands on Buck Hill above the river.
+const BUCKLAND_Z := Vector2(170.0, 1250.0)      # its north and south ends
+const HIGH_HAY_OFF := 190.0                       # the Hay's distance east of the river
+const BRANDY_HALL := Vector2(-1480.0, 620.0)
+## The Old Forest: old, close, unfriendly trees east of the Hay, west of the Barrow-downs.
+const OLD_FOREST := Vector2(-1090.0, 760.0)
+const OLD_FOREST_RADII := Vector2(300.0, 560.0)
+## The Water: a small river that rises north-west of Hobbiton, runs past the Hill and through
+## Bywater's pool, and east to the Brandywine north of the Bridge.
+const THE_WATER := [Vector2(-3560.0, -900.0), Vector2(-3300.0, -640.0), Vector2(-3110.0, -420.0), Vector2(-2980.0, -300.0),
+	Vector2(-2830.0, -205.0), Vector2(-2600.0, -175.0), Vector2(-2250.0, -215.0), Vector2(-1960.0, -270.0), Vector2(-1720.0, -300.0)]
+const WATER_WIDTH := 8.0
+## Hobbiton: the Hill, with Bag End dug into its south side, above the Water and the mill.
+const HOBBITON_HILL := Vector2(-3060.0, -580.0)
+const HOBBITON_HILL_HEIGHT := 26.0
+const HOBBITON_HILL_RADIUS := 170.0
+const HOBBITON := Vector2(-3010.0, -410.0)
+## Bywater, by its pool on the Water, beside the Road a little south of Hobbiton.
+const BYWATER := Vector2(-2840.0, -120.0)
+const BYWATER_POOL := Vector2(-2860.0, -200.0)
+const BYWATER_POOL_RADIUS := 42.0
+## Frogmorton and the Three-Farthing Stone, and Michel Delving under the White Downs.
+const FROGMORTON := Vector2(-2240.0, 120.0)
+const MICHEL_DELVING := Vector2(-4300.0, 80.0)
+const WHITE_DOWNS := Vector2(-4450.0, -440.0)
+const WHITE_DOWNS_RADII := Vector2(760.0, 460.0)
+const WHITE_DOWNS_HEIGHT := 55.0
+## The Green Hill Country: wooded hills south of the Road in the middle of the Shire.
+const GREEN_HILLS := Vector2(-2400.0, 760.0)
+const GREEN_HILLS_RADII := Vector2(640.0, 440.0)
+const GREEN_HILLS_HEIGHT := 60.0
+## Where the Shire is (0 east of the Brandywine, 1 well west of it): gentle, farmed, lived-in land.
+static func shire(p: Vector2) -> float:
+	return 1.0 - smoothstep(brandywine_x(p.y) - 240.0, brandywine_x(p.y) - 40.0, p.x)
 ## The South Downs: long grassy downs to the south-east of Bree, south of the Road.
 const SOUTH_DOWNS := Vector2(1300.0, 2400.0)
 const SOUTH_DOWNS_RADII := Vector2(1900.0, 950.0)
@@ -46,7 +91,17 @@ const TOWN_RADII := Vector2(250.0, 200.0)   # the dike's ellipse (east-west, nor
 ## The Great East Road, west to east. It enters Bree by the West-gate, leaves by the South-gate,
 ## and bends round the southern foot of the hill before running on east.
 const ROAD := [
-	Vector2(-2100.0, 120.0),
+	Vector2(-6300.0, 40.0),
+	Vector2(-5400.0, 110.0),
+	Vector2(-4700.0, 60.0),
+	Vector2(-4250.0, 130.0),   # past Michel Delving
+	Vector2(-3700.0, 60.0),    # Waymeet
+	Vector2(-3200.0, 20.0),
+	Vector2(-2880.0, -10.0),   # by Bywater
+	Vector2(-2500.0, 60.0),
+	Vector2(-2240.0, 90.0),    # Frogmorton
+	Vector2(-1900.0, 100.0),
+	Vector2(-1640.0, 105.0),   # over the Brandywine Bridge
 	Vector2(-1300.0, 90.0),
 	Vector2(-700.0, 60.0),
 	Vector2(-260.0, 40.0),
@@ -76,8 +131,8 @@ const ROAD := [
 	Vector2(8300.0, -20.0),
 ]
 const ROAD_WIDTH := 7.0
-const WEST_GATE_INDEX := 4
-const SOUTH_GATE_INDEX := 8
+const WEST_GATE_INDEX := 14
+const SOUTH_GATE_INDEX := 18
 
 ## Chapter 2's land east of Bree (scale: the Road from Hobbiton to Rivendell is a 45-60 minute walk).
 ## Weathertop: a bald hill just north of the Road, about 3 km east of Bree, a ring of stone on top.
@@ -222,7 +277,12 @@ static func _build_path() -> void:
 			var w := sin(s / 170.0 + 1.3) * 0.5 + sin(s / 70.0 + 0.4) * 0.33 + sin(s / 31.0 + 2.1) * 0.17
 			q += side * w * MEANDER * meander_amount(q)
 		_path[j] = q
-		_path_s[j] = s
+	# Distance along the Road as it is drawn (after the swings), so road_along() matches walking it.
+	var walked := 0.0
+	for j in _path.size():
+		if j > 0:
+			walked += _path[j].distance_to(_path[j - 1])
+		_path_s[j] = walked
 	_grid.clear()
 	for j in range(_path.size() - 1):
 		var a := _path[j]
@@ -331,6 +391,56 @@ static func river_x(z: float) -> float:
 static func river_distance(p: Vector2) -> float:
 	return absf(p.x - river_x(p.y))
 
+## The Brandywine's centre line at a given z: running a little east of south, in wide bends.
+static func brandywine_x(z: float) -> float:
+	return BRANDYWINE_X + 0.1 * (z - 105.0) + sin(z / 420.0) * 40.0 + sin(z / 133.0) * 9.0 - sin(105.0 / 420.0) * 40.0 - sin(105.0 / 133.0) * 9.0
+
+static func brandywine_distance(p: Vector2) -> float:
+	return absf(p.x - brandywine_x(p.y)) * 0.995
+
+## The Brandywine Bridge: where the Road crosses the river.
+static func brandywine_bridge() -> Vector2:
+	return road_closest(Vector2(brandywine_x(105.0), 105.0))[1]
+
+const BRANDYWINE_BRIDGE_HALF := BRANDYWINE_WIDTH * 0.5 + 22.0
+
+## True where the Road runs over the Brandywine Bridge's deck.
+static func on_brandywine_bridge(p: Vector2) -> bool:
+	return brandywine_distance(p) < BRANDYWINE_BRIDGE_HALF and road_distance(p) < ROAD_WIDTH
+
+## Distance to the Water's line, and how far along it that point is (metres from its source).
+static func water_closest(p: Vector2) -> Vector2:
+	var best := INF
+	var at := 0.0
+	var run := 0.0
+	for i in THE_WATER.size() - 1:
+		var a: Vector2 = THE_WATER[i]
+		var b: Vector2 = THE_WATER[i + 1]
+		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		var d := p.distance_to(a.lerp(b, t))
+		if d < best:
+			best = d
+			at = run + a.distance_to(b) * t
+		run += a.distance_to(b)
+	return Vector2(best, at)
+
+static func water_length() -> float:
+	var run := 0.0
+	for i in THE_WATER.size() - 1:
+		run += (THE_WATER[i] as Vector2).distance_to(THE_WATER[i + 1])
+	return run
+
+## The High Hay's line: a great hedge running south from the Bridge's east end, east of Buckland.
+static func high_hay_x(z: float) -> float:
+	return brandywine_x(z) + HIGH_HAY_OFF + sin(z / 160.0) * 12.0
+
+static func in_buckland(p: Vector2) -> bool:
+	return p.y > BUCKLAND_Z.x and p.y < BUCKLAND_Z.y and p.x > brandywine_x(p.y) + BRANDYWINE_WIDTH * 0.5 and p.x < high_hay_x(p.y)
+
+## 0 outside the Old Forest, 1 in its heart.
+static func old_forest(p: Vector2) -> float:
+	return 1.0 - smoothstep(0.75, 1.0, ((p - OLD_FOREST) / OLD_FOREST_RADII).length())
+
 ## The Loudwater's centre line at a given z: north-east to south-west, winding.
 static func loudwater_x(z: float) -> float:
 	return LOUDWATER_X - 0.3 * z + sin(z / 230.0) * 22.0 + sin(z / 71.0) * 5.0
@@ -359,9 +469,10 @@ static func ford() -> Vector2:
 				_ford = q
 	return _ford
 
-## True where the Road runs over the Last Bridge's deck (not on the ground).
+## True where the Road runs over a bridge's deck (not on the ground): the Last Bridge or the
+## Brandywine Bridge.
 static func on_bridge(p: Vector2) -> bool:
-	return river_distance(p) < BRIDGE_HALF_SPAN and road_distance(p) < ROAD_WIDTH
+	return (river_distance(p) < BRIDGE_HALF_SPAN and road_distance(p) < ROAD_WIDTH) or on_brandywine_bridge(p)
 
 ## 0 outside the Midgewater, 1 in its heart.
 static func marsh(p: Vector2) -> float:
@@ -424,13 +535,28 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	dens *= 1.0 - downs(p, BARROW_DOWNS, BARROW_DOWNS_RADII) * 0.95
 	dens *= 1.0 - downs(p, SOUTH_DOWNS, SOUTH_DOWNS_RADII) * 0.8
 	dens = maxf(dens, trollshaws(p) * smoothstep(0.25, 0.6, noise + 0.25) * 0.9)
+	# The Shire is farmed: fields and hedgerows, the odd copse; woods in the Green Hill Country.
+	var sh := shire(p)
+	dens *= 1.0 - sh * 0.75
+	dens = maxf(dens, downs(p, GREEN_HILLS, GREEN_HILLS_RADII) * smoothstep(0.3, 0.6, noise + 0.15) * 0.8)
+	dens *= 1.0 - downs(p, WHITE_DOWNS, WHITE_DOWNS_RADII) * 0.9
+	if in_buckland(p):
+		dens *= 0.3
+	# The Old Forest: close-set old trees, dark and thick.
+	dens = maxf(dens, old_forest(p) * (0.85 + noise * 0.15))
 	# Rivendell's valley sides are wooded (pines and birches on the slopes).
 	dens = maxf(dens, rivendell_gorge(p) * smoothstep(0.2, 0.55, noise + 0.2) * 0.75)
 	if greenway_distance(p) < 6.0 or p.distance_to(COMBE) < 90.0:
 		dens = 0.0
 	if road_distance(p) < 14.0:
 		dens = 0.0
-	if river_distance(p) < RIVER_WIDTH or loudwater_distance(p) < LOUDWATER_WIDTH:
+	if river_distance(p) < RIVER_WIDTH or loudwater_distance(p) < LOUDWATER_WIDTH or brandywine_distance(p) < BRANDYWINE_WIDTH:
+		dens = 0.0
+	if water_closest(p).x < WATER_WIDTH * 1.5 or p.distance_to(BYWATER_POOL) < BYWATER_POOL_RADIUS + 8.0:
+		dens = 0.0
+	if p.distance_to(HOBBITON) < 120.0 or p.distance_to(BYWATER) < 90.0 or p.distance_to(FROGMORTON) < 80.0 or p.distance_to(MICHEL_DELVING) < 120.0 or p.distance_to(BRANDY_HALL) < 90.0:
+		dens = 0.0
+	if absf(p.x - high_hay_x(p.y)) < 8.0 and p.y > BUCKLAND_Z.x and p.y < BUCKLAND_Z.y:
 		dens = 0.0
 	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0:
 		dens = 0.0

@@ -29,6 +29,16 @@ static func all() -> Array:
 		{"id": "weather_hills", "name": "the Weather Hills", "kind": "hill", "pos": WorldLayout.WEATHER_HILLS[2], "found_within": 400.0},
 		{"id": "lone_lands", "name": "the Lone-lands", "kind": "wood", "pos": Vector2(4400.0, 0.0), "found_within": 600.0},
 		{"id": "last_bridge", "name": "the Last Bridge", "kind": "bridge", "pos": WorldLayout.LAST_BRIDGE, "found_within": 70.0},
+		{"id": "brandywine_bridge", "name": "the Brandywine Bridge", "kind": "bridge", "pos": WorldLayout.brandywine_bridge(), "found_within": 70.0},
+		{"id": "buckland", "name": "Buckland", "kind": "town", "pos": WorldLayout.BRANDY_HALL, "found_within": 260.0},
+		{"id": "high_hay", "name": "the High Hay", "kind": "wood", "pos": Vector2(WorldLayout.high_hay_x(640.0), 640.0), "found_within": 60.0},
+		{"id": "old_forest", "name": "the Old Forest", "kind": "wood", "pos": WorldLayout.OLD_FOREST, "found_within": 320.0},
+		{"id": "frogmorton", "name": "Frogmorton", "kind": "town", "pos": WorldLayout.FROGMORTON, "found_within": 120.0},
+		{"id": "bywater", "name": "Bywater", "kind": "town", "pos": WorldLayout.BYWATER, "found_within": 120.0},
+		{"id": "hobbiton", "name": "Hobbiton", "kind": "town", "pos": WorldLayout.HOBBITON, "found_within": 150.0},
+		{"id": "green_hills", "name": "the Green Hill Country", "kind": "wood", "pos": WorldLayout.GREEN_HILLS, "found_within": 400.0},
+		{"id": "michel_delving", "name": "Michel Delving", "kind": "town", "pos": WorldLayout.MICHEL_DELVING, "found_within": 150.0},
+		{"id": "white_downs", "name": "the White Downs", "kind": "hill", "pos": WorldLayout.WHITE_DOWNS, "found_within": 400.0},
 	]
 
 ## The ids newly found from position p, given those found already.
