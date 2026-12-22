@@ -3349,6 +3349,15 @@ func test_the_shire_rises() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 1.5)), "the lane's carts and archers stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH and p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS + 2.0, "and out of the water")
 		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p), "and off the Road")
+	# Hedges either side of the lane, long enough to read as a lane, clear of houses, water, Road.
+	var hedges := ShirePlan.lane_hedges(hm)
+	check(hedges.size() > 150, "the lane is hedged (%d clumps)" % hedges.size())
+	for p: Vector2 in hedges:
+		if houses.any(func(h): return _inside_house(p, h, 1.0)) or WorldLayout.road_distance(p) < WorldLayout.road_half_width(p) + 1.0:
+			check(false, "a lane hedge stands in a house or on the Road at %s" % str(p))
+			break
+	for p: Vector2 in ShirePlan.battle_archers():
+		check(hedges.all(func(h): return p.distance_to(h) > 1.0), "the archers stand behind the hedge, not in it")
 	# The Scouring belongs to the hobbits: no hero line claims the lane.
 	check(not JSON.stringify(QuestBook.QUESTS["the_rising"]).contains("I fought in the lane"), "the hero holds the Road, not the lane")
 
