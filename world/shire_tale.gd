@@ -113,6 +113,11 @@ var _quarry_state := -1
 var _party_state := -1             # 0 standing, 1 felled, 2 cleared (a young mallorn)
 var _party_field: Array = []      # [felled tree Node3D, young mallorn Node3D] where the Party Tree stood
 var _stumps: Array = []           # [stump Node3D, sapling Node3D, flag, Usable] along the Bywater lane
+var _wed_things: Array = []       # [Node3D, flag]: the wedding things by Cotton's door
+var _wed_tables: Node3D           # the feast in the Party Field
+var _wed_garland: Node3D          # the garland round the young mallorn, once carried up
+var _wed_folk: Array = []         # the wedding guests, while the wedding lasts
+var _rosie: Person                # Rosie at her mother's door before the wedding
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
 var _waymeet: Array = []      # the Men on the Road for the battle
@@ -141,6 +146,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_lane_hedges()
 	_build_stumps()
 	_build_party_field()
+	_build_wedding()
 	_build_quarry()
 	_build_bag_end_huts()
 	_build_chief_row()
@@ -226,6 +232,7 @@ func _process(_dt: float) -> void:
 	_rising(st, hp)
 	_saplings(st)
 	_party_tree(st)
+	_wedding(st, hp)
 	_bagshot_quarry(st)
 	if not _grange.is_empty():
 		var gs := ShirePlan.grange_stage(Tale.beat(st))
@@ -1778,9 +1785,15 @@ func _rising(st: QuestState, hp: Vector2) -> void:
 		var farm: Vector2 = ShirePlan.cotton_farm(hm).pos
 		var far := hp.distance_to(farm) > 40.0
 		var f := float(ShirePlan.cotton_farm(hm).facing)
+		var at_wedding := _wedding_on(st)
 		for e: Array in ShirePlan.homecoming_spots(hm):
 			var id: String = e[0]
 			var p: Vector2 = e[1]
+			if at_wedding and id == "sam_home":   # Sam is up in the Party Field
+				if _home.has(id) and (far or not _seen(p)):
+					(_home[id] as Node).queue_free()
+					_home.erase(id)
+				continue
 			if not _home.has(id) and (far or not _seen(p)):
 				var look := farm - p if id != "sam_home" else Vector2(sin(f), cos(f))
 				_home[id] = story.place_shire_person(id, Vector3(p.x, hm.height(p.x, p.y), p.y), atan2(look.x, look.y))
@@ -2504,3 +2517,244 @@ func _frame_wood() -> StandardMaterial3D:
 	if _frame_mat == null:
 		_frame_mat = _planks(Color(0.38, 0.3, 0.22))
 	return _frame_mat
+
+
+## Sam and Rose's wedding (Tale.WEDDING, 1 May 3020): the ale, the bread and the garland by Farmer
+## Cotton's door, to be carried up to the Party Field; long trestle tables round the young mallorn,
+## benches, food, lanterns on poles, and the garland round the tree's stem.
+func _build_wedding() -> void:
+	var wood := _planks(Color(0.62, 0.5, 0.36))
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.92, 0.9, 0.84)
+	cloth.roughness = 0.95
+	var bread := StandardMaterial3D.new()
+	bread.albedo_color = Color(0.78, 0.56, 0.3)
+	bread.roughness = 0.9
+	var wicker := StandardMaterial3D.new()
+	wicker.albedo_color = Color(0.6, 0.48, 0.3)
+	wicker.roughness = 1.0
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.25, 0.25, 0.25)
+	iron.metallic = 0.6
+	iron.roughness = 0.5
+	var flowers := _garland_material()
+	# The things by the farm door.
+	var spots := ShirePlan.wedding_things(hm)
+	var f := float(ShirePlan.cotton_farm(hm).facing)
+	var labels := ["a cask of ale", "a basket of loaves", "the wedding garland"]
+	for i in 3:
+		var p: Vector2 = spots[i]
+		var y := hm.height(p.x, p.y)
+		var thing := Node3D.new()
+		add_child(thing)
+		thing.position = Vector3(p.x, y, p.y)
+		thing.rotation.y = f + 0.4 * (i - 1)
+		match i:
+			0:
+				_cask(thing, wood, iron, Vector3(0, 0.3, 0), true)
+			1:
+				_basket(thing, wicker, bread, cloth, Vector3.ZERO)
+			2:
+				var ring := TorusMesh.new()
+				ring.inner_radius = 0.28
+				ring.outer_radius = 0.4
+				ring.rings = 16
+				ring.ring_segments = 8
+				_part(thing, ring, flowers, Vector3(0, 0.06, 0))
+		thing.visible = false
+		_wed_things.append([thing, "wed_%d" % (i + 1)])
+		story.add_clue("wed_%d" % (i + 1), labels[i], Vector3(p.x, y + 0.4, p.y), "pickup", "the_wedding", "carry")
+	# The feast in the Party Field.
+	_wed_tables = Node3D.new()
+	_wed_tables.name = "WeddingFeast"
+	add_child(_wed_tables)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 501
+	for t: Array in ShirePlan.wedding_tables():
+		var p: Vector2 = t[0]
+		var table := Node3D.new()
+		_wed_tables.add_child(table)
+		table.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+		table.rotation.y = float(t[1])
+		_part(table, _boxm(Vector3(4.2, 0.06, 0.9)), wood, Vector3(0, 0.72, 0))
+		_part(table, _boxm(Vector3(4.3, 0.01, 1.0)), cloth, Vector3(0, 0.755, 0))
+		for x: float in [-1.8, 1.8]:
+			_part(table, _boxm(Vector3(0.08, 0.7, 0.75)), wood, Vector3(x, 0.35, 0))
+		for z: float in [-0.85, 0.85]:
+			_part(table, _boxm(Vector3(4.0, 0.05, 0.3)), wood, Vector3(0, 0.42, z))
+			for x: float in [-1.6, 1.6]:
+				_part(table, _boxm(Vector3(0.06, 0.4, 0.25)), wood, Vector3(x, 0.2, z))
+		# Food along it: loaves, pies, a cheese, jugs.
+		for k in 9:
+			var x := -1.8 + k * 0.45 + rng.randf_range(-0.08, 0.08)
+			var z := rng.randf_range(-0.25, 0.25)
+			match k % 3:
+				0:
+					var loaf := SphereMesh.new()
+					loaf.radius = 0.12
+					loaf.height = 0.14
+					_part(table, loaf, bread, Vector3(x, 0.82, z))
+				1:
+					var pie := CylinderMesh.new()
+					pie.top_radius = 0.15
+					pie.bottom_radius = 0.13
+					pie.height = 0.07
+					_part(table, pie, bread, Vector3(x, 0.8, z))
+				2:
+					var jug := CylinderMesh.new()
+					jug.top_radius = 0.05
+					jug.bottom_radius = 0.08
+					jug.height = 0.2
+					_part(table, jug, wicker, Vector3(x, 0.86, z))
+	# The ale on its trestle by the tree, and lanterns on poles round the field.
+	var tree := ShirePlan.party_tree()
+	var ale := tree + Vector2(2.6, 1.0)
+	var trestle := Node3D.new()
+	_wed_tables.add_child(trestle)
+	trestle.position = Vector3(ale.x, hm.height(ale.x, ale.y), ale.y)
+	_part(trestle, _boxm(Vector3(0.9, 0.05, 0.6)), wood, Vector3(0, 0.55, 0))
+	for x: float in [-0.38, 0.38]:
+		_part(trestle, _boxm(Vector3(0.06, 0.55, 0.5)), wood, Vector3(x, 0.27, 0))
+	_cask(trestle, wood, iron, Vector3(0, 0.85, 0), false)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(1.0, 0.85, 0.55)
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.7, 0.35)
+	glass.emission_energy_multiplier = 1.5
+	for k in 6:
+		var a := PI * 0.15 + PI * 0.7 * k / 5.0
+		var lp := tree + Vector2(cos(a), sin(a)) * 13.0
+		var pole := Node3D.new()
+		_wed_tables.add_child(pole)
+		pole.position = Vector3(lp.x, hm.height(lp.x, lp.y), lp.y)
+		_part(pole, _boxm(Vector3(0.07, 2.6, 0.07)), wood, Vector3(0, 1.3, 0))
+		_part(pole, _boxm(Vector3(0.45, 0.04, 0.04)), wood, Vector3(0.2, 2.5, 0))
+		_part(pole, _boxm(Vector3(0.16, 0.22, 0.16)), glass, Vector3(0.38, 2.35, 0))
+	_wed_tables.visible = false
+	_wed_tables.process_mode = Node.PROCESS_MODE_DISABLED
+	# The garland round the young mallorn's stem.
+	_wed_garland = Node3D.new()
+	add_child(_wed_garland)
+	_wed_garland.position = Vector3(tree.x, hm.height(tree.x, tree.y), tree.y)
+	var g := TorusMesh.new()
+	g.inner_radius = 0.14
+	g.outer_radius = 0.24
+	g.rings = 16
+	g.ring_segments = 8
+	_part(_wed_garland, g, flowers, Vector3(0, 1.0, 0), Vector3(0.12, 0, 0))
+	_wed_garland.visible = false
+
+
+## Flowers for a garland: a speckled mix of cowslip yellow, bluebell blue, blossom white and leaves.
+func _garland_material() -> StandardMaterial3D:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1420
+	var cols := [Color(0.3, 0.45, 0.18), Color(0.3, 0.45, 0.18), Color(0.95, 0.82, 0.3), Color(0.45, 0.5, 0.85), Color(0.97, 0.93, 0.9), Color(0.95, 0.7, 0.75)]
+	for y in 32:
+		for x in 32:
+			img.set_pixel(x, y, cols[rng.randi() % cols.size()])
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 0.9
+	return m
+
+
+## A small cask with iron hoops, on its side (or standing).
+func _cask(parent: Node3D, wood: Material, iron: Material, at: Vector3, standing: bool) -> void:
+	var rot := Vector3.ZERO if standing else Vector3(0, 0, PI * 0.5)
+	var c := CylinderMesh.new()
+	c.top_radius = 0.22
+	c.bottom_radius = 0.22
+	c.height = 0.55
+	c.radial_segments = 14
+	_part(parent, c, wood, at, rot)
+	var b := Basis.from_euler(rot)
+	for k: float in [-0.2, 0.0, 0.2]:
+		var h := CylinderMesh.new()
+		h.top_radius = 0.235 if k != 0.0 else 0.245
+		h.bottom_radius = h.top_radius
+		h.height = 0.03
+		h.radial_segments = 14
+		_part(parent, h, iron, at + b.y * k, rot)
+
+
+## A basket of loaves under a cloth.
+func _basket(parent: Node3D, wicker: Material, bread: Material, cloth: Material, at: Vector3) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.3
+	c.bottom_radius = 0.24
+	c.height = 0.28
+	c.radial_segments = 12
+	_part(parent, c, wicker, at + Vector3(0, 0.14, 0))
+	for k in 3:
+		var loaf := SphereMesh.new()
+		loaf.radius = 0.11
+		loaf.height = 0.14
+		_part(parent, loaf, bread, at + Vector3(-0.1 + k * 0.1, 0.3, 0.05 * (k - 1)))
+	_part(parent, _boxm(Vector3(0.36, 0.01, 0.3)), cloth, at + Vector3(0.08, 0.36, 0), Vector3(0, 0.3, 0.2))
+
+
+func _wedding_on(st: QuestState) -> bool:
+	return Tale.beat(st) == Tale.WEDDING and not st.check({"quest": "the_wedding", "done": true})
+
+
+func _wedding(st: QuestState, hp: Vector2) -> void:
+	var tree := ShirePlan.party_tree()
+	if hp.distance_to(tree) < ShirePlan.WEDDING_NEAR:
+		st.flags["near_party_field"] = true
+	else:
+		st.flags.erase("near_party_field")
+	var done := st.check({"quest": "the_wedding", "done": true})
+	var carrying := st.check({"quest": "the_wedding", "stage": "carry"})
+	for e: Array in _wed_things:
+		(e[0] as Node3D).visible = carrying and not st.flags.has(String(e[1]))
+	var carried := st.flags.has("wed_1") and st.flags.has("wed_2") and st.flags.has("wed_3")
+	var up := ShirePlan.wedding_tables_up(Tale.beat(st), carried, done)
+	var far := hp.distance_to(tree) > 60.0
+	if _wed_tables and _wed_tables.visible != up and (far or not _seen(tree)):
+		_wed_tables.visible = up
+		_wed_tables.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED
+	if _wed_garland:
+		_wed_garland.visible = st.flags.has("wed_3") or done
+	# The guests, on the day.
+	var on := _wedding_on(st)
+	if on and _wed_folk.is_empty() and (far or not _seen(tree)):
+		var crowd: Array = Townsfolk.read_list("res://assets/people/shirefolk.json")
+		var k := 0
+		for e: Array in ShirePlan.wedding_folk():
+			var id: String = e[0]
+			var p: Vector2 = e[1]
+			var at := Vector3(p.x, hm.height(p.x, p.y), p.y)
+			var person: Person = null
+			if id != "":
+				person = story.place_shire_person(id, at, float(e[2]), id in ["sam_home", "rosie"])
+			elif not crowd.is_empty():
+				var info: Dictionary = crowd[k % crowd.size()]
+				k += 1
+				person = Person.new()
+				person.model_path = info.model
+				person.tints = Townsfolk.to_tints(info.tints)
+				add_child(person)
+				person.scale = Vector3.ONE * float(info.get("scale", 0.78))
+				person.global_position = at
+				person.global_rotation.y = float(e[2]) + PI
+			if person:
+				_wed_folk.append(person)
+	elif not on and not _wed_folk.is_empty() and (far or not _seen(tree)):
+		for n: Node in _wed_folk:
+			if is_instance_valid(n):
+				n.queue_free()
+		_wed_folk.clear()
+	# Rosie at her mother's door, from the asking until the day.
+	var farm: Vector2 = ShirePlan.cotton_farm(hm).pos
+	var want_rosie := Tale.beat(st) < Tale.WEDDING and st.check({"quest": "the_wedding", "stage": ["carry", "feast"]})
+	var rs := ShirePlan.rosie_spot(hm)
+	var farm_far := hp.distance_to(farm) > 40.0
+	if want_rosie and _rosie == null and (farm_far or not _seen(rs)):
+		var to := farm - rs
+		_rosie = story.place_shire_person("rosie", Vector3(rs.x, hm.height(rs.x, rs.y), rs.y), atan2(-to.x, -to.y))
+	elif not want_rosie and _rosie and (farm_far or not _seen(rs)):
+		_rosie.queue_free()
+		_rosie = null

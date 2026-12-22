@@ -116,6 +116,7 @@ func _init() -> void:
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
+		"test_the_wedding",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1356,9 +1357,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"], [1, "May"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
-	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.NEW_ROW + 1, "every beat has a name and a day (new beats add both)")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.WEDDING + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3414,6 +3415,63 @@ func test_number_three() -> void:
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
 
+## Sam and Rose's wedding (Tale.WEDDING, 1 May 3020): after the saplings Sam asks the hero to
+## carry the wedding things up from Farmer Cotton's; on the first of May the Party Field is full,
+## and the hero gives a gift or a toast. The tables and guests stand clear of holes, houses and water.
+func test_the_wedding() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.NEW_ROW
+	st.apply([{"quest": "the_rising", "stage": "gather"}, {"quest": "the_rising", "complete": "held"},
+		{"quest": "new_row", "stage": "go"}, {"quest": "new_row", "complete": "home"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id != "wedding", "not before the saplings")
+	st.apply([{"quest": "sams_saplings", "stage": "plant"}, {"quest": "sams_saplings", "complete": "planted"}])
+	_talk(st, "sam_home", ["honoured"])
+	check(st.check({"quest": "the_wedding", "stage": "carry"}), "Sam asks")
+	for i in 3:
+		check(Dialogue.new(QuestBook.DIALOGUES["rosie"], st).node_id == "carry", "not until all three are up")
+		st.fire(QuestBook.TRIGGERS, "pickup", "wed_%d" % (i + 1))
+	check(ShirePlan.wedding_tables_up(Tale.NEW_ROW, true, false), "the tables stand once the things are carried up")
+	_talk(st, "rosie", ["won't"])
+	check(st.check({"quest": "the_wedding", "stage": "feast"}), "the day is set")
+	st.flags["near_party_field"] = true
+	check(Tale.next(st, 9.0, false) == Tale.NEW_ROW, "not in the morning")
+	check(Tale.next(st, 14.0, false) == Tale.WEDDING, "the afternoon of the first of May")
+	check(Tale.begin(st, Tale.WEDDING, Tale.DAY[Tale.NEW_ROW] + 3) == Tale.DAY[Tale.WEDDING], "the calendar turns to the day")
+	check(Places.date(Tale.DAY[Tale.WEDDING]) == [1, "May"], "1 May")
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "wed", "Sam under the tree")
+	st.gold = 12
+	var echoes_before := st.echoes.size()
+	_talk(st, "sam_home", ["purse", "happy"])
+	check(st.check({"quest": "the_wedding", "outcome": "gift"}), "a gift for the new household")
+	check(st.gold == 2, "ten pennies")
+	check(st.echoes.size() == echoes_before + 1, "an echo")
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "wed_after", "Bag End")
+	check(not ShirePlan.wedding_tables_up(Tale.WEDDING, true, true), "the tables go once it is over")
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.flags["tale"] = Tale.WEDDING
+	st2.apply([{"quest": "the_wedding", "stage": "carry"}, {"quest": "the_wedding", "stage": "feast"}])
+	st2.gold = 0
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st2).node_id == "wed", "the wedding")
+	_talk(st2, "sam_home", ["Raise", "Drink"])
+	check(st2.check({"quest": "the_wedding", "outcome": "toast"}), "a toast, with no money")
+	for stage: String in QuestBook.QUESTS["the_wedding"].stages:
+		check(Story.TARGETS["the_wedding"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var houses: Array = ShirePlan.cottages(hm, "hobbiton")
+	var spots: Array = ShirePlan.wedding_tables().map(func(t): return t[0])
+	spots.append_array(ShirePlan.wedding_folk().map(func(e): return e[1]))
+	for p: Vector2 in spots:
+		check(not houses.any(func(h): return _inside_house(p, h, 1.0)), "the feast stands outside the houses (%s)" % str(p))
+		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
+		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width) + 1.0), "and off the holes' banks")
+		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p), "and off the Road")
+	var ys: Array = ShirePlan.wedding_tables().map(func(t): return hm.height(t[0].x, t[0].y))
+	check(ys.max() - ys.min() < 2.5, "the field is fairly level under the tables")
+	var bywater: Array = ShirePlan.cottages(hm, "bywater")
+	for p: Vector2 in ShirePlan.wedding_things(hm) + [ShirePlan.rosie_spot(hm)]:
+		check(not bywater.any(func(h): return _inside_house(p, h, 0.2)), "the wedding things and Rosie stand outside the houses")
+
 ## Sam's Saplings (after Number Three, spring 3020): five young trees planted by the stumps along
 ## the Bywater lane, then Sam comes after with his box.
 func test_sams_saplings() -> void:
@@ -3428,7 +3486,7 @@ func test_sams_saplings() -> void:
 		st.fire(QuestBook.TRIGGERS, "plant", "sapling_%d" % (i + 1))
 	_talk(st, "sam_home", ["come back"])
 	check(st.check({"quest": "sams_saplings", "outcome": "planted"}), "the lane is planted")
-	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "trees_after", "a foot since they went in")
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id in ["trees_after", "wedding"], "a foot since they went in (or the wedding next)")
 	check(Story.TARGETS["sams_saplings"].has("plant"), "the compass points to the stumps")
 	var hm := HeightMap.new()
 	hm.load_baked()
