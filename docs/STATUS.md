@@ -639,3 +639,13 @@
 - Build "havens" (22 Dec 2026, PRs 87-89): the wedding, the year of plenty, the far west, the last ship
   and the feast. The pck zip is 519 MB now (the bigger land), over the old 500 MB guide; it uploaded
   and verified, but room may need finding before the next growth.
+- Far west side quests (22 Dec 2026 evening, while Marcus picks the next direction; recommended
+  "Fill the far west"), `core/far_west_plan.gd`, `world/far_west_tale.gd`:
+  - Dwarves on the Far Downs (`dwarf_caravan`): Brokk (a new story person on the road dwarf's body)
+    and his companion by a broken cart beside the Road; the brigands' hollow 430 m up in the downs
+    (fire, lean-to, tether line, the packs under a tarpaulin); the band comes on near the camp; carry
+    the packs back; take 25 pennies or refuse and get an iron ring ("paid"/"token").
+  - Wolves under the Towers (`tower_wolves`): the Elf warden at the tall tower's door; the shepherds'
+    dry-stone fold on the hills' east slope; at dusk two rushes of wolves; back to the warden for a
+    silver leaf-pin or the climb to the top and the view west ("pin"/"looked").
+  Tests `test_dwarves_on_the_far_downs`, `test_wolves_under_the_towers`.
