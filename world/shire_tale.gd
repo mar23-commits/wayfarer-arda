@@ -1354,9 +1354,9 @@ func _build_foul_water() -> Node3D:
 	foul.name = "FoulWater"
 	add_child(foul)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.17, 0.1, 0.75)
+	mat.albedo_color = Color(0.17, 0.13, 0.06, 1.0)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.25
+	mat.roughness = 0.9
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var start := WorldLayout.water_closest(_site.pos).y
@@ -1370,9 +1370,10 @@ func _build_foul_water() -> Node3D:
 		var nxt := WorldLayout.water_point(at + 1.0)
 		var dir := (nxt - c).normalized() if nxt.distance_to(c) > 0.01 else Vector2(0, 1)
 		var side := Vector2(dir.y, -dir.x)
-		var half := WorldLayout.WATER_WIDTH * 0.38 * (1.0 - float(k) / n * 0.4)
-		var y := hm.height(c.x, c.y) + 0.97
-		var a := 0.8 * (1.0 - float(k) / n)
+		var f := float(k) / n
+		var half := WorldLayout.WATER_WIDTH * 0.36 * minf(0.25 + f * 4.0, 1.0) * (1.0 - f * 0.3)   # out of the sluice, spreading
+		var y := hm.height(c.x, c.y) + 1.0
+		var a := minf(f * 12.0, 1.0) * (1.0 - 0.75 * f)
 		var l := Vector3(c.x - side.x * half, y, c.y - side.y * half)
 		var r := Vector3(c.x + side.x * half, y, c.y + side.y * half)
 		if not prev.is_empty():
