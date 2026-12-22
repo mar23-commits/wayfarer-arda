@@ -148,7 +148,7 @@ func _build_high_hay() -> void:
 		z += 1.1
 	_wall(wall_from, WorldLayout.BUCKLAND_Z.y)
 	var m := MeshKit.finish(hedge)
-	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	m.surface_set_material(0, TreeFactory.hedge_material())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.name = "HighHay"

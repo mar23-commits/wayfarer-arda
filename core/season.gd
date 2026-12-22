@@ -27,6 +27,12 @@ static func _table(d: float, pts: Array) -> float:
 	return float(pts[-1][1])
 
 ## Share of broad leaves still on the trees (1 full .. 0 bare).
+## A Shire hedge (hawthorn, holly, hazel and blackthorn together) is never bare: in winter it
+## thins to its twigs and its holly, but it still hides what is behind it.
+const HEDGE_LEAST := 0.6
+static func hedge_leaves(day: int) -> float:
+	return maxf(HEDGE_LEAST, leaves_left(day))
+
 static func leaves_left(day: int) -> float:
 	var d := Places.in_year(day)
 	if d >= 298:                              # falling from 25 October to 30 November
