@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -38,6 +38,7 @@ const DAY := [
 	CanonDays.SEPT + 236,  # MILL: 24 April 3019; the Chief's new mill going up beside the old one at Hobbiton
 	CanonDays.SEPT + 293,  # ROW: 20 June 3019; Bagshot Row to be emptied by Midsummer, the Gaffer turned out
 	CanonDays.SEPT + 358,  # HARVEST: 24 August 3019; the barley in at Bywater, and the Gatherers coming for it
+	CanonDays.SEPT + 407,  # ARMS: 12 October 3019; old bows from Tookland hidden at Bywater, against the day
 ]
 
 static func beat(state: QuestState) -> int:
@@ -177,6 +178,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# between pass unremarked): harvest, late in August.
 			if state.check({"quest": "cotton_harvest", "stage": "go"}) and state.flags.has("near_cotton") and hour >= 8.0 and hour < 19.0:
 				return HARVEST
+		HARVEST:
+			# Carrying the Tooks' bows to Farmer Cotton, coming to his farm by day (the days between
+			# pass unremarked): October, and the Men searching all who come up the lane.
+			if state.check({"quest": "bows_for_bywater", "stage": "carry"}) and state.flags.has("near_cotton") and hour >= 8.0 and hour < 19.0:
+				return ARMS
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

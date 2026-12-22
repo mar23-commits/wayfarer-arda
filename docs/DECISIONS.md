@@ -303,3 +303,8 @@ What was decided and why. Newest first.
 - Marcus: "continue building the game until tomorrow 15.00". Next Shire beat after Bagshot Row:
   the harvest, 24 August 3019, at Farmer Cotton's in Bywater. Same shape as the earlier Shire
   beats (three endings: quiet, paid, fought); no Sharkey yet.
+
+## Bows for Bywater (22 Dec 2026, overnight)
+- Next beat, 12 October 3019: the Tooks' old bows hidden at Farmer Cotton's, so that Bywater has
+  arms when the hobbits come home. No Sharkey in the landlord's words (the rule test holds that
+  for the whole landlord dialogue); he speaks of "one over the Chief that nobody's seen".

@@ -99,6 +99,8 @@ func _init() -> void:
 		"test_the_old_mills_stone",
 		"test_bagshot_row",
 		"test_cotton_harvest",
+		"test_bows_for_bywater",
+		"test_quest_lines_fit",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1339,9 +1341,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
-	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.HARVEST + 1, "every beat has a name and a day (new beats add both)")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.ARMS + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3202,7 +3204,7 @@ func test_cotton_harvest() -> void:
 		check(st.check({"quest": "cotton_harvest", "outcome": path}), "the Gatherers' share: %s" % path)
 		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path)
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "after", "a place at his table after")
-		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "harvest_after", "the landlord has heard")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["harvest_after", "arms"], "the landlord has heard")
 		outcomes[path] = true
 	check(outcomes.size() == 3, "all three endings reached")
 	var poor := QuestState.new(QuestBook.QUESTS)
@@ -3229,6 +3231,68 @@ func test_cotton_harvest() -> void:
 		check(p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS + 6.0, "the stooks stand in the field, not on the pool's shore")
 		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + 1.0, "nor on the Road")
 	check(not JSON.stringify(QuestBook.DIALOGUES["cotton"]).contains("Sharkey"), "no Sharkey in August")
+
+## Bows for Bywater (Tale.ARMS, 12 October 3019): after the harvest the landlord sends the hero to
+## the young Took for a bundle of old bows, to be hidden at Farmer Cotton's. A Man searches the
+## lane by day: come back by night, pay him, or fight him.
+func test_bows_for_bywater() -> void:
+	var outcomes := {}
+	for path: String in ["unseen", "bribed", "fought"]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.HARVEST
+		st.gold = 6
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id != "arms", "no bows before the harvest")
+		st.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+		_talk(st, "dragon_landlord", ["Comes to what", "fetch them"])
+		check(st.check({"quest": "bows_for_bywater", "stage": "go"}), "the landlord asks")
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bows", "the young Took has the bows")
+		_talk(st, "took", ["Not yet"])
+		check(st.check({"quest": "bows_for_bywater", "stage": "carry"}) and st.items.has("bundle_of_bows"), "a bundle to carry")
+		st.flags["near_cotton"] = true
+		check(Tale.next(st, 22.0, false) == Tale.HARVEST, "not by night")
+		st.time = floor(st.time) + 22.0 / 24.0
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_wait", "no hiding them before the Men are in the lane")
+		check(Tale.next(st, 12.0, false) == Tale.ARMS, "then October, by day")
+		check(Tale.begin(st, Tale.ARMS, Tale.DAY[Tale.HARVEST]) == Tale.DAY[Tale.ARMS], "the calendar turns on")
+		st.time = floor(st.time) + 12.0 / 24.0
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_wait", "not with him watching")
+		var echoes_before := st.echoes.size()
+		match path:
+			"unseen":
+				st.time = floor(st.time) + 23.0 / 24.0
+				_talk(st, "cotton", ["Soon"])
+			"bribed":
+				_talk(st, "searcher", ["Pay 5", "Go on"])
+				check(st.gold == 1 and st.flags.has("arms_bribed"), "five pennies to the Man in the lane")
+				_talk(st, "cotton", ["Soon"])
+			"fought":
+				_talk(st, "searcher", ["No.", "Draw"])
+				check(st.flags.has("arms_hostile"), "he draws")
+				st.fire(QuestBook.TRIGGERS, "kill", "searcher_man")
+				_talk(st, "cotton", ["Not yet"])
+		check(st.check({"quest": "bows_for_bywater", "outcome": path}), "bows for Bywater: %s" % path)
+		check(not st.items.has("bundle_of_bows") or int(st.items.bundle_of_bows) == 0, "the bows are left in the cellar")
+		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path)
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_after", "rabbits, after")
+		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bows_after", "the Took winks")
+		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id.begins_with("arms_after"), "the landlord says nothing, carefully")
+		outcomes[path] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	var d := _talk(poor, "searcher", [])
+	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")
+	check(Places.date(Tale.DAY[Tale.ARMS]) == [12, "October"], "12 October")
+	for stage: String in QuestBook.QUESTS["bows_for_bywater"].stages:
+		check(Story.TARGETS["bows_for_bywater"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
+## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.
+func test_quest_lines_fit() -> void:
+	for id: String in QuestBook.QUESTS:
+		var q: Dictionary = QuestBook.QUESTS[id]
+		for stage: String in q.get("stages", {}):
+			var n := String(q.title).length() + Story._task(id, stage).length()
+			check(n <= 80, "the quest line for %s:%s fits (%d letters)" % [id, stage, n])
 
 ## Whether a point is within a house's walls (its footprint, turned by its facing), plus a margin.
 func _inside_house(p: Vector2, h: Dictionary, margin: float) -> bool:

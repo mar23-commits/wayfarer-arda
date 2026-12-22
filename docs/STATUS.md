@@ -532,5 +532,11 @@
   root-cellar ("hidden"), pay the Gatherer 5 to count short ("bribed", he goes), or fight him
   ("fought"). Places `ShirePlan.cotton_farm/cotton_spot/harvest_sacks/gatherer_spot/harvest_stooks`;
   test `test_cotton_harvest`. New rule check: every beat has a name and a day.
-- Next step: the Shire's autumn 3019 (calendar now stops at 24 August, beat HARVEST). Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+- Bows for Bywater (Tale.ARMS, 12 October 3019): after the harvest the landlord, looking round
+  his empty taproom first, says Bywater will want more than pitchforks; the young Took at the Great
+  Smials gives a bundle of twelve old hunting bows ("not yet, but soon") for Farmer Cotton's
+  root-cellar. From the beat a Man (foe who parleys) searches the top lane by day (8 to 19): come
+  back after dark ("unseen"), pay him 5 ("bribed", he goes), or fight ("fought"). Test
+  `test_bows_for_bywater`. This sets up Bywater rising when the four hobbits come home.
+- Next step: the hobbits come home (30 October to 3 November 3019) and Bywater rises. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
