@@ -319,4 +319,5 @@ What was decided and why. Newest first.
   the Bagshot Row quest. Sam gives the quest (not yet married: "Rosie Cotton", not "my Rose").
 - Buildings as the books have them (22 Dec 2026, from Marcus's ask to check that places look right):
   Crickhollow is old-fashioned, wide and low with a turf roof, round windows and a round door, not a
-  thatched cottage; Staddle, where most of Bree-land's hobbits live, gets hobbit-holes in its slope.
+  thatched cottage; Staddle, where most of Bree-land's hobbits live, gets hobbit-holes in its slope, and Bree's own
+  hobbits get holes up the hill above the Big Folk's houses.
