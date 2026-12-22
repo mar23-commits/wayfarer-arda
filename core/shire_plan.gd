@@ -717,7 +717,16 @@ static func ted_spot(s: Dictionary) -> Vector2:
 
 ## Bagshot Row: the four humbler holes under Bag End on the Hill's south side.
 static func bagshot_row() -> Array:
-	return holes().filter(func(h): return h.village == "hobbiton" and h.kind == "hole")
+	return holes().filter(func(h): return in_bagshot_row(h))
+
+static func in_bagshot_row(h: Dictionary) -> bool:
+	return h.village == "hobbiton" and h.kind == "hole"
+
+## Whether Bagshot Row lies dug away into a sand and gravel quarry, as the hobbits find it when
+## they come home: from the homecoming until it is dug out fresh in the spring of 3020 (but not
+## while old Gamgee's things are still on his step to be carried off).
+static func row_quarried(beat: int, things_waiting := false) -> bool:
+	return beat >= Tale.HOMECOMING and beat < Tale.NEW_ROW and not things_waiting
 
 ## Number Three, Bagshot Row: the old Gaffer's hole.
 static func gaffer_hole() -> Dictionary:

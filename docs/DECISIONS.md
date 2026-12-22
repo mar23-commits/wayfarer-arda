@@ -326,3 +326,5 @@ What was decided and why. Newest first.
   young mallorn shows from 6 April 3020 (Sam plants the nut that spring; the books say it sprouts then).
 - Ted's new mill (22 Dec 2026): finished from the harvest beat (August 3019), so it stands smoking
   when the hobbits come home, as the book has it; knocked down with the spring 3020 beat.
+- Bagshot Row (22 Dec 2026): a quarry from the homecoming to the spring 3020 beat, as the hobbits
+  find it; kept standing while the June quest to carry off the Gaffer's things is still open.

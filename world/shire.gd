@@ -26,10 +26,24 @@ func setup(heights: HeightMap) -> void:
 	window_mat.emission_enabled = true
 	window_mat.emission = Color(1.0, 0.6, 0.28)
 	window_mat.emission_energy_multiplier = 0.0
+	# Bagshot Row's holes go in their own group: torn out for the quarry while Sharkey's Men hold the
+	# Shire (world/shire_tale.gd hides them then), dug out fresh in the spring of 3020.
+	var row_smoke: Array = []
 	for h: Dictionary in ShirePlan.holes():
+		var n0 := get_child_count()
+		var s0 := _smoke.size()
 		_build_hole(h)
+		if ShirePlan.in_bagshot_row(h):
+			for i in range(n0, get_child_count()):
+				get_child(i).add_to_group("bagshot_row")
+			row_smoke.append_array(_smoke.slice(s0))
+			_smoke.resize(s0)
 	_build_crickhollow()
 	Bree.add_smoke(self, _smoke)
+	var n1 := get_child_count()
+	Bree.add_smoke(self, row_smoke)
+	for i in range(n1, get_child_count()):
+		get_child(i).add_to_group("bagshot_row")
 	_build_mill_wheel()
 	_build_party_tree()
 	_build_ferry()
