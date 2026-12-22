@@ -597,6 +597,8 @@
   and lit at night with the Shire's window glass (`ShireTale._framed`, a rule test).
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
+- 22 Dec 2026 (overnight run, PRs 73-85): places checked against the books and the Shire shown as
+  the hobbits find it coming home. Build "dec22" holds all of them.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
