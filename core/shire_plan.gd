@@ -757,3 +757,25 @@ static func waymeet_hold() -> Vector2:
 
 static func waymeet_men_from() -> Vector2:
 	return WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER) - WAYMEET_FROM)
+
+## The lane from the Road up into Bywater, where the hobbits take the Men on the battle's morning:
+## a point `t` of the way from the Road (0) to the village's middle (1), and `side` metres to its right.
+static func battle_lane(t: float, side := 0.0) -> Vector2:
+	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
+	var up := (WorldLayout.BYWATER - r).normalized()
+	return r.lerp(WorldLayout.BYWATER, t) + Vector2(up.y, -up.x) * side
+
+## The two carts dragged across the lane: [spot, yaw across the lane].
+static func battle_carts() -> Array:
+	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
+	var up := WorldLayout.BYWATER - r
+	var across := atan2(up.y, -up.x)
+	return [[battle_lane(0.22), across], [battle_lane(0.58), across + 0.15]]
+
+## The hobbit archers behind the hedges either side of the lane, between the carts.
+static func battle_archers() -> Array:
+	var out: Array = []
+	for k in 3:
+		for sd: float in [-1.0, 1.0]:
+			out.append(battle_lane(0.3 + k * 0.08, sd * (7.0 + k * 0.6)))
+	return out

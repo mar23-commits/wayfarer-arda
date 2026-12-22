@@ -104,6 +104,7 @@ var _searcher_hostile := false
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
 var _waymeet: Array = []      # the Men on the Road for the battle
+var _lane: Node3D             # carts across the Bywater lane and archers behind the hedges, battle morning
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -1603,6 +1604,7 @@ func _rising(st: QuestState, hp: Vector2) -> void:
 			if not _home.has(id) and (far or not _seen(p)):
 				var look := farm - p if id != "sam_home" else Vector2(sin(f), cos(f))
 				_home[id] = story.place_shire_person(id, Vector3(p.x, hm.height(p.x, p.y), p.y), atan2(look.x, look.y))
+	_battle_lane(beat >= Tale.BYWATER and not st.check({"quest": "the_rising", "done": true}), hp)
 	if beat < Tale.BYWATER or not st.check({"quest": "the_rising", "stage": "hold"}) or st.flags.has("rising_held"):
 		return
 	if _waymeet.is_empty():
@@ -1616,3 +1618,52 @@ func _rising(st: QuestState, hp: Vector2) -> void:
 			return
 	st.apply([{"setFlag": "rising_held"},
 		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won."}])
+
+
+## The lane on the battle's morning: two farm carts dragged across it, and hobbits with the Tooks'
+## bows behind the hedges either side. Built when wanted and out of sight; gone once it is over.
+func _battle_lane(want: bool, hp: Vector2) -> void:
+	var mid := ShirePlan.battle_lane(0.4)
+	if want == (_lane != null) or (hp.distance_to(mid) < 60.0 and _seen(mid)):
+		return
+	if not want:
+		_lane.queue_free()
+		_lane = null
+		return
+	_lane = Node3D.new()
+	_lane.name = "BattleLane"
+	add_child(_lane)
+	var wood := _planks(Color(0.55, 0.45, 0.33))
+	for c: Array in ShirePlan.battle_carts():
+		var p: Vector2 = c[0]
+		var cart := Node3D.new()
+		_lane.add_child(cart)
+		cart.position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+		cart.rotation = Vector3(0, float(c[1]), 0.18)   # tipped a little on its side
+		_part(cart, _boxm(Vector3(1.5, 0.12, 2.6)), wood, Vector3(0, 0.8, 0))
+		for sd: float in [-1.0, 1.0]:
+			_part(cart, _boxm(Vector3(0.07, 0.55, 2.6)), wood, Vector3(sd * 0.72, 1.1, 0))
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.6
+			wheel.bottom_radius = 0.6
+			wheel.height = 0.09
+			wheel.radial_segments = 14
+			_part(cart, wheel, wood, Vector3(sd * 0.82, 0.6, 0.3), Vector3(0, 0, PI * 0.5))
+		_part(cart, _boxm(Vector3(1.6, 0.6, 0.08)), wood, Vector3(0, 1.1, 1.3))
+		_part(cart, _boxm(Vector3(1.6, 0.6, 0.08)), wood, Vector3(0, 1.1, -1.3))
+	var folk: Array = Townsfolk.read_list("res://assets/people/shirefolk.json")
+	var spots := ShirePlan.battle_archers()
+	for i in spots.size():
+		if folk.is_empty():
+			break
+		var info: Dictionary = folk[i % folk.size()]
+		var p: Vector2 = spots[i]
+		var a := Person.new()
+		a.model_path = info.model
+		a.tints = Townsfolk.to_tints(info.tints)
+		_lane.add_child(a)
+		a.scale = Vector3.ONE * float(info.get("scale", 0.78))
+		a.global_position = Vector3(p.x, hm.height(p.x, p.y), p.y)
+		var to := ShirePlan.battle_lane(0.4) - p   # looking in at the lane
+		a.global_rotation.y = atan2(to.x, to.y) + PI
+		a.give_bow()
