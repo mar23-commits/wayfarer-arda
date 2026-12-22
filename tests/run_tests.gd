@@ -3337,6 +3337,16 @@ func test_the_shire_rises() -> void:
 		var p: Vector2 = e[1]
 		check(not _inside_house(p, farm, 0.3), "%s stands outside the farmhouse" % e[0])
 		check(not ShirePlan.harvest_sacks(hm).any(func(s): return p.distance_to(s) < 1.0), "%s is clear of the sacks" % e[0])
+	# The lane on the battle's morning: carts across it, archers either side, none in a house or
+	# the Water, all between the Road and the village.
+	var houses: Array = ShirePlan.cottages(hm, "bywater")
+	var lane_spots: Array = ShirePlan.battle_archers()
+	for c: Array in ShirePlan.battle_carts():
+		lane_spots.append(c[0])
+	for p: Vector2 in lane_spots:
+		check(not houses.any(func(h): return _inside_house(p, h, 1.5)), "the lane's carts and archers stand outside the houses")
+		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH and p.distance_to(WorldLayout.BYWATER_POOL) > WorldLayout.BYWATER_POOL_RADIUS + 2.0, "and out of the water")
+		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p), "and off the Road")
 	# The Scouring belongs to the hobbits: no hero line claims the lane.
 	check(not JSON.stringify(QuestBook.QUESTS["the_rising"]).contains("I fought in the lane"), "the hero holds the Road, not the lane")
 
