@@ -851,6 +851,52 @@ static func battle_archers() -> Array:
 			out.append(battle_lane(0.3 + k * 0.08, sd * (7.0 + k * 0.6)))
 	return out
 
+## The Chief's new houses at Bywater: a mean row of brick houses joined in one terrace beside the
+## Road near the lane, no gardens, put up through the bad year and pulled down in the spring of 3020.
+## {pos, size, facing (front towards the Road), units}. Clear of the lane and its battle, the
+## houses, holes and water.
+const CHIEF_ROW_SIZE := Vector2(24.0, 6.5)
+static func chief_row(hm: HeightMap) -> Dictionary:
+	var a0 := WorldLayout.road_along(WorldLayout.BYWATER)
+	var houses: Array = []
+	for id: String in VILLAGES:
+		if (VILLAGES[id].centre as Vector2).distance_to(WorldLayout.BYWATER) < 600.0:
+			houses.append_array(cottages(hm, id))
+	var things: Array = [waymeet_hold()]
+	for c: Array in battle_carts():
+		things.append(c[0])
+	things.append_array(battle_archers())
+	things.append_array(lane_stumps())
+	for d: float in [70.0, 95.0, 120.0, 145.0, 170.0, -150.0, -175.0, -200.0]:
+		var r := WorldLayout.road_at(a0 + d)
+		var side := (WorldLayout.BYWATER - r)
+		var n := (r - WorldLayout.road_at(a0 + d + 2.0)).normalized()
+		var up := Vector2(-n.y, n.x)
+		if up.dot(side) < 0.0:
+			up = -up
+		var p := r + up * (WorldLayout.road_half_width(r) + 6.0 + CHIEF_ROW_SIZE.y * 0.5)
+		var h := {"pos": p, "size": CHIEF_ROW_SIZE, "facing": atan2(-up.x, -up.y), "units": 4}
+		if TownPlan._overlaps(h, houses):
+			continue
+		var reach := CHIEF_ROW_SIZE.length() * 0.5
+		if houses.any(func(c): return p.distance_to(c.pos) < reach + (c.size as Vector2).length() * 0.5 + 6.0):
+			continue
+		if holes().any(func(hh): return p.distance_to(hh.pos) < reach + float(hh.width) + 12.0):
+			continue
+		if things.any(func(t): return p.distance_to(t) < reach + 10.0):
+			continue
+		if WorldLayout.water_closest(p).x < reach + 8.0 or p.distance_to(WorldLayout.BYWATER_POOL) < WorldLayout.BYWATER_POOL_RADIUS + reach + 8.0:
+			continue
+		if p.distance_to(battle_lane(0.0)) < reach + 15.0:
+			continue
+		if hm and TownPlan._slope_under(hm, h) > 2.5:
+			continue
+		return h
+	return {}
+
+static func chief_row_standing(beat: int) -> bool:
+	return beat >= Tale.HARVEST and beat < Tale.NEW_ROW
+
 ## The cottage down the lane from Bagshot Row where old Gamgee spent the bad year: the Hobbiton
 ## house nearest Number Three.
 static func gaffer_cottage(hm: HeightMap) -> Dictionary:

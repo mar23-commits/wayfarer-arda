@@ -102,6 +102,7 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _chief_row: Node3D             # the Chief's mean new houses by the Road at Bywater
 var _huts: Node3D                  # the Chief's Men's huts in Bag End's garden
 var _quarry: Node3D                # Bagshot Row dug away, from the homecoming to the spring
 var _quarry_state := -1
@@ -138,6 +139,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_party_field()
 	_build_quarry()
 	_build_bag_end_huts()
+	_build_chief_row()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -217,6 +219,11 @@ func _process(_dt: float) -> void:
 	_saplings(st)
 	_party_tree(st)
 	_bagshot_quarry(st)
+	if _chief_row:
+		var up := ShirePlan.chief_row_standing(Tale.beat(st))
+		if _chief_row.visible != up:
+			_chief_row.visible = up
+			_chief_row.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED
 	if _huts:
 		var spoiled := ShirePlan.bag_end_spoiled(Tale.beat(st))
 		if _huts.visible != spoiled:
@@ -2192,3 +2199,59 @@ func _build_bag_end_huts() -> void:
 	_part(_huts, barrel, dark, Vector3(rp.x + 1.2, ry + 0.3, rp.y - 0.6), Vector3(PI * 0.5, 0.7, 0))
 	_huts.visible = false
 	_huts.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## The Chief's new houses at Bywater: one long terrace of raw red brick under a single slate roof,
+## four doors straight onto the Road's verge, small windows, a chimney to each, and no gardens.
+func _build_chief_row() -> void:
+	var h := ShirePlan.chief_row(hm)
+	if h.is_empty():
+		return
+	var at: Vector2 = h.pos
+	var size: Vector2 = h.size
+	var y := hm.height(at.x, at.y)
+	for c: Vector2 in TownPlan.corners(h):
+		y = minf(y, hm.height(c.x, c.y))
+	_chief_row = Node3D.new()
+	_chief_row.name = "ChiefRow"
+	add_child(_chief_row)
+	_chief_row.position = Vector3(at.x, y, at.y)
+	_chief_row.rotation.y = float(h.facing)
+	var brick := _stone(Color(0.85, 0.48, 0.38))
+	var slate := StandardMaterial3D.new()
+	slate.albedo_color = Color(0.24, 0.25, 0.28)
+	slate.roughness = 0.8
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.07, 0.07, 0.07)
+	dark.roughness = 1.0
+	var door := _planks(Color(0.4, 0.34, 0.28))
+	const WALL := 4.8
+	_part(_chief_row, _boxm(Vector3(size.x, WALL + 1.0, size.y)), brick, Vector3(0, (WALL - 1.0) * 0.5, 0))
+	var rise := 1.8
+	var half := size.y * 0.5 + 0.35
+	var slab := sqrt(half * half + rise * rise)
+	var pitch := atan2(rise, half)
+	for sd: float in [-1.0, 1.0]:
+		_part(_chief_row, _boxm(Vector3(size.x + 0.4, 0.14, slab)), slate, Vector3(0, WALL + rise * 0.5, sd * half * 0.5), Vector3(sd * pitch, 0, 0))
+	var gable := PrismMesh.new()
+	gable.size = Vector3(size.y, rise, size.x)
+	_part(_chief_row, gable, brick, Vector3(0, WALL + rise * 0.5 - 0.05, 0), Vector3(0, PI * 0.5, 0))
+	var units := int(h.units)
+	var w := size.x / units
+	for k in units:
+		var cx := -size.x * 0.5 + w * (k + 0.5)
+		_part(_chief_row, _boxm(Vector3(0.95, 2.0, 0.06)), door, Vector3(cx - w * 0.22, 1.0, size.y * 0.5 + 0.03))
+		_part(_chief_row, _boxm(Vector3(0.7, 0.8, 0.05)), dark, Vector3(cx + w * 0.2, 1.5, size.y * 0.5 + 0.03))
+		_part(_chief_row, _boxm(Vector3(0.7, 0.7, 0.05)), dark, Vector3(cx, 3.5, size.y * 0.5 + 0.03))
+		_part(_chief_row, _boxm(Vector3(0.6, 0.7, 0.05)), dark, Vector3(cx, 2.2, -size.y * 0.5 - 0.03))
+		_part(_chief_row, _boxm(Vector3(0.7, 1.6, 0.7)), brick, Vector3(cx + w * 0.5 - 0.4 if k < units - 1 else cx, WALL + rise + 0.3, 0))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(size.x, WALL, size.y)
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = Vector3(0, WALL * 0.5, 0)
+	_chief_row.add_child(body)
+	_chief_row.visible = false
+	_chief_row.process_mode = Node.PROCESS_MODE_DISABLED
