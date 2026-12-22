@@ -230,7 +230,7 @@ func _build_bounds() -> void:
 				TreeFactory._card(hedge, rng, c, rng.randf_range(1.1, 1.6), out)
 		t += 0.6
 	var m := MeshKit.finish(hedge)
-	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	m.surface_set_material(0, TreeFactory.hedge_material())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.name = "BoundsHedge"
@@ -1740,7 +1740,7 @@ func _build_lane_hedges() -> void:
 	var m := MeshKit.finish(hedge)
 	if m.get_surface_count() == 0:
 		return
-	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	m.surface_set_material(0, TreeFactory.hedge_material())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.name = "BywaterLaneHedges"

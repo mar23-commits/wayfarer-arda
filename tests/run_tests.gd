@@ -101,6 +101,7 @@ func _init() -> void:
 		"test_cotton_harvest",
 		"test_bows_for_bywater",
 		"test_quest_lines_fit",
+		"test_hedges_never_bare",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3427,6 +3428,23 @@ func test_sams_saplings() -> void:
 		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + 1.0, "and off the Road")
 		check(hedges.all(func(h): return p.distance_to(h) > 1.2), "and outside the hedge, not in it")
 		check(ShirePlan.battle_archers().all(func(a): return p.distance_to(a) > 1.5), "and clear of the battle's archers")
+
+## A Shire hedge is never bare (Bywater's lane hedges vanished in April): every hedge of leaf cards
+## (the Bree hedge, the High Hay, the bounds, the Bywater lane) uses TreeFactory.hedge_material,
+## which keeps at least Season.HEDGE_LEAST of its leaves all year.
+func test_hedges_never_bare() -> void:
+	for d in range(1, 366):
+		if Season.hedge_leaves(d) < Season.HEDGE_LEAST:
+			check(false, "a hedge goes bare on day %d" % d)
+			break
+	check(Season.hedge_leaves(20) >= Season.HEDGE_LEAST and Season.leaves_left(20) == 0.0, "in January the oaks are bare and the hedges are not")
+	for f in DirAccess.get_files_at("res://world"):
+		if not f.ends_with(".gd") or f in ["tree_factory.gd", "season_rig.gd"]:   # where the materials are made and set
+			continue
+		var src := FileAccess.get_file_as_string("res://world/" + f)
+		for block: String in src.split("\nfunc "):
+			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
+				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
 
 ## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
 ## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.

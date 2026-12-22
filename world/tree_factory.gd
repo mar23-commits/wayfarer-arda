@@ -49,6 +49,21 @@ static func leaf_material(kind: int) -> ShaderMaterial:
 	_leaf_mats[kind] = m
 	return m
 
+## The leaves of the Shire's hedges: broad leaves like the oaks', a little darker for the holly in
+## them, and never all fallen (core/season.gd hedge_leaves; set by world/season_rig.gd). Every hedge
+## built of leaf cards uses this, never leaf_material (a test holds that).
+static var _hedge_mat: ShaderMaterial
+static func hedge_material() -> ShaderMaterial:
+	if _hedge_mat:
+		return _hedge_mat
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/leaves.gdshader")
+	m.set_shader_parameter("atlas", LeafAtlas.broad())
+	m.set_shader_parameter("leaf_a", Color(0.1, 0.18, 0.05))
+	m.set_shader_parameter("leaf_b", Color(0.22, 0.3, 0.09))
+	_hedge_mat = m
+	return m
+
 ## Returns an ArrayMesh with two surfaces: 0 bark, 1 leaves. `detail` 1 = near, 0 = far.
 static func build(kind: int, seed_value: int, detail: int = 1) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()

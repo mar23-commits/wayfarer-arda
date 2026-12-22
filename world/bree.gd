@@ -368,7 +368,7 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 				out.y = -out.y
 			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.3, 1.9), (out + Vector3(rng.randf_range(-0.5, 0.5), 0.3, rng.randf_range(-0.5, 0.5))).normalized())
 	var hm_mesh := MeshKit.finish(hedge)
-	hm_mesh.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	hm_mesh.surface_set_material(0, TreeFactory.hedge_material())
 	var hmi := MeshInstance3D.new()
 	hmi.mesh = hm_mesh
 	add_child(hmi)
