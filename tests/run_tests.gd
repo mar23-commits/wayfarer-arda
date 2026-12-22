@@ -106,6 +106,7 @@ func _init() -> void:
 		"test_staddle_has_hobbit_holes",
 		"test_bree_has_hobbit_holes",
 		"test_the_party_tree_felled",
+		"test_the_new_mill_through_the_tale",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3509,6 +3510,18 @@ func test_the_party_tree_felled() -> void:
 			var g := p + Vector2(q.x, q.z)
 			check(WorldLayout.road_distance(g) > 6.0, "the fallen trunk lies off the Road")
 			check(ShirePlan.holes().all(func(h): return g.distance_to(h.pos) > float(h.width) + 4.0), "and clear of the holes")
+
+## Ted Sandyman's new mill, as the book has it: going up in the spring of 3019, standing finished
+## (brick, a tall chimney, dark smoke, foul water into the Water) by the time the hobbits come home,
+## and knocked down again in the spring of 3020.
+func test_the_new_mill_through_the_tale() -> void:
+	check(ShirePlan.mill_stage(Tale.SOWING) == 0, "no new mill before the spring of 3019")
+	check(ShirePlan.mill_stage(Tale.MILL) == 1 and ShirePlan.mill_stage(Tale.ROW) == 1, "going up through the summer")
+	check(ShirePlan.mill_stage(Tale.HOMECOMING) == 2 and ShirePlan.mill_stage(Tale.BYWATER) == 2, "finished and smoking when the hobbits come home")
+	check(ShirePlan.mill_stage(Tale.NEW_ROW) == 3, "knocked down in the spring of 3020")
+	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
+	check(src.contains("func _build_new_mill") and src.contains("ShirePlan.mill_stage("), "the site shows each stage")
+	check(src.contains("Bree.add_smoke(built"), "the finished mill's chimney smokes")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")

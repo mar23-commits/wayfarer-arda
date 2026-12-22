@@ -654,6 +654,16 @@ static func old_mill(hm: HeightMap) -> Dictionary:
 			return c
 	return {}
 
+## The new mill at a beat of the tale: 0 not begun, 1 going up (from Tale.MILL, April 3019),
+## 2 built and smoking (from the harvest, Tale.HARVEST: the hobbits come home to it), 3 knocked
+## down again (from the spring of 3020, Tale.NEW_ROW).
+static func mill_stage(beat: int) -> int:
+	if beat >= Tale.NEW_ROW:
+		return 3
+	if beat >= Tale.HARVEST:
+		return 2
+	return 1 if beat >= Tale.MILL else 0
+
 ## The Chief's new mill (Tale.MILL): its footings by the Water a little up or down stream of the
 ## old mill, as far from the stream as the old one, on level ground clear of the village's houses
 ## and holes and off the lanes. {pos, size, facing (towards the Water)}

@@ -1134,45 +1134,53 @@ func _build_mill_site() -> void:
 	body.add_child(cs)
 	body.position = Vector3(0, top - 0.75, 0)
 	_site_root.add_child(body)
+	# Going up (Tale.MILL): unfinished walls, a raw timber frame and scaffold. Built (from the
+	# harvest): a great ugly brick mill with a tall chimney pouring dark smoke. Knocked down in the
+	# spring of 3020 (ShirePlan.mill_stage).
+	var frame := Node3D.new()
+	frame.name = "Frame"
+	_site_root.add_child(frame)
+	_site_root.set_meta("frame", frame)
+	_site_root.set_meta("built", _build_new_mill(size, top))
 	var hx := size.x * 0.5 - 0.35
 	var hz := size.y * 0.5 - 0.35
 	for sd: float in [-1.0, 1.0]:
 		# The long walls, built up unevenly; a gap for the door on the landward side.
 		if sd > 0.0:
-			_part(_site_root, _boxm(Vector3(size.x - 0.7, 1.6, 0.6)), footing_mat, Vector3(0, top + 0.8, hz))
+			_part(frame, _boxm(Vector3(size.x - 0.7, 1.6, 0.6)), footing_mat, Vector3(0, top + 0.8, hz))
 		else:
 			for k: float in [-1.0, 1.0]:
-				_part(_site_root, _boxm(Vector3(size.x * 0.5 - 1.4, 1.0 + (0.6 if k > 0.0 else 0.0), 0.6)), footing_mat, Vector3(k * (size.x * 0.25 + 0.35), top + (0.8 if k > 0.0 else 0.5), -hz))
-		_part(_site_root, _boxm(Vector3(0.6, 0.9, size.y - 0.7)), footing_mat, Vector3(sd * hx, top + 0.45, 0))
+				_part(frame, _boxm(Vector3(size.x * 0.5 - 1.4, 1.0 + (0.6 if k > 0.0 else 0.0), 0.6)), footing_mat, Vector3(k * (size.x * 0.25 + 0.35), top + (0.8 if k > 0.0 else 0.5), -hz))
+		_part(frame, _boxm(Vector3(0.6, 0.9, size.y - 0.7)), footing_mat, Vector3(sd * hx, top + 0.45, 0))
 	# The frame: posts round the walls, tie beams at the eaves, two trusses for the roof.
 	const POST_H := 7.5
 	var xs := [-hx, -hx * 0.33, hx * 0.33, hx]
 	for x: float in xs:
 		for z: float in [-hz, hz]:
-			_part(_site_root, _boxm(Vector3(0.28, POST_H, 0.28)), raw, Vector3(x, top + POST_H * 0.5, z))
-		_part(_site_root, _boxm(Vector3(0.24, 0.3, size.y)), raw, Vector3(x, top + POST_H, 0))
+			_part(frame, _boxm(Vector3(0.28, POST_H, 0.28)), raw, Vector3(x, top + POST_H * 0.5, z))
+		_part(frame, _boxm(Vector3(0.24, 0.3, size.y)), raw, Vector3(x, top + POST_H, 0))
 	for z: float in [-hz, hz]:
-		_part(_site_root, _boxm(Vector3(size.x, 0.3, 0.24)), raw, Vector3(0, top + POST_H, z))
-		_part(_site_root, _boxm(Vector3(size.x, 0.22, 0.2)), raw, Vector3(0, top + POST_H * 0.5, z))
+		_part(frame, _boxm(Vector3(size.x, 0.3, 0.24)), raw, Vector3(0, top + POST_H, z))
+		_part(frame, _boxm(Vector3(size.x, 0.22, 0.2)), raw, Vector3(0, top + POST_H * 0.5, z))
 	var rise := 3.2
 	var rafter := sqrt(hz * hz + rise * rise)
 	var pitch := atan2(rise, hz)
 	for x: float in [-hx, hx]:
 		for sd: float in [-1.0, 1.0]:
-			_part(_site_root, _boxm(Vector3(0.2, 0.24, rafter)), raw, Vector3(x, top + POST_H + rise * 0.5, sd * hz * 0.5), Vector3(sd * pitch, 0, 0))
-		_part(_site_root, _boxm(Vector3(0.18, rise, 0.18)), raw, Vector3(x, top + POST_H + rise * 0.5, 0))
-	_part(_site_root, _boxm(Vector3(size.x + 0.4, 0.26, 0.26)), raw, Vector3(0, top + POST_H + rise, 0))
+			_part(frame, _boxm(Vector3(0.2, 0.24, rafter)), raw, Vector3(x, top + POST_H + rise * 0.5, sd * hz * 0.5), Vector3(sd * pitch, 0, 0))
+		_part(frame, _boxm(Vector3(0.18, rise, 0.18)), raw, Vector3(x, top + POST_H + rise * 0.5, 0))
+	_part(frame, _boxm(Vector3(size.x + 0.4, 0.26, 0.26)), raw, Vector3(0, top + POST_H + rise, 0))
 	# Scaffold on the landward side: poles and two runs of planks.
 	for x: float in [-hx, 0.0, hx]:
-		_part(_site_root, _boxm(Vector3(0.14, POST_H + 1.0, 0.14)), raw, Vector3(x, top + (POST_H + 1.0) * 0.5 - 0.3, -hz - 1.3))
+		_part(frame, _boxm(Vector3(0.14, POST_H + 1.0, 0.14)), raw, Vector3(x, top + (POST_H + 1.0) * 0.5 - 0.3, -hz - 1.3))
 	for h: float in [2.6, 5.2]:
-		_part(_site_root, _boxm(Vector3(size.x, 0.06, 0.9)), raw, Vector3(0, top + h, -hz - 0.9))
-		_part(_site_root, _boxm(Vector3(size.x, 0.08, 0.08)), raw, Vector3(0, top + h + 0.9, -hz - 1.3))
+		_part(frame, _boxm(Vector3(size.x, 0.06, 0.9)), raw, Vector3(0, top + h, -hz - 0.9))
+		_part(frame, _boxm(Vector3(size.x, 0.08, 0.08)), raw, Vector3(0, top + h + 0.9, -hz - 1.3))
 	# A stack of new timber; Ted Sandyman stands by it, on the side folk come from.
 	var tp := ShirePlan.ted_spot(_site)
 	var ty := hm.height(tp.x, tp.y)
 	var stack := Node3D.new()
-	_site_root.add_child(stack)
+	frame.add_child(stack)
 	stack.global_position = Vector3(tp.x, ty, tp.y)
 	stack.global_rotation.y = f
 	for row in 3:
@@ -1229,6 +1237,67 @@ func _build_mill_site() -> void:
 	heap.visible = false
 	_site_root.set_meta("heap", heap)
 
+## The finished new mill on its footings: brick walls two storeys high with rows of small dark
+## windows, a slate roof, a tall square chimney at the landward end with dark smoke, and a sluice
+## letting foul water out into the Water. Hidden until the harvest.
+func _build_new_mill(size: Vector2, top: float) -> Node3D:
+	var built := Node3D.new()
+	built.name = "NewMill"
+	_site_root.add_child(built)
+	var brick := _stone(Color(0.78, 0.45, 0.36))
+	var slate := StandardMaterial3D.new()
+	slate.albedo_color = Color(0.22, 0.23, 0.26)
+	slate.roughness = 0.8
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.08, 0.08, 0.08)
+	dark.roughness = 1.0
+	const WALL_H := 7.5
+	var w := size.x - 0.4
+	var d := size.y - 0.4
+	_part(built, _boxm(Vector3(w, WALL_H, d)), brick, Vector3(0, top + WALL_H * 0.5, 0))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(w, WALL_H, d)
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = Vector3(0, top + WALL_H * 0.5, 0)
+	built.add_child(body)
+	# A slate roof, low-pitched, two slabs meeting at the ridge, the gables filled with brick.
+	var rise := 2.6
+	var half := d * 0.5 + 0.4
+	var slab := sqrt(half * half + rise * rise)
+	var pitch := atan2(rise, half)
+	for sd: float in [-1.0, 1.0]:
+		_part(built, _boxm(Vector3(w + 0.6, 0.18, slab)), slate, Vector3(0, top + WALL_H + rise * 0.5, sd * half * 0.5), Vector3(sd * pitch, 0, 0))
+	var gable := PrismMesh.new()
+	gable.size = Vector3(d, rise, w)
+	_part(built, gable, brick, Vector3(0, top + WALL_H + rise * 0.5 - 0.05, 0), Vector3(0, PI * 0.5, 0))
+	# Two rows of small dark windows down both long walls, and a wide door on the landward side.
+	for row in 2:
+		var y := top + 2.0 + row * 3.2
+		for k in 5:
+			var x := lerpf(-w * 0.4, w * 0.4, k / 4.0)
+			for sd: float in [-1.0, 1.0]:
+				if row == 0 and k == 2 and sd < 0.0:
+					continue
+				_part(built, _boxm(Vector3(0.7, 1.0, 0.05)), dark, Vector3(x, y, sd * (d * 0.5 + 0.02)))
+	_part(built, _boxm(Vector3(2.4, 2.8, 0.06)), _planks(Color(0.45, 0.38, 0.3)), Vector3(0, top + 1.4, -d * 0.5 - 0.03))
+	# The chimney: tall and square, at one end, standing well over the roof.
+	const CHIM_H := 17.0
+	var cx := w * 0.5 - 1.0
+	_part(built, _boxm(Vector3(1.6, CHIM_H, 1.6)), brick, Vector3(cx, top + CHIM_H * 0.5, -d * 0.5 + 1.0))
+	_part(built, _boxm(Vector3(1.9, 0.4, 1.9)), brick, Vector3(cx, top + CHIM_H, -d * 0.5 + 1.0))
+	Bree.add_smoke(built, [Vector3(cx, top + CHIM_H + 0.4, -d * 0.5 + 1.0)], Color(0.2, 0.19, 0.18, 0.6), 2.2)
+	# The sluice on the water side: a dark stone channel letting the mill's foul water out.
+	_part(built, _boxm(Vector3(1.4, 0.5, 2.2)), _stone(Color(0.55, 0.52, 0.48)), Vector3(-w * 0.25, top - 0.2, d * 0.5 + 1.0))
+	var foul := StandardMaterial3D.new()
+	foul.albedo_color = Color(0.22, 0.2, 0.12)
+	foul.roughness = 0.3
+	_part(built, _boxm(Vector3(1.0, 0.06, 2.2)), foul, Vector3(-w * 0.25, top + 0.06, d * 0.5 + 1.0))
+	built.visible = false
+	return built
+
 ## Taking the stone: Ted, if he is there and has not let it go, gets up to stop the hero.
 func _take_date_stone() -> void:
 	var st: QuestState = story.state
@@ -1254,8 +1323,11 @@ func _mill(st: QuestState, hp: Vector2) -> void:
 		st.flags["near_mill"] = true
 	else:
 		st.flags.erase("near_mill")
-	var shown := Tale.beat(st) >= Tale.MILL
+	var stage := ShirePlan.mill_stage(Tale.beat(st))
+	var shown := stage == 1 or stage == 2
 	_site_root.visible = shown
+	(_site_root.get_meta("frame") as Node3D).visible = stage == 1
+	(_site_root.get_meta("built") as Node3D).visible = stage == 2
 	(_site_root.get_meta("heap") as Node3D).visible = shown
 	_date_stone.visible = shown and st.check({"quest": "old_mill", "stage": "go"})
 	var hour := story.sky.clock.hour if story.sky else 12.0

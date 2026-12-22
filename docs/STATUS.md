@@ -573,6 +573,9 @@
   the stump and the lopped trunk lie in the field when the hobbits come home; from spring 3020
   (Tale.NEW_ROW) it is cleared and a young silver-stemmed mallorn grows in its place, ringed with
   stones (`ShireTale._build_party_field`, `ShirePlan.party_tree_standing`).
+- Ted's new mill goes through the tale (`ShirePlan.mill_stage`): going up from April 3019, finished
+  from the harvest (a two-storey brick mill, slate roof, a tall chimney with dark smoke, a sluice of
+  foul water into the Water), knocked down in the spring of 3020. Before, it stayed half-built forever.
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
