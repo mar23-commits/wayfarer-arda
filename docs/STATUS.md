@@ -586,6 +586,9 @@
   gardens, from the harvest of 3019 until the spring of 3020 (`ShirePlan.chief_row`).
 - The Old Grange between Bywater and Hobbiton (`ShirePlan.old_grange`): a long stone barn under
   thatch until June 3019, then three rows of low tarred sheds where it stood, cleared in spring 3020.
+- The Chief's gate-house at the Brandywine Bridge: from the harvest of 3019 a new two-storey brick
+  house with narrow windows stands in place of the gatekeepers' hut (`ShirePlan.gate_house`), gone
+  in the spring of 3020.
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After

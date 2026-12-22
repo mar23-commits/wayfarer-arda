@@ -297,7 +297,7 @@ const QUESTS := {
 	"bridge_gate": {
 		"title": "The Gate on the Bridge",
 		"stages": {
-			"gate": "The Chief's Men have put a gate across the Road at the west end of the Brandywine Bridge, with a hut beside it and two of them keeping it. Nobody goes in or out of the Shire by the Road now without their leave.",
+			"gate": "The Chief's Men have put a gate across the Road at the west end of the Brandywine Bridge, with a guard-house beside it and two of them keeping it. Nobody goes in or out of the Shire by the Road now without their leave.",
 		},
 		"outcomes": {
 			"paid": "I paid the Chief's toll at the Brandywine Bridge, two pennies and a lie about my business, and they lifted their bar and let me by. The Shire has a gate on it now, and Men to keep it.",

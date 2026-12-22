@@ -52,6 +52,8 @@ const GUARD := "lock_guard"
 var _guard: Foe
 var _guard_hostile := false
 const GATE := "gate_men"
+var _gate_hut: Array = []     # the first hut's mesh, roof and body
+var _gate_house: Node3D       # the brick gate-house that takes its place
 var _gate: Node3D             # posts, bar and hut; shown once the Men have built it
 var _bar_pivot: Node3D
 var _bar_block: CollisionShape3D
@@ -439,6 +441,8 @@ func _build_gate() -> void:
 	_gate.add_child(hut_body)
 	hut_body.global_position = hut.global_position
 	hut_body.global_rotation.y = yaw
+	_gate_hut = [hut, roof, hut_body]
+	_gate_house = _build_gate_house()
 	_gate.visible = false
 	_bar_block.disabled = true
 
@@ -448,6 +452,13 @@ func _bridge_gate(st: QuestState, hp: Vector2) -> void:
 		return
 	var built := st.check({"quest": "lockholes", "done": true})
 	_gate.visible = built
+	var house := ShirePlan.gate_house_up(Tale.beat(st))
+	if _gate_house and _gate_house.visible != house:
+		_gate_house.visible = house
+		_gate_house.process_mode = Node.PROCESS_MODE_INHERIT if house else Node.PROCESS_MODE_DISABLED
+		for n: Node3D in _gate_hut:
+			n.visible = not house
+			n.process_mode = Node.PROCESS_MODE_DISABLED if house else Node.PROCESS_MODE_INHERIT
 	var open := st.flags.has("gate_open")
 	_bar_block.disabled = not built or open
 	_bar_pivot.rotation.z = lerpf(_bar_pivot.rotation.z, 1.35 if open else 0.0, 0.05)
@@ -2348,3 +2359,53 @@ func _grange_solid(parent: Node3D, size: Vector3) -> void:
 	b.add_child(cs)
 	b.position = Vector3(0, size.y * 0.5, 0)
 	parent.add_child(b)
+
+
+## The gate-house by the Brandywine Bridge: two storeys of new brick, a slate roof, narrow
+## straight-sided windows, the door towards the Road. Under the gate's node, so it shows with it.
+func _build_gate_house() -> Node3D:
+	var h := ShirePlan.gate_house()
+	var at: Vector2 = h.pos
+	var size: Vector2 = h.size
+	var y := hm.height(at.x, at.y)
+	for c: Vector2 in TownPlan.corners(h):
+		y = minf(y, hm.height(c.x, c.y))
+	var house := Node3D.new()
+	house.name = "GateHouse"
+	_gate.add_child(house)
+	house.global_position = Vector3(at.x, y, at.y)
+	house.global_rotation.y = float(h.facing)
+	var brick := _stone(Color(0.85, 0.5, 0.4))
+	var slate := StandardMaterial3D.new()
+	slate.albedo_color = Color(0.24, 0.25, 0.28)
+	slate.roughness = 0.8
+	var dark := _plain_dark()
+	const WALL := 5.6
+	_part(house, _boxm(Vector3(size.x, WALL + 0.8, size.y)), brick, Vector3(0, (WALL - 0.8) * 0.5, 0))
+	var rise := 1.8
+	var half := size.y * 0.5 + 0.3
+	var slab := sqrt(half * half + rise * rise)
+	var pitch := atan2(rise, half)
+	for sd: float in [-1.0, 1.0]:
+		_part(house, _boxm(Vector3(size.x + 0.3, 0.14, slab)), slate, Vector3(0, WALL + rise * 0.5, sd * half * 0.5), Vector3(sd * pitch, 0, 0))
+	var gable := PrismMesh.new()
+	gable.size = Vector3(size.y, rise, size.x)
+	_part(house, gable, brick, Vector3(0, WALL + rise * 0.5 - 0.05, 0), Vector3(0, PI * 0.5, 0))
+	_part(house, _boxm(Vector3(1.0, 2.0, 0.06)), _planks(Color(0.35, 0.28, 0.22)), Vector3(0, 1.0, size.y * 0.5 + 0.03))
+	for x: float in [-size.x * 0.32, size.x * 0.32]:
+		for yy: float in [1.6, 4.1]:
+			for sd: float in [-1.0, 1.0]:
+				_part(house, _boxm(Vector3(0.35, 1.1, 0.05)), dark, Vector3(x, yy, sd * (size.y * 0.5 + 0.03)))
+	_part(house, _boxm(Vector3(0.35, 1.1, 0.05)), dark, Vector3(0, 4.1, size.y * 0.5 + 0.03))
+	_part(house, _boxm(Vector3(0.8, 1.4, 0.8)), brick, Vector3(size.x * 0.5 - 0.6, WALL + rise + 0.2, 0))
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(size.x, WALL, size.y)
+	cs.shape = bs
+	b.add_child(cs)
+	b.position = Vector3(0, WALL * 0.5, 0)
+	house.add_child(b)
+	house.visible = false
+	house.process_mode = Node.PROCESS_MODE_DISABLED
+	return house
