@@ -613,3 +613,26 @@
   by day; three baskets of apples into his store (quest `year_of_plenty`, outcome "stored"). Sam's
   young trees along the Bywater lane stand three times as tall from then (`ShirePlan.sapling_scale`).
   Test `test_the_year_of_plenty`.
+- The far west (22 Dec 2026): the land is 18.4 x 4.1 km now (x from -10240). The Road runs on from
+  Michel Delving over the Far Downs, through a low saddle of the Tower Hills (the three white
+  Elf-towers on the crest north of it, `WorldLayout.ELF_TOWERS`) to the Grey Havens at its end
+  (`WorldLayout.MITHLOND`). The Gulf of Lhun fills the west (`WorldLayout.coast_x`, `sea_depth`,
+  `SEA_LEVEL`); the land eases down to a low shore and shelves under the water; an unseen wall 55 m out
+  keeps the hero in the wading shallows. `world/far_west.gd` builds the sea sheet, the wall, the
+  towers, the Havens (three stone quays, a sea wall, grey halls with arched windows lit at night, lamps
+  on the long quay) and the white ship lofted in code. The old Road's swings keep their places
+  (`WorldLayout.OLD_ROAD_START`). Bake: about 30 minutes now. Test `test_the_far_west`.
+- The last ship (Tale.FAREWELL 21 September 3021, Tale.HAVENS 29 September 3021): a year after the
+  harvest, at Bag End's gate towards evening, Frodo and Sam stand by their ponies; Merry comes with
+  Gandalf's word and asks the hero to ride west (quest `the_last_ship`). The ride is taken as a rest
+  (8 days, "havens_ride") or walked. On the long quay at the Havens: Frodo, Bilbo, Gandalf, Círdan,
+  Elrond, Galadriel, Sam, Merry and Pippin (`HavensPlan.quay_folk`; Círdan and Galadriel are new story
+  people on the Elves' bodies). Farewell in words or a taken hand ("farewell"/"silent"); those going
+  go aboard and the ship sails out of sight (`HavensPlan.ship_offset`). `world/havens_tale.gd`.
+  Test `test_the_last_ship`.
+- The ending feast: after the ship, Sam asks the hero home; the ride home (8 days) ends at Bag End's
+  gate and the feast page opens (`world/feast_page.gd`): every finished quest's ending, then "What
+  became of them" from the hero's choices (`core/ending.gd`). Play goes on afterwards.
+  Test `test_the_ending_feast`. Shot args: `--tale=34` (farewell), `--tale=35` (the Havens).
+- Next: the first region's tale is complete from Bree to the last ship. Open: Sharkey at Bag End
+  (the hero is not there), more side quests in the far west, then the next region (Marcus to choose).

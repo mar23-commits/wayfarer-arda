@@ -89,6 +89,7 @@ const TARGETS := {
 	"sams_saplings": {"plant": "lane_stumps"},
 	"the_wedding": {"carry": "wedding_things", "feast": "party_field"},
 	"year_of_plenty": {"carry": "plenty_baskets"},
+	"the_last_ship": {"ride": "havens", "quay": "havens_quay"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -594,6 +595,10 @@ func _tale() -> void:
 			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
 		elif b == Tale.NEW_ROW:
 			state.apply([{"msg": "April again, in the new year, and the Shire is green. Where the Men dug the bank away under the Hill, Bagshot Row has been dug out fresh: new round doors, new-turned gardens, white steps. On the step of Number Three an old hobbit in his best waistcoat stands looking at his door."}])
+		elif b == Tale.FAREWELL:
+			state.apply([{"msg": "September has come round again, a year on, and the evening is golden and still over the Hill. At Bag End's gate two ponies stand saddled and packed, and Frodo and Sam are beside them."}])
+		elif b == Tale.HAVENS:
+			state.apply([{"msg": "The twenty-ninth of September. The Havens lie quiet in the evening, grey stone and grey water, and at the long quay a white ship waits with her sail furled. On the quay a little company is gathered: Elves, tall and grave, and among them, very small beside them, hobbits."}])
 		elif b == Tale.PLENTY:
 			state.apply([{"msg": "September again, warm and golden. The young trees along the Bywater lane stand taller than the hedges, as if years had gone by, not months; the barley lies heavy in the fields, and in Farmer Cotton's yard the apple branches are propped up on poles for the weight of fruit."}])
 		elif b == Tale.WEDDING:
@@ -1309,6 +1314,12 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"havens":
+			var hv := HavensPlan.ride_end()
+			return Vector3(hv.x, 0, hv.y)
+		"havens_quay":
+			var hq := HavensPlan.on_quay(46.0, 2.4)
+			return Vector3(hq.x, 0, hq.y)
 		"plenty_baskets":
 			for i in 3:
 				if not state.flags.has("plenty_%d" % (i + 1)):

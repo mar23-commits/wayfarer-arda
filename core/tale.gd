@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS, HOMECOMING, BYWATER, NEW_ROW, WEDDING, PLENTY }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms", "homecoming", "bywater", "new_row", "wedding", "plenty"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS, HOMECOMING, BYWATER, NEW_ROW, WEDDING, PLENTY, FAREWELL, HAVENS }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms", "homecoming", "bywater", "new_row", "wedding", "plenty", "farewell", "havens"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -44,6 +44,8 @@ const DAY := [
 	CanonDays.SEPT + 583,  # NEW_ROW: 6 April 3020; Bagshot Row dug out fresh, old Gamgee home to Number Three
 	CanonDays.SEPT + 608,  # WEDDING: 1 May 3020; Sam and Rose married in the Party Field
 	CanonDays.SEPT + 752,  # PLENTY: 22 September 3020; the year of plenty, the harvest in
+	CanonDays.SEPT + 1116, # FAREWELL: 21 September 3021; Frodo and Sam ride out of Bag End at dusk
+	CanonDays.SEPT + 1124, # HAVENS: 29 September 3021; the last ship at the Grey Havens
 ]
 
 static func beat(state: QuestState) -> int:
@@ -213,6 +215,16 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# harvest of the year of plenty.
 			if state.check({"quest": "the_wedding", "done": true}) and state.flags.has("near_cotton") and hour >= 8.0 and hour < 18.0:
 				return PLENTY
+		PLENTY:
+			# After the harvest, coming to Bag End's gate towards evening (the year goes round
+			# unremarked): Frodo and Sam ride out, a year on.
+			if state.check({"quest": "year_of_plenty", "done": true}) and state.flags.has("near_bag_end") and hour >= 16.0 and hour < 22.0:
+				return FAREWELL
+		FAREWELL:
+			# Riding west with Merry and Pippin, coming to the Havens in the afternoon or evening:
+			# the twenty-ninth, and the ship ready.
+			if state.check({"quest": "the_last_ship", "stage": "ride"}) and state.flags.has("near_havens") and hour >= 14.0 and hour < 21.0:
+				return HAVENS
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

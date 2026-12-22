@@ -7,6 +7,7 @@ var terrain: TerrainWorld
 var walker: Hero
 var bree: Bree
 var east: EastLand
+var far_west: FarWest
 var wilds: Wilds
 var shire: Shire
 var marsh: Midgewater
@@ -179,6 +180,17 @@ func _ready() -> void:
 	tw.hud = hud
 	tw.on_event = func(on: String, key: String) -> void: story._event(on, key)
 	story.place_troll_signs()
+	# The far west: the Gulf, the Elf-towers on the Tower Hills, and the Grey Havens.
+	far_west = FarWest.new()
+	add_child(far_west)
+	far_west.setup(heights, sky)
+	story.pony.outdoors.append(far_west)
+	# The last ship: Bag End's gate as Frodo and Sam ride out, the quay at the Havens, the feast.
+	var havens := HavensTale.new()
+	add_child(havens)
+	havens.setup(heights, walker, story, far_west)
+	havens.feast = FeastPage.new()
+	add_child(havens.feast)
 	# Rivendell: the house of Elrond in its hidden valley, and the Elves of the house.
 	var riv := Rivendell.new()
 	add_child(riv)

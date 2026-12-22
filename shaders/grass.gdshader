@@ -20,6 +20,7 @@ uniform vec3 dry_col : source_color = vec3(0.52, 0.48, 0.28);
 uniform float river_x = 5300.0;     // the Mitheithel's line (core/world_layout.gd river_x)
 uniform float river_half = 17.0;
 uniform float water_level = 6.0;
+uniform float sea_level = 0.0;     // the Gulf of Lhun (core/world_layout.gd SEA_LEVEL)
 uniform float loud_x = 7860.0;      // the Loudwater's line (core/world_layout.gd loudwater_x)
 uniform float loud_half = 12.0;
 uniform float loud_level = 26.0;
@@ -67,6 +68,7 @@ void vertex() {
 	keep *= max(smoothstep(loud_half - 1.0, loud_half + 1.0, abs(p.x - lx) * 0.958), smoothstep(loud_level + 0.1, loud_level + 0.5, h));
 	float bx = bw_x + 0.1 * (p.y - 105.0) + sin(p.y / 420.0) * 40.0 + sin(p.y / 133.0) * 9.0 - sin(105.0 / 420.0) * 40.0 - sin(105.0 / 133.0) * 9.0;
 	keep *= max(smoothstep(bw_half - 1.0, bw_half + 1.0, abs(p.x - bx) * 0.995), smoothstep(bw_level + 0.1, bw_level + 0.5, h));
+	keep *= smoothstep(sea_level + 0.6, sea_level + 1.4, h);   // none on the shore or under the sea
 	float wd = 1e9;
 	for (int i = 0; i < 8; i++) {
 		vec2 a = water_pts[i];
