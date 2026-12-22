@@ -112,6 +112,7 @@ func _init() -> void:
 		"test_the_chief_row_at_bywater",
 		"test_the_old_grange",
 		"test_the_gate_house",
+		"test_the_shirriff_house",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3610,6 +3611,22 @@ func test_the_gate_house() -> void:
 		check(mp.distance_to(p) > reach + 0.8, "clear of a gatekeeper's spot")
 	check((ShirePlan.bridge_gate()[0] as Vector2).distance_to(p) > reach + 2.0, "clear of the bar")
 	check(not ShirePlan.gate_house_up(Tale.ROW) and ShirePlan.gate_house_up(Tale.HOMECOMING) and not ShirePlan.gate_house_up(Tale.NEW_ROW), "up from the harvest, gone in the spring")
+
+## The Shirriff-house at Frogmorton, as ugly as the Bridge's gate-house: beside the Road near the
+## village, off it, clear of the cottages, the Shirriffs' post and board, on level ground.
+func test_the_shirriff_house() -> void:
+	var hm := heights()
+	var h := ShirePlan.shirriff_house(hm)
+	check(not h.is_empty(), "there is room for the Shirriff-house")
+	if h.is_empty():
+		return
+	var p: Vector2 = h.pos
+	check(p.distance_to(WorldLayout.FROGMORTON) < 200.0, "at Frogmorton")
+	check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + (h.size as Vector2).y * 0.5 + 1.0 and WorldLayout.road_distance(p) < 20.0, "beside the Road, off it")
+	for c: Dictionary in ShirePlan.cottages(hm, "frogmorton"):
+		check(not TownPlan._overlaps(h, [c]), "clear of %s" % c.kind)
+	check(p.distance_to(ShirePlan.rules_board(hm)[0]) > 8.0, "clear of the notice board")
+	check(TownPlan._slope_under(hm, h) <= 2.5, "on level enough ground")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")

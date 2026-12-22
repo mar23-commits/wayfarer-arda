@@ -105,6 +105,7 @@ var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
 var _grange: Array = []            # [the Old Grange, the tarred sheds in its place]
+var _shirriff_house: Node3D        # the Shirriff-house at Frogmorton
 var _chief_row: Node3D             # the Chief's mean new houses by the Road at Bywater
 var _huts: Node3D                  # the Chief's Men's huts in Bag End's garden
 var _quarry: Node3D                # Bagshot Row dug away, from the homecoming to the spring
@@ -144,6 +145,9 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_bag_end_huts()
 	_build_chief_row()
 	_build_grange()
+	var shh := ShirePlan.shirriff_house(hm)
+	if not shh.is_empty():
+		_shirriff_house = _brick_house(self, shh, "ShirriffHouse")
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -230,6 +234,11 @@ func _process(_dt: float) -> void:
 			if n.visible != (gs == i):
 				n.visible = gs == i
 				n.process_mode = Node.PROCESS_MODE_INHERIT if gs == i else Node.PROCESS_MODE_DISABLED
+	if _shirriff_house:
+		var sh_up := ShirePlan.gate_house_up(Tale.beat(st))
+		if _shirriff_house.visible != sh_up:
+			_shirriff_house.visible = sh_up
+			_shirriff_house.process_mode = Node.PROCESS_MODE_INHERIT if sh_up else Node.PROCESS_MODE_DISABLED
 	if _chief_row:
 		var up := ShirePlan.chief_row_standing(Tale.beat(st))
 		if _chief_row.visible != up:
@@ -2364,15 +2373,19 @@ func _grange_solid(parent: Node3D, size: Vector3) -> void:
 ## The gate-house by the Brandywine Bridge: two storeys of new brick, a slate roof, narrow
 ## straight-sided windows, the door towards the Road. Under the gate's node, so it shows with it.
 func _build_gate_house() -> Node3D:
-	var h := ShirePlan.gate_house()
+	return _brick_house(_gate, ShirePlan.gate_house(), "GateHouse")
+
+## A new house of the Chief's Men: two storeys of brick, a slate roof, narrow straight-sided
+## windows, a plain door, one chimney; hidden until shown. `h` is {pos, size, facing}.
+func _brick_house(parent: Node3D, h: Dictionary, name_: String) -> Node3D:
 	var at: Vector2 = h.pos
 	var size: Vector2 = h.size
 	var y := hm.height(at.x, at.y)
 	for c: Vector2 in TownPlan.corners(h):
 		y = minf(y, hm.height(c.x, c.y))
 	var house := Node3D.new()
-	house.name = "GateHouse"
-	_gate.add_child(house)
+	house.name = name_
+	parent.add_child(house)
 	house.global_position = Vector3(at.x, y, at.y)
 	house.global_rotation.y = float(h.facing)
 	var brick := _stone(Color(0.85, 0.5, 0.4))
