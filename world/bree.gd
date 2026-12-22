@@ -48,6 +48,8 @@ func _build(house_list: Array, town: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 29
 	for h in house_list:
+		if h.kind == "crickhollow":
+			continue   # its own shape, built by world/shire.gd
 		var base := INF
 		var top := -INF
 		for c in TownPlan.corners(h):

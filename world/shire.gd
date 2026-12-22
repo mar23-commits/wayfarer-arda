@@ -28,6 +28,7 @@ func setup(heights: HeightMap) -> void:
 	window_mat.emission_energy_multiplier = 0.0
 	for h: Dictionary in ShirePlan.holes():
 		_build_hole(h)
+	_build_crickhollow()
 	Bree.add_smoke(self, _smoke)
 	_build_mill_wheel()
 	_build_party_tree()
@@ -361,3 +362,74 @@ func _build_ferry() -> void:
 		u.on_use = func(by: Node3D) -> void:
 			if on_ferry.is_valid():
 				on_ferry.call(by, to)
+
+
+## The house at Crickhollow: old-fashioned, wide and low, with a roof of turf, round windows and a
+## big round door, in a quiet lane (ShirePlan.cottages "crickhollow"). Stone walls under a low
+## gabled roof turfed over, the door in the middle of the long front, two round windows each side.
+func _build_crickhollow() -> void:
+	var list := ShirePlan.cottages(hm, "crickhollow")
+	if list.is_empty():
+		return
+	var h: Dictionary = list[0]
+	var w: float = (h.size as Vector2).x
+	var d: float = (h.size as Vector2).y
+	var floor_y := TownPlan.floor_height(hm, h)
+	var low := INF
+	for c in TownPlan.corners(h):
+		low = minf(low, hm.height(c.x, c.y))
+	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(h.pos.x, floor_y, h.pos.y))
+	var wall_h := 2.3
+	var rise := 1.6
+	# Plinth down to the lowest ground, the walls, and the gable ends and roof space as one prism.
+	var plinth := BoxMesh.new()
+	plinth.size = Vector3(w + 0.2, floor_y - low + 0.3, d + 0.2)
+	_mesh(plinth, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, -(floor_y - low + 0.3) * 0.5 + 0.15, 0)))
+	var walls := BoxMesh.new()
+	walls.size = Vector3(w, wall_h, d)
+	_mesh(walls, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, wall_h * 0.5, 0)))
+	var gable := PrismMesh.new()
+	gable.size = Vector3(d, rise, w)
+	_mesh(gable, _mats["stone"], xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, wall_h + rise * 0.5, 0)))
+	# The turf roof: two thick slabs over the prism, reaching out past the walls.
+	var pitch := atan2(rise, d * 0.5)
+	var slope_len := sqrt(rise * rise + d * d * 0.25) + 0.7
+	for sd: float in [-1.0, 1.0]:
+		var slab := BoxMesh.new()
+		slab.size = Vector3(w + 1.0, 0.35, slope_len)
+		var b := Basis(Vector3.RIGHT, sd * pitch)
+		var at := Vector3(0, wall_h + rise * 0.5 + 0.12, sd * (d * 0.25 + 0.12))
+		_mesh(slab, _mats["turf"], xf * Transform3D(b, at))
+	# A ridge of turf along the top, rounded.
+	var ridge := CylinderMesh.new()
+	ridge.top_radius = 0.28
+	ridge.bottom_radius = 0.28
+	ridge.height = w + 1.0
+	ridge.radial_segments = 10
+	_mesh(ridge, _mats["turf"], xf * Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, wall_h + rise + 0.18, 0)))
+	# The big round door in the middle of the front, with its stone frame and a brass knob.
+	var front := d * 0.5
+	var door_r := 1.05
+	var door_y := door_r + 0.05
+	_disc(xf, Vector3(0, door_y, front + 0.02), door_r + 0.16, 0.06, _mats["stone"])
+	var paint := _plain(Color(0.18, 0.34, 0.2), 0.0, 0.7)
+	_disc(xf, Vector3(0, door_y, front + 0.06), door_r, 0.06, paint)
+	var knob := SphereMesh.new()
+	knob.radius = 0.07
+	knob.height = 0.14
+	_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(0, door_y, front + 0.12)))
+	# Round windows, two each side of the door, lit at night.
+	for x: float in [-4.6, -2.5, 2.5, 4.6]:
+		_disc(xf, Vector3(x, 1.25, front + 0.02), 0.52, 0.05, _mats["wood"])
+		_disc(xf, Vector3(x, 1.25, front + 0.05), 0.42, 0.04, window_mat)
+	# A chimney at one end, through the turf.
+	var chim := BoxMesh.new()
+	chim.size = Vector3(0.7, 1.4, 0.7)
+	_mesh(chim, _mats["stone"], xf * Transform3D(Basis(), Vector3(-w * 0.32, wall_h + rise + 0.2, -0.6)))
+	var pot := CylinderMesh.new()
+	pot.top_radius = 0.14
+	pot.bottom_radius = 0.17
+	pot.height = 0.35
+	_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(-w * 0.32, wall_h + rise + 1.05, -0.6)))
+	_smoke.append(xf * Vector3(-w * 0.32, wall_h + rise + 1.3, -0.6))
+	_solid(xf * Transform3D(Basis(), Vector3(0, (wall_h + rise) * 0.5, 0)), Vector3(w, wall_h + rise, d))

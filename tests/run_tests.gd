@@ -102,6 +102,7 @@ func _init() -> void:
 		"test_bows_for_bywater",
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
+		"test_crickhollow_as_the_book_has_it",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3445,6 +3446,17 @@ func test_hedges_never_bare() -> void:
 		for block: String in src.split("\nfunc "):
 			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
 				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
+
+## Crickhollow as the book describes it: old-fashioned, wide and low, a turf roof, round windows and
+## a big round door; built by world/shire.gd, never as an ordinary cottage.
+func test_crickhollow_as_the_book_has_it() -> void:
+	var list := ShirePlan.cottages(null, "crickhollow")
+	check(list.size() == 1 and list[0].kind == "crickhollow", "one house at Crickhollow, of its own kind")
+	var sz: Vector2 = list[0].size
+	check(sz.x > sz.y * 1.5 and list[0].storeys == 1 and list[0].roof == "turf", "wide, low, turf-roofed")
+	var src := FileAccess.get_file_as_string("res://world/shire.gd")
+	check(src.contains("func _build_crickhollow") and src.contains("window_mat") and src.contains("door_r"), "built with round door and round windows")
+	check(FileAccess.get_file_as_string("res://world/bree.gd").contains("\"crickhollow\":\n\t\t\tcontinue") or FileAccess.get_file_as_string("res://world/bree.gd").contains("h.kind == \"crickhollow\""), "and never also built as a cottage")
 
 ## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
 ## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.
