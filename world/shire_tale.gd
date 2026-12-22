@@ -102,6 +102,8 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _quarry: Node3D                # Bagshot Row dug away, from the homecoming to the spring
+var _quarry_state := -1
 var _party_state := -1             # 0 standing, 1 felled, 2 cleared (a young mallorn)
 var _party_field: Array = []      # [felled tree Node3D, young mallorn Node3D] where the Party Tree stood
 var _stumps: Array = []           # [stump Node3D, sapling Node3D, flag, Usable] along the Bywater lane
@@ -133,6 +135,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_lane_hedges()
 	_build_stumps()
 	_build_party_field()
+	_build_quarry()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -211,6 +214,7 @@ func _process(_dt: float) -> void:
 	_rising(st, hp)
 	_saplings(st)
 	_party_tree(st)
+	_bagshot_quarry(st)
 	for e: Array in _new_row_things:
 		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.NEW_ROW and not st.flags.has(String(e[1])) \
 				and not st.check({"quest": "new_row", "done": true})
@@ -2031,3 +2035,89 @@ func _party_tree(st: QuestState) -> void:
 				(n as Node3D).visible = standing
 			n.process_mode = Node.PROCESS_MODE_INHERIT if standing else Node.PROCESS_MODE_DISABLED
 	(_party_field[1] as Node3D).visible = beat >= Tale.NEW_ROW
+
+
+## Bagshot Row as the hobbits find it on coming home: the holes dug away into a sand and gravel
+## pit, raw yellow banks where the doors were, spoil heaps, a barrow and planks in the cut.
+func _build_quarry() -> void:
+	var sand := StandardMaterial3D.new()
+	var tp := "res://assets/textures/brown_mud_02/brown_mud_02"
+	sand.albedo_texture = load(tp + "_diff.jpg")
+	sand.albedo_color = Color(1.35, 1.15, 0.78)
+	sand.normal_enabled = true
+	sand.normal_texture = load(tp + "_nor.jpg")
+	sand.roughness = 1.0
+	sand.uv1_triplanar = true
+	sand.uv1_world_triplanar = true
+	sand.uv1_scale = Vector3.ONE * 0.4
+	var wood := _planks(Color(0.6, 0.5, 0.38))
+	_quarry = Node3D.new()
+	_quarry.name = "BagshotRowQuarry"
+	add_child(_quarry)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3019
+	for h: Dictionary in ShirePlan.bagshot_row():
+		var p: Vector2 = h.pos
+		var sh := ShirePlan.hole_shape(h)
+		var y := hm.height(p.x, p.y)
+		var cut := Node3D.new()
+		_quarry.add_child(cut)
+		cut.position = Vector3(p.x, y, p.y)
+		cut.rotation.y = float(h.facing)
+		# The raw bank: a wedge of sand where the face and door were, sloping up into the hill.
+		var wedge := PrismMesh.new()
+		wedge.left_to_right = 0.0
+		wedge.size = Vector3(ShirePlan.HOOD + 1.6, float(sh.ry) + 0.6, float(sh.rx) * 2.2)   # x: up the slope
+		_part(cut, wedge, sand, Vector3(0, (float(sh.ry) + 0.6) * 0.5 - 0.3, -ShirePlan.HOOD * 0.5 + 0.2), Vector3(0, -PI * 0.5, 0))
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(float(sh.rx) * 1.8, float(sh.ry), 1.0)
+		cs.shape = bs
+		body.add_child(cs)
+		body.position = Vector3(0, float(sh.ry) * 0.5, -1.2)
+		cut.add_child(body)
+		# Spoil heaps in the yard.
+		for k in 3:
+			var heap := SphereMesh.new()
+			heap.radius = rng.randf_range(0.9, 1.4)
+			heap.height = heap.radius * 0.9
+			heap.radial_segments = 12
+			heap.rings = 6
+			_part(cut, heap, sand, Vector3(rng.randf_range(-2.5, 2.5), 0.0, rng.randf_range(1.5, 4.0)))
+	# A barrow and two planks laid over the cut, by the middle of the row.
+	var row := ShirePlan.bagshot_row()
+	var mid: Vector2 = ((row[1].pos as Vector2) + (row[2].pos as Vector2)) * 0.5 + Vector2(0, 4.0)
+	var my := hm.height(mid.x, mid.y)
+	var barrow := Node3D.new()
+	_quarry.add_child(barrow)
+	barrow.position = Vector3(mid.x, my, mid.y)
+	barrow.rotation.y = 0.6
+	_part(barrow, _boxm(Vector3(0.7, 0.35, 1.0)), wood, Vector3(0, 0.45, 0), Vector3(0.1, 0, 0))
+	var wheel := CylinderMesh.new()
+	wheel.top_radius = 0.22
+	wheel.bottom_radius = 0.22
+	wheel.height = 0.07
+	_part(barrow, wheel, wood, Vector3(0, 0.22, 0.65), Vector3(0, 0, PI * 0.5))
+	for sd: float in [-1.0, 1.0]:
+		_part(barrow, _boxm(Vector3(0.05, 0.05, 1.1)), wood, Vector3(sd * 0.3, 0.4, -0.75), Vector3(-0.25, 0, 0))
+	for k in 2:
+		_part(_quarry, _boxm(Vector3(0.3, 0.05, 3.2)), wood, Vector3(mid.x + 2.0 + k * 0.4, my + 0.05, mid.y + 1.0), Vector3(0, 0.2, 0))
+	_quarry.visible = false
+
+func _bagshot_quarry(st: QuestState) -> void:
+	if _quarry == null:
+		return
+	var torn := ShirePlan.row_quarried(Tale.beat(st), st.check({"quest": "bagshot_row", "stage": ["go", "carry"]}))
+	var state := 1 if torn else 0
+	if state == _quarry_state:
+		return
+	_quarry_state = state
+	_quarry.visible = torn
+	_quarry.process_mode = Node.PROCESS_MODE_INHERIT if torn else Node.PROCESS_MODE_DISABLED
+	for n: Node in get_tree().get_nodes_in_group("bagshot_row"):
+		if n is Node3D:
+			(n as Node3D).visible = not torn
+		elif n is GPUParticles3D:
+			(n as GPUParticles3D).emitting = not torn
+		n.process_mode = Node.PROCESS_MODE_DISABLED if torn else Node.PROCESS_MODE_INHERIT

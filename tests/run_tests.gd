@@ -107,6 +107,7 @@ func _init() -> void:
 		"test_bree_has_hobbit_holes",
 		"test_the_party_tree_felled",
 		"test_the_new_mill_through_the_tale",
+		"test_bagshot_row_quarried",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3522,6 +3523,19 @@ func test_the_new_mill_through_the_tale() -> void:
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_new_mill") and src.contains("ShirePlan.mill_stage("), "the site shows each stage")
 	check(src.contains("Bree.add_smoke(built"), "the finished mill's chimney smokes")
+
+## Bagshot Row as the hobbits find it coming home: dug away into a sand and gravel pit, its holes
+## gone, until it is dug out fresh in the spring of 3020; never while old Gamgee's things still wait
+## on his step to be carried off.
+func test_bagshot_row_quarried() -> void:
+	check(not ShirePlan.row_quarried(Tale.ROW), "the Row stands while it is being emptied")
+	check(ShirePlan.row_quarried(Tale.HOMECOMING) and ShirePlan.row_quarried(Tale.BYWATER), "a quarry when the hobbits come home")
+	check(not ShirePlan.row_quarried(Tale.NEW_ROW), "dug out fresh in the spring of 3020")
+	check(not ShirePlan.row_quarried(Tale.HOMECOMING, true), "not while the Gaffer's things wait on his step")
+	check(ShirePlan.bagshot_row().size() == 4 and ShirePlan.bagshot_row().has(ShirePlan.gaffer_hole()), "the Row's four holes, Number Three among them")
+	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"bagshot_row\")"), "the Row's holes can be hidden")
+	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
+	check(src.contains("func _build_quarry") and src.contains("ShirePlan.row_quarried("), "the quarry shows in their place")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")
