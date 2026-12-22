@@ -324,3 +324,5 @@ What was decided and why. Newest first.
 - The Party Tree (22 Dec 2026): the books do not date its felling; we fell it with Bagshot Row's
   emptying (June 3019), so it lies dead in the field on the homecoming, as the hobbits find it. The
   young mallorn shows from 6 April 3020 (Sam plants the nut that spring; the books say it sprouts then).
+- Ted's new mill (22 Dec 2026): finished from the harvest beat (August 3019), so it stands smoking
+  when the hobbits come home, as the book has it; knocked down with the spring 3020 beat.
