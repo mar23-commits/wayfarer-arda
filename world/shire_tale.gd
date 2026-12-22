@@ -118,6 +118,7 @@ var _wed_tables: Node3D           # the feast in the Party Field
 var _wed_garland: Node3D          # the garland round the young mallorn, once carried up
 var _wed_folk: Array = []         # the wedding guests, while the wedding lasts
 var _rosie: Person                # Rosie at her mother's door before the wedding
+var _plenty: Array = []           # [Node3D, flag]: baskets of apples at Cotton's, the year of plenty
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
 var _waymeet: Array = []      # the Men on the Road for the battle
@@ -147,6 +148,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_stumps()
 	_build_party_field()
 	_build_wedding()
+	_build_plenty()
 	_build_quarry()
 	_build_bag_end_huts()
 	_build_chief_row()
@@ -233,6 +235,9 @@ func _process(_dt: float) -> void:
 	_saplings(st)
 	_party_tree(st)
 	_wedding(st, hp)
+	for e: Array in _plenty:
+		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.PLENTY and not st.flags.has(String(e[1])) \
+				and not st.check({"quest": "year_of_plenty", "done": true})
 	_bagshot_quarry(st)
 	if not _grange.is_empty():
 		var gs := ShirePlan.grange_stage(Tale.beat(st))
@@ -1999,6 +2004,7 @@ func _saplings(st: QuestState) -> void:
 		var planted := st.flags.has(String(e[2])) or st.check({"quest": "sams_saplings", "done": true})
 		(e[0] as Node3D).visible = felled
 		(e[1] as Node3D).visible = planted
+		(e[1] as Node3D).scale = Vector3.ONE * ShirePlan.sapling_scale(Tale.beat(st))
 		var u: Usable = e[3]
 		if is_instance_valid(u):
 			u.process_mode = Node.PROCESS_MODE_INHERIT if planting and not planted else Node.PROCESS_MODE_DISABLED
@@ -2758,3 +2764,33 @@ func _wedding(st: QuestState, hp: Vector2) -> void:
 	elif not want_rosie and _rosie and (farm_far or not _seen(rs)):
 		_rosie.queue_free()
 		_rosie = null
+
+
+## Three baskets of red apples under Farmer Cotton's trees, the year of plenty.
+func _build_plenty() -> void:
+	var wicker := StandardMaterial3D.new()
+	wicker.albedo_color = Color(0.6, 0.48, 0.3)
+	wicker.roughness = 1.0
+	var apple := StandardMaterial3D.new()
+	apple.albedo_color = Color(0.72, 0.14, 0.1)
+	apple.roughness = 0.55
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_color = Color(0.3, 0.42, 0.18)
+	leaf.roughness = 0.9
+	var spots := ShirePlan.plenty_baskets(hm)
+	for i in 3:
+		var p: Vector2 = spots[i]
+		var y := hm.height(p.x, p.y)
+		var b := Node3D.new()
+		add_child(b)
+		b.position = Vector3(p.x, y, p.y)
+		b.rotation.y = i * 1.3
+		_basket(b, wicker, apple, leaf, Vector3.ZERO)
+		for k in 5:
+			var a := SphereMesh.new()
+			a.radius = 0.06
+			a.height = 0.11
+			_part(b, a, apple, Vector3(cos(k * 1.3) * 0.15, 0.33 + (k % 2) * 0.05, sin(k * 1.3) * 0.15))
+		b.visible = false
+		_plenty.append([b, "plenty_%d" % (i + 1)])
+		story.add_clue("plenty_%d" % (i + 1), "a basket of apples", Vector3(p.x, y + 0.4, p.y), "pickup", "year_of_plenty", "carry")

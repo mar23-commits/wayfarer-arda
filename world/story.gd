@@ -88,6 +88,7 @@ const TARGETS := {
 	"new_row": {"go": "gaffer", "carry": "new_row_things"},
 	"sams_saplings": {"plant": "lane_stumps"},
 	"the_wedding": {"carry": "wedding_things", "feast": "party_field"},
+	"year_of_plenty": {"carry": "plenty_baskets"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -593,6 +594,8 @@ func _tale() -> void:
 			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
 		elif b == Tale.NEW_ROW:
 			state.apply([{"msg": "April again, in the new year, and the Shire is green. Where the Men dug the bank away under the Hill, Bagshot Row has been dug out fresh: new round doors, new-turned gardens, white steps. On the step of Number Three an old hobbit in his best waistcoat stands looking at his door."}])
+		elif b == Tale.PLENTY:
+			state.apply([{"msg": "September again, warm and golden. The young trees along the Bywater lane stand taller than the hedges, as if years had gone by, not months; the barley lies heavy in the fields, and in Farmer Cotton's yard the apple branches are propped up on poles for the weight of fruit."}])
 		elif b == Tale.WEDDING:
 			state.apply([{"msg": "The first of May, and the whole Shire seems to be walking up the lane to the Party Field in its best clothes. A fiddle is going somewhere. Under the young silver tree, in a new yellow waistcoat, Sam Gamgee stands very straight, and Rose Cotton beside him with flowers in her hair."}])
 		elif b == Tale.HOMECOMING:
@@ -1306,6 +1309,13 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"plenty_baskets":
+			for i in 3:
+				if not state.flags.has("plenty_%d" % (i + 1)):
+					var pb: Vector2 = ShirePlan.plenty_baskets(hm)[i]
+					return Vector3(pb.x, 0, pb.y)
+			var cq := ShirePlan.cotton_spot(hm)
+			return Vector3(cq.x, 0, cq.y)
 		"wedding_things":
 			for i in 3:
 				if not state.flags.has("wed_%d" % (i + 1)):
