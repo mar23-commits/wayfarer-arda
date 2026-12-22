@@ -7,8 +7,8 @@ class_name WorldLayout
 extends RefCounted
 
 ## The land is a rectangle from MIN to MAX (it can grow east along the Road, chapter by chapter).
-const MIN := Vector2(-6144.0, -2048.0)
-const EXTENT := Vector2(14336.0, 4096.0)   # metres east-west, north-south
+const MIN := Vector2(-10240.0, -2048.0)
+const EXTENT := Vector2(18432.0, 4096.0)   # metres east-west, north-south
 const MAX := MIN + EXTENT
 const EDGE_RISE := 380.0        # the rim zone: no herds, camps or tests of the Road this near the edge
 const EDGE_WALL := 30.0         # an unseen wall keeps the hero this far inside the land
@@ -57,6 +57,27 @@ const MICHEL_DELVING := Vector2(-4300.0, 80.0)
 const WHITE_DOWNS := Vector2(-4450.0, -440.0)
 const WHITE_DOWNS_RADII := Vector2(760.0, 460.0)
 const WHITE_DOWNS_HEIGHT := 55.0
+## The far west (22 Dec 2026; Marcus chose "Finish the tale to the last ship"): past Michel Delving
+## the Far Downs, then the Tower Hills with the three white Elf-towers on their crest, and the
+## Grey Havens on the Gulf of Lhun at the Road's end. The sea fills the land's western edge.
+const FAR_DOWNS := Vector2(-6750.0, -150.0)
+const FAR_DOWNS_RADII := Vector2(520.0, 1100.0)
+const FAR_DOWNS_HEIGHT := 42.0
+const TOWER_HILLS := Vector2(-8000.0, -250.0)
+const TOWER_HILLS_RADII := Vector2(600.0, 1300.0)
+const TOWER_HILLS_HEIGHT := 95.0
+## The three towers along the crest north of the Road; the tallest, Elostirion, in the middle.
+const ELF_TOWERS := [Vector2(-8040.0, -580.0), Vector2(-7990.0, -390.0), Vector2(-8060.0, -210.0)]
+const SEA_LEVEL := 0.0
+const COAST_X := -9330.0        # the shore's mean line; the Gulf lies west of it
+const MITHLOND := Vector2(-9300.0, 70.0)    # the Havens, at the shore where the Road ends
+const MITHLOND_FLAT := 130.0               # a level shelf of land for the quays and halls
+## The shore's line at z: wandering a little, with the Havens' bay cut into it.
+static func coast_x(z: float) -> float:
+	return COAST_X + sin(z / 640.0) * 90.0 + sin(z / 210.0) * 25.0
+## How far west of the shore p lies (negative inland).
+static func sea_depth(p: Vector2) -> float:
+	return coast_x(p.y) - p.x
 ## The Green Hill Country: wooded hills south of the Road in the middle of the Shire.
 const GREEN_HILLS := Vector2(-2400.0, 760.0)
 const GREEN_HILLS_RADII := Vector2(640.0, 440.0)
@@ -91,6 +112,12 @@ const TOWN_RADII := Vector2(250.0, 200.0)   # the dike's ellipse (east-west, nor
 ## The Great East Road, west to east. It enters Bree by the West-gate, leaves by the South-gate,
 ## and bends round the southern foot of the hill before running on east.
 const ROAD := [
+	Vector2(-9250.0, 70.0),    # the Road's end, at the gates of the Grey Havens
+	Vector2(-8800.0, 40.0),
+	Vector2(-8350.0, 80.0),
+	Vector2(-7980.0, 130.0),   # over the saddle of the Tower Hills, south of the towers
+	Vector2(-7500.0, 60.0),
+	Vector2(-6950.0, 110.0),   # through the Far Downs
 	Vector2(-6300.0, 40.0),
 	Vector2(-5400.0, 110.0),
 	Vector2(-4700.0, 60.0),
@@ -131,8 +158,9 @@ const ROAD := [
 	Vector2(8300.0, -20.0),
 ]
 const ROAD_WIDTH := 7.0
-const WEST_GATE_INDEX := 14
-const SOUTH_GATE_INDEX := 18
+const OLD_ROAD_START := 6       # where the Road began before the far west (its swings keep their places)
+const WEST_GATE_INDEX := 20
+const SOUTH_GATE_INDEX := 24
 
 ## Chapter 2's land east of Bree (scale: the Road from Hobbiton to Rivendell is a 45-60 minute walk).
 ## Weathertop: a bald hill just north of the Road, about 3 km east of Bree, a ring of stone on top.
@@ -248,13 +276,16 @@ static func _build_path() -> void:
 	var raw := PackedVector2Array()
 	var straight := PackedByteArray()
 	var n_pts := ROAD.size()
+	var start_j := 0
 	for i in range(n_pts - 1):
-		var p0: Vector2 = ROAD[maxi(i - 1, 0)]
+		var p0: Vector2 = ROAD[maxi(i - 1, 0)] if i != OLD_ROAD_START else ROAD[i]
 		var p1: Vector2 = ROAD[i]
 		var p2: Vector2 = ROAD[i + 1]
 		var p3: Vector2 = ROAD[mini(i + 2, n_pts - 1)]
 		var in_town := i >= WEST_GATE_INDEX and i < SOUTH_GATE_INDEX
 		var n := maxi(1, int(ceil(p1.distance_to(p2) / PATH_STEP)))
+		if i == OLD_ROAD_START:
+			start_j = raw.size()
 		for k in range(n):
 			var t := float(k) / n
 			raw.append(p1.lerp(p2, t) if in_town else _catmull(p0, p1, p2, p3, t))
@@ -263,6 +294,9 @@ static func _build_path() -> void:
 	straight.append(0)
 	# Swing it: long curves with shorter bends on them, by distance along the Road.
 	var s := 0.0
+	var s0 := 0.0
+	for j in range(1, start_j + 1):
+		s0 += raw[j].distance_to(raw[j - 1])
 	_path.resize(raw.size())
 	_path_s.resize(raw.size())
 	for j in raw.size():
@@ -274,7 +308,8 @@ static func _build_path() -> void:
 			var b := raw[mini(j + 1, raw.size() - 1)]
 			var dir := (b - a).normalized()
 			var side := Vector2(-dir.y, dir.x)
-			var w := sin(s / 170.0 + 1.3) * 0.5 + sin(s / 70.0 + 0.4) * 0.33 + sin(s / 31.0 + 2.1) * 0.17
+			var sw := s - s0
+			var w := sin(sw / 170.0 + 1.3) * 0.5 + sin(sw / 70.0 + 0.4) * 0.33 + sin(sw / 31.0 + 2.1) * 0.17
 			q += side * w * MEANDER * meander_amount(q)
 		_path[j] = q
 	# Distance along the Road as it is drawn (after the swings), so road_along() matches walking it.

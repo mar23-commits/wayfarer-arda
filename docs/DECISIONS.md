@@ -332,3 +332,24 @@ What was decided and why. Newest first.
   (from June 3019) a row of ugly brick houses by the Road at Bywater (from the harvest), and the Old Grange pulled
   down for rows of tarred sheds (from June 3019); all
   cleared with the spring 3020 beat, as the hobbits pull them down.
+- Finish the tale to the last ship (Marcus, 22 Dec 2026, card): after the healing year, add the land
+  west of the Shire to the Grey Havens, the ride with Frodo in 3021, and the ending feast, before any
+  new region.
+- The healing year (22 Dec 2026): Sam and Rose's wedding on 1 May 3020 in the Party Field (the hero
+  carries the wedding things and gives a gift or a toast); the year of plenty at the harvest of 3020
+  (Farmer Cotton's apples; Sam's lane trees grown past the hedges). Rosie is a story person on a Bree
+  hobbit-lass's body (no new person can be made here without Blender).
+- The far west (22 Dec 2026): the land grows 4 km west (MIN.x -10240). The Road runs on from
+  Michel Delving over the Far Downs and through a saddle of the Tower Hills (three white Elf-towers on
+  the crest north of it, the middle one tallest) to the Grey Havens at its end on the Gulf of Lhun.
+  The sea fills the western edge; the hero can wade the shallows to an unseen wall 55 m out. The
+  Havens: three stone quays, a sea wall, grey halls with arched windows, and a white ship at the long
+  quay (our own plain design, not any film's).
+- The last ship (22 Dec 2026): the hero is not let into Frodo's secret; Merry brings Gandalf's word
+  the evening Frodo and Sam ride out, and asks the hero to ride west with him and Pippin, as the book
+  has them ride. The ride can be taken as a rest (8 days) or walked. On the quay the hero says
+  farewell (or only takes Frodo's hand); the ship sails out of sight. Galadriel and Círdan are drawn
+  on the Elves' bodies with their own colours. All their words are our own.
+- The ending feast (22 Dec 2026): after the Havens, Sam asks the hero home; a week on there is a
+  supper in the Party Field, where every finished quest's ending is read back and "What became of
+  them" follows from the hero's choices (core/ending.gd). Play goes on afterwards.

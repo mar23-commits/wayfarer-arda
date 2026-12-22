@@ -46,6 +46,39 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	h += _east_land(p)
 	h += _country(p)
 	h += _west_land(p)
+	return _far_west(p, h)
+
+## The far west: the Far Downs and the Tower Hills (rounded, grassy), the Havens' level shelf, and
+## the land going down under the sea along the shore of the Gulf.
+func _far_west(p: Vector2, h: float) -> float:
+	if p.x > -5600.0:
+		return h
+	var swell := smoothstep(-0.5, 0.7, _broad.get_noise_2d(p.x * 3.2 + 900.0, p.y * 3.2))
+	# The Road goes over the downs and through the hills by low saddles, never steeply.
+	var fd := WorldLayout.downs(p, WorldLayout.FAR_DOWNS, WorldLayout.FAR_DOWNS_RADII)
+	var tw := WorldLayout.downs(p, WorldLayout.TOWER_HILLS, WorldLayout.TOWER_HILLS_RADII)
+	if fd > 0.0 or tw > 0.0:
+		var saddle := 0.22 + 0.78 * smoothstep(40.0, 450.0, WorldLayout.road_distance(p))
+		h += fd * WorldLayout.FAR_DOWNS_HEIGHT * (0.5 + 0.5 * swell) * saddle
+		h += tw * WorldLayout.TOWER_HILLS_HEIGHT * (0.7 + 0.3 * swell) * saddle
+	# The coast: the land slopes down to a low shore and on under the water.
+	var d := WorldLayout.sea_depth(p)          # metres west of the shore line
+	var shore := WorldLayout.SEA_LEVEL + 1.5
+	var k := smoothstep(-900.0, 0.0, d)        # from 900 m inland, the land eases down to the shore
+	h = lerpf(h, shore + maxf(h - shore, 0.0) * 0.15, k)
+	if d > 0.0:
+		# Shallows a hero can wade out to the unseen wall, then deeper water.
+		var depth := d / 40.0 if d < 55.0 else 55.0 / 40.0 + (d - 55.0) / 12.0
+		# The harbour by the quays is deep enough for a ship.
+		var harbour := Vector2(WorldLayout.coast_x(WorldLayout.MITHLOND.y) - 40.0, WorldLayout.MITHLOND.y)
+		# A deep berth only right under the white ship, by the long quay.
+		var berth := ((p - harbour - Vector2(-4.0, 8.0)) / Vector2(26.0, 9.0)).length()
+		depth = maxf(depth, 4.5 * (1.0 - smoothstep(0.6, 1.0, berth)))
+		h = shore - minf(depth, 16.0)
+	# The Havens: a level shelf of land above the water for the quays and the halls.
+	var dm := p.distance_to(WorldLayout.MITHLOND + Vector2(120.0, 0.0))
+	if dm < WorldLayout.MITHLOND_FLAT * 3.8 and d < 0.0:
+		h = lerpf(WorldLayout.SEA_LEVEL + 3.2, h, smoothstep(WorldLayout.MITHLOND_FLAT, WorldLayout.MITHLOND_FLAT * 3.8, dm))
 	return h
 
 ## The west (21 Dec 2026): the Shire a little higher than the river lands, the Hill at Hobbiton,

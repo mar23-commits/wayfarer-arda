@@ -118,6 +118,9 @@ func _init() -> void:
 		"test_sams_saplings",
 		"test_the_wedding",
 		"test_the_year_of_plenty",
+		"test_the_far_west",
+		"test_the_last_ship",
+		"test_the_ending_feast",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1358,9 +1361,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"], [1, "May"], [22, "September"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"], [1, "May"], [22, "September"], [21, "September"], [29, "September"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
-	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.PLENTY + 1, "every beat has a name and a day (new beats add both)")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.HAVENS + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3415,6 +3418,103 @@ func test_number_three() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "his things stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
+
+## The far west (22 Dec 2026): the Road runs on past Michel Delving over the Far Downs and through
+## the Tower Hills to the Grey Havens on the Gulf; the sea fills the land's western edge, an unseen
+## wall stands in the shallows, the Elf-towers stand on the crest, the Havens on a level shelf.
+func test_the_far_west() -> void:
+	var th := TerrainHeight.new()
+	check(WorldLayout.MIN.x <= -10000.0, "the land reaches west to the sea")
+	var end: Vector2 = WorldLayout.ROAD[0]
+	check(end.distance_to(WorldLayout.MITHLOND) < 80.0, "the Road ends at the Havens")
+	check(WorldLayout.road_distance(HavensPlan.ride_end()) < 2.0 and HavensPlan.ride_end().distance_to(WorldLayout.MITHLOND) < HavensPlan.NEAR_HAVENS, "the ride ends on the Road by the Havens")
+	check(WorldLayout.west_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0 and WorldLayout.south_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0, "Bree's gates keep their places on the longer Road")
+	for z in range(-1800, 1900, 300):
+		var cx := WorldLayout.coast_x(z)
+		check(th.height(cx - 200.0, z) < WorldLayout.SEA_LEVEL - 1.0, "the sea lies west of the shore (z %d)" % z)
+		check(th.height(cx + 150.0, z) > WorldLayout.SEA_LEVEL + 0.5, "and the land east of it")
+		check(th.height(cx - FarWest.WALL_OUT, z) > WorldLayout.SEA_LEVEL - 1.6, "the water is no deeper than wading at the unseen wall (z %d)" % z)
+	var lone := th.smooth_height(-5600.0, -900.0)
+	check(th.smooth_height(WorldLayout.FAR_DOWNS.x, WorldLayout.FAR_DOWNS.y) > lone + 15.0, "the Far Downs rise past the Shire")
+	for t: Vector2 in WorldLayout.ELF_TOWERS:
+		check(th.height(t.x, t.y) > th.height(t.x + 600.0, t.y) + 40.0, "the towers stand high on the Tower Hills")
+		check(WorldLayout.road_distance(t) > 60.0, "away from the Road")
+	for out: float in [10.0, 46.0, 75.0]:
+		var q := HavensPlan.on_quay(out)
+		check(q.x > WorldLayout.coast_x(q.y) - 100.0, "the long quay ends inside the unseen wall")
+	var shelf := WorldLayout.MITHLOND + Vector2(80.0, 0.0)
+	check(absf(th.height(shelf.x, shelf.y) - FarWest.SHELF_Y) < 1.5, "the Havens stand on a level shelf above the water")
+	var berth := Vector2(WorldLayout.coast_x(WorldLayout.MITHLOND.y) - 44.0, WorldLayout.MITHLOND.y + 8.0)
+	check(th.height(berth.x, berth.y) < WorldLayout.SEA_LEVEL - 3.0, "deep water at the ship's berth")
+	check(Scatter.is_kept_clear(Vector2(WorldLayout.coast_x(500.0) - 20.0, 500.0)), "no trees in the sea")
+	check(Places.all().any(func(p): return p.id == "grey_havens"), "the Havens are on the compass")
+
+## The last ship (Tale.FAREWELL, Tale.HAVENS): Frodo and Sam ride out of Bag End a year after the
+## harvest; Merry brings Gandalf's word; the hero rides west (or walks) and says farewell on the
+## quay; the ship sails; Sam asks the hero home to the feast. No Tolkien words, no canon deed taken.
+func test_the_last_ship() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.PLENTY
+	st.flags["near_bag_end"] = true
+	check(Tale.next(st, 18.0, false) == Tale.PLENTY, "not before the harvest is in")
+	st.apply([{"quest": "year_of_plenty", "stage": "carry"}, {"quest": "year_of_plenty", "complete": "stored"}])
+	check(Tale.next(st, 10.0, false) == Tale.PLENTY, "not in the morning")
+	check(Tale.next(st, 18.0, false) == Tale.FAREWELL, "the evening they ride out")
+	check(Tale.begin(st, Tale.FAREWELL, Tale.DAY[Tale.PLENTY]) == Tale.DAY[Tale.FAREWELL], "a year on")
+	check(Places.date(Tale.DAY[Tale.FAREWELL]) == [21, "September"] and Places.date(Tale.DAY[Tale.HAVENS]) == [29, "September"], "21 and 29 September")
+	check(Dialogue.new(QuestBook.DIALOGUES["frodo_home"], st).node_id == "setting_out", "Frodo at the gate")
+	_talk(st, "merry_home", ["ride with you"])
+	check(st.check({"quest": "the_last_ship", "stage": "ride"}), "Merry brings Gandalf's word")
+	_talk(st, "merry_home", ["ride now"])
+	check(st.flags.has("havens_ride"), "the ride west")
+	st.flags["near_havens"] = true
+	check(Tale.next(st, 23.0, false) == Tale.FAREWELL, "not in the night")
+	check(Tale.next(st, 17.0, false) == Tale.HAVENS, "the evening of the twenty-ninth")
+	st.flags["tale"] = Tale.HAVENS
+	st.apply([{"quest": "the_last_ship", "stage": "quay"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "havens", "Sam by Frodo")
+	_talk(st, "frodo_home", ["Go in peace", "Watch them go"])
+	check(st.check({"quest": "the_last_ship", "outcome": "farewell"}) and st.flags.has("ship_sailed"), "farewell, and the ship sails")
+	_talk(st, "sam_home", ["ride home"])
+	check(st.flags.has("ending_feast"), "Sam asks the hero home to the feast")
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.flags["tale"] = Tale.HAVENS
+	st2.apply([{"quest": "the_last_ship", "stage": "ride"}, {"quest": "the_last_ship", "stage": "quay"}])
+	_talk(st2, "frodo_home", ["take his hand", "Watch them go"])
+	check(st2.check({"quest": "the_last_ship", "outcome": "silent"}), "or a hand taken, without words")
+	for stage: String in QuestBook.QUESTS["the_last_ship"].stages:
+		check(Story.TARGETS["the_last_ship"].has(stage), "the compass has somewhere to point for %s" % stage)
+	check(HavensPlan.ship_offset(HavensPlan.SAIL_TIME).x < -4000.0 and HavensPlan.ship_offset(0.0) == Vector3.ZERO, "the ship goes out of sight into the West")
+	var on_quay := 0
+	for e: Array in HavensPlan.quay_folk():
+		var p: Vector2 = e[1]
+		var d := WorldLayout.coast_x(p.y) - p.x
+		check(d > 5.0 and d < 80.0 and absf(p.y - WorldLayout.MITHLOND.y) < float(FarWest.QUAYS[1][2]) * 0.5, "%s stands on the long quay" % e[0])
+		on_quay += 1
+		check(QuestBook.DIALOGUES.has(String(e[0])) or not bool(e[2]), "%s has words if spoken to" % e[0])
+	check(on_quay >= 8, "the company on the quay")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for e: Array in HavensPlan.quay_folk() + HavensPlan.farewell_spots():
+		check(info.has(String(e[0])), "%s can be drawn" % e[0])
+
+## The feast at the end (spec section 5): every finished quest's ending read back, then "What
+## became of them" from the hero's choices.
+func test_the_ending_feast() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.apply([{"quest": "the_wedding", "stage": "carry"}, {"quest": "the_wedding", "complete": "gift"},
+		{"quest": "new_row", "stage": "go"}, {"quest": "new_row", "complete": "home"},
+		{"quest": "the_last_ship", "stage": "ride"}, {"quest": "the_last_ship", "complete": "farewell"},
+		{"quest": "year_of_plenty", "stage": "carry"}])
+	var r := Ending.readings(st)
+	check(r.size() == 3, "every finished quest is read back, and only those (%d)" % r.size())
+	check(r.any(func(x): return String(x[1]).contains("kettle") or String(x[1]).contains("purse")), "with how it ended")
+	var w := Ending.what_became(st)
+	check(w.any(func(x): return String(x).contains("copper kettle")), "the gift is remembered")
+	check(w.any(func(x): return String(x).contains("Number Three")), "the Gaffer at Number Three")
+	check(w.any(func(x): return String(x).contains("over the Sea")), "Frodo over the Sea")
+	check(not w.any(func(x): return String(x).contains("Archet")), "nothing the hero never did")
+	var page := FeastPage.page_text(st)
+	check(page.contains("What became of them") and page.contains(String(r[0][0])), "the feast page reads it all")
 
 ## The year of plenty (Tale.PLENTY, 22 September 3020): after the wedding, at Farmer Cotton's by
 ## day; three baskets of apples into his store; Sam's young trees grown past the hedges.
