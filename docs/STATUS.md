@@ -576,6 +576,10 @@
 - Ted's new mill goes through the tale (`ShirePlan.mill_stage`): going up from April 3019, finished
   from the harvest (a two-storey brick mill, slate roof, a tall chimney with dark smoke, a sluice of
   foul water into the Water), knocked down in the spring of 3020. Before, it stayed half-built forever.
+- Bagshot Row is dug away into a sand and gravel pit from the homecoming (`ShirePlan.row_quarried`):
+  the Row's holes (group "bagshot_row" in world/shire.gd) are hidden, raw sand banks and spoil heaps
+  stand in their place (`ShireTale._build_quarry`); dug out fresh with the spring 3020 beat. Not while
+  old Gamgee's things still wait on his step.
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
