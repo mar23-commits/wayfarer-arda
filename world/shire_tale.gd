@@ -1754,9 +1754,7 @@ func _build_lane_hedges() -> void:
 ## The stumps of the felled trees along the Bywater lane, from the homecoming; once Sam's young
 ## trees are planted, a sapling by each.
 func _build_stumps() -> void:
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.42, 0.33, 0.24)
-	bark.roughness = 1.0
+	var bark := TreeFactory.cut_bark_material()
 	var cut := StandardMaterial3D.new()
 	cut.albedo_color = Color(0.78, 0.66, 0.48)
 	cut.roughness = 1.0
@@ -1834,9 +1832,7 @@ func _saplings(st: QuestState) -> void:
 func _build_party_field() -> void:
 	var p := ShirePlan.party_tree()
 	var y := hm.height(p.x, p.y)
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.4, 0.32, 0.24)
-	bark.roughness = 1.0
+	var bark := TreeFactory.cut_bark_material()
 	var cut := StandardMaterial3D.new()
 	cut.albedo_color = Color(0.8, 0.68, 0.5)
 	cut.roughness = 1.0

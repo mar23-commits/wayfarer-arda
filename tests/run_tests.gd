@@ -3495,6 +3495,11 @@ func test_the_party_tree_felled() -> void:
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("beat >= Tale.NEW_ROW") and src.contains("YoungMallorn"), "a young mallorn grows where it stood from the spring of 3020")
 	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"party_tree\")"), "the standing tree can be hidden")
+	# Every felled trunk and stump wears real bark (TreeFactory.cut_bark_material), not a flat brown.
+	for f: String in DirAccess.get_files_at("res://world/"):
+		if f.ends_with(".gd"):
+			var code := FileAccess.get_file_as_string("res://world/" + f)
+			check(not code.contains("var bark := StandardMaterial3D.new()"), "%s: bark is TreeFactory's, not a flat colour" % f)
 	var p := ShirePlan.party_tree()
 	for t: Array in ShireTale.PARTY_TRUNK:
 		var at: Vector3 = t[0]

@@ -64,6 +64,20 @@ static func hedge_material() -> ShaderMaterial:
 	_hedge_mat = m
 	return m
 
+static var _cut_bark: StandardMaterial3D
+
+## Bark for felled trunks, stumps and logs (plain meshes, not TreeFactory's): the oak's bark
+## textures laid on in world space, so a long trunk is not one stretched picture.
+static func cut_bark_material() -> StandardMaterial3D:
+	if _cut_bark:
+		return _cut_bark
+	var m: StandardMaterial3D = bark_material(Kind.OAK).duplicate()
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+	_cut_bark = m
+	return m
+
 ## Returns an ArrayMesh with two surfaces: 0 bark, 1 leaves. `detail` 1 = near, 0 = far.
 static func build(kind: int, seed_value: int, detail: int = 1) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
