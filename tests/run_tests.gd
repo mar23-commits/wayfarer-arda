@@ -109,6 +109,7 @@ func _init() -> void:
 		"test_the_new_mill_through_the_tale",
 		"test_bagshot_row_quarried",
 		"test_bag_end_huts",
+		"test_the_chief_row_at_bywater",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3554,6 +3555,24 @@ func test_bag_end_huts() -> void:
 			var sh := ShirePlan.hole_shape(hole)
 			check(p.distance_to(hole.pos) > float(sp[1]) + maxf(float(sh.yard), float(sh.rx)) + 2.0, "%s is clear of the %s's bank and yard" % [p, hole.kind])
 	check(TownPlan._overlaps(ShirePlan.bag_end_huts()[0], [ShirePlan.bag_end_huts()[1]]) == false, "the huts stand apart")
+
+## The Chief's ugly new houses at Bywater: a brick terrace by the Road, standing from the harvest of
+## 3019 until the spring of 3020; off the Road, clear of the lane's battle, the houses and the water.
+func test_the_chief_row_at_bywater() -> void:
+	var hm := heights()
+	var h := ShirePlan.chief_row(hm)
+	check(not h.is_empty(), "there is room for the Chief's houses at Bywater")
+	if h.is_empty():
+		return
+	var p: Vector2 = h.pos
+	check(p.distance_to(WorldLayout.BYWATER) < 300.0, "near Bywater")
+	check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + (h.size as Vector2).y * 0.5 + 2.0, "off the Road")
+	check(WorldLayout.road_distance(p) < 25.0, "but beside it")
+	for c: Dictionary in ShirePlan.cottages(hm, "bywater"):
+		check(not TownPlan._overlaps(h, [c]), "clear of %s" % c.kind)
+	check(p.distance_to(ShirePlan.waymeet_hold()) > 30.0, "clear of where the hero holds the Road")
+	check(not ShirePlan.chief_row_standing(Tale.ROW) and ShirePlan.chief_row_standing(Tale.HOMECOMING) and not ShirePlan.chief_row_standing(Tale.NEW_ROW), "up from the harvest, down in the spring of 3020")
+	check(TownPlan._slope_under(hm, h) <= 2.5, "on level enough ground")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")
