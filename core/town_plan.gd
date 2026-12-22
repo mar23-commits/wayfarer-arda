@@ -1,6 +1,6 @@
 ## The plan of Bree: where its houses, the inn, the gates and the lodge stand.
 ## Bree has about a hundred houses of stone for the Big Folk, most of them up the hill from
-## the Road with windows looking west, and hobbit-holes higher up the slope.
+## the Road with windows looking west, and hobbit-holes higher up the slope (ShirePlan.BREE_HOLES).
 ## Deterministic and node-free, so the tests can check it.
 class_name TownPlan
 extends RefCounted
@@ -38,6 +38,8 @@ static func houses(hm: HeightMap) -> Array:
 		var h := {"pos": p, "size": size, "facing": facing, "storeys": 2 if rng.randf() < 0.55 else 1, "roof": "slate" if rng.randf() < 0.45 else "thatch", "kind": "house"}
 		if _overlaps(h, out) or not _fits_inside(h):
 			continue
+		if ShirePlan.BREE_HOLES.any(func(v): return p.distance_to(v[0]) < 16.0 + size.length() * 0.5):
+			continue   # clear of the hobbits' holes up the hill
 		if hm and _slope_under(hm, h) > 7.0:
 			continue
 		out.append(h)

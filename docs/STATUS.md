@@ -567,6 +567,8 @@
   door (`Shire._build_crickhollow`, `ShirePlan.CRICKHOLLOW_SIZE`); no longer a thatched cottage.
 - Staddle has hobbit-holes: four holes in the slope above its cottages (`ShirePlan.STADDLE_HOLES`),
   dug into the land like the Shire's (`ShirePlan.dug_land`), checked by the same hole rules.
+- Bree has hobbit-holes too: five up the hill above the houses, inside the dike, looking west
+  (`ShirePlan.BREE_HOLES`); houses keep clear of their banks.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
