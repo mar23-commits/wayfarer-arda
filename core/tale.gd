@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS, HOMECOMING, BYWATER }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms", "homecoming", "bywater"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS, HOMECOMING, BYWATER, NEW_ROW }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms", "homecoming", "bywater", "new_row"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -41,6 +41,7 @@ const DAY := [
 	CanonDays.SEPT + 407,  # ARMS: 12 October 3019; old bows from Tookland hidden at Bywater, against the day
 	CanonDays.SEPT + 427,  # HOMECOMING: 1 November 3019; the four come home to Bywater, the horn, the Shire rises
 	CanonDays.SEPT + 429,  # BYWATER: 3 November 3019; the Battle of Bywater (the hero holds the Road behind it)
+	CanonDays.SEPT + 583,  # NEW_ROW: 6 April 3020; Bagshot Row dug out fresh, old Gamgee home to Number Three
 ]
 
 static func beat(state: QuestState) -> int:
@@ -195,6 +196,11 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# battle, two days on, and the Men coming from Waymeet.
 			if state.check({"quest": "the_rising", "stage": "hold"}) and state.flags.has("near_waymeet_road") and hour >= 7.0 and hour < 17.0:
 				return BYWATER
+		BYWATER:
+			# Asked by Sam to help his old dad home, coming to Bagshot Row by day (the winter passes
+			# unremarked): the spring, and the Row built new.
+			if state.check({"quest": "new_row", "stage": "go"}) and state.flags.has("near_bagshot") and hour >= 8.0 and hour < 18.0:
+				return NEW_ROW
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

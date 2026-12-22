@@ -779,3 +779,18 @@ static func battle_archers() -> Array:
 		for sd: float in [-1.0, 1.0]:
 			out.append(battle_lane(0.3 + k * 0.08, sd * (7.0 + k * 0.6)))
 	return out
+
+## The cottage down the lane from Bagshot Row where old Gamgee spent the bad year: the Hobbiton
+## house nearest Number Three.
+static func gaffer_cottage(hm: HeightMap) -> Dictionary:
+	var gh: Vector2 = gaffer_hole().pos
+	var best := {}
+	for c: Dictionary in cottages(hm, "hobbiton"):
+		if c.kind == "house" and (best.is_empty() or gh.distance_to(c.pos) < gh.distance_to(best.pos)):
+			best = c
+	return best
+
+## His chair, tools and seed potatoes, set out by that cottage's door to go home.
+static func new_row_things(hm: HeightMap) -> Array:
+	var c := gaffer_cottage(hm)
+	return [before_house(c, 1.2, -1.0), before_house(c, 1.4, -2.0), before_house(c, 1.0, -2.9)]
