@@ -602,3 +602,10 @@
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
+- Sam and Rose's wedding (Tale.WEDDING, 1 May 3020; Marcus chose "Finish the tale to the last ship",
+  22 Dec): after the saplings Sam asks the hero to carry the wedding things (a cask of ale, a basket
+  of loaves, the garland) up from Farmer Cotton's, where Rosie waits (`rosie`, a story person on a
+  Bree hobbit-lass's body). Coming to the Party Field in an afternoon brings the first of May: long
+  tables round the young mallorn, lanterns on poles, the garland on the tree, Sam and Rose and the
+  others among Shire folk. A purse of ten pennies or a toast (quest `the_wedding`, outcomes "gift" and
+  "toast"). `ShirePlan.wedding_*`, `ShireTale._build_wedding`, test `test_the_wedding`.

@@ -1025,3 +1025,44 @@ static func lane_stumps() -> Array:
 	for e: Array in [[0.12, 1.0], [0.2, -1.0], [0.56, 1.0], [0.64, -1.0], [0.72, 1.0]]:
 		out.append(battle_lane(float(e[0]), float(e[1]) * (LANE_HEDGE_SIDE + 2.0)))
 	return out
+
+## Sam and Rose's wedding (Tale.WEDDING, 1 May 3020). The three wedding things set out by Farmer
+## Cotton's door to be carried up to the Party Field, and where Rosie stands among her baskets.
+static func wedding_things(hm: HeightMap) -> Array:
+	var h := cotton_farm(hm)
+	return [before_house(h, 1.0, 2.0), before_house(h, 1.2, 2.9), before_house(h, 1.6, 2.4)]
+
+static func rosie_spot(hm: HeightMap) -> Vector2:
+	return before_house(cotton_farm(hm), 2.4, 2.6)
+
+## The wedding feast in the Party Field, round the young mallorn: long tables south of it
+## ([offset from the tree, turn]), where the folk stand ([id or "", offset, facing offset]),
+## and how near counts as at the field.
+const WEDDING_TABLES := [[Vector2(-6.5, 8.0), 0.25], [Vector2(0.0, 10.0), 0.0], [Vector2(6.5, 8.0), -0.25]]
+const WEDDING_FOLK := [
+	["sam_home", Vector2(0.6, 2.4)], ["rosie", Vector2(-0.6, 2.4)],
+	["gaffer", Vector2(3.0, 4.2)], ["cotton", Vector2(-3.2, 4.4)], ["frodo_home", Vector2(4.6, 5.8)],
+	["merry_home", Vector2(-5.4, 5.2)], ["pippin_home", Vector2(-4.4, 6.0)],
+	["", Vector2(-8.0, 6.2)], ["", Vector2(-5.0, 10.4)], ["", Vector2(-1.5, 12.0)], ["", Vector2(2.0, 12.2)],
+	["", Vector2(5.4, 10.6)], ["", Vector2(8.4, 6.4)], ["", Vector2(-2.0, 7.4)], ["", Vector2(2.2, 7.6)],
+]
+const WEDDING_NEAR := 45.0
+
+static func wedding_tables() -> Array:
+	var t := party_tree()
+	return WEDDING_TABLES.map(func(e): return [t + (e[0] as Vector2), float(e[1])])
+
+## [id, where, facing towards]: each looks towards the bride and groom (the pair look south, out over the field).
+static func wedding_folk() -> Array:
+	var t := party_tree()
+	var pair := t + Vector2(0.0, 2.4)
+	var out := []
+	for e: Array in WEDDING_FOLK:
+		var p: Vector2 = t + (e[1] as Vector2)
+		var look := Vector2(0, 1) if String(e[0]) in ["sam_home", "rosie"] else (pair - p)
+		out.append([String(e[0]), p, atan2(look.x, look.y)])
+	return out
+
+## The tables stand from the day the wedding things are carried up until the wedding is over.
+static func wedding_tables_up(beat: int, carried: bool, done: bool) -> bool:
+	return (carried or beat >= Tale.WEDDING) and not done

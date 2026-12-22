@@ -87,6 +87,7 @@ const TARGETS := {
 	"the_rising": {"gather": "merry_home", "hold": "waymeet_road"},
 	"new_row": {"go": "gaffer", "carry": "new_row_things"},
 	"sams_saplings": {"plant": "lane_stumps"},
+	"the_wedding": {"carry": "wedding_things", "feast": "party_field"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -592,6 +593,8 @@ func _tale() -> void:
 			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
 		elif b == Tale.NEW_ROW:
 			state.apply([{"msg": "April again, in the new year, and the Shire is green. Where the Men dug the bank away under the Hill, Bagshot Row has been dug out fresh: new round doors, new-turned gardens, white steps. On the step of Number Three an old hobbit in his best waistcoat stands looking at his door."}])
+		elif b == Tale.WEDDING:
+			state.apply([{"msg": "The first of May, and the whole Shire seems to be walking up the lane to the Party Field in its best clothes. A fiddle is going somewhere. Under the young silver tree, in a new yellow waistcoat, Sam Gamgee stands very straight, and Rose Cotton beside him with flowers in her hair."}])
 		elif b == Tale.HOMECOMING:
 			state.apply([{"msg": "Dusk on the first of November, cold and wet. Four riders come up the lane into Bywater on ponies: two hobbits in cloaks, and two in mail and helms, taller than any hobbit ought to be. One of the tall ones lifts a horn and blows, and the call rolls out over the fields; and all along the lane doors are flung open and lights come out."},
 				{"quest": "the_rising", "stage": "gather"}])
@@ -1303,6 +1306,16 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"wedding_things":
+			for i in 3:
+				if not state.flags.has("wed_%d" % (i + 1)):
+					var wp: Vector2 = ShirePlan.wedding_things(hm)[i]
+					return Vector3(wp.x, 0, wp.y)
+			var rq := ShirePlan.rosie_spot(hm)
+			return Vector3(rq.x, 0, rq.y)
+		"party_field":
+			var pf := ShirePlan.party_tree() + Vector2(0.0, 4.0)
+			return Vector3(pf.x, 0, pf.y)
 		"new_row_things":
 			for i in 3:
 				if not state.flags.has("newrow_%d" % (i + 1)):
