@@ -433,6 +433,18 @@ static func water_closest(p: Vector2) -> Vector2:
 		run += a.distance_to(b)
 	return Vector2(best, at)
 
+## The point on the Water's line `at` metres from its source (clamped to its ends).
+static func water_point(at: float) -> Vector2:
+	var run := 0.0
+	for i in THE_WATER.size() - 1:
+		var a: Vector2 = THE_WATER[i]
+		var b: Vector2 = THE_WATER[i + 1]
+		var l := a.distance_to(b)
+		if at <= run + l:
+			return a.lerp(b, clampf((at - run) / l, 0.0, 1.0))
+		run += l
+	return THE_WATER[THE_WATER.size() - 1]
+
 static func water_length() -> float:
 	var run := 0.0
 	for i in THE_WATER.size() - 1:

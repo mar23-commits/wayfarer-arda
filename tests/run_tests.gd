@@ -3528,6 +3528,11 @@ func test_the_new_mill_through_the_tale() -> void:
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_new_mill") and src.contains("ShirePlan.mill_stage("), "the site shows each stage")
 	check(src.contains("Bree.add_smoke(built"), "the finished mill's chimney smokes")
+	check(src.contains("_build_foul_water()") and src.contains("get_meta(\"foul\")"), "the Water runs foul below it while it stands")
+	var L := WorldLayout.water_length()
+	for at: float in [0.0, L * 0.3, L * 0.7, L]:
+		var wp := WorldLayout.water_point(at)
+		check(WorldLayout.water_closest(wp).x < 0.05 and absf(WorldLayout.water_closest(wp).y - at) < 0.5, "water_point(%.0f) lies on the Water's line, that far along" % at)
 	# Every window of the Chief's buildings is framed, silled and lit at night (ShireTale._framed),
 	# never a bare dark box.
 	check(not src.contains(", 0.05)), dark,") and src.contains("func _framed("), "the Chief's buildings' windows are real windows")
