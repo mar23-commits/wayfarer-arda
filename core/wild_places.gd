@@ -168,6 +168,13 @@ static func to_world(site: Dictionary, local: Vector2) -> Vector2:
 	var f := float(site.facing)
 	return (site.pos as Vector2) + Vector2(local.x * cos(f) + local.y * sin(f), -local.x * sin(f) + local.y * cos(f))
 
+## The Ranger's Cache: a little cairn of newer stones inside the old watch-tower's ring, just out
+## from its doorway, where a Ranger hid his pack before riding south (in the site's own frame).
+const RANGER_CACHE_SITE := "north_tower"
+const RANGER_CACHE := Vector2(1.6, 7.6)
+static func ranger_cache() -> Vector2:
+	return to_world(named(RANGER_CACHE_SITE), RANGER_CACHE)
+
 static func named(id: String) -> Dictionary:
 	for s: Dictionary in sites():
 		if s.id == id:

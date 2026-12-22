@@ -357,3 +357,12 @@ What was decided and why. Newest first.
   recommended option). Dwarves on the Far Downs (a robbed Dwarf caravan, brigands in the downs) and
   Wolves under the Towers (an unnamed Elf warden, not a canon figure; the hero holds a shepherds'
   fold at dusk). Rewards stay small: pennies or a token, a leaf-pin or the view west. Build "farwest".
+- 22 Dec 2026, quest review (Marcus asked to check the quests against the story and the world,
+  looking to Skyrim, the Witcher games and Baldur's Gate 3 for how quests work). Review doc:
+  https://claude.ai/artifact/DyEaP4WqxntWDZXyyFg5Gs; ideas sheet for later stories:
+  https://claude.ai/artifact/93KY8v83yYCe4Dv8PjEiD7 (copy of the plan in `docs/QUEST_PLAN.md`).
+  Built first (step 1, "make old choices matter"): the barrow gold stays cold at night (health_max
+  80) until laid back at the fallen door-stone (outcome recast to "given_back", new `recast`
+  effect); The Ranger's Cache at the old watch-tower, reached by Hob's word or by a Ranger's token
+  at the Pony for those who told Strider about Ferny. Rule test: `"not": true` only with a flag.
+  The rest waits on Marcus's card (all / fixes only / new quests only / comments first).

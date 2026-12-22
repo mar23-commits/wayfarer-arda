@@ -140,6 +140,9 @@ func _build_site(s: Dictionary) -> void:
 		"lean_to": _lean_to()
 		"milestone": _milestone()
 		"old_bridge": _old_bridge()
+	if String(s.id) == WildPlaces.RANGER_CACHE_SITE:
+		var cw := WildPlaces.ranger_cache()
+		_cache_cairn(WildPlaces.RANGER_CACHE, hm.height(cw.x, cw.y) - y)
 	var far := SEE_BIG if kind in ["tower", "keep", "steading", "shack", "fold"] else SEE_SMALL
 	for m: String in _st:
 		var st: SurfaceTool = _st[m]   # boxes and cylinders bring their own normals and tangents
@@ -373,6 +376,15 @@ func _cairn() -> void:
 		_box("stone", Vector3(cos(a) * r, t * 1.5, sin(a) * r), sz, Vector3(_rng.randf(), _rng.randf() * TAU, _rng.randf()))
 	_box("stone", Vector3(0, 2.0, 0), Vector3(0.3, 1.0, 0.25), Vector3(0.1, 0.5, 0.05))
 	_shapes.append([Transform3D(Basis(), Vector3(0, 0.6, 0)), Vector3(2.2, 1.6, 2.2)])
+
+## The Ranger's cache: a knee-high heap of paler, unweathered stones, stacked by a careful hand.
+func _cache_cairn(at: Vector2, dy: float) -> void:
+	for k in 11:
+		var t := float(k) / 11.0
+		var r := (1.0 - t) * 0.55
+		var a := _rng.randf() * TAU
+		var sz := Vector3.ONE * _rng.randf_range(0.22, 0.34)
+		_box("dressed", Vector3(at.x + cos(a) * r, dy + t * 0.6 + 0.05, at.y + sin(a) * r), sz, Vector3(_rng.randf() * 0.4, _rng.randf() * TAU, 0.0))
 
 ## An old field wall of dry stone across the open land, broken in places: somebody once farmed here.
 func _field_wall() -> void:

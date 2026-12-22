@@ -412,6 +412,21 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"ranger_cache": {
+		"title": "The Ranger's Cache",
+		"stages": {
+			"seek": "Someone hid something at the old watch-tower on its hill north of the Road, east of Bree: a cairn of newer stones inside the tower's ring, they say. I should go and look.",
+			"letter": "Under the newer cairn at the old watch-tower was a Ranger's pack: a long knife, a little silver, a map of the North with marks on it, and a letter folded small, addressed to \"Mistress Hethel at Staddle, by the Pony\". It was never sent. I should take it to Barliman, who keeps the Rangers' letters.",
+		},
+		"outcomes": {
+			"returned": "Under a cairn at the old watch-tower I found a Ranger's hidden pack and a letter he never sent. I took all of it to Barliman at the Pony, for Mistress Hethel at Staddle, and kept nothing.",
+			"kept": "Under a cairn at the old watch-tower I found a Ranger's hidden pack and a letter he never sent. I took the letter and the silver to Barliman at the Pony, for Mistress Hethel at Staddle, and kept the long knife, which was better than mine.",
+		},
+		"echoes": {
+			"returned": {"after_days": 4, "text": "A Bree carter says a grey-haired woman from Staddle came to the Pony for a letter, and sat a long while by the fire with it, and went home with a long knife wrapped in her shawl."},
+			"kept": {"after_days": 4, "text": "A Bree carter says a grey-haired woman from Staddle came to the Pony for a letter, and sat a long while by the fire with it, and asked Butterbur if there had been anything else."},
+		},
+	},
 	"tower_wolves": {
 		"title": "Wolves under the Towers",
 		"stages": {
@@ -600,10 +615,12 @@ const QUESTS := {
 		},
 		"outcomes": {
 			"left": "Inside the barrow with the fallen door-stone, on a bier of stone, something long lay under rotted cloth, and gold lay at its feet: rings, a torc, a clasp. I did not touch it. I came out into the daylight, and the cold let go of me on the grass.",
+			"given_back": "I took the gold from the bier in the barrow with the fallen door-stone, and it stayed cold in my pack, and the nights were colder with it. In the end I carried it back and laid it inside the fallen door, every ring and coin, and the cold let go of me.",
 			"took": "Inside the barrow with the fallen door-stone I took the gold from the foot of the bier. The cold came down on me as my hand closed, and I was out between the stones before I knew I had moved. The gold is in my pack. It does not warm in the hand.",
 		},
 		"echoes": {
 			"left": {"after_days": 2, "text": "A shepherd on the Road says the old folk of Bree would leave a barrow's gold where it lay, and the barrow would leave them be. \"Most of the time,\" he adds."},
+			"given_back": {"after_days": 1, "text": "You sleep the whole night through for the first time in a long while, and wake warm."},
 			"took": {"after_days": 1, "text": "You wake in the dark, cold to the bone, sure that someone has been counting under their breath beside you. There is no one. The gold in your pack is colder than the night."},
 		},
 	},
@@ -635,6 +652,12 @@ const R := "strangers"
 const RAID := "raid"
 ## Barliman's worry about the riders: there whenever the hero asks, until the hobbits come. Taking
 ## it up moves the tale on (the riders came to the gate the night before).
+## The Ranger's Cache: a token left at the Pony for the hero who told Strider what Ferny planned,
+## and the Ranger's letter brought back to Barliman.
+const RANGER_TOKEN := {"text": "Anything left here for me?", "next": "ranger_token",
+	"cond": {"all": [{"flag": "strider_trust"}, {"tale": Tale.COMPANY}, {"quest": "ranger_cache", "notStarted": true}]}}
+const RANGER_LETTER := {"text": "I found a Ranger's letter, for Mistress Hethel at Staddle.", "next": "ranger_letter",
+	"cond": {"all": [{"quest": "ranger_cache", "stage": "letter"}, {"hasItem": "ranger_letter"}]}}
 const STRANGERS_ASK := {"text": "Something is troubling you, Mr Butterbur.", "next": "strangers_pitch",
 	"cond": {"all": [{"quest": "strangers", "notStarted": true}, {"taleBefore": Tale.HOBBITS}]}}
 const LETTER_ASK := {"text": "Have you remembered what you forgot?", "next": "letter", "cond": {"quest": "strangers", "stage": "letter"}}
@@ -691,11 +714,16 @@ const DIALOGUES := {
 				"text": "\"Welcome to the Prancing Pony, welcome! Barliman Butterbur, at your service. A room? A meal? A pint? We have plenty of all three, and the best beer this side of the Brandywine, though I say it myself. Nob! Now where has that hobbit got to...\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
+					STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
 			"again": {"text": "\"Back again, {name}? What can I do for you? Quickly now, I've three things on the fire and Nob's let the fourth go out.\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
+					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
+			"ranger_token": {"text": "Barliman snaps his fingers. \"That reminds me! Before the winter, one of those Rangers came in, a dark one, all mud, and left this for you. Said you'd done his friend a good turn behind Ferny's, and you'd know what it meant.\" He hands you a stub of charcoal and a scrap of bark with a hill drawn on it, a ring on the hill, and a little heap of stones in the ring. \"Means nothing to me. Rangers!\"",
+				"options": [{"text": "I think I know the hill. Thank you.", "effects": [{"quest": "ranger_cache", "stage": "seek"}]}]},
+			"ranger_letter": {"text": "Barliman turns the letter over and his face goes soft. \"Mistress Hethel. Her lad's one of them; went south with the rest in the spring, and nobody's heard.\" He looks at the pack. \"I'll see she gets it. Is that all there was?\"",
+				"options": [{"text": "That's all of it. The knife and the silver too.", "effects": [{"take": "ranger_letter"}, {"quest": "ranger_cache", "complete": "returned"}]},
+					{"text": "The letter and the silver. I'll keep the knife.", "effects": [{"take": "ranger_letter"}, {"give": "ranger_knife"}, {"quest": "ranger_cache", "complete": "kept"}]}]},
 			"news": {"text": "\"News? There's always news in Bree, if you listen. More dwarves on the Road than usual, all going east and none saying why. Rangers about, as ever, and nobody knows their business. And strange folk up from the South these last weeks, asking questions. I don't like the look of them, but their money's as good as anyone's.\"",
 				"options": [{"text": "Tell me about the Rangers.", "next": "rangers"}, {"text": "Tell me about Bree itself.", "next": "bree"}, {"text": "Farewell."}]},
 			"rangers": {"text": "\"Rangers? Wanderers from the wild, grim folk, and they keep to themselves. That one in the corner they call Strider. Comes and goes as he pleases, and walks faster on those long legs than a horse can trot. I can't say I trust him, but I've never known him to make trouble in my house.\"",
@@ -711,7 +739,7 @@ const DIALOGUES := {
 			"accept": {"text": "\"Will you? Bless you! Talk to Wat first. He's in the common-room feeling sorry for himself, and he'll tell you where it happened. The road to Archet runs east into the Chetwood. Be careful. Those are no common thieves, by Wat's account.\"",
 				"options": [{"text": "Farewell."}]},
 			"progress": {"text": "\"Any luck with those ruffians? Wat's still about if you need him. Mind yourself in that wood.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
 			"return": {"text": "\"Is that... it is! Wat's strongbox, with his mark on the lid! Well, I never. Tell me how you managed it!\"",
 				"options": [
 					{"text": "Their leader, Ulbert, is dead. His men scattered.", "cond": {"flag": "ulbert_dead"},
@@ -725,7 +753,7 @@ const DIALOGUES := {
 			"paid": {"text": "\"Here, as I promised, and gladly given. And remember: there's a bed for you here any night, no charge. I'll tell Wat the good news. Nob! NOB! Beer for my friend here, and be quick!\"",
 				"options": [{"text": "Farewell."}]},
 			"thanks": {"text": "\"{name}! Whatever you need, you've only to ask. The whole of Bree has heard how you sorted out those ruffians, and that's good for my trade too.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
 			"strangers_pitch": {"text": "Barliman lowers his voice and looks at the door. \"Troubling? Two black riders came to the West-gate last night asking Harry for a hobbit by the name of Baggins. Asking, mind, the way a hawk asks a mouse. And there is something else, something I should have done and haven't, but I can't for the life of me remember what.\" He wipes his hands. \"Talk to Harry. And to that Ranger in the corner. He knows the Road better than anyone.\"",
 				"options": [{"text": "I will see what I can find out.", "effects": [{"quest": R, "stage": "harry"}]}, {"text": "Farewell."}]},
 			"letter": {"text": "Barliman stops with a jug in each hand. \"A letter!\" he says, and goes white, and then red. \"A letter, left with me in the summer, by an old friend, for a hobbit of the Shire. I was to send it on and I never did. And he'll turn me into a block of wood when he finds out.\" He meets your eye helplessly. \"If the hobbit comes here, I could give it him myself. If he comes. And if he's the right one. Tell me what to do, for I can't think.\"",
@@ -1477,7 +1505,9 @@ const DIALOGUES := {
 			"bring": {"text": "Hob's eyes go wide at the haunch, and he has it on a hook under the eaves before you can blink. \"Roast tonight, and stew tomorrow, and soup the day after.\" He counts five pennies into your hand. \"And mind what I said about the towers. If you find anything, it's yours. I'll not tell.\"",
 				"options": [{"text": "Enjoy your supper.", "effects": [{"take": "venison"}, {"gold": 5}, {"quest": "woodcutters_supper", "complete": "brought"}]}]},
 			"after": {"text": "\"Still tasting that roast,\" Hob says, splitting a log with one stroke. \"Fair weather to you.\"",
-				"options": [{"text": "And to you."}]},
+				"options": [{"text": "Those towers you spoke of. Did you ever look?", "next": "towers", "cond": {"quest": "ranger_cache", "notStarted": true}}, {"text": "And to you."}]},
+			"towers": {"text": "Hob leans on his axe. \"Not for coin. But I'll tell you a thing. Last spring I was up at the old watch-tower, north and east of here, over the Road, after a strayed goat. There's a little cairn inside the ring there, by the door, and it's new. The stones are pale underneath, not mossed. Somebody put it there not long since, and I'm not the man to pull it down.\" He shrugs. \"Could be a grave. Could be anything.\"",
+				"options": [{"text": "I'll go and look.", "effects": [{"quest": "ranger_cache", "stage": "seek"}]}, {"text": "Let it be."}]},
 		}},
 	"shepherd": {"id": "shepherd", "speaker": "Tam, a shepherd",
 		"entries": [{"cond": {"flag": "met_shepherd"}, "node": "again"}, {"node": "first"}],
@@ -1710,6 +1740,15 @@ const DIALOGUES := {
 			"bounds_after": {"text": "\"They'll not come up that lane again in a hurry,\" the young Took says. \"The Thain was right glad to hear of it. You're welcome in Tuckborough, Bree-man, whenever you like.\"",
 				"options": [{"text": "Farewell."}]},
 		}},
+	"barrow_back": {"id": "barrow_back", "speaker": "The fallen door-stone",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "The great stone lies where it fell across the barrow's mouth, and the dark under it breathes cold. The gold in your pack is colder still; it has not warmed once since you took it, and the nights have been long.",
+				"options": [{"text": "Lay the gold back inside the door.", "cond": {"minGold": 15},
+						"effects": [{"gold": -15}, {"setFlag": "barrow_given_back"}, {"quest": "fallen_door", "recast": "given_back"}, {"msg": "You lay the rings and the torc and the thin old coins on the stone just inside the door, and step back. Nothing moves. But the cold goes out of your hands, and when you turn to the daylight it is warm on your face."}]},
+					{"text": "(You have spent some of it. Come back with fifteen pennies' worth.)", "cond": {"not": {"minGold": 15}}},
+					{"text": "Keep it."}]},
+		}},
 	"barrow_gold": {"id": "barrow_gold", "speaker": "At the foot of the bier",
 		"entries": [{"node": "first"}],
 		"nodes": {
@@ -1828,6 +1867,8 @@ const TRIGGERS := [
 	{"on": "plant", "key": "sapling_5", "effects": [{"setFlag": "sapling_5"}, {"msg": "The last of the five, by the stump nearest the village. Sam will want to hear."}]},
 	{"on": "pickup", "key": "newrow_1", "effects": [{"setFlag": "newrow_1"}, {"msg": "Old Gamgee's chair, worn smooth on the arms. You carry it back up the lane to Number Three."}]},
 	{"on": "pickup", "key": "newrow_2", "effects": [{"setFlag": "newrow_2"}, {"msg": "The spade, the hoe and the fork, still tied together with the same string. Up the lane with them, and lean them by the new door."}]},
+	{"on": "pickup", "key": "ranger_cache", "cond": {"quest": "ranger_cache", "stage": "seek"}, "effects": [{"give": "ranger_letter"}, {"quest": "ranger_cache", "stage": "letter"},
+		{"msg": "You lift the pale stones off one by one. Under them, wrapped in oiled cloth, is a Ranger's pack: a long knife in a worn sheath, a little bag of silver, a map of the North with marks in charcoal, and a letter folded small."}]},
 	{"on": "pickup", "key": "caravan_packs", "effects": [{"setFlag": "caravan_packs"}, {"msg": "Three heavy packs, roped tight, clinking with iron: the Dwarves' season of work. You shoulder them."}]},
 	{"on": "pickup", "key": "plenty_1", "effects": [{"setFlag": "plenty_1"}, {"msg": "A basket of red apples, so full they roll off the top. Into Farmer Cotton's store with it."}]},
 	{"on": "pickup", "key": "plenty_2", "effects": [{"setFlag": "plenty_2"}, {"msg": "Another basket, and the smell of apples follows you into the dark of the store."}]},

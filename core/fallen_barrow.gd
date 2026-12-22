@@ -16,6 +16,17 @@ const FACING := PI
 const GAP := 1.3
 const GAP_HIGH := 1.75
 
+## The barrow gold, taken, keeps its cold: while it is in your pack, at night your strength runs
+## lower (health_max); laid back at the barrow, the cold lets go.
+const COLD_HEALTH_MAX := 80.0
+static func cold_night(hour: float) -> bool:
+	return hour >= 20.0 or hour < 5.0
+
+static func health_max(flags: Dictionary, hour: float) -> float:
+	if flags.has("barrow_took") and not flags.has("barrow_given_back") and cold_night(hour):
+		return COLD_HEALTH_MAX
+	return 100.0
+
 static func forward() -> Vector2:
 	return Vector2(sin(FACING), cos(FACING))
 
