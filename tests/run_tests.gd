@@ -100,6 +100,7 @@ func _init() -> void:
 		"test_bagshot_row",
 		"test_cotton_harvest",
 		"test_bows_for_bywater",
+		"test_quest_lines_fit",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -3283,6 +3284,15 @@ func test_bows_for_bywater() -> void:
 	check(Places.date(Tale.DAY[Tale.ARMS]) == [12, "October"], "12 October")
 	for stage: String in QuestBook.QUESTS["bows_for_bywater"].stages:
 		check(Story.TARGETS["bows_for_bywater"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
+## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.
+func test_quest_lines_fit() -> void:
+	for id: String in QuestBook.QUESTS:
+		var q: Dictionary = QuestBook.QUESTS[id]
+		for stage: String in q.get("stages", {}):
+			var n := String(q.title).length() + Story._task(id, stage).length()
+			check(n <= 80, "the quest line for %s:%s fits (%d letters)" % [id, stage, n])
 
 ## Whether a point is within a house's walls (its footprint, turned by its facing), plus a margin.
 func _inside_house(p: Vector2, h: Dictionary, margin: float) -> bool:

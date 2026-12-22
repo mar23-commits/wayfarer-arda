@@ -1022,7 +1022,7 @@ func followed() -> Dictionary:
 		return {"title": j.title, "task": _task(j.id, q.stage), "pos": place_pos(place)}
 	return {}
 
-func _task(id: String, stage: String) -> String:
+static func _task(id: String, stage: String) -> String:
 	match [id, stage]:
 		["grey_rider", "pony"]:
 			return "Speak with the grey rider by the Pony's fire"
@@ -1063,15 +1063,15 @@ func _task(id: String, stage: String) -> String:
 		["the_rules", "stopped"]:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
 		["woodcutters_supper", "ask"]:
-			return "Bring Hob Thistlewood a haunch of venison, at his hut on the Chetwood's edge"
+			return "Bring Hob Thistlewood a haunch of venison"
 		["bows_for_bywater", "go"]:
 			return "See the young Took at the Great Smials about the bows"
 		["bows_for_bywater", "carry"]:
-			return "Get the bundle of bows into Farmer Cotton's root-cellar, unseen by the Men"
+			return "Hide the bows in Farmer Cotton's root-cellar, unseen"
 		["cotton_harvest", "go"]:
 			return "Go up to Farmer Cotton's at the top of Bywater"
 		["cotton_harvest", "carry"]:
-			return "Carry the three sacks round to the root-cellar, unseen, then tell Farmer Cotton"
+			return "Hide the three sacks in the root-cellar, then tell Cotton"
 		["bagshot_row", "go"]:
 			return "See old Gamgee at Number Three, Bagshot Row, under the Hill"
 		["bagshot_row", "carry"]:
@@ -1123,7 +1123,7 @@ func _task(id: String, stage: String) -> String:
 		["weathertop_lights", "climb"]:
 			return "Climb Weathertop"
 		["fallen_door", "seek"]:
-			return "Find the barrow with the fallen door-stone, at the north end of the downs (by day)"
+			return "Find the fallen door-stone, north on the downs (by day)"
 		["fallen_door", "inside"]:
 			return "Look round the barrow's chamber"
 		["weathertop_lights", "search"]:
