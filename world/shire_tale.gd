@@ -127,6 +127,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_row()
 	_build_harvest()
 	_build_new_row()
+	_build_lane_hedges()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -1719,3 +1720,25 @@ func _build_new_row() -> void:
 		thing.visible = false
 		_new_row_things.append([thing, "newrow_%d" % (i + 1)])
 		story.add_clue("newrow_%d" % (i + 1), labels[i], Vector3(p.x, y + 0.5, p.y), "pickup", "new_row", "carry")
+
+
+## The hedges along the lane up into Bywater: leaf cards in clumps, one mesh.
+func _build_lane_hedges() -> void:
+	var hedge := SurfaceTool.new()
+	hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3020
+	for p: Vector2 in ShirePlan.lane_hedges(hm):
+		var y := hm.height(p.x, p.y)
+		for k in 5:
+			var c := Vector3(p.x + rng.randf_range(-0.5, 0.5), y + rng.randf_range(0.3, 1.4), p.y + rng.randf_range(-0.5, 0.5))
+			var out := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.2, 0.5), rng.randf_range(-1.0, 1.0)).normalized()
+			TreeFactory._card(hedge, rng, c, rng.randf_range(1.0, 1.5), out)
+	var m := MeshKit.finish(hedge)
+	if m.get_surface_count() == 0:
+		return
+	m.surface_set_material(0, TreeFactory.leaf_material(TreeFactory.Kind.OAK))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.name = "BywaterLaneHedges"
+	add_child(mi)

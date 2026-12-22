@@ -794,3 +794,24 @@ static func gaffer_cottage(hm: HeightMap) -> Dictionary:
 static func new_row_things(hm: HeightMap) -> Array:
 	var c := gaffer_cottage(hm)
 	return [before_house(c, 1.2, -1.0), before_house(c, 1.4, -2.0), before_house(c, 1.0, -2.9)]
+
+## Hedges along both sides of the lane from the Road up into Bywater (the battle's lane), every
+## 0.6 m, stopping short of the Road, any house and the water. Points on the ground.
+const LANE_HEDGE_SIDE := 4.5    # metres from the lane's middle
+static func lane_hedges(hm: HeightMap) -> Array:
+	var houses: Array = cottages(hm, "bywater")
+	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
+	var n := int(r.distance_to(WorldLayout.BYWATER) * 0.75 / 0.6)
+	var out: Array = []
+	for i in n:
+		var t := float(i) * 0.6 / r.distance_to(WorldLayout.BYWATER)
+		for sd: float in [-1.0, 1.0]:
+			var p := battle_lane(t, sd * LANE_HEDGE_SIDE)
+			if WorldLayout.road_distance(p) < WorldLayout.road_half_width(p) + 3.0:
+				continue
+			if WorldLayout.water_closest(p).x < WorldLayout.WATER_WIDTH + 2.0 or p.distance_to(WorldLayout.BYWATER_POOL) < WorldLayout.BYWATER_POOL_RADIUS + 3.0:
+				continue
+			if houses.any(func(h): return p.distance_to(h.pos) < (h.size as Vector2).length() * 0.5 + 2.5):
+				continue
+			out.append(p)
+	return out
