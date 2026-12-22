@@ -740,3 +740,20 @@ static func harvest_stooks(hm: HeightMap) -> Array:
 		for k in 4:
 			out.append(before_house(h, -3.0 + row * 3.2, sd * ((h.size as Vector2).x * 0.5 + 6.5 + k * 2.8)))
 	return out
+
+## Where the four stand at Farmer Cotton's once they are home: Merry and Pippin among the farmers
+## before the door, Sam at the lane's edge, Frodo on the wall. [id, spot] each.
+static func homecoming_spots(hm: HeightMap) -> Array:
+	var h := cotton_farm(hm)
+	return [["merry_home", before_house(h, 5.0, -0.8)], ["pippin_home", before_house(h, 5.6, -3.4)],
+		["sam_home", before_house(h, 4.2, 3.6)], ["frodo_home", before_house(h, 6.4, 1.8)]]
+
+## Where the hero holds the Road for the battle: on the Road west of where the Bywater lane
+## leaves it, towards Waymeet.
+const WAYMEET_HOLD := 90.0      # metres west along the Road from the point nearest Bywater
+const WAYMEET_FROM := 230.0     # ... and where the Men come from
+static func waymeet_hold() -> Vector2:
+	return WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER) - WAYMEET_HOLD)
+
+static func waymeet_men_from() -> Vector2:
+	return WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER) - WAYMEET_FROM)

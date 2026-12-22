@@ -101,6 +101,9 @@ const SEARCH_FROM := 8.0       # the Man stops folk in the top lane from morning
 const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Dragon's back door
 var _searcher: Foe
 var _searcher_hostile := false
+const WAYMEET_MEN := "waymeet_men"
+var _home: Dictionary = {}    # the four at Cotton's, by person id
+var _waymeet: Array = []      # the Men on the Road for the battle
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	hm = heights
@@ -196,6 +199,7 @@ func _process(_dt: float) -> void:
 	_row(st, hp)
 	_harvest(st, hp)
 	_arms(st, hp)
+	_rising(st, hp)
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1578,3 +1582,37 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 	if not _searcher_hostile and st.flags.has("arms_hostile"):
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
+
+
+## From the HOMECOMING beat the four are at Farmer Cotton's; from the BYWATER beat Men come up
+## the Road from Waymeet at the hero holding it, and once they are all down or fled the Road is held.
+func _rising(st: QuestState, hp: Vector2) -> void:
+	var hold := ShirePlan.waymeet_hold()
+	if hp.distance_to(hold) < 40.0:
+		st.flags["near_waymeet_road"] = true
+	else:
+		st.flags.erase("near_waymeet_road")
+	var beat := Tale.beat(st)
+	if beat >= Tale.HOMECOMING:
+		var farm: Vector2 = ShirePlan.cotton_farm(hm).pos
+		var far := hp.distance_to(farm) > 40.0
+		var f := float(ShirePlan.cotton_farm(hm).facing)
+		for e: Array in ShirePlan.homecoming_spots(hm):
+			var id: String = e[0]
+			var p: Vector2 = e[1]
+			if not _home.has(id) and (far or not _seen(p)):
+				var look := farm - p if id != "sam_home" else Vector2(sin(f), cos(f))
+				_home[id] = story.place_shire_person(id, Vector3(p.x, hm.height(p.x, p.y), p.y), atan2(look.x, look.y))
+	if beat < Tale.BYWATER or not st.check({"quest": "the_rising", "stage": "hold"}) or st.flags.has("rising_held"):
+		return
+	if _waymeet.is_empty():
+		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json")
+		var from := ShirePlan.waymeet_men_from()
+		_waymeet = story.director.add_band(get_parent(), band, from, hm, WAYMEET_MEN, false)
+		story.director.make_hostile(WAYMEET_MEN)
+		return
+	for g in _waymeet:
+		if is_instance_valid(g) and not (g as Foe).is_down() and not (g as Foe).fleeing:
+			return
+	st.apply([{"setFlag": "rising_held"},
+		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won."}])
