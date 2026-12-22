@@ -636,3 +636,6 @@
   Test `test_the_ending_feast`. Shot args: `--tale=34` (farewell), `--tale=35` (the Havens).
 - Next: the first region's tale is complete from Bree to the last ship. Open: Sharkey at Bag End
   (the hero is not there), more side quests in the far west, then the next region (Marcus to choose).
+- Build "havens" (22 Dec 2026, PRs 87-89): the wedding, the year of plenty, the far west, the last ship
+  and the feast. The pck zip is 519 MB now (the bigger land), over the old 500 MB guide; it uploaded
+  and verified, but room may need finding before the next growth.
