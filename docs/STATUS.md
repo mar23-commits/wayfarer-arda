@@ -584,6 +584,8 @@
   tarred roofs and a rubbish heap west of the door (`ShirePlan.bag_end_huts`, `bag_end_spoiled`).
 - The Chief's new houses at Bywater: a mean brick terrace of four by the Road east of the lane, no
   gardens, from the harvest of 3019 until the spring of 3020 (`ShirePlan.chief_row`).
+- The Old Grange between Bywater and Hobbiton (`ShirePlan.old_grange`): a long stone barn under
+  thatch until June 3019, then three rows of low tarred sheds where it stood, cleared in spring 3020.
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After

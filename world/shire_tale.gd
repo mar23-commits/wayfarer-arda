@@ -2306,7 +2306,7 @@ func _build_grange() -> void:
 	var tar := StandardMaterial3D.new()
 	tar.albedo_color = Color(0.1, 0.09, 0.08)
 	tar.roughness = 0.75
-	var tarred := _planks(Color(0.28, 0.24, 0.2))
+	var tarred := _planks(Color(0.14, 0.12, 0.1))
 	var sheds := Node3D.new()
 	sheds.name = "GrangeSheds"
 	add_child(sheds)

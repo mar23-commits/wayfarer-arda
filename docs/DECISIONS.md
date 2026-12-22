@@ -329,5 +329,6 @@ What was decided and why. Newest first.
 - Bagshot Row (22 Dec 2026): a quarry from the homecoming to the spring 3020 beat, as the hobbits
   find it; kept standing while the June quest to carry off the Gaffer's things is still open.
 - The Shire under Sharkey, as the hobbits find it (22 Dec 2026): Bag End's garden spoiled with huts
-  (from June 3019) and a row of ugly brick houses by the Road at Bywater (from the harvest); all
+  (from June 3019) a row of ugly brick houses by the Road at Bywater (from the harvest), and the Old Grange pulled
+  down for rows of tarred sheds (from June 3019); all
   cleared with the spring 3020 beat, as the hobbits pull them down.
