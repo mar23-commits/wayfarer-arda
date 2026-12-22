@@ -103,6 +103,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
 		"test_crickhollow_as_the_book_has_it",
+		"test_staddle_has_hobbit_holes",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3449,6 +3450,23 @@ func test_hedges_never_bare() -> void:
 
 ## Crickhollow as the book describes it: old-fashioned, wide and low, a turf roof, round windows and
 ## a big round door; built by world/shire.gd, never as an ordinary cottage.
+## Staddle is Bree-land's hobbit village: holes in the slope above its cottages, dug into the land
+## (a level yard and a bank behind, which the Shire's hole rules check for every hole), each door
+## looking down over the village, and no cottage on a hole's bank.
+func test_staddle_has_hobbit_holes() -> void:
+	var hm := heights()
+	var c: Vector2 = VillagePlan.VILLAGES.staddle.centre
+	var st := ShirePlan.holes().filter(func(h): return h.village == "staddle")
+	check(st.size() >= 3, "Staddle has its holes (%d)" % st.size())
+	for h: Dictionary in st:
+		var p: Vector2 = h.pos
+		check(ShirePlan.dug_land(p), "the land is dug for the hole at %s" % p)
+		check(hm.height(p.x, p.y) > hm.height(c.x, c.y) + 2.0, "the hole at %s is up the slope from the village" % p)
+		var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+		check(fwd.dot((c - p).normalized()) > 0.9, "its door looks down over the village")
+		for house: Dictionary in VillagePlan.houses(hm, "staddle"):
+			check(p.distance_to(house.pos) > float(h.width) + 10.0 - 0.01, "no cottage on the bank of the hole at %s" % p)
+
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")
 	check(list.size() == 1 and list[0].kind == "crickhollow", "one house at Crickhollow, of its own kind")

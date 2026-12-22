@@ -222,7 +222,7 @@ func height_undug(x: float, z: float) -> float:
 	return h
 
 func _dug(p: Vector2, h: float) -> float:
-	if WorldLayout.shire(p) <= 0.0 and not WorldLayout.in_buckland(p):
+	if not ShirePlan.dug_land(p):
 		return h
 	var floors := hole_floors()
 	for i in _holes.size():
