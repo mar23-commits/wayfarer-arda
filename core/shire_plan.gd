@@ -815,3 +815,11 @@ static func lane_hedges(hm: HeightMap) -> Array:
 				continue
 			out.append(p)
 	return out
+
+## The stumps of the trees the Men felled along the Bywater lane, outside the hedges, where Sam's
+## saplings go in the spring. Clear of the battle's archers.
+static func lane_stumps() -> Array:
+	var out: Array = []
+	for e: Array in [[0.12, 1.0], [0.2, -1.0], [0.56, 1.0], [0.64, -1.0], [0.72, 1.0]]:
+		out.append(battle_lane(float(e[0]), float(e[1]) * (LANE_HEDGE_SIDE + 2.0)))
+	return out
