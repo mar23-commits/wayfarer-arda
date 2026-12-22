@@ -72,6 +72,7 @@ var _shed: Dictionary
 var _shed_bar: Node3D
 var _shed_door: Node3D
 var _shed_guard: Foe
+var _lads: Array = []
 var _shed_hostile := false
 var _shed_hailed := false
 var _shirriffs: Array = []
@@ -975,7 +976,7 @@ func _open_shed() -> void:
 			story.hud.say("Sacks and barrels in the dark, and a smell of meal. Nothing you have come for." if st.check({"quest": "seed_corn", "notStarted": true}) else "The shed is bare now but for the smell of meal.")
 		return
 	var g := _shed_guard if _shed_guard and is_instance_valid(_shed_guard) and not _shed_guard.is_down() else null
-	if g and not st.flags.has("seed_bribed"):
+	if g and not (st.flags.has("seed_bribed") or st.flags.has("seed_drawn_off")):
 		if _shed_hostile:
 			if story.hud:
 				story.hud.say("Not with him at your back.")
@@ -1024,7 +1025,7 @@ func _sowing(st: QuestState, hp: Vector2) -> void:
 	var hour := story.sky.clock.hour if story.sky else 12.0
 	var night := hour >= 20.5 or hour < 5.5
 	var f := float(_shed.facing)
-	if not g.alerted and not g.is_down() and not st.flags.has("seed_bribed"):
+	if not g.alerted and not g.is_down() and not (st.flags.has("seed_bribed") or st.flags.has("seed_drawn_off")):
 		g.dozing = night
 		g.facing = f + PI      # looking out from the door, over the green (a foe faces -z)
 	if not _shed_hostile and g.fighter.health < g.fighter.health_max:
@@ -1034,12 +1035,25 @@ func _sowing(st: QuestState, hp: Vector2) -> void:
 		story.director.make_hostile(SHED)
 	# He calls out to a hero he has seen coming to his door.
 	if st.check({"quest": "seed_corn", "stage": "go"}) and g.alerted and not g.is_down() and not _shed_hailed and not _shed_hostile \
-			and not st.flags.has("seed_bribed") and hp.distance_to(g.ground_pos()) < 10.0 and story.talk_page and not story.talk_page.is_open():
+			and not (st.flags.has("seed_bribed") or st.flags.has("seed_drawn_off")) and hp.distance_to(g.ground_pos()) < 10.0 and story.talk_page and not story.talk_page.is_open():
 		_shed_hailed = true
 		Usable.face_for_talk(g, hero)
 		story.talk_to("shed_guard")
-	# Bought: he goes to look at the pool, his back to the shed.
-	if st.flags.has("seed_bribed") and not _shed_hostile:
+	# The Cotton lads: by day, with the hero near the shed and unseen, they fall out by the pool.
+	if st.check({"quest": "seed_corn", "stage": "go"}) and ShirePlan.lads_start(st.flags, hour, hp.distance_to(_shed.pos), g.alerted) and not _shed_hostile:
+		st.apply([{"setFlag": "seed_drawn_off"}, {"msg": "Down by the pool two young hobbits start shouting at each other, and then they are rolling in the reeds. The Man at the shed swears, heaves himself up off his bucket and stumps down the bank to pull them apart."}])
+		var lp := ShirePlan.lads_spot(_shed)
+		for k in 2:
+			var lad := story.place_shire_person("cotton_lad" if k == 0 else "cotton_lad_2", Vector3(lp.x + k * 0.9, hm.height(lp.x + k * 0.9, lp.y), lp.y), PI * 0.5 - PI * k, false)
+			if lad:
+				_lads.append(lad)
+	if st.flags.has("seed_drawn_off") and not _lads.is_empty() and not st.check({"quest": "seed_corn", "stage": "go"}) and hp.distance_to(_shed.pos) > 80.0:
+		for lad in _lads:
+			if is_instance_valid(lad):
+				lad.queue_free()
+		_lads.clear()
+	# Bought, or drawn off by the lads: he goes to the pool, his back to the shed.
+	if (st.flags.has("seed_bribed") or st.flags.has("seed_drawn_off")) and not _shed_hostile:
 		g.parley = true
 		g.alerted = false
 		g.awareness = 0.0

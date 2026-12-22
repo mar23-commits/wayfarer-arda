@@ -1076,3 +1076,15 @@ static func plenty_baskets(hm: HeightMap) -> Array:
 ## How tall Sam's young trees stand: just planted in the spring, grown past the hedges by the harvest.
 static func sapling_scale(beat: int) -> float:
 	return 3.0 if beat >= Tale.PLENTY else 1.0
+
+## Seed for the Sowing, the Cotton lads' way: asked for at the Green Dragon, they start their fight
+## by the pool by day (8 to 19), once the hero is near the shed (under 30 m) and unseen by its guard.
+const LADS_NEAR := 30.0
+static func lads_start(flags: Dictionary, hour: float, hero_to_shed: float, guard_alerted: bool) -> bool:
+	return flags.has("seed_lads") and not flags.has("seed_drawn_off") and not flags.has("seed_bribed") \
+		and hour >= 8.0 and hour < 19.0 and hero_to_shed < LADS_NEAR and not guard_alerted
+
+## Where the lads roll in the reeds: the pool's edge, on the shed's side.
+static func lads_spot(shed: Dictionary) -> Vector2:
+	var pool := WorldLayout.BYWATER_POOL
+	return pool + ((shed.pos as Vector2) - pool).normalized().rotated(0.5) * (WorldLayout.BYWATER_POOL_RADIUS + 2.0)
