@@ -649,3 +649,7 @@
     dry-stone fold on the hills' east slope; at dusk two rushes of wolves; back to the warden for a
     silver leaf-pin or the climb to the top and the view west ("pin"/"looked").
   Tests `test_dwarves_on_the_far_downs`, `test_wolves_under_the_towers`.
+- Quest review (22 Dec 2026, night): review and ideas sheet written (links in DECISIONS). Built:
+  the cold barrow gold and laying it back; The Ranger's Cache (old watch-tower; Hob's word or the
+  Ranger's token for `strider_trust`); Seed for the Sowing gets a fourth way, the Cotton lads'
+  fight by the pool ("drawn"). Next per `docs/QUEST_PLAN.md`, waiting on Marcus's card.

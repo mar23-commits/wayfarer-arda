@@ -2958,7 +2958,7 @@ func test_rivendell() -> void:
 ## guard sleeps, bought, or fought for. The shed stands clear of the village and on level ground.
 func test_seed_for_the_sowing() -> void:
 	var outcomes := {}
-	for path: Array in [["unseen", []], ["bribed", ["Pay 5", "Lift the bar"]], ["fought", ["Stand aside", "Draw"]]]:
+	for path: Array in [["unseen", []], ["bribed", ["Pay 5", "Lift the bar"]], ["fought", ["Stand aside", "Draw"]], ["drawn", ["draw him off", "be there"]]]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.MARISH
 		st.gold = 12
@@ -2979,6 +2979,16 @@ func test_seed_for_the_sowing() -> void:
 		elif path[0] == "bribed":
 			_talk(st, "shed_guard", path[1])
 			check(st.flags.has("seed_bribed") and st.gold == 7, "five pennies, and he goes to look at the pool")
+		elif path[0] == "drawn":
+			check(not ShirePlan.lads_start(st.flags, 12.0, 10.0, false), "the lads wait to be asked")
+			_talk(st, "dragon_landlord", path[1])
+			check(st.flags.has("seed_lads"), "the landlord sends up the hill for the Cotton lads")
+			check(not ShirePlan.lads_start(st.flags, 23.0, 10.0, false), "not by night")
+			check(not ShirePlan.lads_start(st.flags, 12.0, 60.0, false), "not with the hero far off")
+			check(not ShirePlan.lads_start(st.flags, 12.0, 10.0, true), "not once the guard has seen the hero")
+			check(ShirePlan.lads_start(st.flags, 12.0, 10.0, false), "by day, near the shed, unseen: the fight starts")
+			st.apply([{"setFlag": "seed_drawn_off"}])
+			check(Dialogue.new(QuestBook.DIALOGUES["shed_guard"], st).node_id == "busy", "the guard has his hands full")
 		st.apply([{"give": "seed_corn"}, {"quest": "seed_corn", "stage": "back"}])
 		var echoes_before := st.echoes.size()
 		_talk(st, "dragon_landlord", ["Good sowing"])
@@ -2987,7 +2997,9 @@ func test_seed_for_the_sowing() -> void:
 		check(st.echoes.size() == echoes_before + 1, "%s has an echo" % path[0])
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id == "seed_after", "the fields go green")
 		outcomes[path[0]] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var lads: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(lads.has("cotton_lad") and lads.has("cotton_lad_2"), "the Cotton lads can be drawn")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	check(not Dialogue.new(QuestBook.DIALOGUES["shed_guard"], poor).options().any(func(o): return String(o.text).contains("Pay 5")), "no bribe without the money")
 	check(Places.date(Tale.DAY[Tale.SOWING]) == [20, "March"], "20 March")
