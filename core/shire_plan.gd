@@ -541,6 +541,20 @@ static func gate_hut() -> Vector2:
 	var along: Vector2 = g[1]
 	return (g[0] as Vector2) - along * 6.0 + Vector2(along.y, -along.x) * (WorldLayout.ROAD_WIDTH * 0.5 + 4.5)
 
+## The Chief's gate-house, as the hobbits find it coming home: a new two-storey house of brick with
+## narrow straight-sided windows, standing where the gatekeepers' hut stood, further back from the
+## Road. Up from the harvest of 3019 (the hut before), gone in the spring of 3020.
+const GATE_HOUSE_SIZE := Vector2(6.5, 5.0)    # along the Road, across it
+static func gate_house() -> Dictionary:
+	var g := bridge_gate()
+	var along: Vector2 = g[1]
+	var side := Vector2(along.y, -along.x)
+	var p := gate_hut() + side * 2.5 - along * 2.0
+	return {"pos": p, "size": GATE_HOUSE_SIZE, "facing": atan2(-side.x, -side.y)}
+
+static func gate_house_up(beat: int) -> bool:
+	return beat >= Tale.HARVEST and beat < Tale.NEW_ROW
+
 # ---------------------------------------------------------------- Word to Buckland (Tale.MARISH)
 
 ## Where Farmer Maggot stands: out from his door at Bamfurlong. [pos, yaw of the way he faces]

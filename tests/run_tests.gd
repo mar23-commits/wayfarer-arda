@@ -111,6 +111,7 @@ func _init() -> void:
 		"test_bag_end_huts",
 		"test_the_chief_row_at_bywater",
 		"test_the_old_grange",
+		"test_the_gate_house",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3594,6 +3595,21 @@ func test_the_old_grange() -> void:
 	check(TownPlan._slope_under(hm, big) <= 2.5, "on level enough ground")
 	var shed_span := ShirePlan.GRANGE_SHEDS * (ShirePlan.GRANGE_SHED_SIZE.y + 2.6)
 	check(shed_span <= ShirePlan.GRANGE_SIZE.y + 12.0 and ShirePlan.GRANGE_SHED_SIZE.x <= ShirePlan.GRANGE_SIZE.x + 4.0, "the sheds stand within the grange's cleared ground")
+
+## The gate-house at the Brandywine Bridge as the hobbits find it: two storeys of brick in place of
+## the first hut, from the harvest of 3019 until the spring of 3020; off the Road, out of the river,
+## clear of where the gatekeepers stand and of the bar.
+func test_the_gate_house() -> void:
+	var h := ShirePlan.gate_house()
+	var p: Vector2 = h.pos
+	var reach := (h.size as Vector2).length() * 0.5
+	check(WorldLayout.road_distance(p) > WorldLayout.ROAD_WIDTH * 0.5 + reach * 0.6, "the gate-house stands off the Road")
+	check(WorldLayout.brandywine_distance(p) > WorldLayout.BRANDYWINE_WIDTH * 0.5 + reach + 2.0, "and out of the river")
+	for m in ShirePlan.gate_men():
+		var mp: Vector2 = m[0] if m is Array else m
+		check(mp.distance_to(p) > reach + 0.8, "clear of a gatekeeper's spot")
+	check((ShirePlan.bridge_gate()[0] as Vector2).distance_to(p) > reach + 2.0, "clear of the bar")
+	check(not ShirePlan.gate_house_up(Tale.ROW) and ShirePlan.gate_house_up(Tale.HOMECOMING) and not ShirePlan.gate_house_up(Tale.NEW_ROW), "up from the harvest, gone in the spring")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")
