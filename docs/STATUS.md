@@ -580,6 +580,8 @@
   the Row's holes (group "bagshot_row" in world/shire.gd) are hidden, raw sand banks and spoil heaps
   stand in their place (`ShireTale._build_quarry`); dug out fresh with the spring 3020 beat. Not while
   old Gamgee's things still wait on his step.
+- Bag End's garden is spoiled from the summer of 3019 until the spring of 3020: two plank huts with
+  tarred roofs and a rubbish heap west of the door (`ShirePlan.bag_end_huts`, `bag_end_spoiled`).
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
