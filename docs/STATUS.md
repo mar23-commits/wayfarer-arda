@@ -591,6 +591,8 @@
   in the spring of 3020.
 - The Shirriff-house at Frogmorton (`ShirePlan.shirriff_house`): the same ugly brick house as the
   Bridge's (`ShireTale._brick_house`), beside the Road at the village's west end, same dates.
+- Every window of the Chief's buildings (mill, terrace, gate-house, Shirriff-house) is framed, silled
+  and lit at night with the Shire's window glass (`ShireTale._framed`, a rule test).
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
