@@ -123,6 +123,8 @@ func _init() -> void:
 		"test_the_ending_feast",
 		"test_dwarves_on_the_far_downs",
 		"test_wolves_under_the_towers",
+		"test_old_choices_come_back",
+		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -3420,6 +3422,72 @@ func test_number_three() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "his things stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
+
+## Rule: `"not": true` only negates a flag; anything else is negated by wrapping it, as
+## {"not": {...}}. Every condition in the book is checked.
+func test_not_true_only_on_flags() -> void:
+	var bad: Array = []
+	var walk := func(v: Variant, path: String, me: Callable) -> void:
+		if v is Dictionary:
+			if (v as Dictionary).get("not") is bool and not (v as Dictionary).has("flag"):
+				bad.append(path)
+			for k in v:
+				me.call(v[k], path + "/" + str(k), me)
+		elif v is Array:
+			for i in (v as Array).size():
+				me.call(v[i], path + "/" + str(i), me)
+	walk.call(QuestBook.DIALOGUES, "dialogues", walk)
+	walk.call(QuestBook.TRIGGERS, "triggers", walk)
+	check(bad.is_empty(), "\"not\": true is used only with a flag %s" % str(bad))
+
+## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
+## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.
+func test_old_choices_come_back() -> void:
+	# The barrow gold: lower strength at night while you carry it, gone once laid back.
+	var st := QuestState.new(QuestBook.QUESTS)
+	check(FallenBarrow.health_max(st.flags, 23.0) == 100.0, "no cold without the gold")
+	st.apply([{"quest": "fallen_door", "stage": "seek"}, {"setFlag": "barrow_gold_done"}, {"setFlag": "barrow_took"}, {"gold": 15}, {"quest": "fallen_door", "complete": "took"}])
+	check(FallenBarrow.health_max(st.flags, 23.0) < 100.0 and FallenBarrow.health_max(st.flags, 2.0) < 100.0, "the gold is cold at night")
+	check(FallenBarrow.health_max(st.flags, 12.0) == 100.0, "not by day")
+	_talk(st, "barrow_back", ["Lay the gold back"])
+	check(st.flags.has("barrow_given_back") and st.gold == 0, "laid back, all of it")
+	check(st.check({"quest": "fallen_door", "outcome": "given_back"}), "the journal says so")
+	check(st.echoes.all(func(e: Dictionary) -> bool: return e.outcome != "took"), "the cold echo no longer comes")
+	check(FallenBarrow.health_max(st.flags, 23.0) == 100.0, "and the cold lets go")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	poor.apply([{"setFlag": "barrow_took"}, {"quest": "fallen_door", "stage": "seek"}, {"quest": "fallen_door", "complete": "took"}])
+	var d := _talk(poor, "barrow_back", [])
+	check(not d.options().any(func(o: Dictionary) -> bool: return String(o.text).begins_with("Lay")), "spent gold cannot be laid back")
+	# The Ranger's Cache, by Hob's word.
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "woodcutters_supper", "stage": "ask"}, {"quest": "woodcutters_supper", "complete": "brought"}])
+	_talk(st2, "woodcutter", ["Did you ever look", "go and look"])
+	check(st2.check({"quest": "ranger_cache", "stage": "seek"}), "Hob tells of the new cairn")
+	st2.fire(QuestBook.TRIGGERS, "pickup", "ranger_cache")
+	check(st2.check({"quest": "ranger_cache", "stage": "letter"}) and st2.check({"hasItem": "ranger_letter"}), "the pack and the letter")
+	st2.apply([{"setFlag": "met_barliman"}])
+	_talk(st2, "barliman", ["Ranger's letter", "keep the knife"])
+	check(st2.check({"quest": "ranger_cache", "outcome": "kept"}) and st2.check({"hasItem": "ranger_knife"}), "kept the knife")
+	# ...or by the Ranger's token, for telling Strider.
+	var st3 := QuestState.new(QuestBook.QUESTS)
+	st3.apply([{"setFlag": "met_barliman"}, {"setFlag": "strider_trust"}])
+	var early := _talk(st3, "barliman", [])
+	check(not early.options().any(func(o: Dictionary) -> bool: return String(o.text).contains("left here for me")), "not before the winter")
+	st3.flags["tale"] = Tale.COMPANY
+	_talk(st3, "barliman", ["left here for me", "know the hill"])
+	check(st3.check({"quest": "ranger_cache", "stage": "seek"}), "the Ranger's token")
+	st3.fire(QuestBook.TRIGGERS, "pickup", "ranger_cache")
+	_talk(st3, "barliman", ["Ranger's letter", "That's all of it"])
+	check(st3.check({"quest": "ranger_cache", "outcome": "returned"}) and not st3.check({"hasItem": "ranger_letter"}), "all of it to Barliman")
+	for stage: String in QuestBook.QUESTS["ranger_cache"].stages:
+		check(Story.TARGETS["ranger_cache"].has(stage), "the compass has somewhere to point for %s" % stage)
+	# The cache stands inside the tower's ring, clear of the tower itself, on ground you can walk.
+	var site := WildPlaces.named(WildPlaces.RANGER_CACHE_SITE)
+	var c := WildPlaces.ranger_cache()
+	var r := c.distance_to(site.pos)
+	check(r > 6.0 and r < 11.0, "between the tower and its ring wall (%.1f m)" % r)
+	var hm := heights()
+	check(absf(hm.height(c.x, c.y) - hm.height(site.pos.x, site.pos.y)) < 3.0, "on the tower's hilltop")
 
 ## Wolves under the Towers (far west side quest): the Elf warden at the tall tower's door; the
 ## shepherds' fold on the east slope held at dusk; a silver leaf-pin, or the view west from the top.

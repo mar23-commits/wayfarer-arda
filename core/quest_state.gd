@@ -90,6 +90,8 @@ func apply(effects: Array) -> void:
 			_set_stage(e.quest, e.stage)
 		elif e.has("quest") and e.has("complete"):
 			_complete(e.quest, e.complete)
+		elif e.has("quest") and e.has("recast"):
+			_recast(e.quest, e.recast)
 		elif e.has("setFlag"):
 			flags[e.setFlag] = true
 		elif e.has("clearFlag"):
@@ -128,6 +130,18 @@ func _complete(id: String, outcome: String) -> void:
 	quests[id] = q
 	messages.append("Quest done: %s" % title(id))
 	# What you did comes back later: each ending's echo waits for its day.
+	var echo: Dictionary = book.get(id, {}).get("echoes", {}).get(outcome, {})
+	if not echo.is_empty():
+		echoes.append({"quest": id, "outcome": outcome, "at": time + float(echo.get("after_days", 3)), "text": String(echo.text)})
+
+## A done quest whose ending changes later (the barrow gold laid back): the new outcome stands in
+## the journal and the ending, with its own echo; the old one's echo, if still waiting, is dropped.
+func _recast(id: String, outcome: String) -> void:
+	var q: Dictionary = quests.get(id, {})
+	if not q.get("done", false) or q.outcome == outcome:
+		return
+	q.outcome = outcome
+	echoes = echoes.filter(func(e: Dictionary) -> bool: return e.quest != id)
 	var echo: Dictionary = book.get(id, {}).get("echoes", {}).get(outcome, {})
 	if not echo.is_empty():
 		echoes.append({"quest": id, "outcome": outcome, "at": time + float(echo.get("after_days", 3)), "text": String(echo.text)})

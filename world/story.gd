@@ -92,6 +92,7 @@ const TARGETS := {
 	"the_last_ship": {"ride": "havens", "quay": "havens_quay"},
 	"dwarf_caravan": {"track": "caravan_camp", "return": "caravan"},
 	"tower_wolves": {"fold": "tower_fold", "back": "tower_warden"},
+	"ranger_cache": {"seek": "ranger_cache", "letter": "barliman"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -466,6 +467,39 @@ func place_fallen_barrow() -> void:
 	_fallen_gold = gold
 
 var _fallen_gold: Usable
+var _cold_said := false
+var _barrow_back: Usable
+var _cache_clue := false
+
+## The barrow gold's cold (core/fallen_barrow.gd): lower strength at night while you carry it,
+## and the fallen door-stone, where you can lay it back.
+func _barrow_cold() -> void:
+	if hero == null or sky == null:
+		return
+	var cap := FallenBarrow.health_max(state.flags, sky.clock.hour)
+	if hero.fighter.health_max != cap:
+		hero.fighter.health_max = cap
+		hero.fighter.health = minf(hero.fighter.health, cap)
+		if cap < 100.0 and not _cold_said:
+			_cold_said = true
+			state.apply([{"msg": "Night comes down, and with it the cold of the barrow gold in your pack, creeping into your arms."}])
+	if _barrow_back == null and state.flags.has("barrow_took") and not state.flags.has("barrow_given_back"):
+		var d := FallenBarrow.outside()
+		_barrow_back = Usable.new()
+		_barrow_back.verb = "Look at"
+		_barrow_back.label = "the fallen door-stone"
+		_barrow_back.reach = 3.0
+		add_child(_barrow_back)
+		_barrow_back.global_position = Vector3(d.x, hm.height(d.x, d.y) + 0.8, d.y)
+		_barrow_back.on_use = func(_by) -> void:
+			_talk("barrow_back")
+	elif _barrow_back != null and state.flags.has("barrow_given_back"):
+		_barrow_back.queue_free()
+		_barrow_back = null
+	if not _cache_clue and state.check({"quest": "ranger_cache", "stage": "seek"}):
+		_cache_clue = true
+		var c := WildPlaces.ranger_cache()
+		_clue("ranger_cache", "a cairn of newer stones", Vector3(c.x, hm.height(c.x, c.y) + 0.4, c.y), "pickup", "ranger_cache", "seek")
 var _thrown_out := false
 
 ## Once the gold is decided: no more looking at it; if taken, it is gone from the bier and you find
@@ -991,6 +1025,7 @@ func _process(_dt: float) -> void:
 	_ferny_by_night()
 	_ponies_home()
 	_barrow_after_gold()
+	_barrow_cold()
 	_archet(_dt)
 	_canon(_dt)
 	for c: Array in _search_clues:
@@ -1316,6 +1351,9 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"ranger_cache":
+			var rc := WildPlaces.ranger_cache()
+			return Vector3(rc.x, 0, rc.y)
 		"tower_fold":
 			var tf := FarWestPlan.fold()
 			return Vector3(tf.x, 0, tf.y)
