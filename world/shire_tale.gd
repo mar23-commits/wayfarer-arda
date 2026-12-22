@@ -1328,7 +1328,7 @@ func _build_new_mill(size: Vector2, top: float) -> Node3D:
 			for sd: float in [-1.0, 1.0]:
 				if row == 0 and k == 2 and sd < 0.0:
 					continue
-				_part(built, _boxm(Vector3(0.7, 1.0, 0.05)), dark, Vector3(x, y, sd * (d * 0.5 + 0.02)))
+				_framed(built, Vector2(0.7, 1.0), Vector3(x, y, sd * (d * 0.5 + 0.02)))
 	_part(built, _boxm(Vector3(2.4, 2.8, 0.06)), _planks(Color(0.45, 0.38, 0.3)), Vector3(0, top + 1.4, -d * 0.5 - 0.03))
 	# The chimney: tall and square, at one end, standing well over the roof.
 	const CHIM_H := 17.0
@@ -2270,9 +2270,9 @@ func _build_chief_row() -> void:
 	for k in units:
 		var cx := -size.x * 0.5 + w * (k + 0.5)
 		_part(_chief_row, _boxm(Vector3(0.95, 2.0, 0.06)), door, Vector3(cx - w * 0.22, 1.0, size.y * 0.5 + 0.03))
-		_part(_chief_row, _boxm(Vector3(0.7, 0.8, 0.05)), dark, Vector3(cx + w * 0.2, 1.5, size.y * 0.5 + 0.03))
-		_part(_chief_row, _boxm(Vector3(0.7, 0.7, 0.05)), dark, Vector3(cx, 3.5, size.y * 0.5 + 0.03))
-		_part(_chief_row, _boxm(Vector3(0.6, 0.7, 0.05)), dark, Vector3(cx, 2.2, -size.y * 0.5 - 0.03))
+		_framed(_chief_row, Vector2(0.7, 0.8), Vector3(cx + w * 0.2, 1.5, size.y * 0.5 + 0.03))
+		_framed(_chief_row, Vector2(0.7, 0.7), Vector3(cx, 3.5, size.y * 0.5 + 0.03))
+		_framed(_chief_row, Vector2(0.6, 0.7), Vector3(cx, 2.2, -size.y * 0.5 - 0.03))
 		_part(_chief_row, _boxm(Vector3(0.7, 1.6, 0.7)), brick, Vector3(cx + w * 0.5 - 0.4 if k < units - 1 else cx, WALL + rise + 0.3, 0))
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -2408,8 +2408,8 @@ func _brick_house(parent: Node3D, h: Dictionary, name_: String) -> Node3D:
 	for x: float in [-size.x * 0.32, size.x * 0.32]:
 		for yy: float in [1.6, 4.1]:
 			for sd: float in [-1.0, 1.0]:
-				_part(house, _boxm(Vector3(0.35, 1.1, 0.05)), dark, Vector3(x, yy, sd * (size.y * 0.5 + 0.03)))
-	_part(house, _boxm(Vector3(0.35, 1.1, 0.05)), dark, Vector3(0, 4.1, size.y * 0.5 + 0.03))
+				_framed(house, Vector2(0.35, 1.1), Vector3(x, yy, sd * (size.y * 0.5 + 0.03)))
+	_framed(house, Vector2(0.35, 1.1), Vector3(0, 4.1, size.y * 0.5 + 0.03))
 	_part(house, _boxm(Vector3(0.8, 1.4, 0.8)), brick, Vector3(size.x * 0.5 - 0.6, WALL + rise + 0.2, 0))
 	var b := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -2422,3 +2422,38 @@ func _brick_house(parent: Node3D, h: Dictionary, name_: String) -> Node3D:
 	house.visible = false
 	house.process_mode = Node.PROCESS_MODE_DISABLED
 	return house
+
+
+## A window of the Chief's buildings in a wall face at `at` (its z on the face; the sign says which
+## way the face looks): dark glass that lights at night like every window, in a plank frame, with a
+## sill of stone under it. Mean, but a window, not a hole.
+func _framed(parent: Node3D, size: Vector2, at: Vector3) -> void:
+	var out := signf(at.z) if absf(at.z) > 0.001 else 1.0
+	_part(parent, _boxm(Vector3(size.x, size.y, 0.05)), _glass(), at)
+	var wood := _frame_wood()
+	var fz := at.z + out * 0.04
+	for sd: float in [-1.0, 1.0]:
+		_part(parent, _boxm(Vector3(0.08, size.y + 0.16, 0.07)), wood, Vector3(at.x + sd * (size.x * 0.5 + 0.04), at.y, fz))
+		_part(parent, _boxm(Vector3(size.x + 0.16, 0.08, 0.07)), wood, Vector3(at.x, at.y + sd * (size.y * 0.5 + 0.04), fz))
+	_part(parent, _boxm(Vector3(size.x + 0.3, 0.08, 0.2)), _stone(Color(0.85, 0.82, 0.76)), Vector3(at.x, at.y - size.y * 0.5 - 0.1, at.z + out * 0.1))
+
+var _glass_mat: StandardMaterial3D
+var _frame_mat: StandardMaterial3D
+
+## The windows' glass: the Shire's own window material (lit from dusk), so these light up too.
+func _glass() -> StandardMaterial3D:
+	if _glass_mat == null:
+		var main := get_parent()
+		var shire: Node = main.get("shire") if main and "shire" in main else null
+		if shire is Shire and (shire as Shire).window_mat:
+			_glass_mat = (shire as Shire).window_mat
+		else:
+			_glass_mat = StandardMaterial3D.new()
+			_glass_mat.albedo_color = Color(0.06, 0.06, 0.07)
+			_glass_mat.roughness = 0.2
+	return _glass_mat
+
+func _frame_wood() -> StandardMaterial3D:
+	if _frame_mat == null:
+		_frame_mat = _planks(Color(0.38, 0.3, 0.22))
+	return _frame_mat

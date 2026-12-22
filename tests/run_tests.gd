@@ -3528,6 +3528,9 @@ func test_the_new_mill_through_the_tale() -> void:
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_new_mill") and src.contains("ShirePlan.mill_stage("), "the site shows each stage")
 	check(src.contains("Bree.add_smoke(built"), "the finished mill's chimney smokes")
+	# Every window of the Chief's buildings is framed, silled and lit at night (ShireTale._framed),
+	# never a bare dark box.
+	check(not src.contains(", 0.05)), dark,") and src.contains("func _framed("), "the Chief's buildings' windows are real windows")
 
 ## Bagshot Row as the hobbits find it coming home: dug away into a sand and gravel pit, its holes
 ## gone, until it is dug out fresh in the spring of 3020; never while old Gamgee's things still wait
