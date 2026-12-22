@@ -591,6 +591,8 @@
   in the spring of 3020.
 - The Shirriff-house at Frogmorton (`ShirePlan.shirriff_house`): the same ugly brick house as the
   Bridge's (`ShireTale._brick_house`), beside the Road at the village's west end, same dates.
+- The Water runs foul below the new mill while it stands: a dark scum on the stream for some sixty
+  metres from the sluice, fading out (`ShireTale._build_foul_water`, `WorldLayout.water_point`).
 - Every window of the Chief's buildings (mill, terrace, gate-house, Shirriff-house) is framed, silled
   and lit at night with the Shire's window glass (`ShireTale._framed`, a rule test).
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),

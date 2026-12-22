@@ -1343,7 +1343,52 @@ func _build_new_mill(size: Vector2, top: float) -> Node3D:
 	foul.roughness = 0.3
 	_part(built, _boxm(Vector3(1.0, 0.06, 2.2)), foul, Vector3(-w * 0.25, top + 0.06, d * 0.5 + 1.0))
 	built.visible = false
+	_site_root.set_meta("foul", _build_foul_water())
 	return built
+
+## The Water fouled below the new mill while it runs: a dark, oily scum on the stream from the
+## mill's sluice some sixty metres downstream, fading out.
+const FOUL_RUN := 60.0
+func _build_foul_water() -> Node3D:
+	var foul := Node3D.new()
+	foul.name = "FoulWater"
+	add_child(foul)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.17, 0.13, 0.06, 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.9
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var start := WorldLayout.water_closest(_site.pos).y
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(FOUL_RUN / 2.0)
+	var prev: Array = []
+	for k in n + 1:
+		var at := start + k * 2.0
+		var c := WorldLayout.water_point(at)
+		var nxt := WorldLayout.water_point(at + 1.0)
+		var dir := (nxt - c).normalized() if nxt.distance_to(c) > 0.01 else Vector2(0, 1)
+		var side := Vector2(dir.y, -dir.x)
+		var f := float(k) / n
+		var half := WorldLayout.WATER_WIDTH * 0.36 * minf(0.25 + f * 4.0, 1.0) * (1.0 - f * 0.3)   # out of the sluice, spreading
+		var y := hm.height(c.x, c.y) + 1.0
+		var a := minf(f * 12.0, 1.0) * (1.0 - 0.75 * f)
+		var l := Vector3(c.x - side.x * half, y, c.y - side.y * half)
+		var r := Vector3(c.x + side.x * half, y, c.y + side.y * half)
+		if not prev.is_empty():
+			for v: Array in [[prev[0], prev[2]], [prev[1], prev[2]], [r, a], [prev[0], prev[2]], [r, a], [l, a]]:
+				st.set_color(Color(1, 1, 1, float(v[1])))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v[0])
+		prev = [l, r, a]
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshKit.finish(st)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foul.add_child(mi)
+	foul.visible = false
+	return foul
 
 ## Taking the stone: Ted, if he is there and has not let it go, gets up to stop the hero.
 func _take_date_stone() -> void:
@@ -1375,6 +1420,8 @@ func _mill(st: QuestState, hp: Vector2) -> void:
 	_site_root.visible = shown
 	(_site_root.get_meta("frame") as Node3D).visible = stage == 1
 	(_site_root.get_meta("built") as Node3D).visible = stage == 2
+	if _site_root.has_meta("foul"):
+		(_site_root.get_meta("foul") as Node3D).visible = stage == 2
 	(_site_root.get_meta("heap") as Node3D).visible = shown
 	_date_stone.visible = shown and st.check({"quest": "old_mill", "stage": "go"})
 	var hour := story.sky.clock.hour if story.sky else 12.0
