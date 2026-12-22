@@ -101,6 +101,7 @@ const SEARCH_FROM := 8.0       # the Man stops folk in the top lane from morning
 const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Dragon's back door
 var _searcher: Foe
 var _searcher_hostile := false
+var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
 var _waymeet: Array = []      # the Men on the Road for the battle
@@ -125,6 +126,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_mill_site()
 	_build_row()
 	_build_harvest()
+	_build_new_row()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -201,6 +203,9 @@ func _process(_dt: float) -> void:
 	_harvest(st, hp)
 	_arms(st, hp)
 	_rising(st, hp)
+	for e: Array in _new_row_things:
+		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.NEW_ROW and not st.flags.has(String(e[1])) \
+				and not st.check({"quest": "new_row", "done": true})
 
 ## The bounds-stone in the gap of a low hedge across the Bywater lane, at the foot of the hills.
 func _build_bounds() -> void:
@@ -1351,14 +1356,15 @@ func _row(st: QuestState, hp: Vector2) -> void:
 		st.flags["near_bagshot"] = true
 	else:
 		st.flags.erase("near_bagshot")
-	var on := Tale.beat(st) >= Tale.ROW
+	var new_row := Tale.beat(st) >= Tale.NEW_ROW   # the Row dug out fresh; old Gamgee home
+	var on := Tale.beat(st) >= Tale.ROW and not new_row
 	var done := st.check({"quest": "bagshot_row", "done": true})
 	var stays := st.check({"quest": "bagshot_row", "outcome": "bought"})   # till the autumn
 	_row_stuff.visible = on
 	for e: Array in _row_things:
 		(e[0] as Node3D).visible = on and not st.flags.has(String(e[1])) and (not done or stays)
 	# Old Gamgee on his step from the beat; once he has gone down the lane, no more (unless he stays).
-	var want_gaffer := on and (not done or stays)
+	var want_gaffer := on and (not done or stays) or new_row
 	if want_gaffer and _gaffer == null and (d > 40.0 or not _seen(gh.pos)):
 		var gs := ShirePlan.gaffer_spot()
 		_gaffer = story.place_shire_person("gaffer", Vector3(gs.x, hm.height(gs.x, gs.y), gs.y), float(gh.facing))
@@ -1667,3 +1673,49 @@ func _battle_lane(want: bool, hp: Vector2) -> void:
 		var to := ShirePlan.battle_lane(0.4) - p   # looking in at the lane
 		a.global_rotation.y = atan2(to.x, to.y) + PI
 		a.give_bow()
+
+
+## Old Gamgee's chair, tools and seed potatoes by the cottage down the lane, from the NEW_ROW beat,
+## to be carried back up to Number Three.
+func _build_new_row() -> void:
+	var wood := _planks(Color(0.6, 0.5, 0.38))
+	var sack := StandardMaterial3D.new()
+	sack.albedo_color = Color(0.66, 0.58, 0.44)
+	sack.roughness = 1.0
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.3, 0.3, 0.3)
+	iron.metallic = 0.6
+	iron.roughness = 0.5
+	var spots := ShirePlan.new_row_things(hm)
+	var f := float(ShirePlan.gaffer_cottage(hm).facing)
+	var labels := ["old Gamgee's chair", "old Gamgee's tools", "a sack of seed potatoes"]
+	for i in 3:
+		var p: Vector2 = spots[i]
+		var y := hm.height(p.x, p.y)
+		var thing := Node3D.new()
+		add_child(thing)
+		thing.position = Vector3(p.x, y, p.y)
+		thing.rotation.y = f + 0.3 * (i - 1)
+		match i:
+			0:
+				_part(thing, _boxm(Vector3(0.5, 0.06, 0.5)), wood, Vector3(0, 0.42, 0))
+				_part(thing, _boxm(Vector3(0.5, 0.5, 0.05)), wood, Vector3(0, 0.7, -0.23))
+				for x: float in [-0.21, 0.21]:
+					for z: float in [-0.21, 0.21]:
+						_part(thing, _boxm(Vector3(0.05, 0.42, 0.05)), wood, Vector3(x, 0.21, z))
+			1:
+				for k in 3:
+					var tool := Node3D.new()
+					thing.add_child(tool)
+					tool.position = Vector3((k - 1) * 0.12, 0, 0)
+					tool.rotation = Vector3(-0.25, 0, (k - 1) * 0.15)
+					_part(tool, _boxm(Vector3(0.04, 1.15, 0.04)), wood, Vector3(0, 0.75, 0))
+					_part(tool, _boxm(Vector3(0.2 if k != 1 else 0.14, 0.24 if k == 0 else 0.06, 0.02)), iron, Vector3(0, 0.12, 0))
+			2:
+				var cm := CapsuleMesh.new()
+				cm.radius = 0.26
+				cm.height = 0.8
+				_part(thing, cm, sack, Vector3(0, 0.38, 0))
+		thing.visible = false
+		_new_row_things.append([thing, "newrow_%d" % (i + 1)])
+		story.add_clue("newrow_%d" % (i + 1), labels[i], Vector3(p.x, y + 0.5, p.y), "pickup", "new_row", "carry")

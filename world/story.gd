@@ -85,6 +85,7 @@ const TARGETS := {
 	"cotton_harvest": {"go": "cotton", "carry": "harvest_sacks"},
 	"bows_for_bywater": {"go": "great_smials", "carry": "cotton"},
 	"the_rising": {"gather": "merry_home", "hold": "waymeet_road"},
+	"new_row": {"go": "gaffer", "carry": "new_row_things"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -588,6 +589,8 @@ func _tale() -> void:
 				{"quest": "the_rules", "stage": "stopped"}])
 		elif b == Tale.ROW:
 			state.apply([{"msg": "High summer under the Hill, and the beans are in flower. Along the front of Bagshot Row the Men have driven stakes with rags tied to them, and a big Man with a spade leans on a handcart in the lane. Every round door is shut but one; on the step of Number Three an old hobbit stands with his arms folded."}])
+		elif b == Tale.NEW_ROW:
+			state.apply([{"msg": "April again, in the new year, and the Shire is green. Where the Men dug the bank away under the Hill, Bagshot Row has been dug out fresh: new round doors, new-turned gardens, white steps. On the step of Number Three an old hobbit in his best waistcoat stands looking at his door."}])
 		elif b == Tale.HOMECOMING:
 			state.apply([{"msg": "Dusk on the first of November, cold and wet. Four riders come up the lane into Bywater on ponies: two hobbits in cloaks, and two in mail and helms, taller than any hobbit ought to be. One of the tall ones lifts a horn and blows, and the call rolls out over the fields; and all along the lane doors are flung open and lights come out."},
 				{"quest": "the_rising", "stage": "gather"}])
@@ -1070,6 +1073,10 @@ static func _task(id: String, stage: String) -> String:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
 		["woodcutters_supper", "ask"]:
 			return "Bring Hob Thistlewood a haunch of venison"
+		["new_row", "go"]:
+			return "Help old Gamgee home to Number Three, Bagshot Row"
+		["new_row", "carry"]:
+			return "Carry old Gamgee's things back up the lane"
 		["the_rising", "gather"]:
 			return "Go to Farmer Cotton's, where Bywater is gathering"
 		["the_rising", "hold"]:
@@ -1286,6 +1293,13 @@ func _shire_place(place: String) -> Variant:
 		"woodcutter":
 			var wc := WildPlaces.to_world(WildPlaces.named("woodcutter"), WildPlaces.FOLK[0][2])
 			return Vector3(wc.x, 0, wc.y)
+		"new_row_things":
+			for i in 3:
+				if not state.flags.has("newrow_%d" % (i + 1)):
+					var np: Vector2 = ShirePlan.new_row_things(hm)[i]
+					return Vector3(np.x, 0, np.y)
+			var gq := ShirePlan.gaffer_spot()
+			return Vector3(gq.x, 0, gq.y)
 		"merry_home":
 			var mh: Vector2 = ShirePlan.homecoming_spots(hm)[0][1]
 			return Vector3(mh.x, 0, mh.y)
