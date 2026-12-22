@@ -90,6 +90,8 @@ const TARGETS := {
 	"the_wedding": {"carry": "wedding_things", "feast": "party_field"},
 	"year_of_plenty": {"carry": "plenty_baskets"},
 	"the_last_ship": {"ride": "havens", "quay": "havens_quay"},
+	"dwarf_caravan": {"track": "caravan_camp", "return": "caravan"},
+	"tower_wolves": {"fold": "tower_fold", "back": "tower_warden"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -1314,6 +1316,21 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"tower_fold":
+			var tf := FarWestPlan.fold()
+			return Vector3(tf.x, 0, tf.y)
+		"tower_warden":
+			var tw := FarWestPlan.warden()
+			return Vector3(tw.x, 0, tw.y)
+		"caravan_camp":
+			var cc := FarWestPlan.camp()
+			return Vector3(cc.x, 0, cc.y)
+		"caravan":
+			if not state.flags.has("caravan_packs"):
+				var pk := FarWestPlan.packs()
+				return Vector3(pk.x, 0, pk.y)
+			var cv := FarWestPlan.caravan()
+			return Vector3(cv.x, 0, cv.y)
 		"havens":
 			var hv := HavensPlan.ride_end()
 			return Vector3(hv.x, 0, hv.y)

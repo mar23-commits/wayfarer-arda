@@ -37,6 +37,8 @@ static func is_kept_clear(p: Vector2) -> bool:
 		return true
 	if WorldLayout.sea_depth(p) > -12.0 or p.distance_to(WorldLayout.MITHLOND) < WorldLayout.MITHLOND_FLAT + 40.0:
 		return true
+	if p.x < -5600.0 and FarWestPlan.is_kept_clear(p):
+		return true
 	for t: Vector2 in WorldLayout.ELF_TOWERS:
 		if p.distance_to(t) < 14.0:
 			return true

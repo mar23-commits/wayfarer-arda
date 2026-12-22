@@ -121,6 +121,8 @@ func _init() -> void:
 		"test_the_far_west",
 		"test_the_last_ship",
 		"test_the_ending_feast",
+		"test_dwarves_on_the_far_downs",
+		"test_wolves_under_the_towers",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -3418,6 +3420,66 @@ func test_number_three() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "his things stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
+
+## Wolves under the Towers (far west side quest): the Elf warden at the tall tower's door; the
+## shepherds' fold on the east slope held at dusk; a silver leaf-pin, or the view west from the top.
+func test_wolves_under_the_towers() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "tower_warden", ["hold the fold"])
+	check(st.check({"quest": "tower_wolves", "stage": "fold"}), "the warden asks")
+	check(Dialogue.new(QuestBook.DIALOGUES["tower_warden"], st).node_id == "wait", "not until the night is held")
+	check(FarWestPlan.at_dusk(19.0) and FarWestPlan.at_dusk(2.0) and not FarWestPlan.at_dusk(12.0), "they come at dusk")
+	st.apply([{"quest": "tower_wolves", "stage": "back"}])
+	_talk(st, "tower_warden", ["view west", "Thank him"])
+	check(st.check({"quest": "tower_wolves", "outcome": "looked"}), "the view from the tall tower")
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "tower_wolves", "stage": "fold"}, {"quest": "tower_wolves", "stage": "back"}])
+	_talk(st2, "tower_warden", ["Nothing", "Take the pin"])
+	check(st2.check({"quest": "tower_wolves", "outcome": "pin"}) and st2.check({"hasItem": "leaf_pin"}), "or a leaf of silver")
+	for stage: String in QuestBook.QUESTS["tower_wolves"].stages:
+		check(Story.TARGETS["tower_wolves"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	var f := FarWestPlan.fold()
+	check(hm.normal(f.x, f.y).y > 0.9, "the fold stands on fairly level ground")
+	check(WorldLayout.road_distance(f) > 150.0, "away from the Road")
+	check(WorldLayout.downs(f, WorldLayout.TOWER_HILLS, WorldLayout.TOWER_HILLS_RADII) > 0.0, "on the Tower Hills' slope")
+	check(f.distance_to(WorldLayout.ELF_TOWERS[1]) < 500.0, "below the towers")
+	for w in 2:
+		check(hm.height(FarWestPlan.wolves_from(w).x, FarWestPlan.wolves_from(w).y) > WorldLayout.SEA_LEVEL + 5.0, "the wolves come over dry land")
+	var wp := FarWestPlan.warden()
+	check(wp.distance_to(WorldLayout.ELF_TOWERS[1]) > 3.8, "the warden stands outside the tower")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(info.has("tower_warden"), "the warden can be drawn")
+
+## Dwarves on the Far Downs (far west side quest): Brokk by his broken cart on the Road; the
+## brigands' hollow up in the downs; the packs carried back; silver taken or a ring instead.
+func test_dwarves_on_the_far_downs() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "dwarf_carter", ["find them"])
+	check(st.check({"quest": "dwarf_caravan", "stage": "track"}), "Brokk asks")
+	st.apply([{"setFlag": "caravan_band_gone"}, {"quest": "dwarf_caravan", "stage": "return"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["dwarf_carter"], st).node_id == "wait", "not until the packs are carried back")
+	st.fire(QuestBook.TRIGGERS, "pickup", "caravan_packs")
+	var gold := st.gold
+	_talk(st, "dwarf_carter", ["Take the silver"])
+	check(st.check({"quest": "dwarf_caravan", "outcome": "paid"}) and st.gold == gold + 25, "paid in silver")
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "dwarf_caravan", "stage": "track"}, {"quest": "dwarf_caravan", "stage": "return"}, {"setFlag": "caravan_packs"}])
+	_talk(st2, "dwarf_carter", ["Keep it", "Take the ring"])
+	check(st2.check({"quest": "dwarf_caravan", "outcome": "token"}) and st2.check({"hasItem": "iron_ring"}), "or a ring of the Blue Mountains")
+	for stage: String in QuestBook.QUESTS["dwarf_caravan"].stages:
+		check(Story.TARGETS["dwarf_caravan"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	var c := FarWestPlan.caravan()
+	check(WorldLayout.road_distance(c) > WorldLayout.road_half_width(c) + 1.0 and WorldLayout.road_distance(c) < 14.0, "the cart stands just off the Road")
+	var camp := FarWestPlan.camp()
+	check(WorldLayout.road_distance(camp) > 300.0, "the hollow is well up in the downs, away from the Road")
+	check(hm.normal(camp.x, camp.y).y > 0.94, "on fairly level ground")
+	check(hm.height(camp.x, camp.y) > WorldLayout.SEA_LEVEL + 5.0 and camp.x < WorldLayout.brandywine_x(camp.y) - 1000.0, "in the far west, on dry land")
+	check(Scatter.is_kept_clear(camp) and Scatter.is_kept_clear(c), "no trees in the camp or on the cart")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for e: Array in FarWestPlan.caravan_folk():
+		check(info.has(String(e[0])), "%s can be drawn" % e[0])
 
 ## The far west (22 Dec 2026): the Road runs on past Michel Delving over the Far Downs and through
 ## the Tower Hills to the Grey Havens on the Gulf; the sea fills the land's western edge, an unseen

@@ -191,6 +191,11 @@ func _ready() -> void:
 	havens.setup(heights, walker, story, far_west)
 	havens.feast = FeastPage.new()
 	add_child(havens.feast)
+	# Side quests on the far west's land: Dwarves on the Far Downs.
+	var fwt := FarWestTale.new()
+	add_child(fwt)
+	fwt.setup(heights, walker, story)
+	story.pony.outdoors.append(fwt)
 	# Rivendell: the house of Elrond in its hidden valley, and the Elves of the house.
 	var riv := Rivendell.new()
 	add_child(riv)
