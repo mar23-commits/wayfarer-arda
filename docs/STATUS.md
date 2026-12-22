@@ -609,3 +609,7 @@
   tables round the young mallorn, lanterns on poles, the garland on the tree, Sam and Rose and the
   others among Shire folk. A purse of ten pennies or a toast (quest `the_wedding`, outcomes "gift" and
   "toast"). `ShirePlan.wedding_*`, `ShireTale._build_wedding`, test `test_the_wedding`.
+- The year of plenty (Tale.PLENTY, 22 September 3020): after the wedding, coming to Farmer Cotton's
+  by day; three baskets of apples into his store (quest `year_of_plenty`, outcome "stored"). Sam's
+  young trees along the Bywater lane stand three times as tall from then (`ShirePlan.sapling_scale`).
+  Test `test_the_year_of_plenty`.

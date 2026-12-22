@@ -1066,3 +1066,13 @@ static func wedding_folk() -> Array:
 ## The tables stand from the day the wedding things are carried up until the wedding is over.
 static func wedding_tables_up(beat: int, carried: bool, done: bool) -> bool:
 	return (carried or beat >= Tale.WEDDING) and not done
+
+## The year of plenty (Tale.PLENTY, 22 September 3020): three baskets of apples under Farmer
+## Cotton's trees, to be carried into his store; and the young trees along the lane grown tall.
+static func plenty_baskets(hm: HeightMap) -> Array:
+	var h := cotton_farm(hm)
+	return [before_house(h, 2.6, -1.0), before_house(h, 3.0, -2.1), before_house(h, 3.6, -1.4)]
+
+## How tall Sam's young trees stand: just planted in the spring, grown past the hedges by the harvest.
+static func sapling_scale(beat: int) -> float:
+	return 3.0 if beat >= Tale.PLENTY else 1.0

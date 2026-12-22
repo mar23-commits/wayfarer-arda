@@ -117,6 +117,7 @@ func _init() -> void:
 		"test_number_three",
 		"test_sams_saplings",
 		"test_the_wedding",
+		"test_the_year_of_plenty",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1357,9 +1358,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"], [1, "May"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"], [6, "April"], [1, "May"], [22, "September"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
-	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.WEDDING + 1, "every beat has a name and a day (new beats add both)")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.PLENTY + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3414,6 +3415,35 @@ func test_number_three() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "his things stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
+
+## The year of plenty (Tale.PLENTY, 22 September 3020): after the wedding, at Farmer Cotton's by
+## day; three baskets of apples into his store; Sam's young trees grown past the hedges.
+func test_the_year_of_plenty() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.WEDDING
+	st.flags["near_cotton"] = true
+	check(Tale.next(st, 11.0, false) == Tale.WEDDING, "not before the wedding is over")
+	st.apply([{"quest": "the_wedding", "stage": "carry"}, {"quest": "the_wedding", "complete": "toast"}])
+	check(Tale.next(st, 22.0, false) == Tale.WEDDING, "not by night")
+	check(Tale.next(st, 11.0, false) == Tale.PLENTY, "the harvest")
+	check(Tale.begin(st, Tale.PLENTY, Tale.DAY[Tale.WEDDING]) == Tale.DAY[Tale.PLENTY], "the calendar turns to September")
+	_talk(st, "cotton", ["carry them in"])
+	check(st.check({"quest": "year_of_plenty", "stage": "carry"}), "Farmer Cotton asks")
+	for i in 3:
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "plenty_wait", "not until all three are in")
+		st.fire(QuestBook.TRIGGERS, "pickup", "plenty_%d" % (i + 1))
+	_talk(st, "cotton", ["good year"])
+	check(st.check({"quest": "year_of_plenty", "outcome": "stored"}), "the apples are in")
+	check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "plenty_after", "the young ones will talk of it")
+	check(ShirePlan.sapling_scale(Tale.NEW_ROW) == 1.0 and ShirePlan.sapling_scale(Tale.PLENTY) > 2.0, "the young trees grow past the hedges")
+	check(Story.TARGETS["year_of_plenty"].has("carry"), "the compass points to the baskets")
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var houses: Array = ShirePlan.cottages(hm, "bywater")
+	var others: Array = ShirePlan.harvest_sacks(hm) + ShirePlan.wedding_things(hm) + [ShirePlan.cotton_spot(hm), ShirePlan.rosie_spot(hm)]
+	for p: Vector2 in ShirePlan.plenty_baskets(hm):
+		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "the baskets stand outside the houses")
+		check(others.all(func(o): return p.distance_to(o) > 0.6), "and clear of the other things at the door")
 
 ## Sam and Rose's wedding (Tale.WEDDING, 1 May 3020): after the saplings Sam asks the hero to
 ## carry the wedding things up from Farmer Cotton's; on the first of May the Party Field is full,

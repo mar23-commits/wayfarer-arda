@@ -412,6 +412,18 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"year_of_plenty": {
+		"title": "The Year of Plenty",
+		"stages": {
+			"carry": "It is a year such as nobody in the Shire remembers: the barley so heavy it lies down, and Farmer Cotton's apple trees so laden that the branches crack. Three baskets of apples stand under the trees by his door, and he asked me to carry them into his store.",
+		},
+		"outcomes": {
+			"stored": "In the harvest of the year after the troubles I carried Farmer Cotton's apples into his store, three baskets of them, the reddest anybody had seen, and he said the young folk would talk of that year when they were old.",
+		},
+		"echoes": {
+			"stored": {"after_days": 5, "text": "In Bywater they say the young trees along the lane are taller than the hedges already, and there is ale enough in the Shire this year to float a boat."},
+		},
+	},
 	"the_wedding": {
 		"title": "A Wedding in May",
 		"stages": {
@@ -1200,7 +1212,11 @@ const DIALOGUES := {
 				"options": [{"text": "(Leave him be)"}]},
 		}},
 	"cotton": {"id": "cotton", "speaker": "Farmer Cotton",
-		"entries": [{"cond": {"quest": "bows_for_bywater", "done": true}, "node": "arms_after"},
+		"entries": [{"cond": {"quest": "year_of_plenty", "done": true}, "node": "plenty_after"},
+			{"cond": {"all": [{"quest": "year_of_plenty", "stage": "carry"}, {"flag": "plenty_1"}, {"flag": "plenty_2"}, {"flag": "plenty_3"}]}, "node": "plenty_done"},
+			{"cond": {"quest": "year_of_plenty", "stage": "carry"}, "node": "plenty_wait"},
+			{"cond": {"tale": Tale.PLENTY}, "node": "plenty"},
+			{"cond": {"quest": "bows_for_bywater", "done": true}, "node": "arms_after"},
 			{"cond": {"all": [{"quest": "bows_for_bywater", "stage": "carry"}, {"hasItem": "bundle_of_bows"}, {"flag": "arms_searcher_down"}]}, "node": "arms_fought"},
 			{"cond": {"all": [{"quest": "bows_for_bywater", "stage": "carry"}, {"hasItem": "bundle_of_bows"}, {"flag": "arms_bribed"}]}, "node": "arms_bribed"},
 			{"cond": {"all": [{"quest": "bows_for_bywater", "stage": "carry"}, {"hasItem": "bundle_of_bows"}, {"tale": Tale.ARMS}, {"night": true}]}, "node": "arms_unseen"},
@@ -1212,6 +1228,14 @@ const DIALOGUES := {
 			{"cond": {"quest": "cotton_harvest", "stage": "carry"}, "node": "carry_wait"},
 			{"cond": {"quest": "cotton_harvest", "stage": "go"}, "node": "first"}, {"node": "idle"}],
 		"nodes": {
+			"plenty": {"text": "Farmer Cotton is standing in his yard with his hands on his hips, looking at his apple trees, and shaking his head. \"Never seen the like,\" he says. \"Not in fifty year. Branches cracking with it. And the barley lying down for the weight, and the children all coming up golden-haired.\" He laughs. \"There's three baskets under the trees there I can't lift no more. If you'd carry them into the store, I'd take it kindly.\"",
+				"options": [{"text": "I'll carry them in.", "effects": [{"quest": "year_of_plenty", "stage": "carry"}]}, {"text": "Not now."}]},
+			"plenty_wait": {"text": "\"Three baskets, under the trees,\" Farmer Cotton says. \"Mind your back.\"",
+				"options": [{"text": "I'm going."}]},
+			"plenty_done": {"text": "Farmer Cotton looks into his store, at the apples heaped to the beams, and the smell of them comes out into the yard. \"There,\" he says softly. \"After the year we had. Who'd have thought it?\" He looks up the lane, towards the young trees along it, taller than the hedges now. \"Sam's doing, some of it. Folk say so, and I believe them.\"",
+				"options": [{"text": "A good year.", "effects": [{"quest": "year_of_plenty", "complete": "stored"}]}]},
+			"plenty_after": {"text": "\"The young ones'll talk of this year when they're old,\" Farmer Cotton says. \"You see if they don't.\"",
+				"options": [{"text": "They will."}]},
 			"idle": {"text": "A broad, brown-faced hobbit with straw in his hair nods to you from his gate. \"Fair day for it,\" he says, and looks at the sky the way farmers do.",
 				"options": [{"text": "Good day."}]},
 			"first": {"text": "A broad, brown-faced hobbit with straw in his hair comes to meet you at his gate, and shakes your hand hard. \"The landlord sent you? Good.\" He jerks his head at the lane, where a Man with a cart and a notched stick leans on the wall. \"That's the Gatherer. He's counted what's in the barn. He's not counted them three sacks by my door yet, for I only finished threshing them this morning.\"",
@@ -1691,6 +1715,9 @@ const TRIGGERS := [
 	{"on": "plant", "key": "sapling_5", "effects": [{"setFlag": "sapling_5"}, {"msg": "The last of the five, by the stump nearest the village. Sam will want to hear."}]},
 	{"on": "pickup", "key": "newrow_1", "effects": [{"setFlag": "newrow_1"}, {"msg": "Old Gamgee's chair, worn smooth on the arms. You carry it back up the lane to Number Three."}]},
 	{"on": "pickup", "key": "newrow_2", "effects": [{"setFlag": "newrow_2"}, {"msg": "The spade, the hoe and the fork, still tied together with the same string. Up the lane with them, and lean them by the new door."}]},
+	{"on": "pickup", "key": "plenty_1", "effects": [{"setFlag": "plenty_1"}, {"msg": "A basket of red apples, so full they roll off the top. Into Farmer Cotton's store with it."}]},
+	{"on": "pickup", "key": "plenty_2", "effects": [{"setFlag": "plenty_2"}, {"msg": "Another basket, and the smell of apples follows you into the dark of the store."}]},
+	{"on": "pickup", "key": "plenty_3", "effects": [{"setFlag": "plenty_3"}, {"msg": "The last basket, heaped up against the beams with the rest."}]},
 	{"on": "pickup", "key": "wed_1", "effects": [{"setFlag": "wed_1"}, {"msg": "A small cask of the Green Dragon's best, heavier than it looks. You carry it up to the Party Field and set it on a trestle under the young tree."}]},
 	{"on": "pickup", "key": "wed_2", "effects": [{"setFlag": "wed_2"}, {"msg": "A basket of new loaves under a cloth, still warm. Up to the Party Field with it, and onto the long table."}]},
 	{"on": "pickup", "key": "wed_3", "effects": [{"setFlag": "wed_3"}, {"msg": "A garland of cowslips, bluebells and apple blossom, as long as you are tall. You carry it up to the Party Field and hang it round the young mallorn's stem."}]},
