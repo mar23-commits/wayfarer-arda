@@ -147,7 +147,7 @@
 - `core/quarry.gd` (rules), `world/beast.gd`, `world/herds.gd`; game is `FightDirector.game`.
 - Fires offer "Cook at the fire" (`Fire.cook_at`); Q eats (`Herds.eat_best`); `Fighter.breath_regen`.
 - `tools/hunt_check.gd` runs a deer and a boar with a live tree; `tools/creatures/make_beast.py`.
-- Still to do: hares; butchering has no animation. (Hides now sell to Tam the shepherd in the wilds.)
+- Still to do: hares. The hero crouches over a beast while dressing it (`Beast.DRESS_TIME`). Hides sell to Tam the shepherd in the wilds.
 
 ## Chapter 2 (branch `chapter2-land`), started 20 Dec
 - Plan: Claude Doc "Wayfarer: Arda, chapter 2 plan (the road east)". Marcus chose "Add the land east

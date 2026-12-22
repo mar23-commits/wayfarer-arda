@@ -14,6 +14,7 @@ const GORE_REACH := 1.5
 const LIE_TIME := 0.7
 
 signal dressed(beast: Beast, got: Dictionary)
+const DRESS_TIME := 1.6        # seconds the hero stays crouched over the beast
 
 var kind := "deer"
 var herd_id := ""
@@ -215,7 +216,12 @@ func _lie_down(dt: float) -> void:
 		_model.rotation.z = k * PI * 0.5
 		_model.position.y = k * body_size().x * 0.18
 
-func _dress(_by: Node) -> void:
+func _dress(by: Node) -> void:
+	# The hero crouches over the beast while dressing it (the crouched pose, held a moment).
+	if by and "_body" in by and by._body is Person:
+		var body: Person = by._body
+		body.play_action("sneak_still", 1.0, 0.2)
+		body._action_left = maxf(body._action_left, DRESS_TIME)
 	var got := Quarry.gives(kind)
 	dressed.emit(self, got)
 	queue_free()
