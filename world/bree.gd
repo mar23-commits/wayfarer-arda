@@ -388,7 +388,8 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 		_box(wood, xf, Vector3(0, 3.8, 0), Vector3(11.0, 0.4, 0.5), 1.0)
 
 ## Chimney smoke rising from each point, added under `parent` (Bree's houses, the Shire's holes).
-static func add_smoke(parent: Node, points: Array) -> void:
+## `tint` and `size` make a mill's dark, heavy smoke.
+static func add_smoke(parent: Node, points: Array, tint := Color(0.75, 0.75, 0.78, 0.35), size := 1.0) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# Lit by the sun and moon like everything else, so smoke is grey by day and dark at night
@@ -411,9 +412,9 @@ static func add_smoke(parent: Node, points: Array) -> void:
 	g.set_color(1, Color(1, 1, 1, 0))
 	grad.gradient = g
 	mat.albedo_texture = grad
-	mat.albedo_color = Color(0.75, 0.75, 0.78, 0.35)
+	mat.albedo_color = tint
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.4, 1.4)
+	quad.size = Vector2(1.4, 1.4) * size
 	quad.material = mat
 	for p in points:
 		var gp := GPUParticles3D.new()
