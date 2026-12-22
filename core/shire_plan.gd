@@ -31,6 +31,12 @@ const CLEAR := 1.7               # trees keep this many radii from a village's c
 static func bag_end() -> Vector2:
 	return WorldLayout.HOBBITON_HILL + Vector2(0.0, WorldLayout.HOBBITON_HILL_RADIUS * 0.42)
 
+## Whether the Party Tree still stands at a beat of the tale: the Chief's Men cut it down the summer
+## Bagshot Row is emptied (the hobbits find it lying dead when they come home); a young mallorn
+## grows in its place from the spring of 3020.
+static func party_tree_standing(beat: int) -> bool:
+	return beat < Tale.ROW
+
 ## The Party Field beside Bag End, with the great tree in it.
 static func party_tree() -> Vector2:
 	return bag_end() + Vector2(-62.0, 30.0)

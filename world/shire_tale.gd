@@ -102,6 +102,8 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _party_state := -1             # 0 standing, 1 felled, 2 cleared (a young mallorn)
+var _party_field: Array = []      # [felled tree Node3D, young mallorn Node3D] where the Party Tree stood
 var _stumps: Array = []           # [stump Node3D, sapling Node3D, flag, Usable] along the Bywater lane
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
@@ -130,6 +132,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_new_row()
 	_build_lane_hedges()
 	_build_stumps()
+	_build_party_field()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -207,6 +210,7 @@ func _process(_dt: float) -> void:
 	_arms(st, hp)
 	_rising(st, hp)
 	_saplings(st)
+	_party_tree(st)
 	for e: Array in _new_row_things:
 		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.NEW_ROW and not st.flags.has(String(e[1])) \
 				and not st.check({"quest": "new_row", "done": true})
@@ -1822,3 +1826,131 @@ func _saplings(st: QuestState) -> void:
 		if is_instance_valid(u):
 			u.process_mode = Node.PROCESS_MODE_INHERIT if planting and not planted else Node.PROCESS_MODE_DISABLED
 			u.visible = planting and not planted
+
+
+## The Party Tree: cut down by the Chief's Men (the hobbits find it lying lopped and dead in the
+## field when they come home), from the summer Bagshot Row is emptied; cleared away by the spring,
+## and a young mallorn growing in its place, silver-stemmed, from Sam's nut.
+func _build_party_field() -> void:
+	var p := ShirePlan.party_tree()
+	var y := hm.height(p.x, p.y)
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.4, 0.32, 0.24)
+	bark.roughness = 1.0
+	var cut := StandardMaterial3D.new()
+	cut.albedo_color = Color(0.8, 0.68, 0.5)
+	cut.roughness = 1.0
+	var felled := Node3D.new()
+	felled.name = "FelledPartyTree"
+	add_child(felled)
+	felled.position = Vector3(p.x, y, p.y)
+	# The stump, sawn low, its pale cut face up.
+	var stump := CylinderMesh.new()
+	stump.top_radius = 1.05
+	stump.bottom_radius = 1.35
+	stump.height = 0.9
+	stump.radial_segments = 16
+	_part(felled, stump, bark, Vector3(0, 0.35, 0))
+	var face := CylinderMesh.new()
+	face.top_radius = 1.0
+	face.bottom_radius = 1.0
+	face.height = 0.03
+	face.radial_segments = 16
+	_part(felled, face, cut, Vector3(0, 0.81, 0))
+	# The trunk lying where it fell, its limbs lopped off and lying by it.
+	for t: Array in PARTY_TRUNK:
+		var c := CylinderMesh.new()
+		c.top_radius = float(t[1])
+		c.bottom_radius = float(t[2])
+		c.height = float(t[3])
+		c.radial_segments = 12
+		var at: Vector3 = t[0]
+		_part(felled, c, bark, Vector3(at.x, at.y + float(t[2]) * 0.9, at.z), t[4])
+		var end := CylinderMesh.new()
+		end.top_radius = float(t[2]) - 0.03
+		end.bottom_radius = float(t[2]) - 0.03
+		end.height = 0.03
+		end.radial_segments = 12
+		var rot: Vector3 = t[4]
+		var b := Basis.from_euler(rot)
+		_part(felled, end, cut, Vector3(at.x, at.y + float(t[2]) * 0.9, at.z) - b.y * (float(t[3]) * 0.5 + 0.01), rot)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.8, 1.8, 14.0)
+	cs.shape = box
+	body.add_child(cs)
+	body.position = Vector3(0, 0.9, 8.0)
+	felled.add_child(body)
+	felled.visible = false
+	felled.process_mode = Node.PROCESS_MODE_DISABLED
+	# The young mallorn: a slim silver-grey stem and a light crown of pale green-gold leaves.
+	var young := Node3D.new()
+	young.name = "YoungMallorn"
+	add_child(young)
+	young.position = Vector3(p.x, y, p.y)
+	var silver := StandardMaterial3D.new()
+	silver.albedo_color = Color(0.78, 0.78, 0.74)
+	silver.roughness = 0.6
+	silver.metallic = 0.15
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.03
+	stem.bottom_radius = 0.07
+	stem.height = 2.6
+	stem.radial_segments = 8
+	_part(young, stem, silver, Vector3(0, 1.3, 0))
+	var leaf := ShaderMaterial.new()
+	leaf.shader = load("res://shaders/leaves.gdshader")
+	leaf.set_shader_parameter("atlas", LeafAtlas.broad())
+	leaf.set_shader_parameter("leaf_a", Color(0.42, 0.5, 0.18))
+	leaf.set_shader_parameter("leaf_b", Color(0.7, 0.66, 0.28))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3020
+	var crown := SurfaceTool.new()
+	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 9:
+		var c := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(1.8, 2.7), rng.randf_range(-0.35, 0.35))
+		TreeFactory._card(crown, rng, c, rng.randf_range(0.6, 0.85), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
+	var cmesh := MeshKit.finish(crown)
+	cmesh.surface_set_material(0, leaf)
+	var mi := MeshInstance3D.new()
+	mi.mesh = cmesh
+	young.add_child(mi)
+	# A ring of stones round it, as a planted and cherished thing.
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.62, 0.6, 0.55)
+	stone.roughness = 1.0
+	for k in 10:
+		var a := TAU * k / 10.0
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.2
+		_part(young, sm, stone, Vector3(cos(a) * 0.75, 0.04, sin(a) * 0.75))
+	young.visible = false
+	_party_field = [felled, young]
+
+## The fallen trunk's pieces, from the stump: [centre on the ground, top radius, bottom radius,
+## length, rotation]. It fell south, down the field; two lopped limbs lie beside it.
+const PARTY_TRUNK := [
+	[Vector3(0.0, 0.0, 7.5), 0.6, 0.95, 13.0, Vector3(PI * 0.5, 0.0, 0.0)],
+	[Vector3(2.4, 0.0, 6.0), 0.18, 0.32, 5.5, Vector3(PI * 0.5, 0.0, 0.9)],
+	[Vector3(-2.2, 0.0, 10.5), 0.14, 0.26, 4.5, Vector3(PI * 0.5, 0.0, -0.7)],
+]
+
+func _party_tree(st: QuestState) -> void:
+	if _party_field.is_empty():
+		return
+	var beat := Tale.beat(st)
+	var standing := ShirePlan.party_tree_standing(beat)
+	var lying := not standing and beat < Tale.NEW_ROW
+	var felled: Node3D = _party_field[0]
+	var state := 0 if standing else (1 if lying else 2)
+	if state != _party_state:
+		_party_state = state
+		felled.visible = lying
+		felled.process_mode = Node.PROCESS_MODE_INHERIT if lying else Node.PROCESS_MODE_DISABLED
+		for n: Node in get_tree().get_nodes_in_group("party_tree"):
+			if n is Node3D:
+				(n as Node3D).visible = standing
+			n.process_mode = Node.PROCESS_MODE_INHERIT if standing else Node.PROCESS_MODE_DISABLED
+	(_party_field[1] as Node3D).visible = beat >= Tale.NEW_ROW

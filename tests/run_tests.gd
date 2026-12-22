@@ -105,6 +105,7 @@ func _init() -> void:
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
 		"test_bree_has_hobbit_holes",
+		"test_the_party_tree_felled",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3483,6 +3484,26 @@ func test_bree_has_hobbit_holes() -> void:
 		check(sin(float(h.facing)) < -0.5, "its door looks west down the slope")
 		for house: Dictionary in TownPlan.houses(hm):
 			check(p.distance_to(house.pos) > float(h.width) + 10.0, "no house on the bank of the hole at %s" % p)
+
+## The Party Tree stands until the Chief's Men cut it down (from the summer Bagshot Row is
+## emptied), lies felled when the hobbits come home, and is gone by the spring of 3020, a young
+## mallorn in its place. The fallen trunk lies on open ground, off the Road and out of the holes.
+func test_the_party_tree_felled() -> void:
+	check(ShirePlan.party_tree_standing(Tale.MILL), "the Party Tree stands in the spring of 3019")
+	check(not ShirePlan.party_tree_standing(Tale.ROW), "felled by Midsummer")
+	check(not ShirePlan.party_tree_standing(Tale.HOMECOMING), "and lying felled when the hobbits come home")
+	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
+	check(src.contains("beat >= Tale.NEW_ROW") and src.contains("YoungMallorn"), "a young mallorn grows where it stood from the spring of 3020")
+	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"party_tree\")"), "the standing tree can be hidden")
+	var p := ShirePlan.party_tree()
+	for t: Array in ShireTale.PARTY_TRUNK:
+		var at: Vector3 = t[0]
+		var b := Basis.from_euler(t[4])
+		for e: float in [-0.5, 0.5]:
+			var q: Vector3 = at + b.y * float(t[3]) * e
+			var g := p + Vector2(q.x, q.z)
+			check(WorldLayout.road_distance(g) > 6.0, "the fallen trunk lies off the Road")
+			check(ShirePlan.holes().all(func(h): return g.distance_to(h.pos) > float(h.width) + 4.0), "and clear of the holes")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")

@@ -316,8 +316,10 @@ func _build_party_tree() -> void:
 	mi.mesh = TreeFactory.build(TreeFactory.Kind.OAK, 3018, 2)
 	mi.scale = Vector3.ONE * 1.7
 	mi.position = Vector3(p.x, hm.height(p.x, p.y) - 0.2, p.y)
+	mi.add_to_group("party_tree")   # felled by the Chief's Men (world/shire_tale.gd hides it then)
 	add_child(mi)
 	var body := StaticBody3D.new()
+	body.add_to_group("party_tree")
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 0.9
