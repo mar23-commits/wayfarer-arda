@@ -548,6 +548,15 @@
   are down or fled, a shout and a horn from the lanes, and Merry comes out to say it is won
   (outcome "held"). Places `ShirePlan.homecoming_spots/waymeet_hold/waymeet_men_from`; test
   `test_the_shire_rises`.
-- Next step: after the battle (Sharkey at Bag End, 3 November, belongs to Frodo; the hero is not
-  there), then the healing of the Shire in 3020, or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+- The battle's lane: on the battle's morning two farm carts lie across the lane up into Bywater
+  and six hobbits with the Tooks' bows stand either side (`ShirePlan.battle_lane/battle_carts/
+  battle_archers`), built out of sight, gone once it is over. A rise in the field hides them from
+  the Road itself.
+- Number Three (Tale.NEW_ROW, 6 April 3020): after the battle Sam asks the hero to help his old dad
+  home; the winter passes, and coming to Bagshot Row by day in spring the Row is dug out fresh (the
+  stakes are gone). Old Gamgee waits at Number Three in his best waistcoat; his chair, tools and
+  seed potatoes are by the cottage down the lane (`ShirePlan.gaffer_cottage/new_row_things`), to
+  be carried back up (outcome "home"). Test `test_number_three`.
+- Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
+  spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.

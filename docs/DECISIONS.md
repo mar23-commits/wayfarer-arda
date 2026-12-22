@@ -313,3 +313,7 @@ What was decided and why. Newest first.
 - Asked Marcus with a card (homecoming and battle as two beats, the battle only, or later); built
   the recommended one while waiting: two beats, and the hero holds the Road from Waymeet behind
   the hobbits, as the spec says. The lane fight itself is never shown with the hero in it.
+
+## Number Three (22 Dec 2026, overnight)
+- After the battle: the spring of 3020 and old Gamgee home to a rebuilt Number Three, a payoff for
+  the Bagshot Row quest. Sam gives the quest (not yet married: "Rosie Cotton", not "my Rose").

@@ -1129,7 +1129,7 @@ const DIALOGUES := {
 			{"cond": {"quest": "bagshot_row", "stage": "carry"}, "node": "carry_wait"},
 			{"cond": {"quest": "bagshot_row", "stage": "go"}, "node": "first"}, {"node": "idle"}],
 		"nodes": {
-			"home_first": {"text": "Old Gamgee stands in front of Number Three in his best waistcoat, looking at the new round door, green-painted, and the new-turned garden, and the step scrubbed white. \"Well, there it is,\" he says gruffly. \"Dug out proper, the way it was. They've not got it quite right, mind, but it'll do.\" He sniffs. \"My things are down the lane at the cottage, where you carried them. I'll not go in without them.\"",
+			"home_first": {"text": "Old Gamgee stands in front of Number Three in his best waistcoat, looking at the round door, blue and new-painted, and the new-turned garden, and the step scrubbed white. \"Well, there it is,\" he says gruffly. \"Dug out proper, the way it was. They've not got it quite right, mind, but it'll do.\" He sniffs. \"My things are down the lane at the cottage, where you carried them. I'll not go in without them.\"",
 				"options": [{"text": "I'll fetch them up.", "effects": [{"quest": "new_row", "stage": "carry"}]}]},
 			"home_wait": {"text": "\"The chair, the tools and the potatoes,\" old Gamgee says. \"Down the lane, by the blue door. Mind that sack: it's this year's seed.\"",
 				"options": [{"text": "I'm going."}]},
