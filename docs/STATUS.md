@@ -589,6 +589,8 @@
 - The Chief's gate-house at the Brandywine Bridge: from the harvest of 3019 a new two-storey brick
   house with narrow windows stands in place of the gatekeepers' hut (`ShirePlan.gate_house`), gone
   in the spring of 3020.
+- The Shirriff-house at Frogmorton (`ShirePlan.shirriff_house`): the same ugly brick house as the
+  Bridge's (`ShireTale._brick_house`), beside the Road at the village's west end, same dates.
 - Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
   a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
