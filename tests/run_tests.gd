@@ -104,6 +104,7 @@ func _init() -> void:
 		"test_hedges_never_bare",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
+		"test_bree_has_hobbit_holes",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3466,6 +3467,22 @@ func test_staddle_has_hobbit_holes() -> void:
 		check(fwd.dot((c - p).normalized()) > 0.9, "its door looks down over the village")
 		for house: Dictionary in VillagePlan.houses(hm, "staddle"):
 			check(p.distance_to(house.pos) > float(h.width) + 10.0 - 0.01, "no cottage on the bank of the hole at %s" % p)
+
+## Bree's own hobbits live in holes up the hill above the Big Folk's houses (the town's plan always
+## said so): inside the dike, higher than the town's middle, doors looking west down the slope, and
+## no house on a hole's bank.
+func test_bree_has_hobbit_holes() -> void:
+	var hm := heights()
+	var c := WorldLayout.TOWN_CENTRE
+	var br := ShirePlan.holes().filter(func(h): return h.village == "bree")
+	check(br.size() >= 3, "Bree has its holes (%d)" % br.size())
+	for h: Dictionary in br:
+		var p: Vector2 = h.pos
+		check(WorldLayout.town_ellipse(p) < 0.9 and ShirePlan.dug_land(p), "the hole at %s is inside the dike, dug in" % p)
+		check(hm.height(p.x, p.y) > hm.height(c.x, c.y) + 4.0, "and up the hill")
+		check(sin(float(h.facing)) < -0.5, "its door looks west down the slope")
+		for house: Dictionary in TownPlan.houses(hm):
+			check(p.distance_to(house.pos) > float(h.width) + 10.0, "no house on the bank of the hole at %s" % p)
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")

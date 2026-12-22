@@ -89,14 +89,25 @@ static func holes() -> Array:
 		var p: Vector2 = st + STADDLE_HOLES[k]
 		var to := st - p
 		out.append({"pos": p, "facing": atan2(to.x, to.y), "width": 6.0, "door": st_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "staddle"})
+	# Bree: the hobbits of Bree itself live up the hill above the Big Folk's houses, in holes
+	# looking west down the slope.
+	var br_cols := [Color(0.6, 0.45, 0.2), Color(0.25, 0.4, 0.3), Color(0.5, 0.2, 0.18), Color(0.35, 0.35, 0.5), Color(0.55, 0.5, 0.25)]
+	for k in BREE_HOLES.size():
+		var v: Array = BREE_HOLES[k]
+		out.append({"pos": v[0], "facing": float(v[1]), "width": 6.0, "door": br_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "bree"})
 	return out
+
+## Bree's holes: [pos, facing], high on the hill's slope inside the dike, clear of the houses.
+const BREE_HOLES := [[Vector2(112.0, -155.0), -1.6], [Vector2(160.0, -82.0), -1.0], [Vector2(176.0, -98.0), -1.0],
+	[Vector2(194.0, -86.0), -0.6], [Vector2(204.0, -52.0), -0.85]]
 
 ## Staddle's holes, from the village's middle: up the slope to its north-west (the hill rises that way).
 const STADDLE_HOLES := [Vector2(-38.0, -38.0), Vector2(-20.0, -52.0), Vector2(2.0, -56.0), Vector2(23.0, -50.0)]
 
-## Where the land is dug for holes: the Shire, Buckland, and Staddle's slope in Bree-land.
+## Where the land is dug for holes: the Shire, Buckland, Bree and Staddle's slope in Bree-land.
 static func dug_land(p: Vector2) -> bool:
-	return WorldLayout.shire(p) > 0.0 or WorldLayout.in_buckland(p) or p.distance_to(VillagePlan.VILLAGES.staddle.centre) < 150.0
+	return WorldLayout.shire(p) > 0.0 or WorldLayout.in_buckland(p) or WorldLayout.town_ellipse(p) < 1.0 \
+		or p.distance_to(VillagePlan.VILLAGES.staddle.centre) < 150.0
 
 ## A hole's size, shared by the land (core/terrain_height.gd digs the bank and yard) and the
 ## drawing (world/shire.gd): half-widths rx (across) and rz (back), the face's height ry above the
