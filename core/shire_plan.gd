@@ -165,11 +165,16 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
+const CRICKHOLLOW_SIZE := Vector2(13.0, 7.5)
 static func cottages(hm: HeightMap, id: String) -> Array:
 	var v: Dictionary = VILLAGES[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(v.seed)
 	var out: Array = []
+	if id == "crickhollow":
+		# The house at Crickhollow, as the book has it: old-fashioned, wide and low, a turf roof,
+		# round windows and a big round door (built by world/shire.gd, not as a cottage).
+		return [{"pos": v.centre, "size": CRICKHOLLOW_SIZE, "facing": 0.35, "storeys": 1, "roof": "turf", "kind": "crickhollow", "village": id}]
 	if id == "bywater":
 		out.append(_inn(WorldLayout.BYWATER + Vector2(10.0, 50.0), id, "The Green Dragon"))
 	elif id == "frogmorton":

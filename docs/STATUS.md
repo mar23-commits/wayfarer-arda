@@ -562,6 +562,9 @@
   Bywater lane outside the hedges (`ShirePlan.lane_stumps`). Sam, with his barrow and his little
   box, asks the hero to plant five young trees by them ("Plant a young tree by the stump"); he
   comes after with a pinch of grey dust at each root (outcome "planted"). Test `test_sams_saplings`.
+- Hedges are never bare: every leaf-card hedge uses `TreeFactory.hedge_material` (rule test).
+- Crickhollow as the book has it: wide and low, a turf roof, round windows and a big round green
+  door (`Shire._build_crickhollow`, `ShirePlan.CRICKHOLLOW_SIZE`); no longer a thatched cottage.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
