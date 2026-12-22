@@ -317,3 +317,6 @@ What was decided and why. Newest first.
 ## Number Three (22 Dec 2026, overnight)
 - After the battle: the spring of 3020 and old Gamgee home to a rebuilt Number Three, a payoff for
   the Bagshot Row quest. Sam gives the quest (not yet married: "Rosie Cotton", not "my Rose").
+- Buildings as the books have them (22 Dec 2026, from Marcus's ask to check that places look right):
+  Crickhollow is old-fashioned, wide and low with a turf roof, round windows and a round door, not a
+  thatched cottage; Staddle, where most of Bree-land's hobbits live, gets hobbit-holes in its slope.
