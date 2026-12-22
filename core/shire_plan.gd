@@ -673,6 +673,36 @@ static func rules_board(hm: HeightMap) -> Array:
 	var right := Vector2(cos(f), -sin(f))
 	return [(c.pos as Vector2) + fwd * ((c.size as Vector2).y * 0.5 + 2.2) - right * 3.4, f]
 
+## The Shirriff-house at Frogmorton, where the hobbits are lodged on their way home: as ugly as the
+## gate-house at the Bridge, two storeys of brick beside the Road at the village's west end. Up from
+## the harvest of 3019 until the spring of 3020 (`gate_house_up`). Clear of the cottages, the inn,
+## the Shirriffs' post and their notice board.
+static func shirriff_house(hm: HeightMap) -> Dictionary:
+	var a0 := WorldLayout.road_along(WorldLayout.FROGMORTON)
+	var houses := cottages(hm, "frogmorton")
+	var keep: Array = [rules_board(hm)[0]]
+	keep.append_array(shirriff_spots(hm))
+	for d: float in [-70.0, -85.0, -100.0, -115.0, -130.0, 70.0, 90.0]:
+		for sd: float in [1.0, -1.0]:
+			var r := WorldLayout.road_at(a0 + d)
+			var n := (WorldLayout.road_at(a0 + d + 2.0) - r).normalized()
+			var side := Vector2(n.y, -n.x) * sd
+			var p := r + side * (WorldLayout.road_half_width(r) + 5.0 + GATE_HOUSE_SIZE.y * 0.5)
+			var h := {"pos": p, "size": GATE_HOUSE_SIZE, "facing": atan2(-side.x, -side.y)}
+			var reach := GATE_HOUSE_SIZE.length() * 0.5
+			if houses.any(func(c): return p.distance_to(c.pos) < reach + (c.size as Vector2).length() * 0.5 + 5.0):
+				continue
+			if keep.any(func(k): return p.distance_to(k) < reach + 6.0):
+				continue
+			if holes().any(func(hh): return p.distance_to(hh.pos) < reach + float(hh.width) + 10.0):
+				continue
+			if WorldLayout.water_closest(p).x < reach + 8.0:
+				continue
+			if hm and TownPlan._slope_under(hm, h) > 2.5:
+				continue
+			return h
+	return {}
+
 const MILL_SITE_SIZE := Vector2(12.0, 9.0)   # the new mill's footings: along the Water, depth
 static var _mill_site_cache := {}
 
