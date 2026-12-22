@@ -321,3 +321,6 @@ What was decided and why. Newest first.
   Crickhollow is old-fashioned, wide and low with a turf roof, round windows and a round door, not a
   thatched cottage; Staddle, where most of Bree-land's hobbits live, gets hobbit-holes in its slope, and Bree's own
   hobbits get holes up the hill above the Big Folk's houses.
+- The Party Tree (22 Dec 2026): the books do not date its felling; we fell it with Bagshot Row's
+  emptying (June 3019), so it lies dead in the field on the homecoming, as the hobbits find it. The
+  young mallorn shows from 6 April 3020 (Sam plants the nut that spring; the books say it sprouts then).

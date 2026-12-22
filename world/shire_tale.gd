@@ -1886,12 +1886,12 @@ func _build_party_field() -> void:
 	add_child(young)
 	young.position = Vector3(p.x, y, p.y)
 	var silver := StandardMaterial3D.new()
-	silver.albedo_color = Color(0.78, 0.78, 0.74)
+	silver.albedo_color = Color(0.66, 0.66, 0.62)
 	silver.roughness = 0.6
 	silver.metallic = 0.15
 	var stem := CylinderMesh.new()
-	stem.top_radius = 0.03
-	stem.bottom_radius = 0.07
+	stem.top_radius = 0.035
+	stem.bottom_radius = 0.09
 	stem.height = 2.6
 	stem.radial_segments = 8
 	_part(young, stem, silver, Vector3(0, 1.3, 0))
@@ -1904,9 +1904,18 @@ func _build_party_field() -> void:
 	rng.seed = 3020
 	var crown := SurfaceTool.new()
 	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 9:
-		var c := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(1.8, 2.7), rng.randf_range(-0.35, 0.35))
-		TreeFactory._card(crown, rng, c, rng.randf_range(0.6, 0.85), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
+	for k in 18:
+		var c := Vector3(rng.randf_range(-0.55, 0.55), rng.randf_range(1.2, 2.7), rng.randf_range(-0.55, 0.55))
+		TreeFactory._card(crown, rng, c, rng.randf_range(0.75, 1.05), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
+	# A few slim limbs out from the stem under the crown.
+	for k in 4:
+		var limb := CylinderMesh.new()
+		limb.top_radius = 0.012
+		limb.bottom_radius = 0.025
+		limb.height = 0.8
+		limb.radial_segments = 5
+		var a := TAU * k / 4.0 + 0.4
+		_part(young, limb, silver, Vector3(cos(a) * 0.28, 1.55 + k * 0.22, sin(a) * 0.28), Vector3(0.0, -a, -0.9))
 	var cmesh := MeshKit.finish(crown)
 	cmesh.surface_set_material(0, leaf)
 	var mi := MeshInstance3D.new()
