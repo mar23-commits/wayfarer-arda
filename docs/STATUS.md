@@ -538,5 +538,16 @@
   root-cellar. From the beat a Man (foe who parleys) searches the top lane by day (8 to 19): come
   back after dark ("unseen"), pay him 5 ("bribed", he goes), or fight ("fought"). Test
   `test_bows_for_bywater`. This sets up Bywater rising when the four hobbits come home.
-- Next step: the hobbits come home (30 October to 3 November 3019) and Bywater rises. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
+- The Shire rises (Tale.HOMECOMING, 1 November, and Tale.BYWATER, 3 November 3019): once the bows
+  are hidden, coming to Farmer Cotton's in the late afternoon, the four ride home into Bywater and
+  the horn is blown. Merry (in mail, a little taller), Pippin (black and silver), Sam and Frodo
+  (no sword) are at Cotton's from then on (new people `merry_home`, `pippin_home`, `sam_home`,
+  `frodo_home`). Merry asks the hero to hold the Road west of Bywater while the hobbits take the
+  Men in the lane (the Scouring belongs to the hobbits). Standing on the Road there by day brings
+  the battle's morning: the four brigands come along the Road from Waymeet at the hero; when all
+  are down or fled, a shout and a horn from the lanes, and Merry comes out to say it is won
+  (outcome "held"). Places `ShirePlan.homecoming_spots/waymeet_hold/waymeet_men_from`; test
+  `test_the_shire_rises`.
+- Next step: after the battle (Sharkey at Bag End, 3 November, belongs to Frodo; the hero is not
+  there), then the healing of the Shire in 3020, or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.

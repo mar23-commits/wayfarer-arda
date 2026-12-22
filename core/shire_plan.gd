@@ -751,7 +751,7 @@ static func homecoming_spots(hm: HeightMap) -> Array:
 ## Where the hero holds the Road for the battle: on the Road west of where the Bywater lane
 ## leaves it, towards Waymeet.
 const WAYMEET_HOLD := 90.0      # metres west along the Road from the point nearest Bywater
-const WAYMEET_FROM := 230.0     # ... and where the Men come from
+const WAYMEET_FROM := 330.0     # ... and where the Men come from (far off, so they come into sight walking)
 static func waymeet_hold() -> Vector2:
 	return WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER) - WAYMEET_HOLD)
 
