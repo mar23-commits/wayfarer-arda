@@ -31,9 +31,9 @@ func _seen(p: Vector2) -> bool:
 	var at := Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y)
 	return not cam.is_position_behind(at) and cam.global_position.distance_to(at) < 120.0
 
-func _place(id: String, p: Vector2, look: Vector2, talk: bool) -> Person:
+func _place(id: String, p: Vector2, look: Vector2, talk: bool, floor_y := -INF) -> Person:
 	var to := look - p
-	return story.place_shire_person(id, Vector3(p.x, hm.height(p.x, p.y), p.y), atan2(to.x, to.y), talk)
+	return story.place_shire_person(id, Vector3(p.x, maxf(hm.height(p.x, p.y), floor_y), p.y), atan2(to.x, to.y), talk)
 
 func _process(dt: float) -> void:
 	if hero == null or story == null or story.state == null:
@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 			var id: String = e[0]
 			if st.flags.has("ship_sailed") and id in HavensPlan.SAIL:
 				continue
-			var p: Person = _place(id, e[1], ship_at, bool(e[2]))
+			var p: Person = _place(id, e[1], ship_at, bool(e[2]), FarWest.QUAY_TOP)   # on the quay's stones, not the sea-bed
 			if p:
 				_quay[id] = p
 	# The ship sails: those going aboard go up the gangway, and she draws out into the West.

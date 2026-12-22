@@ -3493,6 +3493,7 @@ func test_the_last_ship() -> void:
 		on_quay += 1
 		check(QuestBook.DIALOGUES.has(String(e[0])) or not bool(e[2]), "%s has words if spoken to" % e[0])
 	check(on_quay >= 8, "the company on the quay")
+	check(FileAccess.get_file_as_string("res://world/havens_tale.gd").contains("FarWest.QUAY_TOP)"), "they stand on the quay's stones, not on the sea-bed under it")
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	for e: Array in HavensPlan.quay_folk() + HavensPlan.farewell_spots():
 		check(info.has(String(e[0])), "%s can be drawn" % e[0])
