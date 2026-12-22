@@ -569,6 +569,12 @@
   dug into the land like the Shire's (`ShirePlan.dug_land`), checked by the same hole rules.
 - Bree has hobbit-holes too: five up the hill above the houses, inside the dike, looking west
   (`ShirePlan.BREE_HOLES`); houses keep clear of their banks.
+- The Party Tree is cut down by the Chief's Men from the summer Bagshot Row is emptied (Tale.ROW):
+  the stump and the lopped trunk lie in the field when the hobbits come home; from spring 3020
+  (Tale.NEW_ROW) it is cleared and a young silver-stemmed mallorn grows in its place, ringed with
+  stones (`ShireTale._build_party_field`, `ShirePlan.party_tree_standing`).
+- Felled trunks and stumps wear real bark laid on in world space (`TreeFactory.cut_bark_material`),
+  a rule test over world/.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.
