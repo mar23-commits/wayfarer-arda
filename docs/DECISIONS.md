@@ -353,3 +353,7 @@ What was decided and why. Newest first.
 - The ending feast (22 Dec 2026): after the Havens, Sam asks the hero home; a week on there is a
   supper in the Party Field, where every finished quest's ending is read back and "What became of
   them" follows from the hero's choices (core/ending.gd). Play goes on afterwards.
+- 22 Dec 2026: while the "what next" card waits, filled the far west with side quests (the
+  recommended option). Dwarves on the Far Downs (a robbed Dwarf caravan, brigands in the downs) and
+  Wolves under the Towers (an unnamed Elf warden, not a canon figure; the hero holds a shepherds'
+  fold at dusk). Rewards stay small: pennies or a token, a leaf-pin or the view west. Build "farwest".
