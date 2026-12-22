@@ -102,6 +102,7 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _huts: Node3D                  # the Chief's Men's huts in Bag End's garden
 var _quarry: Node3D                # Bagshot Row dug away, from the homecoming to the spring
 var _quarry_state := -1
 var _party_state := -1             # 0 standing, 1 felled, 2 cleared (a young mallorn)
@@ -136,6 +137,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_stumps()
 	_build_party_field()
 	_build_quarry()
+	_build_bag_end_huts()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -215,6 +217,11 @@ func _process(_dt: float) -> void:
 	_saplings(st)
 	_party_tree(st)
 	_bagshot_quarry(st)
+	if _huts:
+		var spoiled := ShirePlan.bag_end_spoiled(Tale.beat(st))
+		if _huts.visible != spoiled:
+			_huts.visible = spoiled
+			_huts.process_mode = Node.PROCESS_MODE_INHERIT if spoiled else Node.PROCESS_MODE_DISABLED
 	for e: Array in _new_row_things:
 		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.NEW_ROW and not st.flags.has(String(e[1])) \
 				and not st.check({"quest": "new_row", "done": true})
@@ -2121,3 +2128,67 @@ func _bagshot_quarry(st: QuestState) -> void:
 		elif n is GPUParticles3D:
 			(n as GPUParticles3D).emitting = not torn
 		n.process_mode = Node.PROCESS_MODE_DISABLED if torn else Node.PROCESS_MODE_INHERIT
+
+
+## Bag End's garden spoiled: two huts of raw planks with tarred lean-to roofs, and a heap of
+## rubbish and broken things by them (ShirePlan.bag_end_huts).
+func _build_bag_end_huts() -> void:
+	_huts = Node3D.new()
+	_huts.name = "BagEndHuts"
+	add_child(_huts)
+	var raw := _planks(Color(0.8, 0.72, 0.6))
+	var dark := _planks(Color(0.42, 0.33, 0.25))
+	var tar := StandardMaterial3D.new()
+	tar.albedo_color = Color(0.1, 0.09, 0.08)
+	tar.roughness = 0.85
+	for h: Dictionary in ShirePlan.bag_end_huts():
+		var at: Vector2 = h.pos
+		var size: Vector2 = h.size
+		var y := hm.height(at.x, at.y)
+		for c: Vector2 in TownPlan.corners(h):
+			y = minf(y, hm.height(c.x, c.y))
+		var hut := Node3D.new()
+		_huts.add_child(hut)
+		hut.position = Vector3(at.x, y, at.y)
+		hut.rotation.y = float(h.facing)
+		const WALL := 2.3
+		_part(hut, _boxm(Vector3(size.x, WALL + 0.6, size.y)), raw, Vector3(0, (WALL - 0.6) * 0.5, 0))
+		for i in 5:
+			for sd: float in [-1.0, 1.0]:
+				_part(hut, _boxm(Vector3(0.14, WALL, 0.07)), dark, Vector3(-size.x * 0.5 + 0.1 + i * (size.x - 0.2) / 4.0, WALL * 0.5, sd * (size.y * 0.5 + 0.035)))
+		# A lean-to roof, high at the back, tarred.
+		var slope := atan2(0.6, size.y)
+		_part(hut, _boxm(Vector3(size.x + 0.5, 0.1, size.y + 0.7)), tar, Vector3(0, WALL + 0.3, 0), Vector3(slope, 0, 0))
+		_part(hut, _boxm(Vector3(1.0, 1.9, 0.06)), dark, Vector3(0.6, 0.95, size.y * 0.5 + 0.07))
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(size.x, WALL, size.y)
+		cs.shape = bs
+		body.add_child(cs)
+		body.position = Vector3(0, WALL * 0.5, 0)
+		hut.add_child(body)
+	# The rubbish heap: broken boards, a smashed barrel, sacks.
+	var rp := ShirePlan.bag_end() + ShirePlan.BAG_END_RUBBISH
+	var ry := hm.height(rp.x, rp.y)
+	var sack := StandardMaterial3D.new()
+	sack.albedo_color = Color(0.5, 0.45, 0.36)
+	sack.roughness = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1419
+	for k in 9:
+		var a := rng.randf() * TAU
+		var r := rng.randf() * 1.2
+		_part(_huts, _boxm(Vector3(rng.randf_range(0.8, 1.6), 0.04, 0.18)), dark, Vector3(rp.x + cos(a) * r, ry + 0.1 + k * 0.04, rp.y + sin(a) * r), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
+	for k in 3:
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.25
+		cm.height = 0.8
+		_part(_huts, cm, sack, Vector3(rp.x + rng.randf_range(-1.0, 1.0), ry + 0.22, rp.y + rng.randf_range(-1.0, 1.0)), Vector3(PI * 0.5, rng.randf() * TAU, 0))
+	var barrel := CylinderMesh.new()
+	barrel.top_radius = 0.3
+	barrel.bottom_radius = 0.3
+	barrel.height = 0.8
+	_part(_huts, barrel, dark, Vector3(rp.x + 1.2, ry + 0.3, rp.y - 0.6), Vector3(PI * 0.5, 0.7, 0))
+	_huts.visible = false
+	_huts.process_mode = Node.PROCESS_MODE_DISABLED

@@ -37,6 +37,21 @@ static func bag_end() -> Vector2:
 static func party_tree_standing(beat: int) -> bool:
 	return beat < Tale.ROW
 
+## Bag End under the Chief's Men: huts of raw planks run up in the garden west of the door and a
+## heap of rubbish by them, from the summer Bagshot Row is emptied until the spring of 3020.
+const BAG_END_HUTS := [[Vector2(-16.0, 12.0), PI * 0.5], [Vector2(-23.0, 17.0), PI * 0.4]]
+const BAG_END_HUT_SIZE := Vector2(4.5, 3.2)
+const BAG_END_RUBBISH := Vector2(-11.0, 17.0)
+
+static func bag_end_huts() -> Array:
+	var out: Array = []
+	for v: Array in BAG_END_HUTS:
+		out.append({"pos": bag_end() + (v[0] as Vector2), "size": BAG_END_HUT_SIZE, "facing": float(v[1])})
+	return out
+
+static func bag_end_spoiled(beat: int) -> bool:
+	return beat >= Tale.ROW and beat < Tale.NEW_ROW
+
 ## The Party Field beside Bag End, with the great tree in it.
 static func party_tree() -> Vector2:
 	return bag_end() + Vector2(-62.0, 30.0)

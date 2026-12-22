@@ -108,6 +108,7 @@ func _init() -> void:
 		"test_the_party_tree_felled",
 		"test_the_new_mill_through_the_tale",
 		"test_bagshot_row_quarried",
+		"test_bag_end_huts",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3536,6 +3537,23 @@ func test_bagshot_row_quarried() -> void:
 	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"bagshot_row\")"), "the Row's holes can be hidden")
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_quarry") and src.contains("ShirePlan.row_quarried("), "the quarry shows in their place")
+
+## Bag End under the Chief's Men: huts in its garden and a rubbish heap, from the summer of 3019 to
+## the spring of 3020, on level ground and clear of every hole's bank and yard.
+func test_bag_end_huts() -> void:
+	var hm := heights()
+	check(not ShirePlan.bag_end_spoiled(Tale.MILL) and ShirePlan.bag_end_spoiled(Tale.HOMECOMING) and not ShirePlan.bag_end_spoiled(Tale.NEW_ROW), "the huts stand from the summer of 3019 until the spring")
+	var spots: Array = []
+	for h: Dictionary in ShirePlan.bag_end_huts():
+		check(TownPlan._slope_under(hm, h) < 1.5, "the hut at %s stands on level ground" % h.pos)
+		spots.append([h.pos, (h.size as Vector2).length() * 0.5])
+	spots.append([ShirePlan.bag_end() + ShirePlan.BAG_END_RUBBISH, 1.6])
+	for sp: Array in spots:
+		var p: Vector2 = sp[0]
+		for hole: Dictionary in ShirePlan.holes():
+			var sh := ShirePlan.hole_shape(hole)
+			check(p.distance_to(hole.pos) > float(sp[1]) + maxf(float(sh.yard), float(sh.rx)) + 2.0, "%s is clear of the %s's bank and yard" % [p, hole.kind])
+	check(TownPlan._overlaps(ShirePlan.bag_end_huts()[0], [ShirePlan.bag_end_huts()[1]]) == false, "the huts stand apart")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")
