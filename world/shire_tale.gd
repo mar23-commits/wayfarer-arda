@@ -102,6 +102,7 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _grange: Array = []            # [the Old Grange, the tarred sheds in its place]
 var _chief_row: Node3D             # the Chief's mean new houses by the Road at Bywater
 var _huts: Node3D                  # the Chief's Men's huts in Bag End's garden
 var _quarry: Node3D                # Bagshot Row dug away, from the homecoming to the spring
@@ -140,6 +141,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_quarry()
 	_build_bag_end_huts()
 	_build_chief_row()
+	_build_grange()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -219,6 +221,13 @@ func _process(_dt: float) -> void:
 	_saplings(st)
 	_party_tree(st)
 	_bagshot_quarry(st)
+	if not _grange.is_empty():
+		var gs := ShirePlan.grange_stage(Tale.beat(st))
+		for i in 2:
+			var n: Node3D = _grange[i]
+			if n.visible != (gs == i):
+				n.visible = gs == i
+				n.process_mode = Node.PROCESS_MODE_INHERIT if gs == i else Node.PROCESS_MODE_DISABLED
 	if _chief_row:
 		var up := ShirePlan.chief_row_standing(Tale.beat(st))
 		if _chief_row.visible != up:
@@ -2255,3 +2264,87 @@ func _build_chief_row() -> void:
 	_chief_row.add_child(body)
 	_chief_row.visible = false
 	_chief_row.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## The Old Grange: a long barn of old grey stone under deep thatch, with great double doors in its
+## side; and the rows of low tarred sheds the Chief's Men put up where it stood.
+func _build_grange() -> void:
+	var g := ShirePlan.old_grange(hm)
+	if g.is_empty():
+		return
+	var at: Vector2 = g.pos
+	var size: Vector2 = g.size
+	var y := hm.height(at.x, at.y)
+	for c: Vector2 in TownPlan.corners({"pos": at, "size": size + Vector2(4.0, 12.0), "facing": g.facing}):
+		y = minf(y, hm.height(c.x, c.y))
+	var stone := _stone(Color(0.9, 0.88, 0.82))
+	var thatch := Roofing.thatch(Roofing.OLD, 0.35)
+	var wood := _planks(Color(0.5, 0.4, 0.3))
+	var grange := Node3D.new()
+	grange.name = "OldGrange"
+	add_child(grange)
+	grange.position = Vector3(at.x, y, at.y)
+	grange.rotation.y = float(g.facing)
+	const WALL := 4.2
+	_part(grange, _boxm(Vector3(size.x, WALL + 1.0, size.y)), stone, Vector3(0, (WALL - 1.0) * 0.5, 0))
+	var rise := 4.0
+	var half := size.y * 0.5 + 0.6
+	var slab := sqrt(half * half + rise * rise)
+	var pitch := atan2(rise, half)
+	for sd: float in [-1.0, 1.0]:
+		_part(grange, _boxm(Vector3(size.x + 0.8, 0.5, slab)), thatch, Vector3(0, WALL + rise * 0.5, sd * half * 0.5), Vector3(sd * pitch, 0, 0))
+	var gable := PrismMesh.new()
+	gable.size = Vector3(size.y, rise, size.x)
+	_part(grange, gable, stone, Vector3(0, WALL + rise * 0.5 - 0.05, 0), Vector3(0, PI * 0.5, 0))
+	for sd: float in [-1.0, 1.0]:   # the great doors, both long sides
+		_part(grange, _boxm(Vector3(3.6, 3.4, 0.08)), wood, Vector3(0, 1.7, sd * (size.y * 0.5 + 0.04)))
+	for x: float in [-size.x * 0.33, size.x * 0.33]:   # slit vents
+		for sd: float in [-1.0, 1.0]:
+			_part(grange, _boxm(Vector3(0.2, 1.1, 0.05)), _plain_dark(), Vector3(x, 2.6, sd * (size.y * 0.5 + 0.03)))
+	_grange_solid(grange, Vector3(size.x, WALL, size.y))
+	# The sheds: low, tarred, in rows where the grange stood.
+	var tar := StandardMaterial3D.new()
+	tar.albedo_color = Color(0.1, 0.09, 0.08)
+	tar.roughness = 0.75
+	var tarred := _planks(Color(0.28, 0.24, 0.2))
+	var sheds := Node3D.new()
+	sheds.name = "GrangeSheds"
+	add_child(sheds)
+	sheds.position = grange.position
+	sheds.rotation.y = grange.rotation.y
+	var ss := ShirePlan.GRANGE_SHED_SIZE
+	for k in ShirePlan.GRANGE_SHEDS:
+		var z := (k - (ShirePlan.GRANGE_SHEDS - 1) * 0.5) * (ss.y + 2.6)
+		_part(sheds, _boxm(Vector3(ss.x, 3.0, ss.y)), tarred, Vector3(0, 0.9, z))
+		_part(sheds, _boxm(Vector3(ss.x + 0.4, 0.12, ss.y + 0.6)), tar, Vector3(0, 2.45, z), Vector3(atan2(0.5, ss.y), 0, 0))
+		for dx: float in [-ss.x * 0.3, ss.x * 0.1]:
+			_part(sheds, _boxm(Vector3(1.0, 1.9, 0.06)), wood, Vector3(dx, 0.95, z + ss.y * 0.5 + 0.03))
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(ss.x, 2.4, ss.y)
+		cs.shape = bs
+		b.add_child(cs)
+		b.position = Vector3(0, 1.2, z)
+		sheds.add_child(b)
+	grange.visible = false
+	sheds.visible = false
+	grange.process_mode = Node.PROCESS_MODE_DISABLED
+	sheds.process_mode = Node.PROCESS_MODE_DISABLED
+	_grange = [grange, sheds]
+
+func _plain_dark() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.06, 0.06, 0.06)
+	m.roughness = 1.0
+	return m
+
+func _grange_solid(parent: Node3D, size: Vector3) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	b.add_child(cs)
+	b.position = Vector3(0, size.y * 0.5, 0)
+	parent.add_child(b)

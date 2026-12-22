@@ -110,6 +110,7 @@ func _init() -> void:
 		"test_bagshot_row_quarried",
 		"test_bag_end_huts",
 		"test_the_chief_row_at_bywater",
+		"test_the_old_grange",
 		"test_the_shire_rises",
 		"test_number_three",
 		"test_sams_saplings",
@@ -3573,6 +3574,26 @@ func test_the_chief_row_at_bywater() -> void:
 	check(p.distance_to(ShirePlan.waymeet_hold()) > 30.0, "clear of where the hero holds the Road")
 	check(not ShirePlan.chief_row_standing(Tale.ROW) and ShirePlan.chief_row_standing(Tale.HOMECOMING) and not ShirePlan.chief_row_standing(Tale.NEW_ROW), "up from the harvest, down in the spring of 3020")
 	check(TownPlan._slope_under(hm, h) <= 2.5, "on level enough ground")
+
+## The Old Grange on the way up from Bywater: a great barn until the Chief's Men pull it down (from
+## the summer of 3019) and put up rows of tarred sheds; all cleared in the spring of 3020. It stands
+## clear of the houses, holes, mill, water and Road, on level ground.
+func test_the_old_grange() -> void:
+	var hm := heights()
+	var g := ShirePlan.old_grange(hm)
+	check(not g.is_empty(), "there is room for the Old Grange")
+	if g.is_empty():
+		return
+	var p: Vector2 = g.pos
+	check(p.distance_to(WorldLayout.BYWATER) < 300.0 and p.distance_to(WorldLayout.HOBBITON) < 300.0, "between Bywater and Hobbiton")
+	check(ShirePlan.grange_stage(Tale.MILL) == 0 and ShirePlan.grange_stage(Tale.HOMECOMING) == 1 and ShirePlan.grange_stage(Tale.NEW_ROW) == 2, "the grange, then sheds, then cleared")
+	var big := {"pos": p, "size": ShirePlan.GRANGE_SIZE + Vector2(4.0, 12.0), "facing": g.facing}
+	for id: String in ["bywater", "hobbiton"]:
+		for c: Dictionary in ShirePlan.cottages(hm, id):
+			check(not TownPlan._overlaps(big, [c]), "clear of %s in %s" % [c.kind, id])
+	check(TownPlan._slope_under(hm, big) <= 2.5, "on level enough ground")
+	var shed_span := ShirePlan.GRANGE_SHEDS * (ShirePlan.GRANGE_SHED_SIZE.y + 2.6)
+	check(shed_span <= ShirePlan.GRANGE_SIZE.y + 12.0 and ShirePlan.GRANGE_SHED_SIZE.x <= ShirePlan.GRANGE_SIZE.x + 4.0, "the sheds stand within the grange's cleared ground")
 
 func test_crickhollow_as_the_book_has_it() -> void:
 	var list := ShirePlan.cottages(null, "crickhollow")

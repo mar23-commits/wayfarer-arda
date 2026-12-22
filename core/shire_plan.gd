@@ -897,6 +897,47 @@ static func chief_row(hm: HeightMap) -> Dictionary:
 static func chief_row_standing(beat: int) -> bool:
 	return beat >= Tale.HARVEST and beat < Tale.NEW_ROW
 
+## The Old Grange, on the way from Bywater up to Hobbiton: a great old stone barn, pulled down by
+## the Chief's Men from the summer Bagshot Row is emptied and its place taken by rows of tarred
+## sheds, cleared away in the spring of 3020. {pos, size (the grange's), facing}.
+const GRANGE_SIZE := Vector2(17.0, 8.5)
+const GRANGE_SHEDS := 3              # rows of sheds where it stood
+const GRANGE_SHED_SIZE := Vector2(15.0, 3.6)
+static func old_grange(hm: HeightMap) -> Dictionary:
+	var a := WorldLayout.BYWATER
+	var b := WorldLayout.HOBBITON
+	var dir := (b - a).normalized()
+	var side := Vector2(dir.y, -dir.x)
+	var houses: Array = cottages(hm, "bywater") + cottages(hm, "hobbiton")
+	var site := mill_site(hm)
+	for t: float in [0.55, 0.45, 0.65, 0.35, 0.75]:
+		for off: float in [30.0, -30.0, 45.0, -45.0]:
+			var p := a.lerp(b, t) + side * off
+			var h := {"pos": p, "size": GRANGE_SIZE + Vector2(4.0, 12.0), "facing": atan2(dir.x, dir.y)}
+			var reach := (h.size as Vector2).length() * 0.5
+			if houses.any(func(c): return p.distance_to(c.pos) < reach + (c.size as Vector2).length() * 0.5 + 6.0):
+				continue
+			if holes().any(func(hh): return p.distance_to(hh.pos) < reach + float(hh.width) + 12.0):
+				continue
+			if not site.is_empty() and p.distance_to(site.pos) < reach + 20.0:
+				continue
+			if WorldLayout.road_distance(p) < reach + 10.0 or WorldLayout.water_closest(p).x < reach + 10.0:
+				continue
+			if p.distance_to(WorldLayout.BYWATER_POOL) < WorldLayout.BYWATER_POOL_RADIUS + reach + 10.0:
+				continue
+			if p.distance_to(party_tree()) < reach + 25.0 or p.distance_to(bag_end()) < 80.0:
+				continue
+			if hm and TownPlan._slope_under(hm, h) > 2.5:
+				continue
+			return {"pos": p, "size": GRANGE_SIZE, "facing": atan2(dir.x, dir.y)}
+	return {}
+
+## What stands at the Old Grange at a beat: 0 the grange, 1 rows of tarred sheds, 2 nothing.
+static func grange_stage(beat: int) -> int:
+	if beat >= Tale.NEW_ROW:
+		return 2
+	return 1 if beat >= Tale.ROW else 0
+
 ## The cottage down the lane from Bagshot Row where old Gamgee spent the bad year: the Hobbiton
 ## house nearest Number Three.
 static func gaffer_cottage(hm: HeightMap) -> Dictionary:
