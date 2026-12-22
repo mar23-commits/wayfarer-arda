@@ -103,6 +103,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_the_shire_rises",
 		"test_number_three",
+		"test_sams_saplings",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -3388,7 +3389,7 @@ func test_number_three() -> void:
 	check(st.check({"quest": "new_row", "outcome": "home"}), "old Gamgee is home")
 	check(st.echoes.size() == echoes_before + 1, "an echo")
 	check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "home_after", "best on the Hill")
-	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "row_after", "Sam has heard")
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id in ["row_after", "trees"], "Sam has heard")
 	for stage: String in QuestBook.QUESTS["new_row"].stages:
 		check(Story.TARGETS["new_row"].has(stage), "the compass has somewhere to point for %s" % stage)
 	var hm := HeightMap.new()
@@ -3400,6 +3401,32 @@ func test_number_three() -> void:
 		check(not houses.any(func(h): return _inside_house(p, h, 0.2)), "his things stand outside the houses")
 		check(WorldLayout.water_closest(p).x > WorldLayout.WATER_WIDTH, "and out of the Water")
 		check(ShirePlan.holes().all(func(h): return p.distance_to(h.pos) > float(h.width)), "and out of the holes' banks")
+
+## Sam's Saplings (after Number Three, spring 3020): five young trees planted by the stumps along
+## the Bywater lane, then Sam comes after with his box.
+func test_sams_saplings() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.NEW_ROW
+	st.apply([{"quest": "the_rising", "stage": "gather"}, {"quest": "the_rising", "complete": "held"},
+		{"quest": "new_row", "stage": "go"}, {"quest": "new_row", "complete": "home"}])
+	_talk(st, "sam_home", ["plant them"])
+	check(st.check({"quest": "sams_saplings", "stage": "plant"}), "Sam asks")
+	for i in 5:
+		check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "trees_wait", "not until all five are in")
+		st.fire(QuestBook.TRIGGERS, "plant", "sapling_%d" % (i + 1))
+	_talk(st, "sam_home", ["come back"])
+	check(st.check({"quest": "sams_saplings", "outcome": "planted"}), "the lane is planted")
+	check(Dialogue.new(QuestBook.DIALOGUES["sam_home"], st).node_id == "trees_after", "a foot since they went in")
+	check(Story.TARGETS["sams_saplings"].has("plant"), "the compass points to the stumps")
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var houses: Array = ShirePlan.cottages(hm, "bywater")
+	var hedges := ShirePlan.lane_hedges(hm)
+	for p: Vector2 in ShirePlan.lane_stumps():
+		check(not houses.any(func(h): return _inside_house(p, h, 1.5)), "the stumps stand outside the houses")
+		check(WorldLayout.road_distance(p) > WorldLayout.road_half_width(p) + 1.0, "and off the Road")
+		check(hedges.all(func(h): return p.distance_to(h) > 1.2), "and outside the hedge, not in it")
+		check(ShirePlan.battle_archers().all(func(a): return p.distance_to(a) > 1.5), "and clear of the battle's archers")
 
 ## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
 ## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.

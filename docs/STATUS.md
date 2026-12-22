@@ -557,6 +557,11 @@
   stakes are gone). Old Gamgee waits at Number Three in his best waistcoat; his chair, tools and
   seed potatoes are by the cottage down the lane (`ShirePlan.gaffer_cottage/new_row_things`), to
   be carried back up (outcome "home"). Test `test_number_three`.
+- Hedges along both sides of the lane from the Road up into Bywater (`ShirePlan.lane_hedges`).
+- Sam's Saplings (after Number Three): from the homecoming, stumps of felled trees stand along the
+  Bywater lane outside the hedges (`ShirePlan.lane_stumps`). Sam, with his barrow and his little
+  box, asks the hero to plant five young trees by them ("Plant a young tree by the stump"); he
+  comes after with a pinch of grey dust at each root (outcome "planted"). Test `test_sams_saplings`.
 - Next step: Sharkey at Bag End (3 November 3019) belongs to Frodo and the hero is not there. After
   spring 3020: the healing of the Shire (Sam's planting, the Party Field), or new lands. To be asked. Marcus chose "Ruffians move in (winter 3019)" for the Shire (21 Dec 2026), the way it has
   been built.

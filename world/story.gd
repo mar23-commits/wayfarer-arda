@@ -86,6 +86,7 @@ const TARGETS := {
 	"bows_for_bywater": {"go": "great_smials", "carry": "cotton"},
 	"the_rising": {"gather": "merry_home", "hold": "waymeet_road"},
 	"new_row": {"go": "gaffer", "carry": "new_row_things"},
+	"sams_saplings": {"plant": "lane_stumps"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -1073,6 +1074,8 @@ static func _task(id: String, stage: String) -> String:
 			return "Deal with the Shirriffs on the Road at Frogmorton"
 		["woodcutters_supper", "ask"]:
 			return "Bring Hob Thistlewood a haunch of venison"
+		["sams_saplings", "plant"]:
+			return "Plant the five young trees by the stumps on the Bywater lane"
 		["new_row", "go"]:
 			return "Help old Gamgee home to Number Three, Bagshot Row"
 		["new_row", "carry"]:
@@ -1293,6 +1296,13 @@ func _shire_place(place: String) -> Variant:
 		"woodcutter":
 			var wc := WildPlaces.to_world(WildPlaces.named("woodcutter"), WildPlaces.FOLK[0][2])
 			return Vector3(wc.x, 0, wc.y)
+		"lane_stumps":
+			var stumps := ShirePlan.lane_stumps()
+			for i in stumps.size():
+				if not state.flags.has("sapling_%d" % (i + 1)):
+					return Vector3(stumps[i].x, 0, stumps[i].y)
+			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
+			return Vector3(sh.x, 0, sh.y)
 		"new_row_things":
 			for i in 3:
 				if not state.flags.has("newrow_%d" % (i + 1)):

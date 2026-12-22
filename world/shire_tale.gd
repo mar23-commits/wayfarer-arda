@@ -102,6 +102,7 @@ const SEARCH_TO := 19.0        # ... till dusk, then goes off to the Green Drago
 var _searcher: Foe
 var _searcher_hostile := false
 var _new_row_things: Array = []   # [Node3D, flag]: old Gamgee's things down the lane, spring 3020
+var _stumps: Array = []           # [stump Node3D, sapling Node3D, flag, Usable] along the Bywater lane
 const WAYMEET_MEN := "waymeet_men"
 var _home: Dictionary = {}    # the four at Cotton's, by person id
 var _waymeet: Array = []      # the Men on the Road for the battle
@@ -128,6 +129,7 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	_build_harvest()
 	_build_new_row()
 	_build_lane_hedges()
+	_build_stumps()
 	# The stores on the step: two sacks and a side of bacon, gone once carried.
 	var sack_mat := StandardMaterial3D.new()
 	sack_mat.albedo_color = Color(0.72, 0.64, 0.5)
@@ -204,6 +206,7 @@ func _process(_dt: float) -> void:
 	_harvest(st, hp)
 	_arms(st, hp)
 	_rising(st, hp)
+	_saplings(st)
 	for e: Array in _new_row_things:
 		(e[0] as Node3D).visible = Tale.beat(st) >= Tale.NEW_ROW and not st.flags.has(String(e[1])) \
 				and not st.check({"quest": "new_row", "done": true})
@@ -1742,3 +1745,80 @@ func _build_lane_hedges() -> void:
 	mi.mesh = m
 	mi.name = "BywaterLaneHedges"
 	add_child(mi)
+
+
+## The stumps of the felled trees along the Bywater lane, from the homecoming; once Sam's young
+## trees are planted, a sapling by each.
+func _build_stumps() -> void:
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.42, 0.33, 0.24)
+	bark.roughness = 1.0
+	var cut := StandardMaterial3D.new()
+	cut.albedo_color = Color(0.78, 0.66, 0.48)
+	cut.roughness = 1.0
+	var leaf := TreeFactory.leaf_material(TreeFactory.Kind.OAK)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1420
+	var stumps := ShirePlan.lane_stumps()
+	for i in stumps.size():
+		var p: Vector2 = stumps[i]
+		var y := hm.height(p.x, p.y)
+		var stump := Node3D.new()
+		add_child(stump)
+		stump.position = Vector3(p.x, y, p.y)
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.32
+		cm.bottom_radius = 0.42
+		cm.height = 0.55
+		cm.radial_segments = 10
+		_part(stump, cm, bark, Vector3(0, 0.27, 0))
+		var top := CylinderMesh.new()
+		top.top_radius = 0.3
+		top.bottom_radius = 0.3
+		top.height = 0.02
+		top.radial_segments = 10
+		_part(stump, top, cut, Vector3(0, 0.555, 0))
+		# The young tree beside it: a thin stem and a few leaf cards.
+		var sapling := Node3D.new()
+		add_child(sapling)
+		sapling.position = Vector3(p.x + 0.7, hm.height(p.x + 0.7, p.y), p.y)
+		var stem := CylinderMesh.new()
+		stem.top_radius = 0.02
+		stem.bottom_radius = 0.035
+		stem.height = 1.6
+		stem.radial_segments = 6
+		_part(sapling, stem, bark, Vector3(0, 0.8, 0))
+		var crown := SurfaceTool.new()
+		crown.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 5:
+			var c := Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(1.2, 1.7), rng.randf_range(-0.2, 0.2))
+			TreeFactory._card(crown, rng, c, rng.randf_range(0.5, 0.7), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
+		var cmesh := MeshKit.finish(crown)
+		cmesh.surface_set_material(0, leaf)
+		var mi := MeshInstance3D.new()
+		mi.mesh = cmesh
+		sapling.add_child(mi)
+		var key := "sapling_%d" % (i + 1)
+		var u := Usable.new()
+		u.verb = "Plant a young tree by"
+		u.label = "the stump"
+		u.reach = 2.5
+		u.position.y = 0.6
+		u.on_use = func(_by: Node3D) -> void:
+			story.state.fire(QuestBook.TRIGGERS, "plant", key)
+		stump.add_child(u)
+		stump.visible = false
+		sapling.visible = false
+		_stumps.append([stump, sapling, key, u])
+
+func _saplings(st: QuestState) -> void:
+	var felled := Tale.beat(st) >= Tale.HOMECOMING
+	var planting := st.check({"quest": "sams_saplings", "stage": "plant"})
+	for e: Array in _stumps:
+		var planted := st.flags.has(String(e[2])) or st.check({"quest": "sams_saplings", "done": true})
+		(e[0] as Node3D).visible = felled
+		(e[1] as Node3D).visible = planted
+		var u: Usable = e[3]
+		if is_instance_valid(u):
+			u.process_mode = Node.PROCESS_MODE_INHERIT if planting and not planted else Node.PROCESS_MODE_DISABLED
+			u.visible = planting and not planted
