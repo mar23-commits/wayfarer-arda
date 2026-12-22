@@ -308,3 +308,8 @@ What was decided and why. Newest first.
 - Next beat, 12 October 3019: the Tooks' old bows hidden at Farmer Cotton's, so that Bywater has
   arms when the hobbits come home. No Sharkey in the landlord's words (the rule test holds that
   for the whole landlord dialogue); he speaks of "one over the Chief that nobody's seen".
+
+## The Shire rises (22 Dec 2026, overnight)
+- Asked Marcus with a card (homecoming and battle as two beats, the battle only, or later); built
+  the recommended one while waiting: two beats, and the hero holds the Road from Waymeet behind
+  the hobbits, as the spec says. The lane fight itself is never shown with the hero in it.

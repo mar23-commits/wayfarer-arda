@@ -5,8 +5,8 @@
 class_name Tale
 extends RefCounted
 
-enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS }
-const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms"]
+enum { START, STRANGERS, HOBBITS, RAID, LEFT, GREY_RIDER, EAST, MARSH, LIGHTS, SUMMIT, DELL_NIGHT, DELL_MORNING, BRIDGE_HELD, WHITE_RIDER, PARTY_CROSSES, FORD, WAKING, COUNCIL, COMPANY, RUFFIANS, BOUNDS, LOCKHOLES, MARISH, SOWING, RULES, MILL, ROW, HARVEST, ARMS, HOMECOMING, BYWATER }
+const NAMES := ["start", "strangers", "hobbits", "raid", "left", "grey_rider", "east", "marsh", "lights", "summit", "dell_night", "dell_morning", "bridge_held", "white_rider", "party_crosses", "ford", "waking", "council", "company", "ruffians", "bounds", "lockholes", "marish", "sowing", "rules", "mill", "row", "harvest", "arms", "homecoming", "bywater"]
 
 ## The canon day of each beat (day of the year).
 const DAY := [
@@ -39,6 +39,8 @@ const DAY := [
 	CanonDays.SEPT + 293,  # ROW: 20 June 3019; Bagshot Row to be emptied by Midsummer, the Gaffer turned out
 	CanonDays.SEPT + 358,  # HARVEST: 24 August 3019; the barley in at Bywater, and the Gatherers coming for it
 	CanonDays.SEPT + 407,  # ARMS: 12 October 3019; old bows from Tookland hidden at Bywater, against the day
+	CanonDays.SEPT + 427,  # HOMECOMING: 1 November 3019; the four come home to Bywater, the horn, the Shire rises
+	CanonDays.SEPT + 429,  # BYWATER: 3 November 3019; the Battle of Bywater (the hero holds the Road behind it)
 ]
 
 static func beat(state: QuestState) -> int:
@@ -183,6 +185,16 @@ static func next(state: QuestState, hour: float, near_inn: bool) -> int:
 			# pass unremarked): October, and the Men searching all who come up the lane.
 			if state.check({"quest": "bows_for_bywater", "stage": "carry"}) and state.flags.has("near_cotton") and hour >= 8.0 and hour < 19.0:
 				return ARMS
+		ARMS:
+			# Once the bows are hidden, coming to Farmer Cotton's in the late afternoon or evening
+			# (the days between pass unremarked): the four ride home into Bywater.
+			if state.check({"quest": "bows_for_bywater", "done": true}) and state.flags.has("near_cotton") and hour >= 15.0 and hour < 23.0:
+				return HOMECOMING
+		HOMECOMING:
+			# Asked to hold the Road west of Bywater, standing there by day: the morning of the
+			# battle, two days on, and the Men coming from Waymeet.
+			if state.check({"quest": "the_rising", "stage": "hold"}) and state.flags.has("near_waymeet_road") and hour >= 7.0 and hour < 17.0:
+				return BYWATER
 	return b
 
 ## Moves the tale to beat `b`: the flag, and the day it begins on (never earlier than now).

@@ -101,6 +101,7 @@ func _init() -> void:
 		"test_cotton_harvest",
 		"test_bows_for_bywater",
 		"test_quest_lines_fit",
+		"test_the_shire_rises",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
 		"test_the_folk_of_the_wilds",
@@ -1341,9 +1342,9 @@ func test_the_wolves_at_archet() -> void:
 ## comes on a date by itself, and the calendar never runs past the next beat until the hero leads
 ## to it. The beats keep the books' days and order.
 func test_the_tale_waits_for_the_hero() -> void:
-	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"]]
+	var days := [[25, "September"], [28, "September"], [29, "September"], [30, "September"], [30, "September"], [30, "September"], [1, "October"], [2, "October"], [3, "October"], [4, "October"], [6, "October"], [7, "October"], [8, "October"], [11, "October"], [13, "October"], [20, "October"], [24, "October"], [25, "October"], [25, "December"], [24, "January"], [2, "February"], [17, "February"], [3, "March"], [20, "March"], [6, "April"], [24, "April"], [20, "June"], [24, "August"], [12, "October"], [1, "November"], [3, "November"]]
 	check(days.size() == Tale.DAY.size(), "every beat has its canon day")
-	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.ARMS + 1, "every beat has a name and a day (new beats add both)")
+	check(Tale.NAMES.size() == Tale.DAY.size() and Tale.NAMES.size() == Tale.BYWATER + 1, "every beat has a name and a day (new beats add both)")
 	for i in Tale.DAY.size():
 		check(Places.date(Tale.DAY[i]) == days[i], "%s falls on %s" % [Tale.NAMES[i], str(days[i])])
 	check(SkyClock.new().day_of_year == int(CanonDays.START), "the clock starts on the hero's first day")
@@ -3276,6 +3277,7 @@ func test_bows_for_bywater() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_after", "rabbits, after")
 		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "bows_after", "the Took winks")
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id.begins_with("arms_after"), "the landlord says nothing, carefully")
+		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_after", "and Farmer Cotton talks of rabbits")
 		outcomes[path] = true
 	check(outcomes.size() == 3, "all three endings reached")
 	var poor := QuestState.new(QuestBook.QUESTS)
@@ -3284,6 +3286,59 @@ func test_bows_for_bywater() -> void:
 	check(Places.date(Tale.DAY[Tale.ARMS]) == [12, "October"], "12 October")
 	for stage: String in QuestBook.QUESTS["bows_for_bywater"].stages:
 		check(Story.TARGETS["bows_for_bywater"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## The Shire rises (Tale.HOMECOMING, 1 November, and Tale.BYWATER, 3 November 3019): the four come
+## home to Bywater; Merry asks the hero to hold the Road west of the village while the hobbits fight
+## in the lane (the Scouring belongs to the hobbits). The hero never fights in the lane.
+func test_the_shire_rises() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["tale"] = Tale.ARMS
+	st.flags["near_cotton"] = true
+	check(Tale.next(st, 18.0, false) == Tale.ARMS, "not before the bows are hidden")
+	st.apply([{"quest": "bows_for_bywater", "stage": "go"}, {"quest": "bows_for_bywater", "complete": "unseen"}])
+	check(Tale.next(st, 11.0, false) == Tale.ARMS, "not in the morning")
+	check(Tale.next(st, 18.0, false) == Tale.HOMECOMING, "the four ride in at dusk")
+	check(Tale.begin(st, Tale.HOMECOMING, Tale.DAY[Tale.ARMS]) == Tale.DAY[Tale.HOMECOMING], "on the first of November")
+	st.apply([{"quest": "the_rising", "stage": "gather"}])
+	for id: String in ["pippin_home", "sam_home", "frodo_home"]:
+		check(Dialogue.new(QuestBook.DIALOGUES[id], st).node_id == "first", "%s is home" % id)
+	_talk(st, "merry_home", ["What can I do", "Nothing gets by"])
+	check(st.check({"quest": "the_rising", "stage": "hold"}), "Merry asks the hero to hold the Road")
+	check(Tale.next(st, 12.0, false) == Tale.HOMECOMING, "not until the hero is on the Road")
+	st.flags["near_waymeet_road"] = true
+	check(Tale.next(st, 20.0, false) == Tale.HOMECOMING, "nor by night")
+	check(Tale.next(st, 9.0, false) == Tale.BYWATER, "the morning of the battle")
+	check(Tale.begin(st, Tale.BYWATER, Tale.DAY[Tale.HOMECOMING]) == Tale.DAY[Tale.BYWATER], "on the third of November")
+	check(Dialogue.new(QuestBook.DIALOGUES["merry_home"], st).node_id == "hold_wait", "nothing to tell till the Road is held")
+	st.flags["rising_held"] = true
+	var echoes_before := st.echoes.size()
+	_talk(st, "merry_home", ["Shire's work"])
+	check(st.check({"quest": "the_rising", "outcome": "held"}), "the Road held, the battle won")
+	check(st.echoes.size() == echoes_before + 1, "an echo")
+	for id: String in ["merry_home", "pippin_home", "sam_home", "frodo_home"]:
+		check(Dialogue.new(QuestBook.DIALOGUES[id], st).node_id == "after", "%s after the battle" % id)
+	check(Places.date(Tale.DAY[Tale.HOMECOMING]) == [1, "November"] and Places.date(Tale.DAY[Tale.BYWATER]) == [3, "November"], "the books' days")
+	for stage: String in QuestBook.QUESTS["the_rising"].stages:
+		check(Story.TARGETS["the_rising"].has(stage), "the compass has somewhere to point for %s" % stage)
+	# The Road held is out on the Road, away from the lane and the houses, and the Men come along it.
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var hold := ShirePlan.waymeet_hold()
+	var from := ShirePlan.waymeet_men_from()
+	check(WorldLayout.road_distance(hold) < 1.0 and WorldLayout.road_distance(from) < 1.0, "on the Road")
+	check(WorldLayout.road_along(from) < WorldLayout.road_along(hold), "the Men come from the west, from Waymeet")
+	check(from.distance_to(hold) > 100.0, "far enough to see them coming")
+	for id: String in ["bywater", "hobbiton"]:
+		for c: Dictionary in ShirePlan.cottages(hm, id):
+			check((c.pos as Vector2).distance_to(hold) > 40.0, "the Road held is out of the village (%s)" % id)
+	check(WorldLayout.water_closest(hold).x > WorldLayout.WATER_WIDTH, "and out of the Water")
+	var farm := ShirePlan.cotton_farm(hm)
+	for e: Array in ShirePlan.homecoming_spots(hm):
+		var p: Vector2 = e[1]
+		check(not _inside_house(p, farm, 0.3), "%s stands outside the farmhouse" % e[0])
+		check(not ShirePlan.harvest_sacks(hm).any(func(s): return p.distance_to(s) < 1.0), "%s is clear of the sacks" % e[0])
+	# The Scouring belongs to the hobbits: no hero line claims the lane.
+	check(not JSON.stringify(QuestBook.QUESTS["the_rising"]).contains("I fought in the lane"), "the hero holds the Road, not the lane")
 
 ## The quest line on the HUD ("title · task · distance") fits on one line at 1280 wide: a long
 ## task wrapped onto the "New place found" line below it (Bows for Bywater). A rule for every stage.
