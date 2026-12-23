@@ -124,6 +124,7 @@ func _init() -> void:
 		"test_dwarves_on_the_far_downs",
 		"test_wolves_under_the_towers",
 		"test_the_far_west_is_lived_in",
+		"test_the_build_ships_in_two_packs",
 		"test_the_stones_of_the_beacon",
 		"test_the_lad_who_went_west",
 		"test_old_choices_come_back",
@@ -3784,6 +3785,28 @@ func test_the_far_west_is_lived_in() -> void:
 	check(WildPlaces.named("furrow_farm").pos == FarWestPlan.FARM, "the farm is where its folk stand")
 	check(Scatter.is_kept_clear(FarWestPlan.FARM + Vector2(8, 4)) and Scatter.is_kept_clear(FarWestPlan.slip()), "no trees in the farmyard or on the slip")
 	check(Places.all().any(func(pl): return pl.id == "furrow_farm"), "the farm goes on the compass once found")
+
+## The Windows build ships in two packs so each download stays under the shared folder's 500 MB
+## limit (23 Dec 2026): the main pack has everything but the people, the people pack only the
+## people. Every folder of the game is in exactly one of them, and the boot scene loads the people.
+func test_the_build_ships_in_two_packs() -> void:
+	var cf := ConfigFile.new()
+	check(cf.load("res://export_presets.cfg") == OK, "the export presets load")
+	var main_ex := String(cf.get_value("preset.0", "exclude_filter", ""))
+	var people_ex := String(cf.get_value("preset.1", "exclude_filter", ""))
+	check(String(cf.get_value("preset.1", "name", "")) == "Windows People", "a preset for the people pack")
+	check(main_ex.contains("assets/people/*"), "the main pack leaves the people out")
+	check(not people_ex.contains("assets/people"), "the people pack keeps them")
+	for d: String in DirAccess.get_directories_at("res://"):
+		if d.begins_with(".") or d in ["build", "assets", "docs", "tests", "tools"]:
+			continue
+		check(people_ex.contains(d + "/*"), "the people pack leaves out %s/" % d)
+	for d: String in DirAccess.get_directories_at("res://assets"):
+		if d != "people":
+			check(people_ex.contains("assets/%s/*" % d), "the people pack leaves out assets/%s/" % d)
+	check(String(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/boot.tscn", "the game starts at the boot scene")
+	check(FileAccess.get_file_as_string("res://world/boot.gd").contains("load_resource_pack"), "which loads the people pack")
+	check(String(cf.get_value("preset.1", "export_path", "")).ends_with(Boot.PEOPLE_PACK), "by the name the people pack is exported under")
 
 ## The Stones of the Beacon: Hending Furrow carts the fallen beacon's stones away for a byre; the
 ## carved one is a watchman's marker. Four ways: let him, pay for quarry stone, call in the fold you
