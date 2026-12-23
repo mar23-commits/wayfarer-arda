@@ -134,6 +134,7 @@ func _build_site(s: Dictionary) -> void:
 		"steading": _steading()
 		"shack": _shack(root)
 		"fold": _fold(root)
+		"farm": _farm(root)
 		"cairn": _cairn()
 		"wall": _field_wall()
 		"hut_ruin": _hut_ruin()
@@ -143,7 +144,7 @@ func _build_site(s: Dictionary) -> void:
 	if String(s.id) == WildPlaces.RANGER_CACHE_SITE:
 		var cw := WildPlaces.ranger_cache()
 		_cache_cairn(WildPlaces.RANGER_CACHE, hm.height(cw.x, cw.y) - y)
-	var far := SEE_BIG if kind in ["tower", "keep", "steading", "shack", "fold"] else SEE_SMALL
+	var far := SEE_BIG if kind in ["tower", "keep", "steading", "shack", "fold", "farm"] else SEE_SMALL
 	for m: String in _st:
 		var st: SurfaceTool = _st[m]   # boxes and cylinders bring their own normals and tangents
 		var mi := MeshInstance3D.new()
@@ -350,6 +351,49 @@ func _fold(root: Node3D) -> void:
 	_box("bark", Vector3(0, 0.55, c.y - 7.0), Vector3(1.9, 1.0, 0.08), Vector3(0.15, 0, 0))
 	for k in 4:
 		_box("bark", Vector3(0, 0.25 + k * 0.22, c.y - 6.98), Vector3(1.9, 0.05, 0.1), Vector3(0.15, 0, 0))
+
+## The Furrows' farm in the far west: a long low cottage of stone under thatch with two lit windows
+## and a smoking chimney; a walled garden before it with a gap for the gate; the old byre the wolves
+## broke into, its end fallen, and beside it the new byre's footings, half laid with dressed stones
+## (the old beacon's, core/far_west_plan.gd); a well with its sweep; a woodpile.
+func _farm(root: Node3D) -> void:
+	var w := 8.0
+	var d := 4.6
+	var h := 2.2
+	_box("stone", Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), Vector3.ZERO, true)
+	_roof(w + 0.8, d + 0.9, h, 1.8)
+	_box("wood", Vector3(0.4, 0.95, d / 2 + 0.04), Vector3(0.9, 1.8, 0.08))   # the door
+	for x: float in [-2.4, 2.6]:
+		_box("window", Vector3(x, 1.3, d / 2 + 0.05), Vector3(0.8, 0.6, 0.05))
+		_box("wood", Vector3(x, 0.95, d / 2 + 0.12), Vector3(1.0, 0.08, 0.2))   # sill
+	_box("stone", Vector3(-w / 2 + 0.6, 3.4, -0.5), Vector3(0.8, 2.0, 0.8), Vector3.ZERO, true)
+	_smoke.append(root.global_transform * Vector3(-w / 2 + 0.6, 4.6, -0.5))
+	# The garden wall: dry stone, round a strip of kale and beans, the gap for the gate at the front.
+	_wall(Vector2(-6.5, 3.2), Vector2(-6.5, 10.5), 0.5, 0.7, 0.9)
+	_wall(Vector2(-6.5, 10.5), Vector2(6.5, 10.5), 0.5, 0.7, 0.9, "stone", [0.62])
+	_wall(Vector2(6.5, 10.5), Vector2(6.5, 3.2), 0.5, 0.7, 0.9)
+	for row in 4:
+		for k in 7:
+			_box("bark", Vector3(-5.2 + k * 0.6, 0.2, 5.0 + row * 1.2), Vector3(0.35, 0.4, 0.35))
+	# The old byre east of the house, its far end broken down where the wolves came in.
+	_wall(Vector2(8.0, -3.0), Vector2(14.0, -3.0), 0.6, 1.4, 1.9)
+	_wall(Vector2(8.0, -3.0), Vector2(8.0, 2.0), 0.6, 1.6, 1.9)
+	_wall(Vector2(8.0, 2.0), Vector2(14.0, 2.0), 0.6, 0.5, 1.7)
+	_rubble(Vector2(14.5, -0.5), 2.2, 10)
+	_box("wood", Vector3(11.0, 2.0, -0.5), Vector3(6.6, 0.2, 0.2), Vector3(0, 0, 0.12))   # a fallen roof-beam
+	# The new byre's footings behind the house, a course or two of pale dressed stone.
+	_wall(Vector2(-3.0, -6.0), Vector2(5.0, -6.0), 0.7, 0.4, 0.7, "dressed")
+	_wall(Vector2(5.0, -6.0), Vector2(5.0, -11.0), 0.7, 0.3, 0.5, "dressed")
+	for k in 4:
+		_box("dressed", Vector3(-4.0 - k * 0.9, 0.2, -8.0 + (k % 2) * 0.6), Vector3(0.8, 0.4, 0.5), Vector3(0, k * 0.4, 0), true)
+	# The well and its sweep.
+	_cyl("stone", Vector3(10.0, 0.4, 6.0), 0.9, 0.9, Vector3.ZERO, 12)
+	_box("wood", Vector3(11.2, 1.1, 6.0), Vector3(0.18, 2.2, 0.18), Vector3.ZERO, true)
+	_box("wood", Vector3(10.6, 2.3, 6.0), Vector3(3.6, 0.1, 0.1), Vector3(0, 0, 0.35))
+	# A woodpile against the west wall.
+	for row in 3:
+		for k in 6 - row:
+			_cyl("bark", Vector3(-w / 2 - 0.6, 0.15 + row * 0.27, -1.2 + k * 0.32 + row * 0.16), 0.14, 0.8, Vector3(0, 0, PI * 0.5), 7)
 
 ## A thatched roof over walls of height h: two slabs meeting at a ridge, `pitch` metres high.
 func _roof(w: float, d: float, h: float, pitch: float) -> void:

@@ -36,6 +36,146 @@ func setup(heights: HeightMap, the_hero: Node3D, the_story: Story) -> void:
 	if w:
 		_folk.append(w)
 	_build_fold()
+	_build_beacon_cart()
+	_build_slip()
+
+# ---------------------------------------------------------------- the Stones of the Beacon, the Lad Who Went West
+
+var _stone_cart: Node3D
+var _stone_lying: Node3D
+var _stone_up: Node3D
+var _people := {}      # id -> Person, while they are out
+
+## Hending's cart at the fallen beacon, half loaded with dressed stone, and the carved stone lying in
+## the grass (stood up again if the hero talks him round).
+func _build_beacon_cart() -> void:
+	var wood := _mat(Color(0.45, 0.34, 0.23))
+	var pale := _mat(Color(0.74, 0.73, 0.69))
+	var c := FarWestPlan.stone_cart()
+	_stone_cart = Node3D.new()
+	_stone_cart.name = "StoneCart"
+	add_child(_stone_cart)
+	_stone_cart.position = Vector3(c.x, hm.height(c.x, c.y), c.y)
+	_stone_cart.rotation.y = 0.9
+	_part(_stone_cart, _boxm(Vector3(1.4, 0.1, 2.2)), wood, Vector3(0, 0.7, 0))
+	for sd: float in [-1.0, 1.0]:
+		_part(_stone_cart, _boxm(Vector3(0.06, 0.35, 2.2)), wood, Vector3(sd * 0.68, 0.92, 0))
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 0.55
+		wheel.bottom_radius = 0.55
+		wheel.height = 0.09
+		wheel.radial_segments = 14
+		_part(_stone_cart, wheel, wood, Vector3(sd * 0.78, 0.55, 0.1), Vector3(0, 0, PI * 0.5))
+		_part(_stone_cart, _boxm(Vector3(0.07, 0.07, 2.0)), wood, Vector3(sd * 0.45, 0.6, 2.0), Vector3(0.22, 0, 0))   # shafts
+	for k in 5:
+		_part(_stone_cart, _boxm(Vector3(0.5, 0.32, 0.38)), pale, Vector3(-0.35 + (k % 2) * 0.7, 0.92 + (k / 2) * 0.1, -0.7 + (k / 2) * 0.6), Vector3(0, k * 0.3, 0))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.6, 1.2, 2.3)
+	cs.shape = bs
+	cs.position = Vector3(0, 0.6, 0)
+	body.add_child(cs)
+	_stone_cart.add_child(body)
+	var st := FarWestPlan.carved_stone()
+	var y := hm.height(st.x, st.y)
+	_stone_lying = Node3D.new()
+	add_child(_stone_lying)
+	_stone_lying.position = Vector3(st.x, y, st.y)
+	_stone_lying.rotation.y = 0.4
+	_part(_stone_lying, _boxm(Vector3(0.55, 0.4, 1.7)), pale, Vector3(0, 0.18, 0), Vector3(0.05, 0, 0.04))
+	_part(_stone_lying, _boxm(Vector3(0.3, 0.02, 0.3)), _mat(Color(0.35, 0.34, 0.32)), Vector3(0, 0.39, -0.35))   # the star, cut deep
+	_stone_up = Node3D.new()
+	add_child(_stone_up)
+	_stone_up.position = Vector3(st.x, y, st.y)
+	_stone_up.rotation.y = 0.4
+	_part(_stone_up, _boxm(Vector3(0.55, 1.7, 0.4)), pale, Vector3(0, 0.75, 0), Vector3(0.03, 0, 0))
+	_part(_stone_up, _boxm(Vector3(0.3, 0.3, 0.02)), _mat(Color(0.35, 0.34, 0.32)), Vector3(0, 1.25, 0.21))
+	story.add_clue("beacon_stone", "the carved stone", Vector3(st.x, y + 0.5, st.y), "pickup", "old_stones", "stone")
+
+## The shipwrights' slip on the shore south of the quays: a keel on its stocks, bow to the sea, with
+## the long pale ribs standing up from it; planks stacked by, a trestle, shavings in the shingle.
+func _build_slip() -> void:
+	var timber := _mat(Color(0.82, 0.76, 0.64))
+	var dark := _mat(Color(0.4, 0.33, 0.26))
+	var c := FarWestPlan.slip()
+	var slip := Node3D.new()
+	slip.name = "Slip"
+	add_child(slip)
+	slip.position = Vector3(c.x, hm.height(c.x, c.y), c.y)
+	var len := 11.0
+	for k in 5:   # the stocks
+		var x := -len * 0.5 + 1.0 + k * (len - 2.0) / 4.0
+		_part(slip, _boxm(Vector3(0.5, 0.6 + k * 0.08, 1.8)), dark, Vector3(x, 0.3 + k * 0.04, 0))
+	_part(slip, _boxm(Vector3(len, 0.3, 0.3)), timber, Vector3(0, 0.85, 0), Vector3(0, 0, 0.04))   # the keel
+	_part(slip, _boxm(Vector3(0.25, 2.6, 0.25)), timber, Vector3(-len * 0.5 - 0.4, 1.9, 0), Vector3(0, 0, 0.35))   # stem, raked
+	_part(slip, _boxm(Vector3(0.25, 2.0, 0.25)), timber, Vector3(len * 0.5 + 0.1, 1.7, 0), Vector3(0, 0, -0.15))   # sternpost
+	for k in 9:   # ribs, widest amidships
+		var u := (k + 1.0) / 10.0
+		var x := -len * 0.5 + u * len
+		var half := 0.4 + 1.5 * sin(u * PI)
+		for sd: float in [-1.0, 1.0]:
+			_part(slip, _boxm(Vector3(0.12, 0.12, half)), timber, Vector3(x, 1.0, sd * half * 0.5), Vector3(sd * -0.35, 0, 0))
+			_part(slip, _boxm(Vector3(0.12, 1.6, 0.12)), timber, Vector3(x, 1.9, sd * half * 0.95), Vector3(sd * 0.22, 0, 0))
+	for k in 6:   # planks stacked by
+		_part(slip, _boxm(Vector3(6.0, 0.06, 0.32)), timber, Vector3(1.0, 0.05 + k * 0.07, 3.6 + (k % 2) * 0.05))
+	for sd: float in [-1.0, 1.0]:   # a trestle
+		_part(slip, _boxm(Vector3(0.08, 0.9, 0.08)), dark, Vector3(-2.5 + sd * 0.7, 0.45, -3.2))
+	_part(slip, _boxm(Vector3(2.0, 0.1, 0.4)), dark, Vector3(-2.5, 0.92, -3.2))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(len, 2.0, 2.6)
+	cs.shape = bs
+	cs.position = Vector3(0, 1.0, 0)
+	body.add_child(cs)
+	slip.add_child(body)
+
+func _seen(p: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return cam != null and cam.is_position_in_frustum(Vector3(p.x, hm.height(p.x, p.y) + 1.0, p.y))
+
+## Puts a person out at `at` facing `look` while `want`, and takes them in when not: never while
+## the hero is close and looking. A person who must move is taken in and put out again.
+func _keep_person(id: String, want: bool, at: Vector2, look: Vector2, hp: Vector2) -> void:
+	var p: Person = _people.get(id)
+	var away := hp.distance_to(at) > 60.0 or not _seen(at)
+	if p and is_instance_valid(p):
+		var moved := Vector2(p.global_position.x, p.global_position.z).distance_to(at) > 3.0
+		if (not want or moved) and (hp.distance_to(Vector2(p.global_position.x, p.global_position.z)) > 60.0 or not _seen(Vector2(p.global_position.x, p.global_position.z))):
+			p.queue_free()
+			_people.erase(id)
+		return
+	if want and away and hp.distance_to(at) < 400.0:
+		var to := look - at
+		_people[id] = story.place_shire_person(id, Vector3(at.x, hm.height(at.x, at.y), at.y), atan2(to.x, to.y))
+
+func _beacon_and_sea(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var day := hour >= FarWestPlan.SHEPHERD_HOURS.x and hour < FarWestPlan.SHEPHERD_HOURS.y
+	var stones_done := st.check({"quest": "old_stones", "done": true})
+	var taken := st.check({"quest": "old_stones", "outcome": "taken"})
+	_stone_cart.visible = not stones_done
+	_stone_lying.visible = not stones_done
+	_stone_up.visible = stones_done and not taken
+	var beacon := FarWestPlan.carved_stone()
+	_keep_person("westmarch_shepherd", day, FarWestPlan.shepherd_home() if stones_done else FarWestPlan.shepherd_at_beacon(),
+		FarWestPlan.FARM + Vector2(0, 30) if stones_done else beacon, hp)
+	_keep_person("goodwife_furrow", hour >= 6.0 and hour < 21.0, FarWestPlan.goodwife(), FarWestPlan.goodwife() + Vector2(0.5, 4.0), hp)
+	# The Havens and Michel Delving.
+	var beat := Tale.beat(st)
+	var open := FarWestPlan.sea_longing_open(beat)
+	var wb := FarWestPlan.wellbank()
+	var door: Vector2 = FarWestPlan.wellbank_hole().pos
+	_keep_person("mistress_wellbank", hour >= 7.0 and hour < 20.5, wb, wb + (wb - door), hp)
+	_keep_person("havens_shipwright", hour >= 6.5 and hour < 20.0, FarWestPlan.shipwright(), FarWestPlan.slip(), hp)
+	var home := st.flags.has("tolly_home")
+	var at_slip := open and not home and (not st.check({"quest": "sea_longing", "done": true}) or st.flags.has("tolly_stays"))
+	if home:
+		var th := FarWestPlan.tolly_home()
+		_keep_person("tolly", hour >= 7.0 and hour < 20.5, th, th + (th - door), hp)
+	else:
+		_keep_person("tolly", at_slip and hour >= 6.5 and hour < 20.0, FarWestPlan.tolly_at_slip(), FarWestPlan.slip(), hp)
 
 func _mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -206,6 +346,7 @@ func _process(_dt: float) -> void:
 	var st: QuestState = story.state
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	_tower_wolves(st, hp)
+	_beacon_and_sea(st, hp)
 	var done := st.check({"quest": "dwarf_caravan", "done": true})
 	var cleared := st.flags.has("caravan_band_gone")
 	_packs.visible = not st.flags.has("caravan_packs") and not done

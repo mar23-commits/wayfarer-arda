@@ -377,3 +377,14 @@ What was decided and why. Newest first.
     the neighbours) rather than moving the landlord's existing quests, which would have meant
     reworking their beats.
   - "Sharkey" is not named before the autumn of 3019.
+- 23 Dec 2026 (night): Marcus said "continue" with the "what next" card still open; built its
+  recommended option, "Fill the far west". Decided while building:
+  - The wilds' rule for ruins, cairns, walls and huts now covers the far west too (west of
+    x = -5700), kept off the shore, the Road, the Havens, the Elf-towers and the far west's story
+    places (`WildPlaces.in_far_west`, `_far_wild`).
+  - The Westmarch shepherds who keep the fold below the towers are hobbits (the Furrows), living
+    just outside the Shire's border before the Westmarch was given to it.
+  - The Elves' ships are not for a Shire lad: Tolly can only go home or work a season at the
+    slip. His quest is open from the start until the year of the last ship.
+  - The beacon's carved stone is a watchman's marker of the old kingdom; telling Hending about
+    the Rangers needs `strider_trust` or the Ranger's Cache done (old choices matter again).
