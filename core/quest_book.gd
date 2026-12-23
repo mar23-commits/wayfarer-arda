@@ -418,6 +418,19 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"pony_home": {
+		"title": "A Pony Comes Home",
+		"stages": {
+			"coax": "A thin pony, brown and shaggy, has been seen at the edge of the Chetwood near Bree, grazing alone and running from anyone who comes near. Nobody in Bree owns him. If I walk up slowly with an apple, he might let me lead him in.",
+			"lead": "The pony took the apple and lets me lead him. I should bring him to Brannock's stable in Bree.",
+		},
+		"outcomes": {
+			"home": "In the year the Shire was under the Chief, a thin brown pony turned up alone at the edge of the Chetwood, wild and afraid of everybody. I coaxed him in with an apple and led him to Brannock's stable, and Barliman Butterbur said he would keep him at the Pony's charge for whoever owned him, if they ever came back.",
+		},
+		"echoes": {
+			"home": {"after_days": 10, "text": "Word from Bree: Butterbur's stray pony has filled out, and lets the stable-lad near him now, and stands every evening at the paddock gate looking down the Road to the east."},
+		},
+	},
 	"bree_fight": {
 		"title": "The Fight at Bree",
 		"stages": {
@@ -690,6 +703,11 @@ const BREE_WORD := {"text": "Any news from Bree?", "next": "bree_word",
 	"cond": {"all": [{"quest": "bree_fight", "notStarted": true}, {"quest": "cotton_harvest", "done": true}, {"taleBefore": Tale.HOMECOMING}]}}
 const BREE_AFTER := {"text": "The southerners are gone from the West-gate.", "next": "bree_after",
 	"cond": {"quest": "bree_fight", "stage": "after"}}
+## A Pony Comes Home: word of the stray pony at the Pony; and Barliman taking him in.
+const PONY_WORD := {"text": "What's this about a stray pony?", "next": "pony_word",
+	"cond": {"all": [{"quest": "pony_home", "notStarted": true}, {"tale": Tale.LOCKHOLES}, {"taleBefore": Tale.HOMECOMING}]}}
+const PONY_IN := {"text": "I've brought in the stray pony.", "next": "pony_in",
+	"cond": {"all": [{"quest": "pony_home", "stage": "lead"}, {"flag": "stray_stabled"}]}}
 const RANGER_TOKEN := {"text": "Anything left here for me?", "next": "ranger_token",
 	"cond": {"all": [{"flag": "strider_trust"}, {"tale": Tale.COMPANY}, {"quest": "ranger_cache", "notStarted": true}]}}
 const RANGER_LETTER := {"text": "I found a Ranger's letter, for Mistress Hethel at Staddle.", "next": "ranger_letter",
@@ -746,6 +764,10 @@ const DIALOGUES := {
 			{"cond": {"flag": "met_barliman"}, "node": "again"},
 			{"node": "first"}],
 		"nodes": {
+			"pony_word": {"text": "\"Oh, that one!\" Barliman throws up his hands. \"Out by the Chetwood these three weeks, thin as a rail, and shies off from anybody who comes near. Nob's been out after him twice with a halter and come back with nothing but mud. Somebody's pony, once; he's been well kept, you can see it under the dirt.\" He fishes in his apron. \"Here. Nob swears by apples. Walk, don't run, he says, and let him come to you.\"",
+				"options": [{"text": "I'll see if he'll come to me.", "effects": [{"give": "apple"}, {"quest": "pony_home", "stage": "coax"}]}, {"text": "Not now."}]},
+			"pony_in": {"text": "Barliman comes out to the stable and looks at the pony a long while, and the pony looks back at him. \"Well, I'm blessed,\" Barliman says slowly. \"Well, I'm blessed. I know that face. Bill Ferny's old pony, as was, that Mr Underhill's party bought off him and took away east with them, the morning after that night.\" He rubs the pony's nose, and the pony lets him. \"Come all that way back on his own, from wherever they went. And where are they, I wonder?\" He clears his throat. \"He stays here, at the Pony's charge, for whoever owns him. If they come back.\"",
+				"options": [{"text": "They'll come back.", "effects": [{"quest": "pony_home", "complete": "home"}]}]},
 			"bree_after": {"text": "Barliman is behind his counter with a bandage round his head and his sleeves rolled up, and for once he does not bustle. \"You came back,\" he says. \"From the Shire, with the Road the way it is. I'll not forget it.\" He looks at the door. \"Five dead, in the whole of it.\" He counts them off on his fingers, slowly. \"Willie Banks. Rowlie Appledore. One of the Staddle Underhills. Mat Heathertoes. The Pickthorn boy, him that wasn't twenty.\" He stops. \"And the ones as did it gone off down the Greenway, and good riddance to every one.\" He pours two mugs and pushes one at you, and drinks the other himself, which you have never seen him do.",
 				"options": [{"text": "(Drink with him)", "cond": {"all": [{"flag": "ulbert_dead", "not": true}, {"flag": "ulbert_bribed"}]}, "effects": [{"quest": "bree_fight", "complete": "ulbert_came"}]},
 					{"text": "(Drink with him)", "cond": {"all": [{"flag": "ulbert_dead", "not": true}, {"flag": "ulbert_bribed", "not": true}, {"flag": "ulbert_spared"}]}, "effects": [{"quest": "bree_fight", "complete": "ulbert_away"}]},
@@ -754,11 +776,11 @@ const DIALOGUES := {
 				"text": "\"Welcome to the Prancing Pony, welcome! Barliman Butterbur, at your service. A room? A meal? A pint? We have plenty of all three, and the best beer this side of the Brandywine, though I say it myself. Nob! Now where has that hobbit got to...\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
+					STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, PONY_WORD, PONY_IN, {"text": "Farewell."}]},
 			"again": {"text": "\"Back again, {name}? What can I do for you? Quickly now, I've three things on the fire and Nob's let the fourth go out.\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
+					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, PONY_WORD, PONY_IN, {"text": "Farewell."}]},
 			"ranger_token": {"text": "Barliman snaps his fingers. \"That reminds me! Before the winter, one of those Rangers came in, a dark one, all mud, and left this for you. Said you'd done his friend a good turn behind Ferny's, and you'd know what it meant.\" He hands you a stub of charcoal and a scrap of bark with a hill drawn on it, a ring on the hill, and a little heap of stones in the ring. \"Means nothing to me. Rangers!\"",
 				"options": [{"text": "I think I know the hill. Thank you.", "effects": [{"quest": "ranger_cache", "stage": "seek"}]}]},
 			"ranger_letter": {"text": "Barliman turns the letter over and his face goes soft. \"Mistress Hethel. Her lad's one of them; went south with the rest in the spring, and nobody's heard.\" He looks at the pack. \"I'll see she gets it. Is that all there was?\"",
@@ -779,7 +801,7 @@ const DIALOGUES := {
 			"accept": {"text": "\"Will you? Bless you! Talk to Wat first. He's in the common-room feeling sorry for himself, and he'll tell you where it happened. The road to Archet runs east into the Chetwood. Be careful. Those are no common thieves, by Wat's account.\"",
 				"options": [{"text": "Farewell."}]},
 			"progress": {"text": "\"Any luck with those ruffians? Wat's still about if you need him. Mind yourself in that wood.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, PONY_WORD, PONY_IN, {"text": "Farewell."}]},
 			"return": {"text": "\"Is that... it is! Wat's strongbox, with his mark on the lid! Well, I never. Tell me how you managed it!\"",
 				"options": [
 					{"text": "Their leader, Ulbert, is dead. His men scattered.", "cond": {"flag": "ulbert_dead"},
@@ -793,7 +815,7 @@ const DIALOGUES := {
 			"paid": {"text": "\"Here, as I promised, and gladly given. And remember: there's a bed for you here any night, no charge. I'll tell Wat the good news. Nob! NOB! Beer for my friend here, and be quick!\"",
 				"options": [{"text": "Farewell."}]},
 			"thanks": {"text": "\"{name}! Whatever you need, you've only to ask. The whole of Bree has heard how you sorted out those ruffians, and that's good for my trade too.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, PONY_WORD, PONY_IN, {"text": "Farewell."}]},
 			"strangers_pitch": {"text": "Barliman lowers his voice and looks at the door. \"Troubling? Two black riders came to the West-gate last night asking Harry for a hobbit by the name of Baggins. Asking, mind, the way a hawk asks a mouse. And there is something else, something I should have done and haven't, but I can't for the life of me remember what.\" He wipes his hands. \"Talk to Harry. And to that Ranger in the corner. He knows the Road better than anyone.\"",
 				"options": [{"text": "I will see what I can find out.", "effects": [{"quest": R, "stage": "harry"}]}, {"text": "Farewell."}]},
 			"letter": {"text": "Barliman stops with a jug in each hand. \"A letter!\" he says, and goes white, and then red. \"A letter, left with me in the summer, by an old friend, for a hobbit of the Shire. I was to send it on and I never did. And he'll turn me into a block of wood when he finds out.\" He meets your eye helplessly. \"If the hobbit comes here, I could give it him myself. If he comes. And if he's the right one. Tell me what to do, for I can't think.\"",
@@ -1974,6 +1996,9 @@ const TRIGGERS := [
 		{"msg": "The Brandybuck on the raft spits over the side when you say the word Bridge. \"Gate, is it? Toll? Not on this river.\" He will not take a penny."}]},
 	{"on": "pickup", "key": "maggot_dogs", "cond": {"all": [{"quest": "word_buckland", "stage": "watch"}, {"flag": "watch_hostile", "not": true}]}, "effects": [{"setFlag": "watch_dogs"},
 		{"msg": "You lift the latch on the dogs' yard. Three great hounds come out past your knees without a look at you, noses up, and then they have the smell of the Men on the lane, and they are gone down it baying like the end of the world."}]},
+	{"on": "use", "key": "stray_pony", "cond": {"all": [{"quest": "pony_home", "stage": "coax"}, {"hasItem": "apple"}]}, "effects": [{"take": "apple"}, {"quest": "pony_home", "stage": "lead"},
+		{"msg": "You hold the apple out on your flat hand and stand very still. The pony looks at you a long time. Then he comes, a step and a step, and takes it, and lets you put your hand on his neck. He is all bones under the shaggy coat."}]},
+	{"on": "use", "key": "stray_pony", "cond": {"all": [{"quest": "pony_home", "stage": "coax"}, {"not": {"hasItem": "apple"}}]}, "effects": [{"msg": "The pony watches you, ears forward, and will not come. He wants something from you first."}]},
 	{"on": "pickup", "key": "ranger_cache", "cond": {"quest": "ranger_cache", "stage": "seek"}, "effects": [{"give": "ranger_letter"}, {"quest": "ranger_cache", "stage": "letter"},
 		{"msg": "You lift the pale stones off one by one. Under them, wrapped in oiled cloth, is a Ranger's pack: a long knife in a worn sheath, a little bag of silver, a map of the North with marks in charcoal, and a letter folded small."}]},
 	{"on": "pickup", "key": "caravan_packs", "effects": [{"setFlag": "caravan_packs"}, {"msg": "Three heavy packs, roped tight, clinking with iron: the Dwarves' season of work. You shoulder them."}]},

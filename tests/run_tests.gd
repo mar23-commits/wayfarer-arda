@@ -125,6 +125,7 @@ func _init() -> void:
 		"test_wolves_under_the_towers",
 		"test_old_choices_come_back",
 		"test_the_fight_at_bree",
+		"test_a_pony_comes_home",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3552,6 +3553,38 @@ func test_the_fight_at_bree() -> void:
 		check(WorldLayout.road_distance(p) < 2.0 and p.distance_to(BreeFight.gate()) > dist * 0.8, "on the Road west of the gate (%d m)" % int(dist))
 		check(hm.height(p.x, p.y) > WorldLayout.RIVER_LEVEL, "on dry ground")
 	check(not JSON.stringify(QuestBook.DIALOGUES["barliman"]).contains("Mat Heathertoes, and Rowlie"), "the dead named in our own words")
+
+## A Pony Comes Home (spring 3019): the stray at the Chetwood's edge, shy of a running hero, taken
+## with an apple, led to Brannock's stable, where Barliman knows him.
+func test_a_pony_comes_home() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["met_barliman"] = true
+	st.flags["tale"] = Tale.BOUNDS
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["barliman"], st).options()).contains("stray pony"), "not before he has come back")
+	st.flags["tale"] = Tale.SOWING
+	_talk(st, "barliman", ["stray pony", "come to me"])
+	check(st.check({"quest": "pony_home", "stage": "coax"}) and st.check({"hasItem": "apple"}), "an apple from Nob")
+	st.apply([{"take": "apple"}])
+	st.fire(QuestBook.TRIGGERS, "use", "stray_pony")
+	check(st.check({"quest": "pony_home", "stage": "coax"}), "no apple, no pony")
+	st.apply([{"give": "apple"}])
+	st.fire(QuestBook.TRIGGERS, "use", "stray_pony")
+	check(st.check({"quest": "pony_home", "stage": "lead"}) and not st.check({"hasItem": "apple"}), "he takes the apple and follows")
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["barliman"], st).options()).contains("brought in the stray"), "not until he is in the stable")
+	st.flags["stray_stabled"] = true
+	_talk(st, "barliman", ["brought in the stray", "come back"])
+	check(st.check({"quest": "pony_home", "outcome": "home"}) and st.echoes.size() == 1, "Barliman keeps him for whoever owns him")
+	check(PonyHome.shies(10.0, 4.0) and not PonyHome.shies(10.0, 1.4) and not PonyHome.shies(20.0, 6.0), "he shies from a runner close by")
+	var hm := heights()
+	var g := PonyHome.grazing(hm)
+	check(WorldLayout.town_ellipse(g) > 1.5 and WorldLayout.road_distance(g) > 60.0, "out of town, off the Road")
+	check(hm.normal(g.x, g.y).y > 0.96, "on level grass")
+	check(g.distance_to(WorldLayout.TOWN_CENTRE) < 1500.0, "near Bree")
+	var to := PonyHome.shy_to(g + Vector2(40.0, 0.0), g + Vector2(30.0, 0.0), g)
+	check(to.distance_to(g) <= PonyHome.ROAM + 0.01, "he keeps near his grazing")
+	check(PonyHome.open(Tale.LOCKHOLES) and not PonyHome.open(Tale.HOMECOMING) and not PonyHome.open(Tale.COMPANY), "only while the four are away")
+	for stage: String in QuestBook.QUESTS["pony_home"].stages:
+		check(Story.TARGETS["pony_home"].has(stage), "the compass has somewhere to point for %s" % stage)
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.
