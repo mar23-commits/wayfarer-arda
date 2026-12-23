@@ -680,3 +680,8 @@
 - Build "westmarch" (23 Dec 2026, PR 97). The pck zip is 519.1 MB at zip -9 and the shared folder
   refuses files over 500 MiB (524.3 MB): about 5 MB of room left. Zip with -9, and slim the
   textures or split the pck before the land or the people grow again.
+- Build slimmed (23 Dec 2026, morning): the people's skin normal maps from the person maker are all
+  but flat (under one step in 255), so they import at 256 pixels (was 1024, the hero's 2048). The pck
+  went from 671 MB to 595 MB with no visible change; rule in `test_people_textures_are_gpu_compressed`.
+  Next places to look if room is needed again: the shared hair pictures are imported lossless
+  (10 x 4.2 MB), and each person's body mesh keeps the parts under the clothes.
