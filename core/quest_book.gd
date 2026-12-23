@@ -418,6 +418,24 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"bree_fight": {
+		"title": "The Fight at Bree",
+		"stages": {
+			"go": "Word has come from Bree: Ferny's southern friends have turned on the town, there have been blows at the gates, and they are coming back in force. Bree is my home. I should go back east along the Road to the West-gate.",
+			"hold": "I am at Bree's West-gate with Harry and the Bree-folk, with cudgels and bows and pitchforks. The southerners will come at dusk.",
+			"after": "The southerners came at the West-gate at dusk and were driven off into the dark. I should go to the Prancing Pony.",
+		},
+		"outcomes": {
+			"held": "In the autumn of the bad year, Ferny's southern friends turned on Bree. I came back from the Shire and stood at the West-gate with the Bree-folk at dusk, and we drove them off into the dark. Men of Bree died in that trouble, and Barliman told me their names.",
+			"ulbert_away": "In the autumn of the bad year, Ferny's southern friends turned on Bree. I came back from the Shire and stood at the West-gate with the Bree-folk, and we drove them off. Ulbert, whom I spared in the Chetwood a year before, kept his men out of it, and sent word that we were square. Men of Bree died in that trouble, and Barliman told me their names.",
+			"ulbert_came": "In the autumn of the bad year, Ferny's southern friends turned on Bree, and Ulbert's band came with them, Ulbert whom I let go with Barliman's money. I stood at the West-gate with the Bree-folk and we drove them all off. Men of Bree died in that trouble, and Barliman told me their names, and I could not look at him.",
+		},
+		"echoes": {
+			"held": {"after_days": 4, "text": "A carter from Bree, at the Green Dragon, says the southerners have all gone from the Bree-land now, off down the Greenway, and Bree keeps a watch on its gates day and night."},
+			"ulbert_away": {"after_days": 4, "text": "A carter from Bree, at the Green Dragon, says the southerners have all gone from the Bree-land now, and that a scarred man was seen on the Greenway going south alone, whistling."},
+			"ulbert_came": {"after_days": 4, "text": "A carter from Bree, at the Green Dragon, says the southerners have all gone from the Bree-land now, and nobody in Bree will say the name of the Prancing Pony's old strongbox any more."},
+		},
+	},
 	"ranger_cache": {
 		"title": "The Ranger's Cache",
 		"stages": {
@@ -666,6 +684,12 @@ const RAID := "raid"
 ## it up moves the tale on (the riders came to the gate the night before).
 ## The Ranger's Cache: a token left at the Pony for the hero who told Strider what Ferny planned,
 ## and the Ranger's letter brought back to Barliman.
+## The Fight at Bree: word from Bree at the Green Dragon in the harvest beat (by Barliman's letter
+## for a friend of Bree, or a carter's news); and Barliman after.
+const BREE_WORD := {"text": "Any news from Bree?", "next": "bree_word",
+	"cond": {"all": [{"quest": "bree_fight", "notStarted": true}, {"quest": "cotton_harvest", "done": true}, {"taleBefore": Tale.HOMECOMING}]}}
+const BREE_AFTER := {"text": "The southerners are gone from the West-gate.", "next": "bree_after",
+	"cond": {"quest": "bree_fight", "stage": "after"}}
 const RANGER_TOKEN := {"text": "Anything left here for me?", "next": "ranger_token",
 	"cond": {"all": [{"flag": "strider_trust"}, {"tale": Tale.COMPANY}, {"quest": "ranger_cache", "notStarted": true}]}}
 const RANGER_LETTER := {"text": "I found a Ranger's letter, for Mistress Hethel at Staddle.", "next": "ranger_letter",
@@ -722,15 +746,19 @@ const DIALOGUES := {
 			{"cond": {"flag": "met_barliman"}, "node": "again"},
 			{"node": "first"}],
 		"nodes": {
+			"bree_after": {"text": "Barliman is behind his counter with a bandage round his head and his sleeves rolled up, and for once he does not bustle. \"You came back,\" he says. \"From the Shire, with the Road the way it is. I'll not forget it.\" He looks at the door. \"Five dead, in the whole of it.\" He counts them off on his fingers, slowly. \"Willie Banks. Rowlie Appledore. One of the Staddle Underhills. Mat Heathertoes. The Pickthorn boy, him that wasn't twenty.\" He stops. \"And the ones as did it gone off down the Greenway, and good riddance to every one.\" He pours two mugs and pushes one at you, and drinks the other himself, which you have never seen him do.",
+				"options": [{"text": "(Drink with him)", "cond": {"all": [{"flag": "ulbert_dead", "not": true}, {"flag": "ulbert_bribed"}]}, "effects": [{"quest": "bree_fight", "complete": "ulbert_came"}]},
+					{"text": "(Drink with him)", "cond": {"all": [{"flag": "ulbert_dead", "not": true}, {"flag": "ulbert_bribed", "not": true}, {"flag": "ulbert_spared"}]}, "effects": [{"quest": "bree_fight", "complete": "ulbert_away"}]},
+					{"text": "(Drink with him)", "cond": {"any": [{"flag": "ulbert_dead"}, {"all": [{"flag": "ulbert_bribed", "not": true}, {"flag": "ulbert_spared", "not": true}]}]}, "effects": [{"quest": "bree_fight", "complete": "held"}]}]},
 			"first": {"onEnter": [{"setFlag": "met_barliman"}],
 				"text": "\"Welcome to the Prancing Pony, welcome! Barliman Butterbur, at your service. A room? A meal? A pint? We have plenty of all three, and the best beer this side of the Brandywine, though I say it myself. Nob! Now where has that hobbit got to...\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
+					STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
 			"again": {"text": "\"Back again, {name}? What can I do for you? Quickly now, I've three things on the fire and Nob's let the fourth go out.\"",
 				"options": [{"text": "What news in Bree?", "next": "news"},
 					{"text": "You seem worried about something.", "next": "worry", "cond": {"quest": Q, "notStarted": true}},
-					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
+					TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
 			"ranger_token": {"text": "Barliman snaps his fingers. \"That reminds me! Before the winter, one of those Rangers came in, a dark one, all mud, and left this for you. Said you'd done his friend a good turn behind Ferny's, and you'd know what it meant.\" He hands you a stub of charcoal and a scrap of bark with a hill drawn on it, a ring on the hill, and a little heap of stones in the ring. \"Means nothing to me. Rangers!\"",
 				"options": [{"text": "I think I know the hill. Thank you.", "effects": [{"quest": "ranger_cache", "stage": "seek"}]}]},
 			"ranger_letter": {"text": "Barliman turns the letter over and his face goes soft. \"Mistress Hethel. Her lad's one of them; went south with the rest in the spring, and nobody's heard.\" He looks at the pack. \"I'll see she gets it. Is that all there was?\"",
@@ -751,7 +779,7 @@ const DIALOGUES := {
 			"accept": {"text": "\"Will you? Bless you! Talk to Wat first. He's in the common-room feeling sorry for himself, and he'll tell you where it happened. The road to Archet runs east into the Chetwood. Be careful. Those are no common thieves, by Wat's account.\"",
 				"options": [{"text": "Farewell."}]},
 			"progress": {"text": "\"Any luck with those ruffians? Wat's still about if you need him. Mind yourself in that wood.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
 			"return": {"text": "\"Is that... it is! Wat's strongbox, with his mark on the lid! Well, I never. Tell me how you managed it!\"",
 				"options": [
 					{"text": "Their leader, Ulbert, is dead. His men scattered.", "cond": {"flag": "ulbert_dead"},
@@ -765,7 +793,7 @@ const DIALOGUES := {
 			"paid": {"text": "\"Here, as I promised, and gladly given. And remember: there's a bed for you here any night, no charge. I'll tell Wat the good news. Nob! NOB! Beer for my friend here, and be quick!\"",
 				"options": [{"text": "Farewell."}]},
 			"thanks": {"text": "\"{name}! Whatever you need, you've only to ask. The whole of Bree has heard how you sorted out those ruffians, and that's good for my trade too.\"",
-				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, {"text": "Farewell."}]},
+				"options": [{"text": "What news in Bree?", "next": "news"}, TELL_BARLIMAN, STRANGERS_ASK, LETTER_ASK, RANGER_TOKEN, RANGER_LETTER, BREE_AFTER, {"text": "Farewell."}]},
 			"strangers_pitch": {"text": "Barliman lowers his voice and looks at the door. \"Troubling? Two black riders came to the West-gate last night asking Harry for a hobbit by the name of Baggins. Asking, mind, the way a hawk asks a mouse. And there is something else, something I should have done and haven't, but I can't for the life of me remember what.\" He wipes his hands. \"Talk to Harry. And to that Ranger in the corner. He knows the Road better than anyone.\"",
 				"options": [{"text": "I will see what I can find out.", "effects": [{"quest": R, "stage": "harry"}]}, {"text": "Farewell."}]},
 			"letter": {"text": "Barliman stops with a jug in each hand. \"A letter!\" he says, and goes white, and then red. \"A letter, left with me in the summer, by an old friend, for a hobbit of the Shire. I was to send it on and I never did. And he'll turn me into a block of wood when he finds out.\" He meets your eye helplessly. \"If the hobbit comes here, I could give it him myself. If he comes. And if he's the right one. Tell me what to do, for I can't think.\"",
@@ -1115,6 +1143,12 @@ const DIALOGUES := {
 			{"cond": {"quest": "gatherers", "stage": "hide"}, "node": "hide_wait"},
 			{"cond": {"quest": "gatherers", "stage": "inn"}, "node": "first"}, {"node": "idle"}],
 		"nodes": {
+			"bree_word": {"text": "The landlord looks round the taproom first. \"There's a carter in from Bree this morning, and he says it's bad there. Bill Ferny's southern friends have fallen out with the Bree-folk, and there's been fighting at the gates, and they say the southerners are gathering out on the Road to come back in force.\" He reaches under the counter. \"And he brought this, for a Bree-lander in the Shire, if I knew of one.\"",
+				"options": [{"text": "(Take the letter)", "cond": {"flag": "bree_friend"}, "next": "bree_letter"},
+					{"text": "Bree's my home. I'll go.", "cond": {"flag": "bree_friend", "not": true}, "effects": [{"quest": "bree_fight", "stage": "go"}]},
+					{"text": "Not now."}]},
+			"bree_letter": {"text": "It is Barliman's hand, blotted, and running downhill: \"To my friend from the Pony, in the Shire if he is there, and I hope he is safe. Ferny's lot have turned nasty, and there has been blood, and Harry says they will be at the West-gate again before the moon is out. We are not fighting folk in Bree, but we will fight now. If you could come, I would not ask twice. B. Butterbur.\"",
+				"options": [{"text": "I'll go.", "effects": [{"quest": "bree_fight", "stage": "go"}]}, {"text": "Not now."}]},
 			"seed": {"text": "The landlord is at the window, looking out at the fields along the Water. \"Brown,\" he says. \"All of them, and here it's March. The Men took the seed corn in the autumn with everything else, for fair sharing, and there it sits in that great ugly shed of theirs down by the pool, with one of them on the door. No seed, no sowing; no sowing, no harvest; and then what will they gather?\"",
 				"options": [{"text": "I could get it back.", "next": "seed_ask"}, {"text": "Bad luck. Good day."}]},
 			"seed_ask": {"text": "He turns from the window. \"Could you? There's a bar on the door, no lock; they never thought a hobbit would dare. The one on the door sits up by day, but by night he sleeps on his stool like a babe.\" He lowers his voice. \"Bring it here and I'll see it gets round the farms before morning.\"",
@@ -1138,11 +1172,11 @@ const DIALOGUES := {
 			"row_wait": {"text": "\"Number Three, Bagshot Row, under the Hill,\" the landlord says. \"Before Midsummer, mind.\"",
 				"options": [{"text": "I'm going."}]},
 			"arms": {"text": "The landlord looks round the empty taproom before he speaks, which he never used to do. \"Tom Cotton was in. He says the Men are getting worse, not better, and there's more of them every month, and a new one at the top over the Chief himself, they say, that nobody's seen. He says if it ever comes to it, Bywater will want more than pitchforks.\"",
-				"options": [{"text": "Comes to what?", "next": "arms_ask"}, {"text": "Careful talk. Good day."}]},
+				"options": [BREE_WORD, {"text": "Comes to what?", "next": "arms_ask"}, {"text": "Careful talk. Good day."}]},
 			"arms_ask": {"text": "\"To fighting.\" He says it very quietly. \"The Tooks have bows, old ones, for hunting, hung up in the Smials since the Fell Winter. If a bundle of them were to find its way to Tom's root-cellar, nobody need know till the day. The young Took at the Great Smials will see you right.\"",
 				"options": [{"text": "I'll fetch them.", "effects": [{"quest": "bows_for_bywater", "stage": "go"}]}, {"text": "Not now."}]},
 			"arms_wait": {"text": "\"The young Took at the Great Smials,\" the landlord says, without looking up. \"Then up to Tom's. There's a Man stopping folk in the top lane by day, they say.\"",
-				"options": [{"text": "I'm going."}]},
+				"options": [BREE_WORD, {"text": "I'm going."}]},
 			"arms_after": {"text": "The landlord nods to you, and says nothing about bows, very carefully. \"Your usual,\" he says, and does not take your money.",
 				"options": [{"text": "Thank you."}]},
 			"harvest": {"text": "\"Heard about old Gamgee,\" the landlord says. \"He's been telling the whole of Hobbiton about you.\" Then his face falls. \"But it's harvest, and the Gatherers are going round the farms with their carts and their tally-sticks, and they leave a farmer one sack in ten of his own corn, if he's lucky. Farmer Cotton at the top of the village has his barley in, and he came down last night asking if I knew anybody big.\"",
@@ -1152,7 +1186,7 @@ const DIALOGUES := {
 			"harvest_wait": {"text": "\"Farmer Cotton's, at the top of the lane,\" the landlord says. \"Mind the Gatherer.\"",
 				"options": [{"text": "I'm going."}]},
 			"harvest_after": {"text": "The landlord sets a mug in front of you before you ask. \"Tom Cotton was in last night. He says you're welcome at his table whenever you're by, and he doesn't say that to many.\" He pours. \"On the house.\"",
-				"options": [{"text": "Thank you."}]},
+				"options": [BREE_WORD, {"text": "Thank you."}]},
 			"row_after": {"text": "\"Heard about old Gamgee,\" the landlord says. \"He's been telling the whole of Hobbiton about you. Not all of it's true, I expect.\" He pours you a half. \"On the house.\"",
 				"options": [{"text": "Thank you."}]},
 			"mill": {"text": "The landlord is in a black mood, and bangs the mugs down. \"Have you been up to Hobbiton? Then you've not seen. They're pulling down the old mill, that's ground Hobbiton's corn since my grandad's day, and putting up a great new one beside it for the Chief: bigger, he says, and faster, with Men to work it and Ted Sandyman to run it. Ted Sandyman!\" He snorts.",

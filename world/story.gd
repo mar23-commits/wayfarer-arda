@@ -93,6 +93,7 @@ const TARGETS := {
 	"dwarf_caravan": {"track": "caravan_camp", "return": "caravan"},
 	"tower_wolves": {"fold": "tower_fold", "back": "tower_warden"},
 	"ranger_cache": {"seek": "ranger_cache", "letter": "barliman"},
+	"bree_fight": {"go": "west_gate", "hold": "west_gate", "after": "barliman"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }

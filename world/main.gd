@@ -198,6 +198,10 @@ func _ready() -> void:
 	add_child(fwt)
 	fwt.setup(heights, walker, story)
 	story.pony.outdoors.append(fwt)
+	# The Fight at Bree (autumn 3019): the West-gate held at dusk.
+	var bft := BreeFightTale.new()
+	add_child(bft)
+	bft.setup(heights, walker, story)
 	# Rivendell: the house of Elrond in its hidden valley, and the Elves of the house.
 	var riv := Rivendell.new()
 	add_child(riv)

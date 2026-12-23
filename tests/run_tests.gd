@@ -124,6 +124,7 @@ func _init() -> void:
 		"test_dwarves_on_the_far_downs",
 		"test_wolves_under_the_towers",
 		"test_old_choices_come_back",
+		"test_the_fight_at_bree",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3508,6 +3509,49 @@ func test_not_true_only_on_flags() -> void:
 	walk.call(QuestBook.DIALOGUES, "dialogues", walk)
 	walk.call(QuestBook.TRIGGERS, "triggers", walk)
 	check(bad.is_empty(), "\"not\": true is used only with a flag %s" % str(bad))
+
+## The Fight at Bree (autumn 3019): word at the Green Dragon (Barliman's letter for a friend of
+## Bree), the West-gate held at dusk; what the hero did with Ferny and Ulbert in 3018 comes back.
+func test_the_fight_at_bree() -> void:
+	var outcomes := {}
+	for path: Array in [["held", []], ["ulbert_away", ["ulbert_spared"]], ["ulbert_came", ["ulbert_bribed"]], ["held", ["ulbert_spared", "ulbert_dead"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.HARVEST
+		for f: String in path[1]:
+			st.flags[f] = true
+		st.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+		var d := Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st)
+		check(d.options().any(func(o: Dictionary) -> bool: return String(o.text).contains("news from Bree")), "the landlord has news from Bree")
+		_talk(st, "dragon_landlord", ["news from Bree", "I'll go"])
+		check(st.check({"quest": "bree_fight", "stage": "go"}), "the hero goes back to Bree")
+		st.apply([{"quest": "bree_fight", "stage": "hold"}, {"quest": "bree_fight", "stage": "after"}, {"setFlag": "met_barliman"}])
+		check(BreeFight.outcome(st.flags) == path[0], "Ulbert's part: %s" % path[0])
+		_talk(st, "barliman", ["southerners are gone", "Drink with him"])
+		check(st.check({"quest": "bree_fight", "outcome": path[0]}), "the fight at Bree: %s" % path[0])
+		check(st.echoes.size() >= 1, "%s has an echo" % path[0])
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var friend := QuestState.new(QuestBook.QUESTS)
+	friend.flags["tale"] = Tale.HARVEST
+	friend.flags["bree_friend"] = true
+	friend.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+	_talk(friend, "dragon_landlord", ["news from Bree", "Take the letter", "I'll go"])
+	check(friend.check({"quest": "bree_fight", "stage": "go"}), "Barliman writes to his friend")
+	var late := QuestState.new(QuestBook.QUESTS)
+	late.flags["tale"] = Tale.HOMECOMING
+	late.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], late).options()).contains("news from Bree"), "not once the four are home")
+	check(BreeFight.band_size({}) == 4 and BreeFight.band_size({"ulbert_spared": true}) == 2 and BreeFight.band_size({"ulbert_bribed": true}) == 6, "how many come")
+	check(BreeFight.ambushed({"ferny_enemy": true}) and not BreeFight.ambushed({}), "Ferny remembers who faced him")
+	check(BreeFight.dusk(19.0) and not BreeFight.dusk(12.0), "they come at dusk")
+	for stage: String in QuestBook.QUESTS["bree_fight"].stages:
+		check(Story.TARGETS["bree_fight"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	for dist: float in [BreeFight.COME_FROM, BreeFight.AMBUSH_AT]:
+		var p := BreeFight.west_of_gate(dist)
+		check(WorldLayout.road_distance(p) < 2.0 and p.distance_to(BreeFight.gate()) > dist * 0.8, "on the Road west of the gate (%d m)" % int(dist))
+		check(hm.height(p.x, p.y) > WorldLayout.RIVER_LEVEL, "on dry ground")
+	check(not JSON.stringify(QuestBook.DIALOGUES["barliman"]).contains("Mat Heathertoes, and Rowlie"), "the dead named in our own words")
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.
