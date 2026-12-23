@@ -1088,3 +1088,14 @@ static func lads_start(flags: Dictionary, hour: float, hero_to_shed: float, guar
 static func lads_spot(shed: Dictionary) -> Vector2:
 	var pool := WorldLayout.BYWATER_POOL
 	return pool + ((shed.pos as Vector2) - pool).normalized().rotated(0.5) * (WorldLayout.BYWATER_POOL_RADIUS + 2.0)
+
+## The Gatherers' Share: a Gatherer who is watching (alerted) when a sack goes by catches the hero,
+## unless Rosie is keeping him talking, or he has been paid; once caught, it is pay or fight.
+static func harvest_caught(flags: Dictionary, gatherer_watching: bool) -> bool:
+	return gatherer_watching and not flags.has("harvest_rosie") and not flags.has("harvest_bribed") and not flags.has("harvest_caught")
+
+## Rosie on the farm's step (a little to the side of her father at the gate), until she goes to talk.
+static func harvest_rosie_spot(hm: HeightMap, _talking: bool) -> Vector2:
+	var h := cotton_farm(hm)
+	var f := float(h.facing)
+	return cotton_spot(hm) + Vector2(cos(f), -sin(f)) * 3.0

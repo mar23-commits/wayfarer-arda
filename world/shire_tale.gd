@@ -98,6 +98,8 @@ var _harvest_sacks: Array = []   # [Node3D, flag]
 var _cotton: Person
 var _cotton_hailed := false
 var _gatherer: Foe
+var _harvest_rosie: Person
+var _harvest_picked := 0
 var _gatherer_hostile := false
 const SEARCHER := "searcher"
 const SEARCH_FROM := 8.0       # the Man stops folk in the top lane from morning...
@@ -1748,6 +1750,42 @@ func _harvest(st: QuestState, hp: Vector2) -> void:
 	if not _gatherer_hostile and st.flags.has("harvest_hostile"):
 		_gatherer_hostile = true
 		story.director.make_hostile(GATHERER)
+	_harvest_ways(st, hp, g)
+
+## The Gatherers' Share, beyond pay or fight: Rosie on her step, who can keep the Gatherer talking;
+## and a Gatherer who sees a sack go by (unless Rosie has him) catches the hero at it.
+func _harvest_ways(st: QuestState, hp: Vector2, g: Foe) -> void:
+	var active := st.check({"quest": "cotton_harvest", "stage": ["go", "carry"]})
+	var rs := ShirePlan.harvest_rosie_spot(hm, st.flags.has("harvest_rosie"))
+	var want := active and not st.flags.has("harvest_bribed") and not st.flags.has("harvest_gatherer_down") and not _gatherer_hostile
+	if want and _harvest_rosie == null and (hp.distance_to(rs) > 40.0 or not _seen(rs)):
+		_harvest_rosie = story.place_shire_person("rosie", Vector3(rs.x, hm.height(rs.x, rs.y), rs.y), float(ShirePlan.cotton_farm(hm).facing))
+	elif not want and _harvest_rosie and (hp.distance_to(rs) > 40.0 or not _seen(rs)):
+		_harvest_rosie.queue_free()
+		_harvest_rosie = null
+	if _harvest_rosie and st.flags.has("harvest_rosie"):
+		var gp := g.ground_pos()
+		var to := gp - Vector2(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z)
+		if to.length() > 1.6:   # she walks down the yard to him
+			var step := to.normalized() * minf(to.length() - 1.5, 1.2 * get_process_delta_time())
+			_harvest_rosie.global_position += Vector3(step.x, 0.0, step.y)
+			_harvest_rosie.global_position.y = hm.height(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z)
+		_harvest_rosie.rotation.y = atan2(to.x, to.y)
+		g.parley = true
+		g.alerted = false
+		g.awareness = 0.0
+		var back := Vector2(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z) - gp
+		g.facing = atan2(-back.x, -back.y)
+	var picked := 0
+	for k in 3:
+		if st.flags.has("harvest_%d" % (k + 1)):
+			picked += 1
+	if picked > _harvest_picked and active and ShirePlan.harvest_caught(st.flags, g.alerted) and not g.is_down() \
+			and story.talk_page and not story.talk_page.is_open():
+		st.apply([{"setFlag": "harvest_caught"}])
+		Usable.face_for_talk(g, hero)
+		story.talk_to(GATHERER)
+	_harvest_picked = picked
 
 
 ## The Man stopping folk in Farmer Cotton's lane from the ARMS beat, by day only, until he is

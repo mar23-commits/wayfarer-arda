@@ -3204,7 +3204,7 @@ func test_bagshot_row() -> void:
 ## the Gatherer paid to count short, or fought. All three endings, and the places on dry ground.
 func test_cotton_harvest() -> void:
 	var outcomes := {}
-	for path: String in ["hidden", "bribed", "fought"]:
+	for path: String in ["hidden", "bribed", "fought", "rosie"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.ROW
 		st.gold = 6
@@ -3232,6 +3232,16 @@ func test_cotton_harvest() -> void:
 				_talk(st, "gatherer", ["Pay 5", "Go back"])
 				check(st.gold == 1 and st.flags.has("harvest_bribed"), "five pennies to the Gatherer")
 				_talk(st, "cotton", ["Eat well"])
+			"rosie":
+				check(Dialogue.new(QuestBook.DIALOGUES["rosie"], st).node_id == "harvest", "Rosie on the step")
+				check(ShirePlan.harvest_caught(st.flags, true), "a watching Gatherer would catch a sack going by")
+				_talk(st, "rosie", ["Keep him talking"])
+				check(not ShirePlan.harvest_caught(st.flags, true), "not while Rosie has him")
+				check(Dialogue.new(QuestBook.DIALOGUES["gatherer"], st).node_id == "rosie", "he has ears only for Rosie")
+				_talk(st, "cotton", ["before he looked", "carry them"])
+				for i in 3:
+					st.fire(QuestBook.TRIGGERS, "pickup", "harvest_%d" % (i + 1))
+				_talk(st, "cotton", ["Gladly"])
 			"fought":
 				_talk(st, "gatherer", ["Leave the farm", "Draw"])
 				check(st.flags.has("harvest_hostile"), "the Gatherer draws")
@@ -3242,7 +3252,15 @@ func test_cotton_harvest() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "after", "a place at his table after")
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["harvest_after", "arms"], "the landlord has heard")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var caught := QuestState.new(QuestBook.QUESTS)
+	caught.gold = 6
+	check(not ShirePlan.harvest_caught(caught.flags, false), "an unseen sack is not caught")
+	caught.apply([{"setFlag": "harvest_caught"}])
+	var cd := Dialogue.new(QuestBook.DIALOGUES["gatherer"], caught)
+	check(cd.node_id == "caught" and cd.options().size() == 2, "caught: pay or fight")
+	_talk(caught, "gatherer", ["Pay 5", "Go back"])
+	check(caught.flags.has("harvest_bribed"), "paid, he counts short after all")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "gatherer", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")
