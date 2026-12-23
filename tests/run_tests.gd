@@ -127,6 +127,7 @@ func _init() -> void:
 		"test_the_fight_at_bree",
 		"test_a_pony_comes_home",
 		"test_lobelias_umbrella",
+		"test_the_man_who_wants_out",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3611,6 +3612,31 @@ func test_lobelias_umbrella() -> void:
 		check(Story.TARGETS["lobelia"].has(stage), "the compass has somewhere to point for %s" % stage)
 	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	check(ppl.has("lobelia"), "Lobelia can be drawn")
+
+## The Man Who Wants Out (spring 3019): a young Man of the Chief's behind the Green Dragon; what
+## the hero does with him shows at the Battle of Bywater.
+func test_the_man_who_wants_out() -> void:
+	var outcomes := {}
+	for path: Array in [["south", ["Pay 5", "Let him go"]], ["tooks", ["to the Tooks", "Go back"]], ["eyes", ["Keep your ears open", "(Go)"]], ["stayed", ["chose your side", "(Go)"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.gold = 6
+		st.apply([{"quest": "deserter", "stage": "met"}])
+		_talk(st, "deserter", path[1])
+		check(st.check({"quest": "deserter", "outcome": path[0]}), "the young Man: %s" % path[0])
+		outcomes[path[0]] = true
+		var line := Deserter.battle_line(st)
+		check((line != "") == (path[0] != "south"), "the battle remembers him: %s" % path[0])
+	check(outcomes.size() == 4, "all four endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	check(not Dialogue.new(QuestBook.DIALOGUES["deserter"], poor).options().any(func(o): return String(o.text).contains("Pay 5")), "nothing to give without money")
+	check(not JSON.stringify(QuestBook.DIALOGUES["deserter"]).contains("Sharkey"), "no Sharkey before the autumn")
+	check(Deserter.about(Tale.SOWING, 20.0) and not Deserter.about(Tale.SOWING, 12.0) and not Deserter.about(Tale.HARVEST, 20.0), "at dusk, sowing to harvest")
+	var hm := heights()
+	var sp := Deserter.spot(hm)
+	var inn: Dictionary = ShirePlan.green_dragon(hm)
+	check(sp.distance_to(inn.pos) < 20.0 and sp.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5, "behind the inn, outside its walls")
+	for stage: String in QuestBook.QUESTS["deserter"].stages:
+		check(Story.TARGETS["deserter"].has(stage), "the compass has somewhere to point for %s" % stage)
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.

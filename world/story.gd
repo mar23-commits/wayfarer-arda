@@ -96,6 +96,7 @@ const TARGETS := {
 	"bree_fight": {"go": "west_gate", "hold": "west_gate", "after": "barliman"},
 	"pony_home": {"coax": "stray_pony", "lead": "stable"},
 	"lobelia": {"scene": "bag_end_gate"},
+	"deserter": {"met": "green_dragon"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }

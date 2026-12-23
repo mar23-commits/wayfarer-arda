@@ -237,6 +237,7 @@ func _process(_dt: float) -> void:
 	_rules(st, hp)
 	_mill(st, hp)
 	_lobelia(st, hp)
+	_deserter(st, hp)
 	_row(st, hp)
 	_harvest(st, hp)
 	_arms(st, hp)
@@ -1847,6 +1848,27 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 		story.director.make_hostile(SEARCHER)
 	_hay_wain(st, hp, by_day)
 
+## The Man Who Wants Out: behind the Green Dragon at dusk, from the sowing until the harvest; he
+## stops a hero who comes near, once.
+var _deserter_p: Person
+var _deserter_hailed := false
+func _deserter(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var sp := Deserter.spot(hm)
+	var want := st.check({"quest": Deserter.QUEST, "notStarted": true}) and Deserter.about(Tale.beat(st), hour)
+	if want and _deserter_p == null and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		var inn: Dictionary = ShirePlan.green_dragon(hm)
+		var look: Vector2 = (inn.pos as Vector2) - sp
+		_deserter_p = story.place_shire_person("deserter", Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(-look.x, -look.y), false)
+	elif _deserter_p and not want and not story.talk_page.is_open() and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		_deserter_p.queue_free()
+		_deserter_p = null
+	if _deserter_p and want and not _deserter_hailed and hp.distance_to(sp) < Deserter.NEAR and story.talk_page and not story.talk_page.is_open():
+		_deserter_hailed = true
+		st.apply([{"quest": Deserter.QUEST, "stage": "met"}])
+		Usable.face_for_talk(_deserter_p, hero)
+		story.talk_to("deserter")
+
 ## Lobelia's Umbrella: at Bag End's gate by day between the mill and the harvest, two of the
 ## Chief's Men taking old Lobelia to the Lockholes; the hero coming near opens the scene.
 const LOBELIA_MEN := "lobelia_men"
@@ -2001,7 +2023,7 @@ func _rising(st: QuestState, hp: Vector2) -> void:
 		if is_instance_valid(g) and not (g as Foe).is_down() and not (g as Foe).fleeing:
 			return
 	st.apply([{"setFlag": "rising_held"},
-		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won."}])
+		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won." + Deserter.battle_line(st)}])
 
 
 ## The lane on the battle's morning: two farm carts dragged across it, and hobbits with the Tooks'
