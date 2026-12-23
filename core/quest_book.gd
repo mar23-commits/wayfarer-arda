@@ -418,6 +418,34 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"apple_thief": {
+		"title": "Apples in the Night",
+		"stages": {
+			"caught": "In Farmer Cotton's orchard at night, in the year of plenty, a thin Man up a ladder filling his shirt with apples. One of the Chief's Men, that was, left over.",
+		},
+		"outcomes": {
+			"shirriffs": "In the year of plenty I caught a starving Man, one of the Chief's that was, stealing apples in Farmer Cotton's orchard by night. I took him to the Shirriffs, and they walked him to the Bridge and put him over it, and told him not to come back.",
+			"sack": "In the year of plenty I caught a starving Man, one of the Chief's that was, stealing apples in Farmer Cotton's orchard by night. I filled him a sack from the trees myself, and walked him to the Bridge, and told him the Shire had enough to spare this year, but not for him to stay.",
+		},
+		"echoes": {
+			"shirriffs": {"after_days": 3, "text": "Farmer Cotton says the Shirriffs told him about the apple thief. \"Poor beggar,\" he says, and then: \"Mind, I'd have done the same.\""},
+			"sack": {"after_days": 3, "text": "Farmer Cotton counts his trees and says there's a sackful gone that he can't account for, and looks at you, and laughs, and says there's plenty more."},
+		},
+	},
+	"robin_feather": {
+		"title": "Robin Smallburrow's Feather",
+		"stages": {
+			"board": "Robin Smallburrow, the youngest Shirriff at Frogmorton, hates the Chief's Rules and cannot say so. If the Rules board by the Floating Log came down some night, he would not look very hard for who did it.",
+		},
+		"outcomes": {
+			"torn": "One night in the spring of the bad year I pulled the Chief's Rules board down off its post by the Floating Log at Frogmorton and put it in the Water. Robin Smallburrow, Shirriff, made a great business of searching for who did it, and found nobody.",
+			"written": "One night in the spring of the bad year I wrote one more Rule at the bottom of the Chief's board by the Floating Log at Frogmorton: Rule the last, the Men to go home. Half the village came to read it before the Shirriffs could scrape it off, and Robin Smallburrow took a very long time finding a knife.",
+		},
+		"echoes": {
+			"torn": {"after_days": 2, "text": "At the Floating Log they say the Chief's new board came down in the night and was found in the Water by Bywater, face down, and the Men put up a new one with three nails, and that came down too."},
+			"written": {"after_days": 2, "text": "At the Floating Log they are still saying the last Rule over their beer, very quietly, and laughing."},
+		},
+	},
 	"deserter": {
 		"title": "The Man Who Wants Out",
 		"stages": {
@@ -1611,6 +1639,31 @@ const DIALOGUES := {
 			"after": {"text": "Frodo is walking among the prisoners with Farmer Cotton, and the Men drop their eyes before him. He stops when he sees you. \"It is over here,\" he says. \"Thank you.\" He does not say what is not over.",
 				"options": [{"text": "Farewell."}]},
 		}},
+	"apple_thief": {"id": "apple_thief", "speaker": "A thin Man in the apple tree",
+		"entries": [{"cond": {"quest": "apple_thief", "done": true}, "node": "gone"},
+			{"cond": {"quest": "deserter", "outcome": "stayed"}, "node": "known"}, {"node": "first"}],
+		"nodes": {
+			"first": {"text": "Up a ladder against one of Farmer Cotton's trees, in the moonlight, a Man is stuffing apples down the front of his shirt as fast as he can pick them. He freezes when he sees you. He is all bones, and his brown hood is the Chief's, gone to rags. \"They're lying on the ground,\" he says. \"Rotting, there's so many. I've had nothing in four days but turnips out of a field.\" He does not come down. \"I'm not going to hurt anybody. I couldn't.\"",
+				"options": [{"text": "Come down. You're going to the Shirriffs.", "next": "shirriffs"},
+					{"text": "Fill a sack, then. And then you go over the Bridge, and you don't come back.", "next": "sack"}]},
+			"known": {"text": "Up a ladder in Farmer Cotton's orchard, in the moonlight, a Man is stuffing apples down his shirt. When he turns his face to you, you know it: the young one from behind the Green Dragon, the spring before the battle, who asked you to help him get out, and you would not. He is thinner now than he was then. \"You,\" he says, and laughs, not well. \"They put us over the Bridge after the fighting, and I'd nowhere to go. I came back for the apples.\"",
+				"options": [{"text": "Come down. You're going to the Shirriffs.", "next": "shirriffs"},
+					{"text": "I owe you a sack of these, I think. Then the Bridge, and the Greenway south.", "next": "sack"}]},
+			"shirriffs": {"text": "He comes down the ladder slowly, and lets the apples fall out of his shirt into the grass, and walks in front of you to the Shirriff-house without a word. At the door he says, \"Fair enough,\" to nobody.",
+				"options": [{"text": "(Hand him over)", "effects": [{"quest": "apple_thief", "complete": "shirriffs"}]}]},
+			"sack": {"text": "You fill a sack between you from the low branches, the reddest you can find, and he carries it like a child. At the Bridge he stops and looks back at the Shire in the morning light, all the trees heavy and the barley lying down. \"I never saw a place like it,\" he says. \"And we came to take it.\" He goes off east along the Road with the sack on his shoulder.",
+				"options": [{"text": "(Watch him go)", "effects": [{"quest": "apple_thief", "complete": "sack"}]}]},
+			"gone": {"text": "There is nobody in the orchard but the owls.",
+				"options": [{"text": "(Go)"}]},
+		}},
+	"rules_board": {"id": "rules_board", "speaker": "The Rules",
+		"entries": [{"node": "first"}],
+		"nodes": {
+			"first": {"text": "The Chief's board on its post by the Floating Log, the Rules nailed up on it in a fat, careful hand. The village is dark, and the inn's door shut, and nobody is about.",
+				"options": [{"text": "(Pull the board off its post)", "effects": [{"setFlag": "rules_board_down"}, {"quest": "robin_feather", "complete": "torn"}, {"msg": "Three good heaves and the nails squeal out of the post. You carry the board down to the Water and push it out, and it turns slowly in the dark and goes off downstream."}]},
+					{"text": "(Write one more Rule at the bottom)", "effects": [{"quest": "robin_feather", "complete": "written"}, {"msg": "With a stub of charcoal, in big letters, under all the rest: RULE THE LAST. THE MEN TO GO HOME."}]},
+					{"text": "(Leave it for now)"}]},
+		}},
 	"deserter": {"id": "deserter", "speaker": "A young Man of the Chief's",
 		"entries": [{"cond": {"quest": "deserter", "done": true}, "node": "after"}, {"node": "first"}],
 		"nodes": {
@@ -1789,7 +1842,9 @@ const DIALOGUES := {
 					{"text": "What's the fine?", "next": "fine"},
 					{"text": "(Walk on past them)", "next": "walk"}]},
 			"believe": {"text": "The leader opens his mouth and shuts it again. The youngest of the three, at the end of the line, says suddenly, \"No. Nobody does. There's twice as many Shirriffs as there used to be and half of us hate it, and the other half are only in it for the dinners.\" The leader rolls up his paper slowly. \"I never saw you,\" he says at last. \"Go on. And keep off the Road by day, for all our sakes.\"",
-				"options": [{"text": "Thank you.", "effects": [{"quest": "the_rules", "complete": "talked"}]}]},
+				"options": [{"text": "Thank you.", "effects": [{"quest": "the_rules", "complete": "talked"}], "next": "robin"}]},
+			"robin": {"text": "The youngest walks with you to the edge of the village, kicking at stones. \"Robin Smallburrow,\" he says. \"Of Hobbiton. I only joined for the walking about and the seeing folk, before. Now it's all taking people up.\" He looks back at the board nailed up by the Floating Log. \"If that thing came down some night, nobody in Frogmorton would look very hard for who did it. Not me, anyway. I can't. They'd only put somebody worse in my cap.\"",
+				"options": [{"text": "I'll see to it, some night.", "effects": [{"quest": "robin_feather", "stage": "board"}]}, {"text": "Good luck, Robin."}]},
 			"fine": {"text": "\"Three pennies,\" the leader says, and looks relieved. \"And I'm to write it down.\" He licks his pencil.",
 				"options": [{"text": "Here. (Pay 3)", "cond": {"minGold": 3}, "effects": [{"gold": -3}, {"quest": "the_rules", "complete": "fined"}, {"msg": "He writes you out a paper, very slowly and carefully, and gives it you. \"That's you square with the Rules,\" he says, and does not meet your eye."}]},
 					{"text": "I'll not pay the Chief a penny.", "next": "walk"}]},

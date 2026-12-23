@@ -128,6 +128,8 @@ func _init() -> void:
 		"test_a_pony_comes_home",
 		"test_lobelias_umbrella",
 		"test_the_man_who_wants_out",
+		"test_robin_smallburrows_feather",
+		"test_apples_in_the_night",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3637,6 +3639,46 @@ func test_the_man_who_wants_out() -> void:
 	check(sp.distance_to(inn.pos) < 20.0 and sp.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5, "behind the inn, outside its walls")
 	for stage: String in QuestBook.QUESTS["deserter"].stages:
 		check(Story.TARGETS["deserter"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Robin Smallburrow's Feather (April 3019): asked by the youngest Shirriff after talking the Rules
+## through; the Rules board at the Floating Log, torn down or written on, by night.
+func test_robin_smallburrows_feather() -> void:
+	for path: Array in [["torn", "Pull the board"], ["written", "Write one more Rule"]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "the_rules", "stage": "stopped"}])
+		_talk(st, "shirriff", ["believe", "Thank you", "see to it"])
+		check(st.check({"quest": "the_rules", "outcome": "talked"}), "the Rules talked through")
+		check(st.check({"quest": "robin_feather", "stage": "board"}), "Robin asks")
+		_talk(st, "rules_board", [path[1]])
+		check(st.check({"quest": "robin_feather", "outcome": path[0]}) and st.echoes.size() >= 1, "the board: %s" % path[0])
+		check(st.flags.has("rules_board_down") == (path[0] == "torn"), "only torn down takes it off its post")
+	var fined := QuestState.new(QuestBook.QUESTS)
+	fined.gold = 5
+	fined.apply([{"quest": "the_rules", "stage": "stopped"}])
+	_talk(fined, "shirriff", ["fine", "Pay 3"])
+	check(fined.check({"quest": "robin_feather", "notStarted": true}), "Robin only speaks to one who asked the question")
+	for stage: String in QuestBook.QUESTS["robin_feather"].stages:
+		check(Story.TARGETS["robin_feather"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Apples in the Night (the year of plenty): a starving Man left over from the Chief's in Farmer
+## Cotton's orchard; the young Man the hero would not help, if it was so.
+func test_apples_in_the_night() -> void:
+	for path: Array in [["shirriffs", ["Shirriffs", "Hand him over"]], ["sack", ["sack", "Watch him go"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "apple_thief", "stage": "caught"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["apple_thief"], st).node_id == "first", "a stranger")
+		_talk(st, "apple_thief", path[1])
+		check(st.check({"quest": "apple_thief", "outcome": path[0]}), "the apple thief: %s" % path[0])
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "deserter", "stage": "met"}, {"quest": "deserter", "complete": "stayed"}, {"quest": "apple_thief", "stage": "caught"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["apple_thief"], st2).node_id == "known", "the young Man from behind the Green Dragon")
+	check(ShirePlan.apple_thief_time(Tale.PLENTY, 23.0) and not ShirePlan.apple_thief_time(Tale.PLENTY, 12.0) and not ShirePlan.apple_thief_time(Tale.WEDDING, 23.0), "by night in the year of plenty")
+	var hm := heights()
+	var sp := ShirePlan.apple_thief_spot(hm)
+	for b: Vector2 in ShirePlan.plenty_baskets(hm):
+		check(sp.distance_to(b) > 1.5, "clear of the apple baskets")
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("apple_thief") and ppl.has("deserter"), "they can be drawn")
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.

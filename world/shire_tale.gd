@@ -238,6 +238,7 @@ func _process(_dt: float) -> void:
 	_mill(st, hp)
 	_lobelia(st, hp)
 	_deserter(st, hp)
+	_apple_thief(st, hp)
 	_row(st, hp)
 	_harvest(st, hp)
 	_arms(st, hp)
@@ -1125,6 +1126,14 @@ func _build_board() -> void:
 	u.position = Vector3(0.0, 1.4, 0.2)
 	_board.add_child(u)
 	u.on_use = func(_by: Node3D) -> void:
+		var bs: QuestState = story.state
+		if bs.check({"quest": "robin_feather", "stage": "board"}):
+			if bs.is_night():
+				story.talk_to("rules_board")
+				return
+			if story.hud:
+				story.hud.say("Not by day, with folk at every window of the Floating Log. Some night.")
+			return
 		if story.hud:
 			story.hud.say("RULES, by order of the Chief. No folk from outside the Shire to go about the Farthings without leave. No food or goods to be carried from one Farthing to another without leave. No gathering of more than three, save at the Chief's Shirriff-houses. All produce to be brought in for fair sharing. Below, in a smaller hand somebody has tried to rub out: and no beer.")
 	_board.visible = false
@@ -1139,7 +1148,7 @@ func _rules(st: QuestState, hp: Vector2) -> void:
 	else:
 		st.flags.erase("near_frogmorton")
 	if _board:
-		_board.visible = Tale.beat(st) >= Tale.RULES
+		_board.visible = Tale.beat(st) >= Tale.RULES and not st.flags.has("rules_board_down")
 	var on := st.check({"quest": "the_rules", "stage": "stopped"})
 	var settled := st.check({"quest": "the_rules", "done": true})
 	if on and _shirriffs.is_empty():
@@ -1847,6 +1856,27 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
 	_hay_wain(st, hp, by_day)
+
+## Apples in the Night: in the year of plenty, by night, a starving Man left over from the Chief's
+## at Farmer Cotton's trees; he is caught by a hero who comes near.
+var _thief: Person
+var _thief_hailed := false
+func _apple_thief(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var sp := ShirePlan.apple_thief_spot(hm)
+	var want := st.check({"quest": "apple_thief", "notStarted": true}) and ShirePlan.apple_thief_time(Tale.beat(st), hour)
+	if want and _thief == null and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		var farm: Vector2 = ShirePlan.cotton_farm(hm).pos
+		var look := farm - sp
+		_thief = story.place_shire_person("apple_thief", Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(look.x, look.y), false)
+	elif _thief and not want and not story.talk_page.is_open() and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		_thief.queue_free()
+		_thief = null
+	if _thief and want and not _thief_hailed and hp.distance_to(sp) < 10.0 and story.talk_page and not story.talk_page.is_open():
+		_thief_hailed = true
+		st.apply([{"quest": "apple_thief", "stage": "caught"}])
+		Usable.face_for_talk(_thief, hero)
+		story.talk_to("apple_thief")
 
 ## The Man Who Wants Out: behind the Green Dragon at dusk, from the sowing until the harvest; he
 ## stops a hero who comes near, once.

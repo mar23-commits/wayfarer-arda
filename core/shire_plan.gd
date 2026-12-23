@@ -1146,3 +1146,12 @@ static func lobelia_spots() -> Array:
 
 static func lobelia_time(beat: int, hour: float) -> bool:
 	return beat >= Tale.MILL and beat < Tale.HARVEST and hour >= 9.0 and hour < 18.0
+
+## Apples in the Night (the year of plenty, by night): the thin Man at Farmer Cotton's trees, out
+## beside the house on the orchard side, with the stooks' side kept clear.
+static func apple_thief_spot(hm: HeightMap) -> Vector2:
+	var h := cotton_farm(hm)
+	return before_house(h, 4.5, -4.5)
+
+static func apple_thief_time(beat: int, hour: float) -> bool:
+	return beat >= Tale.PLENTY and beat < Tale.FAREWELL and (hour >= 21.0 or hour < 4.0)
