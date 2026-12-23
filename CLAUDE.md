@@ -32,4 +32,6 @@ before big steps. Where this file and the spec differ, this file wins (it record
 - Import (refresh class cache): `godot --headless --path . --import`
 - Tests: `godot --headless --path . --script res://tests/run_tests.gd`
 - Windows build: `godot --headless --path . --export-release "Windows Desktop" build/windows/WayfarerArda.exe`
+  then the people pack: `godot --headless --path . --export-pack "Windows People" build/windows/WayfarerArda-people.pck`
+  (the game ships in three files: the exe, the main pck, the people pck; zip each with -9, each under 500 MiB)
 - Screenshot for checking the look: `godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=2 [--lite]`

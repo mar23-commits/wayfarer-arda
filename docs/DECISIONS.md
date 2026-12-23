@@ -388,3 +388,5 @@ What was decided and why. Newest first.
     slip. His quest is open from the start until the year of the last ship.
   - The beacon's carved stone is a watchman's marker of the old kingdom; telling Hending about
     the Rangers needs `strider_trust` or the Ranger's Cache done (old choices matter again).
+- 23 Dec 2026: the Windows download is three zips (exe, main pck, people pck), unzipped into one
+  folder, so every file stays under the shared folder's 500 MiB limit with room to grow.

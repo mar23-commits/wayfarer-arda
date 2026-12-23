@@ -685,3 +685,10 @@
   went from 671 MB to 595 MB with no visible change; rule in `test_people_textures_are_gpu_compressed`.
   Next places to look if room is needed again: the shared hair pictures are imported lossless
   (10 x 4.2 MB), and each person's body mesh keeps the parts under the clothes.
+- The build in two packs (23 Dec 2026): flat skin maps zip to almost nothing, so slimming them barely
+  shrank the download. The people (59 models, 357 MB) now ship in `WayfarerArda-people.pck`, exported
+  by the "Windows People" preset; the main pck (238 MB) leaves `assets/people/` out. `scenes/boot.tscn`
+  (the main scene) loads the people pack from beside the exe, then opens the world. Checked by running
+  the exported main pack beside the people pack: the world builds with everyone in it (the log warns
+  that the people's UIDs are not in the main pack's cache and falls back to their paths, harmlessly).
+  Rule test `test_the_build_ships_in_two_packs`.
