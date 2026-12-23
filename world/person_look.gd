@@ -79,7 +79,7 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL   # no detail colour: white, so the skin keeps its own
 			out.subsurf_scatter_enabled = true
 			out.subsurf_scatter_skin_mode = true
-			out.subsurf_scatter_strength = 0.35
+			out.subsurf_scatter_strength = 0.22   # more washes the face's own shape away
 		"hair":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			if m.resource_name.to_lower().begins_with("hair_cards"):
@@ -117,6 +117,8 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.clearcoat_enabled = true
 			out.clearcoat = 1.0
 			out.clearcoat_roughness = 0.02
+			# The lids and lashes shade the eye; without that the whites shine and everyone stares.
+			out.albedo_color = Color(0.74, 0.71, 0.69)
 		"teeth":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.3

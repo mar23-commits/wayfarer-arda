@@ -145,6 +145,7 @@ func _init() -> void:
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
+		"test_faces_are_believable",
 		"test_canon_people_look_as_described",
 	]
 	# Every test in this file is in the list above: one left out never runs (as nearly happened
@@ -2044,6 +2045,30 @@ func test_everyone_looks_different() -> void:
 				same += 1 if fa[k] == fb[k] else 0
 			check(same <= 4, "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
 
+## Faces are plain and believable, never a heap of extremes: drawn wide on sixty axes at once, nearly
+## everyone came out a caricature (23 Dec 2026). Each keeps a modest measure of every feature; only
+## what the books say of a face may be strong. A troll may look like a troll.
+func test_faces_are_believable() -> void:
+	var specs := _specs()
+	var fair := ["glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"]
+	for n: String in specs:
+		if n == "troll":
+			continue
+		var sum := 0.0
+		var count := 0
+		var strong := 0
+		for k: String in specs[n].get("targets", {}):
+			if k.get_slice("/", 0) in ["eyes", "nose", "mouth", "chin", "cheek", "forehead", "eyebrows"]:
+				var w := float(specs[n].targets[k])
+				sum += w
+				count += 1
+				strong += 1 if w > 0.61 else 0
+		check(count > 30 and sum / count < 0.38, "%s has no caricature of a face (%.2f)" % [n, sum / maxi(count, 1)])
+		check(strong <= 8, "%s has few strong features (%d)" % [n, strong])
+		if n in fair or float(specs[n].get("gender", 1.0)) < 0.5:
+			check(sum / count < 0.26, "%s has a fair face (%.2f)" % [n, sum / maxi(count, 1)])
+
+
 ## The people of the books look as the books describe them (Marcus, 20 Dec 2026).
 func test_canon_people_look_as_described() -> void:
 	var sp := _specs()
@@ -2215,7 +2240,9 @@ func test_the_last_bridge() -> void:
 	if story.has("glorfindel"):
 		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/glorfindel.json"))
 		var hair: Array = story.glorfindel.tints.hair
-		check(hair[0] > 1.0 and hair[0] > hair[2] * 1.5, "his hair is of shining gold")
+		# The tint lies over brown strands: judge the colour you see, bright and yellow, not orange.
+		var seen := Color(hair[0] * PersonLook.STRAND.r, hair[1] * PersonLook.STRAND.g, hair[2] * PersonLook.STRAND.b)
+		check(seen.r > 0.6 and seen.r > seen.b * 1.5 and seen.g > seen.r * 0.7, "his hair is of shining gold")
 		check(not spec.has("beard") and not spec.has("moustache"), "an Elf: no beard")
 
 ## The 13th and the Trollshaws: the party crosses the bridge and the Ranger takes up the stone;

@@ -952,7 +952,7 @@ _h_front = min(v.y for v in _hv if abs(v.x - J["head"].x) < 0.02)
 def in_face(q):
     return (_h_top - 0.265 < q.z < _h_top - 0.095 and abs(q.x - J["head"].x) < 0.07 and q.y < _h_front + 0.09)
 
-def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None, seed=1, face_ok=False):
+def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None, seed=1, face_ok=False, brow=False):
     rnd = _random.Random(seed)
     mw = shell.matrix_world
     bm = bmesh.new()
@@ -975,6 +975,29 @@ def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None,
     import bisect
     made = 0
     card_nrs = []
+    def lock(pts, nrs, wide, v0=0.0):
+        """One card along the points; `v0` starts it part way down the strands' picture (thin tips)."""
+        nonlocal made, card_nrs
+        col = rnd.randrange(4)
+        n = len(pts)
+        row = []
+        for k in range(n):
+            t = k / (n - 1)
+            along = (pts[min(n - 1, k + 1)] - pts[max(0, k - 1)]).normalized()
+            side = nrs[k].cross(along).normalized() * wide * 0.5 * (1.0 - 0.7 * t * t)
+            # The lock is slightly round: its two edges sink toward the head and look a little aside.
+            sink = nrs[k] * wide * 0.12
+            row.append((out.verts.new(pts[k] - side - sink), out.verts.new(pts[k] + side - sink), t))
+            lean_ = side.normalized() * 0.45 if side.length > 1e-6 else Vector()
+            card_nrs += [(nrs[k] - lean_).normalized(), (nrs[k] + lean_).normalized()]
+        for k in range(n - 1):
+            a0, a1, ta = row[k]
+            b0, b1, tb = row[k + 1]
+            face = out.faces.new((a0, b0, b1, a1))   # facing out from the head
+            for loop, (u, v) in zip(face.loops, ((0, ta), (0, tb), (1, tb), (1, ta))):
+                loop[uv_layer].uv = ((col + 0.06 + 0.88 * u) / 4.0, v0 + (1.0 - v0) * v)
+        made += 1
+
     for i in range(count):
         f = faces[min(len(faces) - 1, bisect.bisect_left(acc, rnd.random() * total))]
         a, b = rnd.random(), rnd.random()
@@ -1014,25 +1037,67 @@ def hair_cards(name, shell, mat, count, max_len, width, curly=False, crown=None,
             p = nxt
         if len(pts) < 3 or (not face_ok and any(in_face(q) for q in pts)):   # never across the face
             continue
-        col = rnd.randrange(4)
-        n = len(pts)
-        row = []
-        for k in range(n):
-            t = k / (n - 1)
-            along = (pts[min(n - 1, k + 1)] - pts[max(0, k - 1)]).normalized()
-            side = nrs[k].cross(along).normalized() * wide * 0.5 * (1.0 - 0.7 * t * t)
-            # The lock is slightly round: its two edges sink toward the head and look a little aside.
-            sink = nrs[k] * wide * 0.12
-            row.append((out.verts.new(pts[k] - side - sink), out.verts.new(pts[k] + side - sink), t))
-            lean_ = side.normalized() * 0.45 if side.length > 1e-6 else Vector()
-            card_nrs += [(nrs[k] - lean_).normalized(), (nrs[k] + lean_).normalized()]
-        for k in range(n - 1):
-            a0, a1, ta = row[k]
-            b0, b1, tb = row[k + 1]
-            face = out.faces.new((a0, b0, b1, a1))   # facing out from the head
-            for loop, (u, v) in zip(face.loops, ((0, ta), (0, tb), (1, tb), (1, ta))):
-                loop[uv_layer].uv = ((col + 0.06 + 0.88 * u) / 4.0, v)
-        made += 1
+        lock(pts, nrs, wide)
+    # The hair shell ends over the brow in one clean cut, like a cap. Thin locks of uneven length
+    # start in the hair and run a little past that edge, close to the skin.
+    if brow:
+        skin = BVHTree.FromPolygons([ref.matrix_world @ v.co for v in ref.data.vertices], [p.vertices[:] for p in ref.data.polygons])
+        before, low, high = made, _h_top - 0.09, _h_top + 0.01
+        for i in range(420):
+            turn = rnd.uniform(-1.15, 1.15)
+            away = Vector((math.sin(turn), -math.cos(turn), 0.0))
+            def out_at(z, tree):
+                return tree.ray_cast(Vector((hc.x, hc.y, z)) + away * 0.25, -away, 0.25)
+            edge, z = None, high
+            under = False
+            while z > low:
+                hit = out_at(z, bvh)[0] is not None
+                if under and not hit:
+                    edge = z
+                    break
+                under = under or hit
+                z -= 0.002
+            if edge is None:      # the hair hangs down past the brow here (the sides of long hair)
+                continue
+            start, end = edge + rnd.uniform(0.012, 0.03), edge - rnd.uniform(0.0, 0.019) * rnd.uniform(0.3, 1.0)
+            drift = rnd.uniform(-0.12, 0.12)
+            pts, nrs = [], []
+            for k in range(5):
+                z = start + (end - start) * k / 4
+                away = Vector((math.sin(turn + drift * k / 4), -math.cos(turn + drift * k / 4), 0.0))
+                loc, nrm = out_at(z, bvh)[:2]
+                if loc is None:
+                    loc, nrm = out_at(z, skin)[:2]
+                if loc is None:
+                    break
+                if nrm.dot(away) < 0:
+                    nrm = -nrm
+                pts.append(loc + nrm * 0.003)
+                nrs.append(nrm)
+            if len(pts) == 5 and all((pts[k + 1] - pts[k]).length < 0.02 for k in range(4)):
+                lock(pts, nrs, rnd.uniform(0.004, 0.008), 0.35)
+        print("BROW", made - before, "locks past the edge")
+    # A curly shell is folded over itself above the brow, and locks laid on its inner folds do not
+    # show: there more are laid on what is seen from in front.
+    if curly:
+        before = made
+        for i in range(700):
+            turn, z = rnd.uniform(-1.0, 1.0), rnd.uniform(_h_top - 0.1, _h_top + 0.05)
+            bend, lift = rnd.uniform(-1.0, 1.0), rnd.choice((0.002, 0.004, 0.007))
+            pts, nrs = [], []
+            for k in range(6):
+                away = Vector((math.sin(turn), -math.cos(turn), 0.0))
+                loc, nrm = bvh.ray_cast(Vector((hc.x, hc.y, z)) + away * 0.25, -away, 0.25)[:2]
+                if loc is None:
+                    break
+                nrm = (away * 0.7 + (nrm if nrm.dot(away) > 0 else -nrm) * 0.3).normalized()
+                pts.append(loc + nrm * lift)
+                nrs.append(nrm)
+                turn += (0.5 * bend + 0.35 * math.sin(k * 1.7)) * 0.07
+                z -= rnd.uniform(0.003, 0.006)
+            if len(pts) >= 4 and all((pts[k + 1] - pts[k]).length < 0.015 for k in range(len(pts) - 1)):
+                lock(pts, nrs, width * rnd.uniform(0.6, 1.25))
+        print("CURLS", made - before, "locks over the brow")
     bm.free()
     print("CARDS", name, made)
     o = finish(name, out, mat, head_bone(), None, card_nrs)   # keeps the cards' own UVs
@@ -1115,7 +1180,8 @@ if bald and hair_objs and head_vs:
         gone = []
         for f in bm.faces:
             c = mw @ f.calc_center_median()
-            if bald == "crown" and c.z > top_z - 0.075:
+            fore = min((mw @ v.co).y for v in f.verts) - cy
+            if bald == "crown" and (c.z > top_z - 0.075 or fore < (-0.01 if c.z > top_z - 0.105 else -0.045)):   # bare brow and temples
                 gone.append(f)
             elif bald == "receding" and c.z > top_z - 0.05 and c.y < cy - 0.03:
                 gone.append(f)
@@ -1147,7 +1213,7 @@ for shell in hair_objs:
     k_len = float(spec.get("hair_len", 1.0))   # longer or shorter locks than the style's own
     hair_cards("HairCards", shell, card_mat, int((2400 if long_ else 2000) * float(spec.get("hair_density", 1.0))),
                (0.3 if long_ else (0.035 if curly else 0.08)) * k_len,
-               0.012 if long_ else (0.008 if curly else 0.009), curly=curly, seed=int(spec.get("seed", 7)))
+               0.012 if long_ else (0.008 if curly else 0.009), curly=curly, seed=int(spec.get("seed", 7)), brow=not curly and bald != "crown")
 for o in [p for p in parts if p.name in ("Beard", "Moustache")]:
     short_beard = float(spec.get("beard", 0.0)) < 0.05
     hair_cards(o.name + "Cards", o, card_mat, (1500 if short_beard else 1500) if o.name == "Beard" else 260,

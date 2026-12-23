@@ -265,6 +265,14 @@
     with stubble shading on the jaw.
   - No two people share more than four of hair style, hair colour, facial hair, complexion,
     eyes and baldness (`make_distinct`); tests `test_everyone_looks_different`.
+  - Drawn in toward the middle since 23 Dec (`NEAR`, `NEAR_WOMEN`, `NEAR_FAIR`): sixty wide draws at
+    once made caricatures. Bodies and necks keep the full draw (they set the skeleton). Test
+    `test_faces_are_believable`. `skin_detail.py` bakes shadow into hollows, lines, lips and lid rims;
+    the whites of the eyes are dimmed in `person_look.gd`. Thin locks run past the hair's front edge
+    (`hair_cards(..., brow=True)`), so no hair ends in one clean cut over the brow.
+  - After changing only faces, hair or clothes: build with `"animations": false`, then
+    `tools/people/graft_moves.py old.glb new.glb` (turns the neck's moves to the new head; checked
+    against a full build, worst difference 0.02 degrees).
   - Canon looks (`LOOKS`): Barliman short, fat, bald and red-faced; Strider tall, lean, pale and
     stern, shaggy dark hair flecked with grey, grey eyes; Gandalf old with a long white beard,
     bushy brows and a long nose; Frodo fairer, taller than Sam, cleft chin; Sam stout and brown;

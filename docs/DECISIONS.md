@@ -394,3 +394,6 @@ What was decided and why. Newest first.
   and Bree. The light is fine as it is: only cheap changes there. He finds the grass too tall in
   places and wants it lighter to run. His card: GTX 1080 Max-Q (laptop, 8 GB), so High is the level
   to get right and Ultra already lags a little.
+- 23 Dec 2026 (faces): Marcus liked the new hair and clothes ("Nice. Carry on with the game"). Next
+  came the faces: more natural features for everyone, as a rule, while each person stays their own.
+  After that the look of the land, then Bree's houses.
