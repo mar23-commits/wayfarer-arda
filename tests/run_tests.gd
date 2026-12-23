@@ -398,6 +398,16 @@ func test_performance_budgets() -> void:
 		var blades := int(m.get_string(3))
 		total += int(pow(size / spacing, 2)) * blades
 	check(total > 0 and total < 400000, "grass blades within budget (%d)" % total)
+	# Grass stays below a Man's knee, and its blades stay cheap (pieces per blade).
+	check(maxf(GrassField.NEAR_HEIGHT, GrassField.FAR_HEIGHT) * GrassField.TALLEST < 0.45, "no grass blade reaches the knee")
+	for field: Array in [[5, 3], [7, 2]]:
+		var clump := GrassField.clump_mesh(field[0], field[1])
+		var arr := clump.surface_get_arrays(0)
+		var tallest := 0.0
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			tallest = maxf(tallest, v.y)
+		check(tallest <= GrassField.BLADE_MAX + 0.001, "no blade is taller than the clump's limit")
+		check((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == field[0] * (field[1] * 2 - 1) * 3, "a blade of %d pieces ends in one point" % field[1])
 	sun.free()
 	vp.free()
 

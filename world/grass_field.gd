@@ -2,6 +2,13 @@
 class_name GrassField
 extends Node3D
 
+## Blade heights in metres before each blade's own variation. The tallest blade is TALLEST times
+## this, so no grass reaches a Man's knee (or hides a hobbit). A test holds that.
+const NEAR_HEIGHT := 0.25
+const FAR_HEIGHT := 0.28
+const BLADE_MAX := 1.15     # the tallest blade in a clump (clump_mesh)
+const TALLEST := BLADE_MAX * 1.3     # times the tallest clump (0.7 + r * 0.6 in grass.gdshader)
+
 var _mats: Array[ShaderMaterial] = []
 var _fields: Array[MultiMeshInstance3D] = []
 
@@ -26,11 +33,12 @@ func setup(hm: HeightMap, mask: Texture2D) -> void:
 	var fn := FastNoiseLite.new()
 	fn.frequency = 0.02
 	wind.noise = fn
-	# Near: dense, fine blades. Far: sparser, taller clumps so distant meadows still read as grass.
-	_add_field(htex, mask, wind, 90.0, 0.4, 5, 0.42)
-	_add_field(htex, mask, wind, 240.0, 1.7, 7, 0.5)
+	# Near: dense, fine blades. Far: sparser clumps so distant meadows still read as grass; they
+	# only stand where the near field thins out, or they poke up tall among the fine blades.
+	_add_field(htex, mask, wind, 90.0, 0.4, 5, NEAR_HEIGHT, 3, 0.0)
+	_add_field(htex, mask, wind, 240.0, 1.7, 7, FAR_HEIGHT, 2, 28.0)
 
-func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float) -> void:
+func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float, segs: int, inner: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/grass.gdshader")
 	mat.set_shader_parameter("height_map", htex)
@@ -41,6 +49,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("hm_res", Vector2(HeightMap.RES_X, HeightMap.RES_Z))
 	mat.set_shader_parameter("field_size", size)
 	mat.set_shader_parameter("blade_height", height)
+	mat.set_shader_parameter("inner_radius", inner)
 	mat.set_shader_parameter("river_x", WorldLayout.RIVER_X)
 	mat.set_shader_parameter("river_half", WorldLayout.RIVER_WIDTH * 0.5)
 	mat.set_shader_parameter("water_level", WorldLayout.RIVER_LEVEL)
@@ -65,7 +74,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _clump_mesh(blades)
+	mm.mesh = clump_mesh(blades, segs)
 	var n := int(size / spacing)
 	mm.instance_count = n * n
 	var rng := RandomNumberGenerator.new()
@@ -91,37 +100,36 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	add_child(mmi)
 	_fields.append(mmi)
 
-## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip.
-func _clump_mesh(blades: int) -> ArrayMesh:
+## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip. Each blade is
+## `segs` pieces ending in a point, with shared corners: the shader reads the land per corner, so
+## fewer corners is what makes grass cheap.
+static func clump_mesh(blades: int, segs: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var segs := 4
+	var first := 0
 	for b in range(blades):
 		var ang := rng.randf() * TAU
 		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
 		var dir := Vector3(cos(ang), 0, sin(ang))
 		var side := Vector3(-dir.z, 0, dir.x)
-		var lean := rng.randf_range(0.1, 0.35)
-		var hgt := rng.randf_range(0.7, 1.15)
+		var lean := rng.randf_range(0.06, 0.2)
+		var hgt := rng.randf_range(0.7, BLADE_MAX)
 		var w := rng.randf_range(0.01, 0.018)
-		var prev_l := Vector3.ZERO
-		var prev_r := Vector3.ZERO
 		for s in range(segs + 1):
 			var t := float(s) / segs
 			var centre := off + dir * lean * t * t + Vector3(0, hgt * t, 0)
-			var half := w * (1.0 - t * 0.92)
-			var l := centre - side * half
-			var r := centre + side * half
+			var nrm := (dir * hgt - Vector3.UP * 2.0 * lean * t).normalized()
+			for k: float in ([0.0] if s == segs else [-1.0, 1.0]):
+				st.set_normal(nrm)
+				st.set_uv(Vector2(0.5, t))
+				st.add_vertex(centre + side * k * w * (1.0 - t * 0.85))
 			if s > 0:
-				var nrm := (r - l).cross(prev_l - l).normalized()
-				for v in [[prev_l, t - 1.0 / segs], [prev_r, t - 1.0 / segs], [l, t], [prev_r, t - 1.0 / segs], [r, t], [l, t]]:
-					st.set_normal(nrm)
-					st.set_uv(Vector2(0.5, v[1]))
-					st.add_vertex(v[0])
-			prev_l = l
-			prev_r = r
+				var l := first + (s - 1) * 2
+				for i: int in ([l, l + 1, l + 2] if s == segs else [l, l + 1, l + 2, l + 1, l + 3, l + 2]):
+					st.add_index(i)
+		first += segs * 2 + 1
 	return MeshKit.finish(st)
 
 func _process(_dt: float) -> void:

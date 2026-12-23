@@ -12,7 +12,8 @@ uniform vec2 world_extent = vec2(4096.0);
 uniform vec2 hm_res = vec2(2049.0);
 uniform float field_size = 80.0;
 uniform vec3 centre = vec3(0.0);
-uniform float blade_height = 0.55;
+uniform float blade_height = 0.25;
+uniform float inner_radius = 0.0;   // none this near the camera (the finer field stands there)
 uniform float wind_strength = 0.35;
 uniform vec3 base_col : source_color = vec3(0.05, 0.10, 0.03);
 uniform vec3 tip_col : source_color = vec3(0.26, 0.40, 0.12);
@@ -83,6 +84,9 @@ void vertex() {
 	}
 	float d = distance(p, centre.xz);
 	keep *= 1.0 - smoothstep(field_size * 0.32, field_size * 0.5, d);
+	if (inner_radius > 0.0) {
+		keep *= smoothstep(inner_radius, inner_radius + 10.0, d);
+	}
 	float s = keep * (0.7 + r * 0.6);
 	// Local blade vertex, scaled and rotated per clump.
 	vec3 v = VERTEX;
