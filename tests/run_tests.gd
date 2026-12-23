@@ -2816,6 +2816,13 @@ func test_the_bridge_gate() -> void:
 		check(st.flags.has("gate_open") and st.check({"quest": "bridge_gate", "outcome": path[0]}), "through the gate: %s" % path[0])
 		check(st.echoes.size() == 1, "%s has an echo" % path[0])
 		check(Dialogue.new(QuestBook.DIALOGUES["gate_keeper"], st).node_id == "open", "the gate stays open")
+	var raft := QuestState.new(QuestBook.QUESTS)
+	raft.fire(QuestBook.TRIGGERS, "ferry", "bucklebury")
+	check(raft.check({"quest": "bridge_gate", "notStarted": true}), "the ferry is only a ferry before the gate")
+	raft.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	check(JSON.stringify(QuestBook.DIALOGUES["gate_keeper"].nodes.toll).contains("Bucklebury"), "the keepers let slip the ferry")
+	raft.fire(QuestBook.TRIGGERS, "ferry", "bucklebury")
+	check(raft.check({"quest": "bridge_gate", "outcome": "ferried"}) and raft.echoes.size() == 1, "round by the Bucklebury Ferry")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	poor.apply([{"quest": "bridge_gate", "stage": "gate"}])
 	var d := _talk(poor, "gate_keeper", ["To Bree"])
@@ -2839,7 +2846,7 @@ func test_the_bridge_gate() -> void:
 ## watching his farm: unseen, seen (a tale of mushrooms), or fought. Buckland holds, as in the books.
 func test_word_to_buckland() -> void:
 	var outcomes := {}
-	for path: Array in [["unseen", []], ["seen", ["Mushrooms", "Go on up"]], ["fought", ["Where I please", "Draw"]]]:
+	for path: Array in [["unseen", []], ["seen", ["Mushrooms", "Go on up"]], ["fought", ["Where I please", "Draw"]], ["dogs", []]]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.LOCKHOLES
 		st.apply([{"quest": "thain_bounds", "stage": "men"}, {"quest": "thain_bounds", "complete": "turned"}])
@@ -2860,6 +2867,9 @@ func test_word_to_buckland() -> void:
 			check(st.flags.has("watch_hostile"), "they fight")
 			st.fire(QuestBook.TRIGGERS, "cleared", "watchers")
 			check(st.flags.has("watch_down"), "one down, the other runs")
+		elif path[0] == "dogs":
+			st.fire(QuestBook.TRIGGERS, "pickup", "maggot_dogs")
+			check(st.flags.has("watch_dogs"), "the dogs go down the lane")
 		var echoes_before := st.echoes.size()
 		_talk(st, "maggot", ["Thank you"])
 		check(st.check({"quest": "word_buckland", "outcome": path[0]}), "the letter goes over the river: %s" % path[0])
@@ -2875,7 +2885,7 @@ func test_word_to_buckland() -> void:
 		check(st.check({"quest": "buckland_answer", "outcome": "carried"}) and st.gold == gold + 10 and not st.items.has("buckland_reply"), "the Thain's thanks")
 		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "letter_after", "Maggot remembers it")
 		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "answer_after", "and the Took")
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
 	check(Story.TARGETS["buckland_answer"].has("took"), "the compass points the answer home")
 	var struck := QuestState.new(QuestBook.QUESTS)
 	struck.fire(QuestBook.TRIGGERS, "struck", "watchers")
@@ -3144,7 +3154,7 @@ func test_the_old_mills_stone() -> void:
 ## (his things carried and he goes, the foreman paid, the foreman fought), each with its echo.
 func test_bagshot_row() -> void:
 	var outcomes := {}
-	for path: String in ["moved", "bought", "fought"]:
+	for path: String in ["moved", "bought", "fought", "stood"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.MILL
 		st.gold = 6
@@ -3172,6 +3182,16 @@ func test_bagshot_row() -> void:
 				_talk(st, "row_foreman", ["Pay 5", "Go back"])
 				check(st.gold == 1 and st.flags.has("row_bought"), "five pennies to the foreman")
 				_talk(st, "gaffer", ["Till the autumn"])
+			"stood":
+				_talk(st, "gaffer", ["neighbours", "ask them"])
+				check(st.flags.has("row_asking"), "he names his neighbours")
+				for i in 3:
+					check(Dialogue.new(QuestBook.DIALOGUES["row_foreman"], st).node_id == "first", "not until all three come out")
+					st.fire(QuestBook.TRIGGERS, "pickup", "row_ask_%d" % (i + 1))
+				check(st.flags.has("row_neighbours"), "the Hill comes out")
+				_talk(st, "row_foreman", ["Let him go"])
+				check(st.flags.has("row_stood"), "he goes, for a week")
+				_talk(st, "gaffer", ["I will"])
 			"fought":
 				_talk(st, "row_foreman", ["Leave the old hobbit", "Draw"])
 				check(st.flags.has("row_hostile"), "the foreman draws")
@@ -3182,7 +3202,15 @@ func test_bagshot_row() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "after", "he nods to you after")
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["row_after", "harvest"], "the landlord has heard")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var doors := ShirePlan.row_neighbour_doors(heights())
+	check(doors.size() == 3, "three neighbours' doors on the Hill")
+	for dp: Vector2 in doors:
+		check(dp.distance_to(ShirePlan.gaffer_spot()) < 150.0, "near Number Three")
+	var late := QuestState.new(QuestBook.QUESTS)
+	late.apply([{"quest": "bagshot_row", "stage": "go"}, {"quest": "bagshot_row", "complete": "moved"}])
+	late.fire(QuestBook.TRIGGERS, "pickup", "row_ask_1")
+	check(not late.flags.has("row_ask_1"), "no knocking once it is settled")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "row_foreman", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no buying without the money")
@@ -3204,7 +3232,7 @@ func test_bagshot_row() -> void:
 ## the Gatherer paid to count short, or fought. All three endings, and the places on dry ground.
 func test_cotton_harvest() -> void:
 	var outcomes := {}
-	for path: String in ["hidden", "bribed", "fought"]:
+	for path: String in ["hidden", "bribed", "fought", "rosie"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.ROW
 		st.gold = 6
@@ -3232,6 +3260,16 @@ func test_cotton_harvest() -> void:
 				_talk(st, "gatherer", ["Pay 5", "Go back"])
 				check(st.gold == 1 and st.flags.has("harvest_bribed"), "five pennies to the Gatherer")
 				_talk(st, "cotton", ["Eat well"])
+			"rosie":
+				check(Dialogue.new(QuestBook.DIALOGUES["rosie"], st).node_id == "harvest", "Rosie on the step")
+				check(ShirePlan.harvest_caught(st.flags, true), "a watching Gatherer would catch a sack going by")
+				_talk(st, "rosie", ["Keep him talking"])
+				check(not ShirePlan.harvest_caught(st.flags, true), "not while Rosie has him")
+				check(Dialogue.new(QuestBook.DIALOGUES["gatherer"], st).node_id == "rosie", "he has ears only for Rosie")
+				_talk(st, "cotton", ["before he looked", "carry them"])
+				for i in 3:
+					st.fire(QuestBook.TRIGGERS, "pickup", "harvest_%d" % (i + 1))
+				_talk(st, "cotton", ["Gladly"])
 			"fought":
 				_talk(st, "gatherer", ["Leave the farm", "Draw"])
 				check(st.flags.has("harvest_hostile"), "the Gatherer draws")
@@ -3242,7 +3280,15 @@ func test_cotton_harvest() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "after", "a place at his table after")
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["harvest_after", "arms"], "the landlord has heard")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var caught := QuestState.new(QuestBook.QUESTS)
+	caught.gold = 6
+	check(not ShirePlan.harvest_caught(caught.flags, false), "an unseen sack is not caught")
+	caught.apply([{"setFlag": "harvest_caught"}])
+	var cd := Dialogue.new(QuestBook.DIALOGUES["gatherer"], caught)
+	check(cd.node_id == "caught" and cd.options().size() == 2, "caught: pay or fight")
+	_talk(caught, "gatherer", ["Pay 5", "Go back"])
+	check(caught.flags.has("harvest_bribed"), "paid, he counts short after all")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "gatherer", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")
@@ -3273,7 +3319,7 @@ func test_cotton_harvest() -> void:
 ## lane by day: come back by night, pay him, or fight him.
 func test_bows_for_bywater() -> void:
 	var outcomes := {}
-	for path: String in ["unseen", "bribed", "fought"]:
+	for path: String in ["unseen", "bribed", "fought", "wain"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.HARVEST
 		st.gold = 6
@@ -3301,6 +3347,11 @@ func test_bows_for_bywater() -> void:
 				_talk(st, "searcher", ["Pay 5", "Go on"])
 				check(st.gold == 1 and st.flags.has("arms_bribed"), "five pennies to the Man in the lane")
 				_talk(st, "cotton", ["Soon"])
+			"wain":
+				check(Dialogue.new(QuestBook.DIALOGUES["jolly"], st).node_id == "wain", "Jolly at the wain")
+				_talk(st, "jolly", ["Put the bundle in the wain"])
+				check(st.flags.has("arms_wain"), "the bows go up under the hay")
+				_talk(st, "cotton", ["Soon"])
 			"fought":
 				_talk(st, "searcher", ["No.", "Draw"])
 				check(st.flags.has("arms_hostile"), "he draws")
@@ -3314,7 +3365,13 @@ func test_bows_for_bywater() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id.begins_with("arms_after"), "the landlord says nothing, carefully")
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_after", "and Farmer Cotton talks of rabbits")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var w: Array = ShirePlan.hay_wain()
+	for sp: Vector2 in ShirePlan.lane_stumps():
+		check(sp.distance_to(w[0]) > 3.0, "the wain stands clear of the lane's stumps")
+	check(absf(ShirePlan.battle_lane(0.4).distance_to(w[0]) - 2.2) < 0.01, "on the lane, inside its hedges")
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("jolly"), "Jolly can be drawn")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "searcher", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")

@@ -63,6 +63,7 @@ var _keepers_routed := false
 var _gate_hailed := false
 const WATCH := "watchers"
 var _watchers: Array = []
+var _dogs_gate := false
 var _watch_fire: Node3D
 var _watch_hailed := false
 var _watch_hostile := false
@@ -98,6 +99,12 @@ var _harvest_sacks: Array = []   # [Node3D, flag]
 var _cotton: Person
 var _cotton_hailed := false
 var _gatherer: Foe
+var _harvest_rosie: Person
+var _wain: Node3D
+var _row_doors := false
+var _neighbours: Dictionary = {}
+var _jolly: Person
+var _harvest_picked := 0
 var _gatherer_hostile := false
 const SEARCHER := "searcher"
 const SEARCH_FROM := 8.0       # the Man stops folk in the top lane from morning...
@@ -567,8 +574,15 @@ func _marish(st: QuestState, hp: Vector2) -> void:
 		add_child(fire)
 		fire.global_position = Vector3(camp.x, hm.height(camp.x, camp.y), camp.y)
 		_watch_fire = fire
+	if on and not _dogs_gate:
+		_dogs_gate = true
+		var dg := ShirePlan.maggot_dogs_gate(hm)
+		story.add_clue("maggot_dogs", "the gate of Maggot's dogs' yard", Vector3(dg.x, hm.height(dg.x, dg.y) + 0.9, dg.y), "pickup", "word_buckland", "watch")
 	if _watchers.is_empty():
 		return
+	if on and st.flags.has("watch_dogs") and not _watch_routed:
+		_watch_routed = true
+		story.director.rout(WATCH)
 	if not on and not st.check({"quest": "word_buckland", "done": true}):
 		return
 	var hour := story.sky.clock.hour if story.sky else 12.0
@@ -1577,7 +1591,7 @@ func _row(st: QuestState, hp: Vector2) -> void:
 		Usable.face_for_talk(_gaffer, hero)
 		story.talk_to("gaffer")
 	# The Men's foreman, by his handcart, from the beat until he is down or it is settled.
-	var want_foreman := on and not done and not st.flags.has("row_foreman_down")
+	var want_foreman := on and not done and not st.flags.has("row_foreman_down") and not st.flags.has("row_stood")
 	if want_foreman and _foreman == null:
 		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(2, 3)
 		var fs := ShirePlan.row_foreman_spot()
@@ -1597,10 +1611,15 @@ func _row(st: QuestState, hp: Vector2) -> void:
 				Usable.face_for_talk(_foreman, by)
 				story.talk_to(FOREMAN)
 		_foreman.add_child(u)
+	_row_neighbours(st, hp, on and not done)
 	if _foreman == null or not is_instance_valid(_foreman):
 		_foreman = null
 		return
 	var g := _foreman
+	if st.flags.has("row_stood") and not _foreman_hostile and (hp.distance_to(g.ground_pos()) > 40.0 or not _seen(g.ground_pos())):
+		story.director.send_away(FOREMAN)
+		_foreman = null
+		return
 	if not _foreman_hostile and g.fighter.health < g.fighter.health_max:
 		st.fire(QuestBook.TRIGGERS, "struck", FOREMAN)
 	if not _foreman_hostile and st.flags.has("row_hostile"):
@@ -1748,6 +1767,42 @@ func _harvest(st: QuestState, hp: Vector2) -> void:
 	if not _gatherer_hostile and st.flags.has("harvest_hostile"):
 		_gatherer_hostile = true
 		story.director.make_hostile(GATHERER)
+	_harvest_ways(st, hp, g)
+
+## The Gatherers' Share, beyond pay or fight: Rosie on her step, who can keep the Gatherer talking;
+## and a Gatherer who sees a sack go by (unless Rosie has him) catches the hero at it.
+func _harvest_ways(st: QuestState, hp: Vector2, g: Foe) -> void:
+	var active := st.check({"quest": "cotton_harvest", "stage": ["go", "carry"]})
+	var rs := ShirePlan.harvest_rosie_spot(hm, st.flags.has("harvest_rosie"))
+	var want := active and not st.flags.has("harvest_bribed") and not st.flags.has("harvest_gatherer_down") and not _gatherer_hostile
+	if want and _harvest_rosie == null and (hp.distance_to(rs) > 40.0 or not _seen(rs)):
+		_harvest_rosie = story.place_shire_person("rosie", Vector3(rs.x, hm.height(rs.x, rs.y), rs.y), float(ShirePlan.cotton_farm(hm).facing))
+	elif not want and _harvest_rosie and (hp.distance_to(rs) > 40.0 or not _seen(rs)):
+		_harvest_rosie.queue_free()
+		_harvest_rosie = null
+	if _harvest_rosie and st.flags.has("harvest_rosie"):
+		var gp := g.ground_pos()
+		var to := gp - Vector2(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z)
+		if to.length() > 1.6:   # she walks down the yard to him
+			var step := to.normalized() * minf(to.length() - 1.5, 1.2 * get_process_delta_time())
+			_harvest_rosie.global_position += Vector3(step.x, 0.0, step.y)
+			_harvest_rosie.global_position.y = hm.height(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z)
+		_harvest_rosie.rotation.y = atan2(to.x, to.y)
+		g.parley = true
+		g.alerted = false
+		g.awareness = 0.0
+		var back := Vector2(_harvest_rosie.global_position.x, _harvest_rosie.global_position.z) - gp
+		g.facing = atan2(-back.x, -back.y)
+	var picked := 0
+	for k in 3:
+		if st.flags.has("harvest_%d" % (k + 1)):
+			picked += 1
+	if picked > _harvest_picked and active and ShirePlan.harvest_caught(st.flags, g.alerted) and not g.is_down() \
+			and story.talk_page and not story.talk_page.is_open():
+		st.apply([{"setFlag": "harvest_caught"}])
+		Usable.face_for_talk(g, hero)
+		story.talk_to(GATHERER)
+	_harvest_picked = picked
 
 
 ## The Man stopping folk in Farmer Cotton's lane from the ARMS beat, by day only, until he is
@@ -1789,6 +1844,82 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 	if not _searcher_hostile and st.flags.has("arms_hostile"):
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
+	_hay_wain(st, hp, by_day)
+
+## Bagshot Row's neighbours: their doors to knock on once the Gaffer has named them, and once all
+## three are asked, the three of them out on the slope before the Row (the foreman faces them).
+func _row_neighbours(st: QuestState, hp: Vector2, on: bool) -> void:
+	if on and not _row_doors and st.flags.has("row_asking"):
+		_row_doors = true
+		var names := ["Daddy Twofoot's door", "old Noakes's door", "the Proudfoots' door"]
+		var doors := ShirePlan.row_neighbour_doors(hm)
+		for k in doors.size():
+			var dp: Vector2 = doors[k]
+			story.add_clue("row_ask_%d" % (k + 1), names[k], Vector3(dp.x, hm.height(dp.x, dp.y) + 1.0, dp.y), "pickup", "", "")
+	var want := on and st.flags.has("row_neighbours") or st.flags.has("row_stood") and not st.check({"quest": "bagshot_row", "done": true})
+	var fs := ShirePlan.row_foreman_spot()
+	var ids := ["twofoot", "noakes", "proudfoot"]
+	var spots := ShirePlan.row_neighbour_spots()
+	for k in 3:
+		var id: String = ids[k]
+		var sp: Vector2 = spots[k]
+		if want and not _neighbours.has(id):
+			var look := fs - sp
+			var p := story.place_shire_person(id, Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(look.x, look.y), false)
+			if p:
+				_neighbours[id] = p
+		elif not want and _neighbours.has(id) and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+			(_neighbours[id] as Node).queue_free()
+			_neighbours.erase(id)
+
+## Jolly Cotton and his father's hay-wain at the lane's foot, by day in the ARMS beat, until the
+## bows have gone up under the hay (then the wain is gone up the lane, once unseen).
+func _hay_wain(st: QuestState, hp: Vector2, by_day: bool) -> void:
+	var w: Array = ShirePlan.hay_wain()
+	var wp: Vector2 = w[0]
+	var want := Tale.beat(st) >= Tale.ARMS and by_day and not st.flags.has("arms_wain") and not st.check({"quest": "bows_for_bywater", "done": true})
+	var far := hp.distance_to(wp) > 50.0 or not _seen(wp)
+	if want and _wain == null and far:
+		_wain = _build_wain(wp, float(w[1]))
+		var js := ShirePlan.jolly_spot()
+		var look := wp - js
+		_jolly = story.place_shire_person("jolly", Vector3(js.x, hm.height(js.x, js.y), js.y), atan2(look.x, look.y))
+	elif not want and _wain != null and far:
+		_wain.queue_free()
+		_wain = null
+		if _jolly:
+			_jolly.queue_free()
+			_jolly = null
+
+func _build_wain(at: Vector2, yaw: float) -> Node3D:
+	var wood := _planks(Color(0.55, 0.45, 0.33))
+	var hay := StandardMaterial3D.new()
+	hay.albedo_color = Color(0.8, 0.7, 0.42)
+	hay.roughness = 1.0
+	var n := Node3D.new()
+	n.name = "HayWain"
+	add_child(n)
+	n.position = Vector3(at.x, hm.height(at.x, at.y), at.y)
+	n.rotation.y = yaw
+	_part(n, _boxm(Vector3(1.6, 0.12, 3.0)), wood, Vector3(0, 0.85, 0))
+	for sd: float in [-1.0, 1.0]:
+		_part(n, _boxm(Vector3(0.07, 0.45, 3.0)), wood, Vector3(sd * 0.78, 1.12, 0))
+		for e: float in [-1.0, 1.0]:
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.55
+			wheel.bottom_radius = 0.55
+			wheel.height = 0.1
+			wheel.radial_segments = 14
+			_part(n, wheel, wood, Vector3(sd * 0.88, 0.55, e * 1.0), Vector3(0, 0, PI * 0.5))
+		_part(n, _boxm(Vector3(0.07, 0.07, 1.9)), wood, Vector3(sd * 0.4, 0.6, 2.3), Vector3(0.18, 0, 0))
+	var mound := SphereMesh.new()
+	mound.radius = 1.0
+	mound.height = 1.3
+	mound.radial_segments = 12
+	mound.rings = 6
+	var mi := _part(n, mound, hay, Vector3(0, 1.3, -0.2))
+	mi.scale = Vector3(0.85, 1.0, 1.45)
+	return n
 
 
 ## From the HOMECOMING beat the four are at Farmer Cotton's; from the BYWATER beat Men come up

@@ -1088,3 +1088,52 @@ static func lads_start(flags: Dictionary, hour: float, hero_to_shed: float, guar
 static func lads_spot(shed: Dictionary) -> Vector2:
 	var pool := WorldLayout.BYWATER_POOL
 	return pool + ((shed.pos as Vector2) - pool).normalized().rotated(0.5) * (WorldLayout.BYWATER_POOL_RADIUS + 2.0)
+
+## The Gatherers' Share: a Gatherer who is watching (alerted) when a sack goes by catches the hero,
+## unless Rosie is keeping him talking, or he has been paid; once caught, it is pay or fight.
+static func harvest_caught(flags: Dictionary, gatherer_watching: bool) -> bool:
+	return gatherer_watching and not flags.has("harvest_rosie") and not flags.has("harvest_bribed") and not flags.has("harvest_caught")
+
+## Rosie on the farm's step (a little to the side of her father at the gate), until she goes to talk.
+static func harvest_rosie_spot(hm: HeightMap, _talking: bool) -> Vector2:
+	var h := cotton_farm(hm)
+	var f := float(h.facing)
+	return cotton_spot(hm) + Vector2(cos(f), -sin(f)) * 3.0
+
+## Bows for Bywater, Jolly Cotton's way: his father's hay-wain loading at the bottom of the lane,
+## below the Man who searches it, by day in the ARMS beat. [wain spot, yaw along the lane].
+static func hay_wain() -> Array:
+	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
+	var up := WorldLayout.BYWATER - r
+	return [battle_lane(0.4, 2.2), atan2(up.x, up.y)]
+
+static func jolly_spot() -> Vector2:
+	var w: Array = hay_wain()
+	return (w[0] as Vector2) + Vector2(cos(float(w[1])), -sin(float(w[1]))) * 1.6
+
+## Bagshot Row, the neighbours' way: the three nearest doors on the Hill to Number Three (Daddy
+## Twofoot, old Noakes, the Proudfoots), knocked on one by one; then they stand on the slope.
+static func row_neighbour_doors(hm: HeightMap) -> Array:
+	var g: Vector2 = gaffer_hole().pos
+	var houses: Array = cottages(hm, "hobbiton").filter(func(c: Dictionary) -> bool: return c.kind == "house")
+	houses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return g.distance_to(a.pos) < g.distance_to(b.pos))
+	var out: Array = []
+	for k in mini(3, houses.size()):
+		out.append(before_house(houses[k], 0.7))
+	return out
+
+## Where the neighbours stand, on the slope before the Row, facing down at the foreman.
+static func row_neighbour_spots() -> Array:
+	var r := bagshot_row()
+	return [before_door(r[1], 5.5, 0.6), before_door(r[2], 5.0, -1.4), before_door(r[2], 5.8, 1.6)]
+
+## Word to Buckland, the dogs' way: the gate of Maggot's dogs' yard, round behind his house from
+## the lane (the side away from the watchers' camp), where they are shut in by day.
+static func maggot_dogs_gate(hm: HeightMap) -> Vector2:
+	var farm := cottages(hm, "bamfurlong")
+	var m: Vector2 = maggot_spot(hm)[0]
+	if farm.is_empty():
+		return m
+	var h: Dictionary = farm[0]
+	var back := Vector2(sin(float(h.facing)), cos(float(h.facing))) * -1.0
+	return (h.pos as Vector2) + back * ((h.size as Vector2).y * 0.5 + 4.0)

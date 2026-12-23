@@ -83,6 +83,8 @@ func _ready() -> void:
 		if by is Hero:
 			hud.say("The ferry-raft is poled out over the slow brown water, and grounds on the far side.", 4.0)
 			by.global_position = Vector3(to.x, maxf(heights.height(to.x, to.y), WorldLayout.BRANDYWINE_LEVEL + 0.6) + 0.4, to.y)
+			if story and story.state:
+				story.state.fire(QuestBook.TRIGGERS, "ferry", "bucklebury")
 	var solids := Solids.new()
 	solids.flora = flora
 	solids.focus = walker

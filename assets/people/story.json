@@ -2918,5 +2918,221 @@
     0.58
    ]
   }
+ },
+ "jolly": {
+  "name": "jolly",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_02.glb",
+  "scale": 0.78,
+  "tints": {
+   "tunic": [
+    0.45,
+    0.4,
+    0.25
+   ],
+   "breeches": [
+    0.42,
+    0.38,
+    0.3
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    0.55,
+    0.4,
+    0.25
+   ],
+   "beard": [
+    0.5,
+    0.36,
+    0.24
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "trim": [
+    0.4,
+    0.34,
+    0.26
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ]
+  }
+ },
+ "twofoot": {
+  "name": "twofoot",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_04.glb",
+  "scale": 0.78,
+  "tints": {
+   "tunic": [
+    0.4,
+    0.42,
+    0.36
+   ],
+   "breeches": [
+    0.36,
+    0.3,
+    0.24
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    0.82,
+    0.8,
+    0.76
+   ],
+   "beard": [
+    0.82,
+    0.8,
+    0.76
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "trim": [
+    0.4,
+    0.34,
+    0.26
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ]
+  }
+ },
+ "noakes": {
+  "name": "noakes",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_04.glb",
+  "scale": 0.78,
+  "tints": {
+   "tunic": [
+    0.5,
+    0.36,
+    0.28
+   ],
+   "breeches": [
+    0.36,
+    0.3,
+    0.24
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    0.7,
+    0.66,
+    0.6
+   ],
+   "beard": [
+    0.7,
+    0.66,
+    0.6
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "trim": [
+    0.4,
+    0.34,
+    0.26
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ]
+  }
+ },
+ "proudfoot": {
+  "name": "proudfoot",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_04.glb",
+  "scale": 0.78,
+  "tints": {
+   "tunic": [
+    0.3,
+    0.38,
+    0.5
+   ],
+   "breeches": [
+    0.36,
+    0.3,
+    0.24
+   ],
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "hair": [
+    0.5,
+    0.36,
+    0.24
+   ],
+   "beard": [
+    0.5,
+    0.36,
+    0.24
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "trim": [
+    0.4,
+    0.34,
+    0.26
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ]
+  }
  }
 }
