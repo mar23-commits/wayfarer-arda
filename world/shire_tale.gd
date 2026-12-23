@@ -100,6 +100,8 @@ var _cotton_hailed := false
 var _gatherer: Foe
 var _harvest_rosie: Person
 var _wain: Node3D
+var _row_doors := false
+var _neighbours: Dictionary = {}
 var _jolly: Person
 var _harvest_picked := 0
 var _gatherer_hostile := false
@@ -1581,7 +1583,7 @@ func _row(st: QuestState, hp: Vector2) -> void:
 		Usable.face_for_talk(_gaffer, hero)
 		story.talk_to("gaffer")
 	# The Men's foreman, by his handcart, from the beat until he is down or it is settled.
-	var want_foreman := on and not done and not st.flags.has("row_foreman_down")
+	var want_foreman := on and not done and not st.flags.has("row_foreman_down") and not st.flags.has("row_stood")
 	if want_foreman and _foreman == null:
 		var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(2, 3)
 		var fs := ShirePlan.row_foreman_spot()
@@ -1601,10 +1603,15 @@ func _row(st: QuestState, hp: Vector2) -> void:
 				Usable.face_for_talk(_foreman, by)
 				story.talk_to(FOREMAN)
 		_foreman.add_child(u)
+	_row_neighbours(st, hp, on and not done)
 	if _foreman == null or not is_instance_valid(_foreman):
 		_foreman = null
 		return
 	var g := _foreman
+	if st.flags.has("row_stood") and not _foreman_hostile and (hp.distance_to(g.ground_pos()) > 40.0 or not _seen(g.ground_pos())):
+		story.director.send_away(FOREMAN)
+		_foreman = null
+		return
 	if not _foreman_hostile and g.fighter.health < g.fighter.health_max:
 		st.fire(QuestBook.TRIGGERS, "struck", FOREMAN)
 	if not _foreman_hostile and st.flags.has("row_hostile"):
@@ -1830,6 +1837,32 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
 	_hay_wain(st, hp, by_day)
+
+## Bagshot Row's neighbours: their doors to knock on once the Gaffer has named them, and once all
+## three are asked, the three of them out on the slope before the Row (the foreman faces them).
+func _row_neighbours(st: QuestState, hp: Vector2, on: bool) -> void:
+	if on and not _row_doors and st.flags.has("row_asking"):
+		_row_doors = true
+		var names := ["Daddy Twofoot's door", "old Noakes's door", "the Proudfoots' door"]
+		var doors := ShirePlan.row_neighbour_doors(hm)
+		for k in doors.size():
+			var dp: Vector2 = doors[k]
+			story.add_clue("row_ask_%d" % (k + 1), names[k], Vector3(dp.x, hm.height(dp.x, dp.y) + 1.0, dp.y), "pickup", "", "")
+	var want := on and st.flags.has("row_neighbours") or st.flags.has("row_stood") and not st.check({"quest": "bagshot_row", "done": true})
+	var fs := ShirePlan.row_foreman_spot()
+	var ids := ["twofoot", "noakes", "proudfoot"]
+	var spots := ShirePlan.row_neighbour_spots()
+	for k in 3:
+		var id: String = ids[k]
+		var sp: Vector2 = spots[k]
+		if want and not _neighbours.has(id):
+			var look := fs - sp
+			var p := story.place_shire_person(id, Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(look.x, look.y), false)
+			if p:
+				_neighbours[id] = p
+		elif not want and _neighbours.has(id) and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+			(_neighbours[id] as Node).queue_free()
+			_neighbours.erase(id)
 
 ## Jolly Cotton and his father's hay-wain at the lane's foot, by day in the ARMS beat, until the
 ## bows have gone up under the hay (then the wain is gone up the lane, once unseen).

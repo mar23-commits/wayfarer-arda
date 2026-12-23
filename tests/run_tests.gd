@@ -3144,7 +3144,7 @@ func test_the_old_mills_stone() -> void:
 ## (his things carried and he goes, the foreman paid, the foreman fought), each with its echo.
 func test_bagshot_row() -> void:
 	var outcomes := {}
-	for path: String in ["moved", "bought", "fought"]:
+	for path: String in ["moved", "bought", "fought", "stood"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.MILL
 		st.gold = 6
@@ -3172,6 +3172,16 @@ func test_bagshot_row() -> void:
 				_talk(st, "row_foreman", ["Pay 5", "Go back"])
 				check(st.gold == 1 and st.flags.has("row_bought"), "five pennies to the foreman")
 				_talk(st, "gaffer", ["Till the autumn"])
+			"stood":
+				_talk(st, "gaffer", ["neighbours", "ask them"])
+				check(st.flags.has("row_asking"), "he names his neighbours")
+				for i in 3:
+					check(Dialogue.new(QuestBook.DIALOGUES["row_foreman"], st).node_id == "first", "not until all three come out")
+					st.fire(QuestBook.TRIGGERS, "pickup", "row_ask_%d" % (i + 1))
+				check(st.flags.has("row_neighbours"), "the Hill comes out")
+				_talk(st, "row_foreman", ["Let him go"])
+				check(st.flags.has("row_stood"), "he goes, for a week")
+				_talk(st, "gaffer", ["I will"])
 			"fought":
 				_talk(st, "row_foreman", ["Leave the old hobbit", "Draw"])
 				check(st.flags.has("row_hostile"), "the foreman draws")
@@ -3182,7 +3192,15 @@ func test_bagshot_row() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["gaffer"], st).node_id == "after", "he nods to you after")
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id in ["row_after", "harvest"], "the landlord has heard")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var doors := ShirePlan.row_neighbour_doors(heights())
+	check(doors.size() == 3, "three neighbours' doors on the Hill")
+	for dp: Vector2 in doors:
+		check(dp.distance_to(ShirePlan.gaffer_spot()) < 150.0, "near Number Three")
+	var late := QuestState.new(QuestBook.QUESTS)
+	late.apply([{"quest": "bagshot_row", "stage": "go"}, {"quest": "bagshot_row", "complete": "moved"}])
+	late.fire(QuestBook.TRIGGERS, "pickup", "row_ask_1")
+	check(not late.flags.has("row_ask_1"), "no knocking once it is settled")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "row_foreman", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no buying without the money")

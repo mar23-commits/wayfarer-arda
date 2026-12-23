@@ -1110,3 +1110,19 @@ static func hay_wain() -> Array:
 static func jolly_spot() -> Vector2:
 	var w: Array = hay_wain()
 	return (w[0] as Vector2) + Vector2(cos(float(w[1])), -sin(float(w[1]))) * 1.6
+
+## Bagshot Row, the neighbours' way: the three nearest doors on the Hill to Number Three (Daddy
+## Twofoot, old Noakes, the Proudfoots), knocked on one by one; then they stand on the slope.
+static func row_neighbour_doors(hm: HeightMap) -> Array:
+	var g: Vector2 = gaffer_hole().pos
+	var houses: Array = cottages(hm, "hobbiton").filter(func(c: Dictionary) -> bool: return c.kind == "house")
+	houses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return g.distance_to(a.pos) < g.distance_to(b.pos))
+	var out: Array = []
+	for k in mini(3, houses.size()):
+		out.append(before_house(houses[k], 0.7))
+	return out
+
+## Where the neighbours stand, on the slope before the Row, facing down at the foreman.
+static func row_neighbour_spots() -> Array:
+	var r := bagshot_row()
+	return [before_door(r[1], 5.5, 0.6), before_door(r[2], 5.0, -1.4), before_door(r[2], 5.8, 1.6)]
