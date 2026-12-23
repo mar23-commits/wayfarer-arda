@@ -1685,11 +1685,14 @@ func test_people_textures_are_gpu_compressed() -> void:
 		# Models carry only the skin made for their own body; every other picture is shared.
 		if f.ends_with(".png.import") or f.ends_with(".jpg.import"):
 			check(f.contains("_skin_") or f.contains("skinned") or f == "skin_pores_nor.png.import", "%s is a skin picture (others are shared)" % f)
-		# Skin maps stay small (the build must fit in one download): pores come from the shared
-		# tile, so 1024 holds the lines of age and 512 the soft roughness. Only the hero, seen closest, keeps a finer normal map.
+		# Skin maps stay small (the build must fit in one download): pores and furrows come from
+		# the shared tile. The skin normal maps the person maker writes are all but flat (under one
+		# step in 255 of tilt, measured 23 Dec 2026), so 256 pixels lose nothing; 512 for roughness.
 		if f.contains("_skin_rough"):
 			check(int(cfg.get_value("params", "process/size_limit", 0)) == 512, "%s is at most 512 pixels" % f)
-		elif f.contains("_skin_") and not f.begins_with("hero_skin_nor"):
+		elif f.contains("_skin_nor"):
+			check(int(cfg.get_value("params", "process/size_limit", 0)) == 256, "%s is at most 256 pixels" % f)
+		elif f.contains("_skin_"):
 			check(int(cfg.get_value("params", "process/size_limit", 0)) == 1024, "%s is at most 1024 pixels" % f)
 		if f.contains("_nor."):
 			check(int(cfg.get_value("params", "compress/normal_map", 0)) == 1, "%s imports as a normal map" % f)
