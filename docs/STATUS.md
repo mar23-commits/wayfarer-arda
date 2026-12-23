@@ -9,6 +9,9 @@
 - Sky with sun, moon, stars and clouds; real sun path by latitude and season; 30-minute day.
 - Bree from outside: about 95 stone houses, the inn, the hedge and dike, West-gate and South-gate,
   chimney smoke, windows lit at night.
+- Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
+  `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
+  `test_houses_are_of_stone_and_oak`.
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
@@ -411,11 +414,10 @@
 - Buckland's Answer: after Word to Buckland, Maggot has the Master of Buckland's reply; carried to
   the young Took it ends the errand (10 pennies from the Thain). Checked in `test_word_to_buckland`.
 - Dozing guards (Lockholes, Maggot's lane) sit hunched in the low crouch until roused (`Foe.dozing`).
-- Open question: pictures made here (lavapipe, 1920x1080) sometimes show one to four soft white
-  blobs near the ground or in the air, in winter scenes from 21 Dec. They sit in the same places in
-  repeated runs; not chimney smoke, not foe glints, not hole windows (each ruled out by a picture
-  with it changed); nothing solid is drawn there. Perhaps a NaN pixel spread by glow on this
-  software renderer. Check on a real GPU.
+- Solved 23 Dec: the soft white blobs that sometimes hung in pictures (first seen 21 Dec) were single
+  broken pixels spread by the glow. At a grass blade's edge the interpolated height can fall just
+  below 0, and `pow()` of that is NaN. Whatever goes into `pow()` in a shader is now held at 0 or
+  above; test `test_shaders_never_flash_white`.
 - Chimney smoke takes the light (`Bree.add_smoke`, per-vertex shading): grey by day, dark at night.
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
@@ -719,4 +721,4 @@
   (the module hangs on a normal exit). Fitting the moves takes
   minutes a person: when the body has not changed, build with `"animations": false` (under a minute)
   and take the moves from the old model with `tools/people/graft_moves.py old.glb new.glb`.
-- Next on Marcus's list if he likes it: the land (denser grass, flowers, trees), then Bree's houses.
+- Next on Marcus's list if he likes it: the land (denser grass, flowers, trees), then Bree's houses. (Both done 23 Dec; trees and the speed on his card still open.)

@@ -29,7 +29,7 @@ vec3 sky_colour(vec3 dir, vec3 sd) {
 	vec3 hor = mix(hor_night, hor_day, day);
 	vec3 c = mix(hor, zen, pow(up, 0.45));
 	// Dawn and dusk glow toward the sun.
-	float toward = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(sd.x, 0.0, sd.z))), 0.0), 3.0);
+	float toward = pow(max(dot(dir.xz, sd.xz) / max(length(dir.xz) * length(sd.xz), 0.0001), 0.0), 3.0);
 	c += vec3(1.0, 0.42, 0.15) * dusk * toward * (1.0 - up) * 1.4;
 	// Glow round the sun.
 	float mu = max(dot(dir, sd), 0.0);

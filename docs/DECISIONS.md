@@ -403,3 +403,11 @@ What was decided and why. Newest first.
   blades, and there are wild flowers from April to October, all within 1.7 million triangles
   (a test holds it). The ground shader reads only the layers that show. The Road is grey-brown.
   Tune with `tools/land_shot.gd` (the bare land in under a minute).
+- 23 Dec 2026 (houses): Marcus could not try the build yet and said "carry on with the game", so Bree's
+  houses came next, at a modest cost until he has measured High on his card. Decided while building:
+  - The stone wall and oak plank pictures themselves were recoloured (`tools/textures/recolour.py`),
+    so every wall and beam in the world is weathered stone and old oak, not brick red and orange.
+  - One mesh and the same few materials per settlement; each house's own shade, damp foot and moss
+    are vertex colours. Ridges sag, thatch has a cut ridge, gables are built of the wall's stuff.
+  - Ivy, weeds, barrels, crates and firewood are apart, drawn from near by and left out on Low.
+  - The Prancing Pony has a jettied timber top floor and a hood over its door.

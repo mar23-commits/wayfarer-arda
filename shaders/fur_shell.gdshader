@@ -24,7 +24,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 base = use_tex ? texture(albedo_tex, UV).rgb : pow(COLOR.rgb, vec3(2.2));
+	vec3 base = use_tex ? texture(albedo_tex, UV).rgb : pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec2 g = UV * density;
 	vec2 cell = floor(g);
 	float strand = hash(cell);

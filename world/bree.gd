@@ -11,7 +11,18 @@ var _filled := {}          # surfaces that got anything (an empty surface cannot
 const THATCH_T := 0.38     # thatch is thick, with a rounded, heavy edge
 const SLATE_T := 0.12
 ## Door and shutter paints, worn on old planks: oak left bare, green, red, blue, yellow.
-const PAINTS := [Color(0.6, 0.46, 0.33), Color(0.36, 0.52, 0.34), Color(0.72, 0.32, 0.24), Color(0.36, 0.46, 0.62), Color(0.68, 0.58, 0.4)]
+const PAINTS := [Color(0.8, 0.76, 0.7), Color(0.45, 0.58, 0.42), Color(0.7, 0.36, 0.3), Color(0.42, 0.53, 0.68), Color(0.85, 0.72, 0.5)]
+## No two neighbours are built of quite the same stone, or roofed in the same year (multiplied over
+## the picture through the vertex colours, so all houses still share one material).
+const STONES := [Color(1.0, 1.0, 1.0), Color(1.12, 1.06, 0.94), Color(0.84, 0.87, 0.9), Color(1.18, 1.08, 0.88), Color(0.92, 0.86, 0.78), Color(1.05, 1.06, 1.04)]
+const LIMES := [Color(1.0, 1.0, 1.0), Color(1.0, 0.93, 0.8), Color(0.92, 0.9, 0.86), Color(1.0, 0.88, 0.78)]
+const THATCHES := [Color(1.0, 1.0, 1.0), Color(1.25, 1.18, 1.0), Color(0.8, 0.8, 0.82), Color(0.9, 0.95, 0.84)]
+const SLATES := [Color(1.0, 1.0, 1.0), Color(0.82, 0.86, 0.92), Color(1.08, 1.04, 0.98), Color(0.86, 0.95, 0.84)]
+const GREENS_END := 110.0      # ivy, weeds and yard things are drawn this near
+var _tint := Color.WHITE       # the vertex colour of what is being built
+var _planks := {}              # surfaces of planks: the grain runs along the longer side
+var _greens: Array[GeometryInstance3D] = []
+var _yard_bodies: Array[StaticBody3D] = []
 
 func setup(heights: HeightMap) -> void:
 	hm = heights
@@ -44,9 +55,18 @@ func _build(house_list: Array, town: bool) -> void:
 	var dressed := SurfaceTool.new(); dressed.begin(Mesh.PRIMITIVE_TRIANGLES)   # sills and lintels
 	var dark_glass := SurfaceTool.new(); dark_glass.begin(Mesh.PRIMITIVE_TRIANGLES)   # rooms nobody is in tonight
 	var smoke_points: Array = []
+	var greens := SurfaceTool.new(); greens.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var yard := SurfaceTool.new(); yard.begin(Mesh.PRIMITIVE_TRIANGLES)   # barrels, crates, firewood
+	var yard_solids: Array = []    # [transform, size] of each
+	_planks.clear()
+	for st: SurfaceTool in paints + [wood, yard]:
+		_planks[st] = true
 	_filled.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 29
+	# Looks (stone, weather, plants) are drawn apart, so they never move a window or a door.
+	var look := RandomNumberGenerator.new()
+	look.seed = 41
 	for h in house_list:
 		if h.kind == "crickhollow":
 			continue   # its own shape, built by world/shire.gd
@@ -67,19 +87,51 @@ func _build(house_list: Array, town: bool) -> void:
 		var plastered: bool = h.kind == "house" and rng.randf() < 0.25
 		door = paints[rng.randi() % PAINTS.size()]
 		var wall_st := plaster if plastered else walls
+		var stone_tint: Color = STONES[look.randi() % STONES.size()]
+		var wall_tint: Color = LIMES[look.randi() % LIMES.size()] if plastered else stone_tint
 		# Plinth down to the lowest ground, then the walls.
+		_tint = stone_tint * 0.72
 		_box(walls, xf, Vector3(0, -(floor_y - base + 0.6) * 0.5, 0), Vector3(w + 0.3, floor_y - base + 0.6, d + 0.3), 0.5)
-		_box(wall_st, xf, Vector3(0, wall_h * 0.5, 0), Vector3(w, wall_h, d), 0.33)
+		# The Pony's top floor is timber and plaster, built out a little over the stone below.
+		var jetty := 0.22 if h.kind == "inn" else 0.0
+		var stone_h := wall_h - storey_h if jetty > 0.0 else wall_h
+		_walls(wall_st, xf, Vector3.ZERO, Vector3(w, stone_h, d), wall_tint, look)
+		_tint = stone_tint * 1.12
 		if plastered:
 			_timber_frame(wood, xf, w, d, wall_h, storey_h, int(h.storeys))
 		else:
-			_quoins(walls, xf, w, d, wall_h)
+			_quoins(walls, xf, w, d, stone_h)
 		if h.kind == "inn":
+			var up := xf * Transform3D(Basis(), Vector3(0, stone_h, 0))
+			_walls(plaster, up, Vector3.ZERO, Vector3(w + jetty * 2.0, storey_h, d + jetty * 2.0), LIMES[1], look)
+			_tint = Color(0.6, 0.6, 0.6)
+			_box(plaster, up, Vector3(0, 0.01, 0), Vector3(w + jetty * 2.0, 0.02, d + jetty * 2.0), 0.33)   # its underside
+			_timber_frame(wood, up, w + jetty * 2.0, d + jetty * 2.0, storey_h, storey_h, 1)
+			var joists := int(w / 0.75)
+			for k in joists:   # the ends of the floor's joists, under the jetty
+				_box(wood, xf, Vector3((k + 0.5) / joists * w - w * 0.5, stone_h - 0.1, d * 0.5 + jetty * 0.5), Vector3(0.14, 0.18, jetty), 1.0)
+			_tint = stone_tint * 1.12
+			_box(dressed, xf, Vector3(0, storey_h, d * 0.5 + 0.03), Vector3(w, 0.16, 0.1), 0.5)   # a course of dressed stone
+			# A hood on two posts over the door.
+			var hood := Vector3(w * TownPlan.DOOR_X, 0, d * 0.5 + 0.75)
+			for k: float in [-1.0, 1.0]:
+				_box(wood, xf, hood + Vector3(k * 1.05, 1.2, 0.55), Vector3(0.16, 2.6, 0.16), 1.0)
+				_box(wood, xf, hood + Vector3(k * 1.05, 2.5, 0), Vector3(0.14, 0.16, 1.5), 1.0)
+			_gable_roof(slate, wood, plaster, xf, hood + Vector3(0, 2.55, 0), Vector3(2.2, 0, 1.4), 0.8, true, SLATE_T, SLATES[1], LIMES[1], look)
+			_tint = stone_tint * 1.12
+			for side: float in [-1.0, 1.0]:   # windows along the wings' outer sides
+				var wxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(0, 0, -d * 0.5 - 9.0))
+				for s in int(h.storeys):
+					for k in 4:
+						var at := Vector3((k - 1.5) * 4.2, 1.6 + s * storey_h, w * 0.5)
+						var spot := wxf * (at + Vector3(0, -0.6, 0.3))
+						if hm.height(spot.x, spot.z) < spot.y:   # none under the hill
+							_window(glass if look.randf() < 0.5 else dark_glass, wood, dressed, door, wxf, at, Vector2(0.85, 1.1), 1.0, look.randf() < 0.3)
 			# Two wings running back into the hill, with an arch between them to the yard.
-			_box(walls, xf, Vector3(-w * 0.5 + 4.0, wall_h * 0.5, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), 0.33)
-			_box(walls, xf, Vector3(w * 0.5 - 4.0, wall_h * 0.5, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), 0.33)
-			_gable_roof(slate, wood, xf, Vector3(-w * 0.5 + 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T)
-			_gable_roof(slate, wood, xf, Vector3(w * 0.5 - 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T)
+			_walls(walls, xf, Vector3(-w * 0.5 + 4.0, 0, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), wall_tint, look)
+			_walls(walls, xf, Vector3(w * 0.5 - 4.0, 0, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), wall_tint, look)
+			_gable_roof(slate, wood, walls, xf, Vector3(-w * 0.5 + 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T, SLATES[0], wall_tint, look)
+			_gable_roof(slate, wood, walls, xf, Vector3(w * 0.5 - 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T, SLATES[0], wall_tint, look)
 			# The lamp over the door and the sign on its bracket.
 			_box(wood, xf, Vector3(3.0, 3.6, d * 0.5 + 0.9), Vector3(0.12, 0.12, 1.8), 1.0)
 			_box(wood, xf, Vector3(3.0, 3.05, d * 0.5 + 0.12), Vector3(0.1, 1.2, 0.1), 1.0)
@@ -96,7 +148,18 @@ func _build(house_list: Array, town: bool) -> void:
 		var thatched: bool = h.roof == "thatch"
 		var roof_st := (straw if hob else thatch) if thatched else slate
 		var pitch := (3.4 if hob else 4.2) if thatched else 3.4
-		_gable_roof(roof_st, wood, xf, Vector3(0, wall_h, 0), Vector3(w, 0, d), pitch, false, THATCH_T if thatched else SLATE_T)
+		var roof_tint: Color = THATCHES[look.randi() % THATCHES.size()] if thatched else SLATES[look.randi() % SLATES.size()]
+		_gable_roof(roof_st, wood, wall_st, xf, Vector3(0, wall_h, 0), Vector3(w + jetty * 2.0, 0, d + jetty * 2.0), pitch, false, THATCH_T if thatched else SLATE_T, roof_tint, wall_tint, look)
+		_tint = stone_tint
+		# A small window up in some gables, where someone sleeps under the roof.
+		for end: float in [-1.0, 1.0]:
+			if look.randf() < 0.55:
+				var gxf := xf * Transform3D(Basis(Vector3.UP, end * PI * 0.5), Vector3.ZERO)
+				_window(glass if look.randf() < 0.4 else dark_glass, wood, dressed, door, gxf, Vector3(0, wall_h + pitch * 0.32, w * 0.5 + jetty), Vector2(0.55, 0.65), 1.0, false)
+			if plastered:   # the framing goes on up into the gable
+				for side: float in [-1.0, 1.0]:
+					_box(wood, xf, Vector3(end * (w * 0.5 + 0.03), wall_h + pitch * 0.28, side * d * 0.24), Vector3(0.08, pitch * 0.56, 0.16), 1.0)
+				_box(wood, xf, Vector3(end * (w * 0.5 + 0.03), wall_h + pitch * 0.62, 0), Vector3(0.08, 0.18, d * 0.42), 1.0)
 		# Chimney on one gable end, with a capping stone and a pot or two.
 		var cx := w * 0.5 - 1.0
 		var ch_h := pitch * 1.3 + 1.2
@@ -130,11 +193,13 @@ func _build(house_list: Array, town: bool) -> void:
 			var xs := TownPlan.window_xs(h, s)
 			for k in xs.size():
 				var x: float = xs[k]
-				_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, d * 0.5), win, 1.0, rng.randf() < 0.3)
+				_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, d * 0.5 + (jetty if y > stone_h else 0.0)), win, 1.0, rng.randf() < 0.3)
 				var back := xf * Vector3(x, y - 0.5, -d * 0.5 - 0.3)
 				if k % 2 == 0 and hm.height(back.x, back.z) < back.y:   # no windows under the hill
-					_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, -d * 0.5), win, -1.0, false)
+					_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, -d * 0.5 - (jetty if y > stone_h else 0.0)), win, -1.0, false)
+		_dress(greens, yard, yard_solids, h, xf, floor_y, Vector3(w, wall_h, d), pitch, look)
 	if town:
+		_tint = STONES[0]
 		_hedge_and_gates(wood, walls)
 	var mesh := ArrayMesh.new()
 	var pairs: Array = []
@@ -148,28 +213,59 @@ func _build(house_list: Array, town: bool) -> void:
 		st.generate_tangents()
 		MeshKit.finish(st, mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[pair[1]])
+	if mesh.get_surface_count() == 0:   # a place with no houses of this kind
+		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
 	mi.create_trimesh_collision()   # walls and roofs are solid
-	Bree.add_smoke(self, smoke_points)
+	if _filled.has(greens):
+		var gm := MeshKit.finish(greens)
+		gm.surface_set_material(0, _ivy_material())
+		var gi := MeshInstance3D.new()
+		gi.mesh = gm
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_green(gi)
+	if _filled.has(yard):
+		yard.generate_tangents()
+		var ym := MeshKit.finish(yard)
+		ym.surface_set_material(0, _mats["yard"])
+		var yi := MeshInstance3D.new()
+		yi.mesh = ym
+		_add_green(yi)
+		var body := StaticBody3D.new()
+		for y: Array in yard_solids:
+			var cs := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = y[1]
+			cs.shape = shape
+			cs.transform = y[0]
+			body.add_child(cs)
+		_yard_bodies.append(body)
+		add_child(body)
 
 func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
+	(_mats["stone"] as StandardMaterial3D).albedo_color = Color(0.86, 0.85, 0.83)
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33)
 	_mats["thatch"] = Roofing.thatch(Roofing.OLD, 0.3, false)    # (world/roofing.gd: the one thatch rule)
 	_mats["straw"] = Roofing.thatch(Roofing.NEW, 0.3, false)
 	_mats["slate"] = _tex_mat("roof_slates_02", 0.4)
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.6)
 	# Old oak, dark with age (frames, beams, bargeboards); lime plaster, warm, not white.
-	(_mats["wood"] as StandardMaterial3D).albedo_color = Color(0.56, 0.43, 0.31)
+	(_mats["wood"] as StandardMaterial3D).albedo_color = Color(0.62, 0.56, 0.49)
 	(_mats["plaster"] as StandardMaterial3D).albedo_color = Color(0.93, 0.87, 0.76)
 	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5)     # sills, lintels: paler dressed stone
-	(_mats["dressed"] as StandardMaterial3D).albedo_color = Color(1.25, 1.18, 1.05)
+	(_mats["dressed"] as StandardMaterial3D).albedo_color = Color(1.04, 1.02, 0.97)
+	(_mats["slate"] as StandardMaterial3D).albedo_color = Color(0.5, 0.55, 0.6)   # the picture is of pale slates
+	for k: String in ["stone", "plaster", "thatch", "straw", "slate"]:
+		(_mats[k] as StandardMaterial3D).vertex_color_use_as_albedo = true
 	(_mats["slate"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED   # seen from above and below
 	for k in PAINTS.size():
 		_mats["paint_%d" % k] = _tex_mat("oak_wood_planks", 0.6)
 		(_mats["paint_%d" % k] as StandardMaterial3D).albedo_color = PAINTS[k]
+	_mats["yard"] = _tex_mat("oak_wood_planks", 0.6)
+	(_mats["yard"] as StandardMaterial3D).vertex_color_use_as_albedo = true
 	var clay := StandardMaterial3D.new()
 	clay.albedo_color = Color(0.55, 0.3, 0.2)
 	clay.roughness = 0.9
@@ -222,16 +318,51 @@ func _box(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector3, uv_s
 		var hv: float = f[5] * 0.5
 		var q := [c - u * hu - v * hv, c + u * hu - v * hv, c + u * hu + v * hv, c - u * hu + v * hv]
 		var uv := [Vector2(0, f[5]), Vector2(f[4], f[5]), Vector2(f[4], 0), Vector2(0, 0)]
+		if _planks.has(st) and f[5] > f[4]:   # upright timber: the grain runs up it
+			for i in 4:
+				uv[i] = Vector2(uv[i].y, uv[i].x)
 		for i in [0, 2, 1, 0, 3, 2]:
+			st.set_color(_tint)
 			st.set_normal(xf.basis * n)
 			st.set_uv(uv[i] * uv_scale)
 			st.add_vertex(xf * q[i])
 
-## A pitched roof over a rectangle (ridge along local X, or along Z when `along_z`), with eaves.
-## Each slope is a slab `t` thick (its edges show at the eaves and verges), a ridge runs along the
-## top (a rolled ridge on thatch, ridge tiles on slate), and slate roofs get barge-boards in `trim`.
-func _gable_roof(st: SurfaceTool, trim: SurfaceTool, xf: Transform3D, base: Vector3, size: Vector3, pitch: float, along_z: bool, t: float) -> void:
+## The four walls of a house standing at local `foot` (the middle of its floor), in one picture that
+## runs unbroken round the corners. Old walls are not one colour: damp and dirty at the foot, dark
+## under the eaves, a little lighter and darker from place to place. Same planes, so windows fit.
+func _walls(st: SurfaceTool, xf: Transform3D, foot: Vector3, size: Vector3, tint: Color, rng: RandomNumberGenerator) -> void:
 	_filled[st] = true
+	var h := size.y
+	var ys := [0.0, 0.45, 1.1, h - 0.7, h]
+	var shade := [Color(0.5, 0.52, 0.44), Color(0.8, 0.8, 0.75), Color(1, 1, 1), Color(1, 1, 1), Color(0.7, 0.69, 0.68)]
+	var along0 := 0.0
+	for face: Array in [[Vector3(0, 0, 1), Vector3(1, 0, 0), size.x, size.z], [Vector3(1, 0, 0), Vector3(0, 0, -1), size.z, size.x], [Vector3(0, 0, -1), Vector3(-1, 0, 0), size.x, size.z], [Vector3(-1, 0, 0), Vector3(0, 0, 1), size.z, size.x]]:
+		var n: Vector3 = face[0]
+		var u: Vector3 = face[1]
+		var cols := maxi(3, int(face[2] / 1.8))
+		var at := func(i: int, j: int) -> Vector3:
+			return foot + n * face[3] * 0.5 + u * (float(i) / cols - 0.5) * face[2] + Vector3(0, ys[j], 0)
+		var col: Array = []
+		for j in ys.size():
+			for i in cols + 1:
+				var c: Color = tint * shade[j] * rng.randf_range(0.88, 1.1)
+				col.append(Color(c.r, c.g, c.b))
+		for j in ys.size() - 1:
+			for i in cols:
+				for k: Array in [[i, j], [i + 1, j + 1], [i + 1, j], [i, j], [i, j + 1], [i + 1, j + 1]]:
+					st.set_color(col[k[1] * (cols + 1) + k[0]])
+					st.set_normal(xf.basis * n)
+					st.set_uv(Vector2(along0 + float(k[0]) / cols * face[2], -ys[k[1]]) * 0.33)
+					st.add_vertex(xf * (at.call(k[0], k[1]) as Vector3))
+		along0 += face[2]
+
+## A pitched roof over a rectangle (ridge along local X, or along Z when `along_z`), with eaves.
+## Old roofs are not flat: the ridge sags between the gables and the slopes wander a little. Thatch
+## is `t` thick with round edges and a cut ridge of newer straw; slate has ridge tiles and
+## barge-boards in `trim`. The gables below are closed in `wall`, the wall's own stuff.
+func _gable_roof(st: SurfaceTool, trim: SurfaceTool, wall: SurfaceTool, xf: Transform3D, base: Vector3, size: Vector3, pitch: float, along_z: bool, t: float, tint: Color, wall_tint: Color, rng: RandomNumberGenerator) -> void:
+	_filled[st] = true
+	var thick := t > 0.2
 	var w := size.z if along_z else size.x
 	var d := size.x if along_z else size.z
 	var over := 0.5 + t * 0.5
@@ -240,59 +371,278 @@ func _gable_roof(st: SurfaceTool, trim: SurfaceTool, xf: Transform3D, base: Vect
 	var rot := Basis(Vector3.UP, PI * 0.5) if along_z else Basis()
 	var lx := Transform3D(xf.basis * rot, xf * base)
 	var drop := over * pitch / (d * 0.5)
+	var sag := rng.randf_range(0.08, 0.2) if thick else rng.randf_range(0.03, 0.09)
+	var cols := clampi(int(w / 1.5), 4, 14)
+	# How far across (0 at one verge, 1 at the other) and up (0 eave, 1 ridge) each row of points is.
+	var us: Array = []
+	for i in cols + 1:
+		us.append(float(i) / cols)
+	var vs: Array = [0.0, 0.35, 0.7, 1.0]
+	if thick:   # points close to the edges, to round them
+		us.insert(1, 0.03)
+		us.insert(us.size() - 1, 0.97)
+		vs.insert(1, 0.07)
+	var dip := func(u: float) -> float:
+		return sag * 4.0 * u * (1.0 - u)
 	for side: float in [-1.0, 1.0]:
-		var eave_l := Vector3(-hw, -drop, hd * side)
-		var eave_r := Vector3(hw, -drop, hd * side)
-		var ridge_l := Vector3(-hw, pitch, 0)
-		var ridge_r := Vector3(hw, pitch, 0)
-		var n := (ridge_r - ridge_l).cross(eave_l - ridge_l).normalized() * -side
-		var top := [eave_l + n * t, eave_r + n * t, ridge_r + n * t, ridge_l + n * t]
-		var bot := [eave_l, eave_r, ridge_r, ridge_l]
+		var n := Vector3(0, hd, (pitch + drop) * side).normalized()
 		var slope_len := Vector2(hd, pitch + drop).length()
-		var uv := [Vector2(0, slope_len), Vector2(w, slope_len), Vector2(w, 0), Vector2(0, 0)]
-		var up := [0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3]
-		var down := [0, 1, 2, 0, 2, 3] if side > 0 else [0, 2, 1, 0, 3, 2]
-		_quad(st, lx, top, uv, up, n, 0.4)
-		_quad(st, lx, bot, uv, down, -n, 0.4)
-		# The eave's edge, and the two verges.
+		var under := func(u: float, v: float) -> Vector3:
+			return Vector3((u * 2.0 - 1.0) * hw, lerpf(-drop, pitch, v) - dip.call(u) * v, hd * side * (1.0 - v))
+		var pts: Array = []
+		var cs: Array = []
+		for j in vs.size():
+			for i in us.size():
+				var u: float = us[i]
+				var v: float = vs[j]
+				var lift := t
+				if thick:
+					if j == 0:
+						lift *= 0.55
+					if i == 0 or i == us.size() - 1:
+						lift *= 0.6
+				var wander := rng.randf_range(-0.035, 0.035) if v > 0.1 and v < 1.0 and u > 0.05 and u < 0.95 else 0.0
+				pts.append((under.call(u, v) as Vector3) + n * (lift + wander * (1.0 if thick else 0.4)))
+				# Darker and greener toward the eaves, where the wet runs, and from place to place.
+				var c := tint * lerpf(0.78, 1.04, v) * rng.randf_range(0.86, 1.1)
+				var moss := rng.randf_range(0.0, 0.2) * (1.0 - v)
+				cs.append(Color(c.r * (1.0 - moss), c.g, c.b * (1.0 - moss)))
+		var row := us.size()
+		for j in vs.size() - 1:
+			for i in row - 1:
+				for k: int in ([0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3]):
+					var ii := i + (1 if k == 1 or k == 2 else 0)
+					var jj := j + (1 if k >= 2 else 0)
+					var id := jj * row + ii
+					st.set_color(cs[id])
+					st.set_normal(lx.basis * _roof_normal(pts, row, vs.size(), ii, jj, side))
+					st.set_uv(Vector2(us[ii] * hw * 2.0, (1.0 - vs[jj]) * slope_len) * 0.4)
+					st.add_vertex(lx * (pts[id] as Vector3))
+		# The underside, the eave's edge and the two verges, following the same line.
+		_tint = tint * 0.7
 		var out := Vector3(0, 0, side).slide(n).normalized()
-		_quad(st, lx, [bot[0], bot[1], top[1], top[0]], [Vector2(0, t), Vector2(w, t), Vector2(w, 0), Vector2(0, 0)], [0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3], out, 0.4)
+		for i in row - 1:
+			var a: float = us[i]
+			var b: float = us[i + 1]
+			var e0: Vector3 = under.call(a, 0.0)
+			var e1: Vector3 = under.call(b, 0.0)
+			var r1: Vector3 = under.call(b, 1.0)
+			var r0: Vector3 = under.call(a, 1.0)
+			var x0 := a * hw * 2.0
+			var x1 := b * hw * 2.0
+			_quad(st, lx, [e0, e1, r1, r0], [Vector2(x0, slope_len), Vector2(x1, slope_len), Vector2(x1, 0), Vector2(x0, 0)], [0, 1, 2, 0, 2, 3] if side > 0 else [0, 2, 1, 0, 3, 2], -n, 0.4)
+			_quad(st, lx, [e0, e1, pts[i + 1], pts[i]], [Vector2(x0, t), Vector2(x1, t), Vector2(x1, 0), Vector2(x0, 0)], [0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3], out, 0.4)
 		for e: int in [0, 1]:
-			var i0 := 0 if e == 0 else 1
-			var i1 := 3 if e == 0 else 2
-			var q := [bot[i0], bot[i1], top[i1], top[i0]]
-			var en := Vector3(-1.0 if e == 0 else 1.0, 0, 0)
+			var i := 0 if e == 0 else row - 1
 			var flip := (e == 0) == (side > 0)
-			_quad(st, lx, q, [Vector2(0, t), Vector2(slope_len, t), Vector2(slope_len, 0), Vector2(0, 0)], [0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2], en, 0.4)
-	# The ridge: a square bar turned on its edge along the top.
-	var rs := 0.42 if t > 0.2 else 0.22
-	var ridge_xf := lx * Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(0, pitch + t * 0.9, 0))
-	_box(st, ridge_xf, Vector3.ZERO, Vector3(hw * 2.0 + (0.1 if t > 0.2 else 0.0), rs, rs), 0.4)
-	# Barge-boards along the verges of a slate roof.
-	if t < 0.2:
-		for end: float in [-1.0, 1.0]:
-			for side: float in [-1.0, 1.0]:
+			for j in vs.size() - 1:
+				var lo: Vector3 = under.call(us[i], vs[j])
+				var hi: Vector3 = under.call(us[i], vs[j + 1])
+				var y0: float = (1.0 - vs[j]) * slope_len
+				var y1: float = (1.0 - vs[j + 1]) * slope_len
+				_quad(st, lx, [lo, hi, pts[(j + 1) * row + i], pts[j * row + i]], [Vector2(0, y0), Vector2(0, y1), Vector2(t, y1), Vector2(t, y0)], [0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2], Vector3(-1.0 if e == 0 else 1.0, 0, 0), 0.4)
+		# Barge-boards along the verges of a slate roof.
+		if not thick:
+			_tint = Color.WHITE
+			for end: float in [-1.0, 1.0]:
 				var a := Vector3(end * (hw + 0.03), -drop - 0.12, hd * side)
 				var b := Vector3(end * (hw + 0.03), pitch + t * 0.5, 0)
-				var mid := (a + b) * 0.5
-				var len := a.distance_to(b)
-				var ang := atan2(b.y - a.y, -(b.z - a.z))
-				var bxf := lx * Transform3D(Basis(Vector3.RIGHT, ang), mid)
-				_box(trim, bxf, Vector3.ZERO, Vector3(0.05, 0.22, len), 1.0)
-	# Gable ends, in the wall's stone.
+				var bxf := lx * Transform3D(Basis(Vector3.RIGHT, atan2(b.y - a.y, -(b.z - a.z))), (a + b) * 0.5)
+				_box(trim, bxf, Vector3.ZERO, Vector3(0.05, 0.22, a.distance_to(b)), 1.0)
+	if thick:
+		_cut_ridge(st, lx, hw, hd, pitch, drop, t, dip, tint)
+	else:   # ridge tiles, one after another along the sagging ridge
+		_tint = tint * 0.85
+		var tiles := int(hw * 2.0 / 0.9)
+		for i in tiles:
+			var u := (i + 0.5) / tiles
+			var at := Vector3((u * 2.0 - 1.0) * hw, pitch + t * 0.9 - dip.call(u), 0)
+			_box(st, lx * Transform3D(Basis(Vector3.RIGHT, PI * 0.25), at), Vector3.ZERO, Vector3(hw * 2.0 / tiles - 0.015, 0.21 + 0.02 * (i % 2), 0.21 + 0.02 * (i % 2)), 0.4)
+	# The gables, in the wall's own stone or plaster.
+	_filled[wall] = true
 	for end: float in [-1.0, 1.0]:
 		var a := Vector3(w * 0.5 * end, 0, -d * 0.5)
 		var b := Vector3(w * 0.5 * end, 0, d * 0.5)
-		var c := Vector3(w * 0.5 * end, pitch, 0)
-		var n := Vector3(end, 0, 0)
-		var tri := [a, b, c] if end > 0 else [a, c, b]
-		for v in tri:
-			st.set_normal(lx.basis * n)
-			st.set_uv(Vector2(v.z, -v.y) * 0.4)
-			st.add_vertex(lx * v)
+		var c := Vector3(w * 0.5 * end, pitch - dip.call(0.03), 0)
+		for v: Vector3 in ([a, b, c] if end > 0 else [a, c, b]):
+			wall.set_color(wall_tint * (0.95 if v.y > 0.1 else 0.78))
+			wall.set_normal(lx.basis * Vector3(end, 0, 0))
+			wall.set_uv(Vector2(-v.z * end, -v.y) * 0.33)
+			wall.add_vertex(lx * v)
+	_tint = Color.WHITE
+
+## The slope's normal at a point of the roof's net, from its neighbours (so the light rolls over it).
+func _roof_normal(pts: Array, row: int, rows: int, i: int, j: int, side: float) -> Vector3:
+	var a: Vector3 = pts[j * row + mini(i + 1, row - 1)] - pts[j * row + maxi(i - 1, 0)]
+	var b: Vector3 = pts[mini(j + 1, rows - 1) * row + i] - pts[maxi(j - 1, 0) * row + i]
+	return (a.cross(b) * side).normalized()
+
+## A thatched roof's ridge: a saddle of newer straw over the top, its lower edge cut in points.
+func _cut_ridge(st: SurfaceTool, lx: Transform3D, hw: float, hd: float, pitch: float, drop: float, t: float, dip: Callable, tint: Color) -> void:
+	var points := int(hw * 2.0 / 0.45) * 2
+	var slope := Vector2(hd, pitch + drop)
+	var straw := tint * 1.22
+	for side: float in [-1.0, 1.0]:
+		var n := Vector3(0, hd, (pitch + drop) * side).normalized()
+		var down := Vector3(0, -slope.y, hd * side).normalized()
+		for i in points:
+			var q: Array = []
+			var uv: Array = []
+			for k: int in [i, i + 1]:
+				var u := float(k) / points
+				var top := Vector3((u * 2.0 - 1.0) * (hw + 0.03), pitch - dip.call(u), 0)
+				var reach := 0.62 if k % 2 == 0 else 0.86
+				q.append(top + Vector3(0, (t + 0.09) / n.y, 0))
+				q.append(top + n * (t + 0.09) + down * reach)
+				q.append(top + n * (t - 0.05) + down * (reach + 0.03))
+				for r: float in [0.0, reach, reach + 0.12]:
+					uv.append(Vector2(u * hw * 2.0, r))
+			for k: Array in [[0, 1, straw, n], [1, 2, straw * 0.6, down]]:
+				_tint = k[2]
+				_quad(st, lx, [q[k[1]], q[3 + k[1]], q[3 + k[0]], q[k[0]]], [uv[k[1]], uv[3 + k[1]], uv[3 + k[0]], uv[k[0]]], [0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3], k[3], 0.4)
+
+## What time and people add: weeds along the foot of the walls, ivy up some of them, a barrel or a
+## crate and a stack of firewood by the gable (never by the front door, where people stand).
+func _dress(greens: SurfaceTool, yard: SurfaceTool, solids: Array, h: Dictionary, xf: Transform3D, floor_y: float, size: Vector3, pitch: float, rng: RandomNumberGenerator) -> void:
+	_filled[greens] = true
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var ground := func(x: float, z: float) -> float:
+		var p := xf * Vector3(x, 0, z)
+		return hm.height(p.x, p.z) - floor_y
+	var door_x: float = size.x * TownPlan.DOOR_X
+	for face: Array in [[Vector3(0, 0, 1), hx, hz], [Vector3(0, 0, -1), hx, hz], [Vector3(1, 0, 0), hz, hx], [Vector3(-1, 0, 0), hz, hx]]:
+		var n: Vector3 = face[0]
+		var along := Vector3(n.z, 0, -n.x)
+		var reach: float = face[1]
+		if h.kind == "inn" and n.z < 0.0:
+			continue
+		var x := -reach
+		while x < reach:
+			x += rng.randf_range(0.35, 1.3)
+			var foot: Vector3 = n * (face[2] + 0.28) + along * minf(x, reach)
+			if n.z > 0.0 and absf(foot.x - door_x) < 1.1:
+				continue
+			var size_ := rng.randf_range(0.3, 0.65)
+			var g: float = ground.call(foot.x, foot.z)
+			for k in 2:
+				TreeFactory._card(greens, rng, xf * (foot + Vector3(rng.randf_range(-0.15, 0.15), g + size_ * 0.32, 0)), size_, xf.basis * (n + Vector3(rng.randf_range(-0.6, 0.6), 0.5, rng.randf_range(-0.6, 0.6))).normalized())
+	# Ivy: a climbing patch on the back or a gable, thinning as it goes up.
+	if h.kind == "house" and rng.randf() < 0.4:
+		var end := -1.0 if rng.randf() < 0.5 else 1.0
+		var root := rng.randf_range(-hz * 0.5, hz * 0.5)
+		var top := size.y * rng.randf_range(0.55, 1.0)
+		for k in 110:
+			var up := rng.randf() * rng.randf_range(0.5, 1.0)
+			var z := root + rng.randfn(0.0, 0.45 + up * 0.7)
+			var y := lerpf(minf(0.0, ground.call(end * hx, z)), top, up)
+			if absf(z) < hz - 0.1:
+				TreeFactory._card(greens, rng, xf * Vector3(end * (hx + rng.randf_range(0.05, 0.16)), y, z), rng.randf_range(0.35, 0.6), xf.basis * Vector3(end, 0.25, rng.randf_range(-0.3, 0.3)).normalized())
+	if h.kind == "house" or h.kind == "lodge":
+		var end := -1.0 if rng.randf() < 0.5 else 1.0
+		var z := hz - 0.6
+		for k in rng.randi_range(0, 3):
+			var pick := rng.randf()
+			var long := 1.5 if pick > 0.65 else 0.75
+			var x := end * (hx + 0.55)
+			z -= long * 0.5
+			if z < -hz + 0.8:
+				break
+			var at := xf * Transform3D(Basis(Vector3.UP, 0.0 if pick > 0.65 else rng.randf_range(-0.3, 0.3)), Vector3(x, ground.call(x, z), z))
+			var tall := 0.9
+			if pick < 0.4:
+				_barrel(yard, at)
+			elif pick <= 0.65:
+				tall = 0.55
+				_crate(yard, at)
+			else:
+				_firewood(yard, at, end, rng)
+			solids.append([at * Transform3D(Basis(), Vector3(0, tall * 0.5, 0)), Vector3(0.65, tall, long * 0.9)])
+			z -= long * 0.5 + 0.12
+	_tint = Color.WHITE
+
+## A small oak barrel, bellied, with dark iron hoops.
+func _barrel(st: SurfaceTool, xf: Transform3D) -> void:
+	_filled[st] = true
+	var sides := 10
+	var rows := [[0.0, 0.27], [0.16, 0.315], [0.17, 0.325], [0.23, 0.335], [0.24, 0.325], [0.45, 0.345], [0.62, 0.325], [0.63, 0.335], [0.69, 0.325], [0.7, 0.315], [0.88, 0.27]]
+	for r in rows.size() - 1:
+		_tint = Color(0.3, 0.3, 0.32) if r == 2 or r == 7 else Color(0.8, 0.72, 0.62)
+		for i in sides:
+			var a := TAU * i / sides
+			var b := TAU * (i + 1) / sides
+			var ends: Array = []
+			for k: Array in [[a, r], [b, r], [b, r + 1], [a, r + 1]]:
+				ends.append(Vector3(sin(k[0]) * rows[k[1]][1], rows[k[1]][0], cos(k[0]) * rows[k[1]][1]))
+			var uv := [Vector2(rows[r][0], i * 0.2), Vector2(rows[r][0], i * 0.2 + 0.2), Vector2(rows[r + 1][0], i * 0.2 + 0.2), Vector2(rows[r + 1][0], i * 0.2)]
+			_quad(st, xf, ends, uv, [0, 2, 1, 0, 3, 2], Vector3(sin((a + b) * 0.5), 0, cos((a + b) * 0.5)), 1.0)
+	_tint = Color(0.7, 0.64, 0.56)
+	for i in sides:   # the lid, a little below the rim
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
+		var q := [Vector3(0, 0.86, 0), Vector3(sin(a) * 0.27, 0.86, cos(a) * 0.27), Vector3(sin(b) * 0.27, 0.86, cos(b) * 0.27)]
+		_quad(st, xf, q, [Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z)], [0, 2, 1], Vector3.UP, 1.0)
+
+## A plank crate with corner posts and rails.
+func _crate(st: SurfaceTool, xf: Transform3D) -> void:
+	_tint = Color(0.95, 0.9, 0.82)
+	_box(st, xf, Vector3(0, 0.27, 0), Vector3(0.5, 0.5, 0.6), 1.0)
+	_tint = Color(0.68, 0.62, 0.55)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			_box(st, xf, Vector3(x * 0.25, 0.27, z * 0.3), Vector3(0.07, 0.54, 0.07), 1.0)
+		for y: float in [0.06, 0.5]:
+			_box(st, xf, Vector3(x * 0.26, y, 0), Vector3(0.04, 0.08, 0.6), 1.0)
+
+## Split logs stacked against the gable, their pale sawn ends outward (`side`: which way is out).
+func _firewood(st: SurfaceTool, xf: Transform3D, side: float, rng: RandomNumberGenerator) -> void:
+	_filled[st] = true
+	for row in 6:
+		for i in 9 - row % 2:
+			var r := rng.randf_range(0.065, 0.085)
+			var c := Vector3(-side * 0.22, 0.08 + row * 0.135, -0.64 + i * 0.16 + (row % 2) * 0.08)
+			var out := side * rng.randf_range(0.4, 0.5)
+			var turn := rng.randf() * TAU
+			var rim: Array = []
+			for k in 5:
+				rim.append(Vector3(0, sin(turn + TAU * k / 5), cos(turn + TAU * k / 5)) * r)
+			for k in 5:
+				var a: Vector3 = c + rim[k]
+				var b: Vector3 = c + rim[(k + 1) % 5]
+				var n: Vector3 = (rim[k] + rim[(k + 1) % 5]).normalized()
+				var o := Vector3(out, 0, 0)
+				_tint = Color(0.4, 0.34, 0.29) * rng.randf_range(0.8, 1.15)
+				_quad(st, xf, [a, b, b + o, a + o], [Vector2(0, 0), Vector2(0, 0.1), Vector2(0.5, 0.1), Vector2(0.5, 0)], [0, 1, 2, 0, 2, 3] if side > 0 else [0, 2, 1, 0, 3, 2], n, 1.0)
+				_tint = Color(1.5, 1.35, 1.1)
+				_quad(st, xf, [c + o, a + o, b + o], [Vector2(0, 0), Vector2(rim[k].y, rim[k].z), Vector2(rim[(k + 1) % 5].y, rim[(k + 1) % 5].z)], [0, 1, 2] if side > 0 else [0, 2, 1], Vector3(side, 0, 0), 1.0)
+
+## Ivy and weeds: the hedges' leaves, green all year and hardly stirring.
+func _ivy_material() -> ShaderMaterial:
+	if not _mats.has("ivy"):
+		var m: ShaderMaterial = TreeFactory.hedge_material().duplicate()
+		m.set_shader_parameter("autumn_amount", 0.03)
+		m.set_shader_parameter("leaf_left", 1.0)
+		m.set_shader_parameter("wind_strength", 0.0)
+		_mats["ivy"] = m
+	return _mats["ivy"]
+
+## A settlement's greenery or yard things: shown while the camera is near the settlement, not at Low.
+func _add_green(node: GeometryInstance3D) -> void:
+	var box := AABB(node.get_aabb())
+	node.visibility_range_end = GREENS_END + Vector2(box.size.x, box.size.z).length() * 0.5
+	_greens.append(node)
+	add_child(node)
+
+## Quality: Low leaves out the ivy, weeds and yard things.
+func set_quality(level: int) -> void:
+	for g in _greens:
+		g.visible = level > 0
+	for b in _yard_bodies:   # nothing unseen to walk into
+		b.process_mode = Node.PROCESS_MODE_INHERIT if level > 0 else Node.PROCESS_MODE_DISABLED
 
 func _quad(st: SurfaceTool, lx: Transform3D, q: Array, uv: Array, order: Array, n: Vector3, uv_scale: float) -> void:
 	for i: int in order:
+		st.set_color(_tint)
 		st.set_normal(lx.basis * n)
 		st.set_uv((uv[i] as Vector2) * uv_scale)
 		st.add_vertex(lx * (q[i] as Vector3))

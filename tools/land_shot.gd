@@ -2,6 +2,8 @@
 ## how it looks: it loads far faster than the whole game.
 ## godot --path . --script res://tools/land_shot.gd -- views.txt out [quality 0-3] [day]
 ## views.txt is as for main.gd's --tour: "name x,z look_x,look_z height hour" on each line.
+## HOUSES=1 adds the houses of Bree and the villages. A view may then start from house number i of a
+## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
 
@@ -32,6 +34,11 @@ func _init() -> void:
 	seasons.apply(int(a[3]) if a.size() > 3 else sky.clock.day_of_year)
 	Quality.apply(level, sky.env, sky.sun, get_root())
 	grass.set_quality(level)
+	if OS.get_environment("HOUSES") != "":
+		var bree := Bree.new()
+		root.add_child(bree)
+		bree.setup(hm)
+		bree.set_quality(level)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
@@ -41,8 +48,19 @@ func _init() -> void:
 		var w := line.strip_edges().split(" ", false)
 		if w.size() < 5 or w[0].begins_with("#"):
 			continue
-		var at := w[1].split_floats(",")
 		var to := w[2].split_floats(",")
+		var at: PackedFloat64Array
+		if w[1].contains(":"):
+			var id := w[1].get_slice(":", 0)
+			var list: Array = TownPlan.houses(hm) if id == "bree" else VillagePlan.houses(hm, id) if id in VillagePlan.VILLAGES else ShirePlan.cottages(hm, id)
+			var h: Dictionary = list[int(w[1].get_slice(":", 1))]
+			var fwd := Vector2(sin(h.facing), cos(h.facing))
+			var eye: Vector2 = h.pos + fwd * (h.size.y * 0.5 + to[0]) + Vector2(fwd.y, -fwd.x) * to[1]
+			at = PackedFloat64Array([eye.x, eye.y])
+			to = PackedFloat64Array([h.pos.x, h.pos.y])
+			print(w[0], " ", h.kind, " ", h.roof, " ", h.size, " storeys ", h.storeys)
+		else:
+			at = w[1].split_floats(",")
 		sky.clock.hour = float(w[4])
 		cam.position = Vector3(at[0], hm.height(at[0], at[1]) + float(w[3]), at[1])
 		cam.look_at(Vector3(to[0], hm.height(to[0], to[1]) + 2.0, to[1]))

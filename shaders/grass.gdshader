@@ -135,7 +135,8 @@ void vertex() {
 void fragment() {
 	// Dark at the root, a little lighter and yellower than the ground at the tip.
 	vec3 tip = mix(v_ground * vec3(1.42, 1.42, 1.2), dry_col, step(1.0 - dryness, v_var) * 0.7);
-	vec3 c = mix(v_ground * 0.6, tip, pow(v_h, 0.8));
+	// At a blade's edge v_h can fall just below 0; pow() of that is no number, and glows as a white orb.
+	vec3 c = mix(v_ground * 0.6, tip, pow(max(v_h, 0.0), 0.8));
 	c *= 0.85 + v_var * 0.3;
 	c = mix(c, v_ground * 1.15, v_soft * 0.75);   // from afar a clump melts into its meadow
 	if (v_head > 0.5) {   // yarrow, hawkbit, knapweed, scabious

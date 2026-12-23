@@ -147,6 +147,8 @@ func _init() -> void:
 		"test_everyone_looks_different",
 		"test_faces_are_believable",
 		"test_grass_belongs_to_its_ground",
+		"test_shaders_never_flash_white",
+		"test_houses_are_of_stone_and_oak",
 		"test_canon_people_look_as_described",
 	]
 	# Every test in this file is in the list above: one left out never runs (as nearly happened
@@ -1801,10 +1803,75 @@ func test_grass_belongs_to_its_ground() -> void:
 	check(float(field._mats[2].get_shader_parameter("bloom")) == 0.0 and field._mats[2].get_shader_parameter("flowers"), "no wild flowers out of season")
 	field.free()
 
+## pow() of a number below 0 is no number at all, and the glow spreads one such dot into a white
+## orb. So whatever goes into pow() in a shader is first held at 0 or above.
+func test_shaders_never_flash_white() -> void:
+	var pows := RegEx.create_from_string("pow\\(\\s*(max\\(|abs\\(|clamp\\(|\\w+)")
+	var seen := 0
+	for file in DirAccess.get_files_at("res://shaders"):
+		if not (file.ends_with(".gdshader") or file.ends_with(".gdshaderinc")):
+			continue
+		var src := FileAccess.get_file_as_string("res://shaders/" + file)
+		for m in pows.search_all(src):
+			seen += 1
+			var base := m.get_string(1)
+			var held := base.ends_with("(") or src.contains("float %s = clamp(" % base) or src.contains("float %s = max(" % base)
+			check(held, "%s: pow(%s...) can never be given a number below 0" % [file, base])
+	check(seen >= 5, "the shaders' powers were found")
+
+
 func _shader_vec3(src: String, name: String) -> Vector3:
 	var rx := RegEx.create_from_string("vec3 " + name + "[^=]*= vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)")
 	var m := rx.search(src)
 	return Vector3(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3))) if m else Vector3.ZERO
+
+
+## Bree's houses (Marcus asked for better graphics, 23 Dec 2026): weathered grey stone and old oak
+## instead of brick red and orange, dark slates instead of white, and all of it cheap to draw. What
+## stands in the yards never blocks a door.
+func test_houses_are_of_stone_and_oak() -> void:
+	for n: String in ["stacked_stone_wall", "oak_wood_planks"]:
+		var img := (load("res://assets/textures/%s/%s_diff.jpg" % [n, n]) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(8, 8, Image.INTERPOLATE_TRILINEAR if img.has_mipmaps() else Image.INTERPOLATE_BILINEAR)
+		var sum := Color(0, 0, 0)
+		for y in 8:
+			for x in 8:
+				sum += img.get_pixel(x, y)
+		check(sum.r < sum.b * 1.5, "%s is not red or orange (%.2f to %.2f)" % [n, sum.r / 64, sum.b / 64])
+	var bree := Bree.new()
+	bree.hm = heights()
+	bree._make_materials()
+	check((bree._mats["slate"] as StandardMaterial3D).albedo_color.get_luminance() < 0.6, "slate roofs are dark")
+	for k: String in ["stone", "plaster", "thatch", "straw", "slate", "yard"]:
+		check((bree._mats[k] as StandardMaterial3D).vertex_color_use_as_albedo, "%s shows each house's own shade" % k)
+	var houses := TownPlan.houses(heights())
+	bree._build(houses, false)
+	var tris := 0
+	for c in bree.get_children():
+		if c is MeshInstance3D:
+			for i in (c as MeshInstance3D).mesh.get_surface_count():
+				var arr := (c as MeshInstance3D).mesh.surface_get_arrays(i)
+				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	check(tris > 50000 and tris < 300000, "all of Bree's houses are %d triangles" % tris)
+	check(bree._greens.size() == 2 and bree._yard_bodies.size() == 1, "greenery and yard things stand apart")
+	bree.set_quality(0)
+	check(bree._greens.all(func(g: GeometryInstance3D) -> bool: return not g.visible), "Low leaves them out")
+	check(bree._yard_bodies[0].process_mode == Node.PROCESS_MODE_DISABLED, "and nothing unseen stands in the way")
+	bree.set_quality(2)
+	check(bree._greens.all(func(g: GeometryInstance3D) -> bool: return g.visible and g.visibility_range_end > 0.0), "the rest show them from near by")
+	var solids := bree._yard_bodies[0].get_children()
+	check(solids.size() > 30, "barrels, crates and firewood by the houses (%d)" % solids.size())
+	for h: Dictionary in houses:
+		var door := TownPlan.door_point(h)
+		for b: CollisionShape3D in solids:
+			var p := Vector2(b.position.x, b.position.z)
+			if p.distance_to(door) < 2.0:
+				check(false, "something stands in the way of a door at %s" % door)
+	for b: CollisionShape3D in solids:
+		check(WorldLayout.road_distance(Vector2(b.position.x, b.position.z)) > WorldLayout.ROAD_WIDTH * 0.5, "nothing left on the Road")
+	bree.free()
 
 
 ## Hunting and the hearth (Marcus chose it after chapter 1): deer on the open land and boar in the

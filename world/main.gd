@@ -502,6 +502,7 @@ func apply_quality() -> void:
 	Quality.apply(quality, sky.env, sky.sun, get_viewport())
 	grass.set_quality(quality)
 	flora.set_quality(quality)
+	bree.set_quality(quality)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed):

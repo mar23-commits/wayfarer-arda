@@ -27,7 +27,7 @@ func setup(heights: HeightMap, the_sky: SkyRig) -> void:
 	hm = heights
 	sky = the_sky
 	_mats["stone"] = _tex("plastered_wall_02", 0.3, Color(0.66, 0.68, 0.71))
-	_mats["quay"] = _tex("stacked_stone_wall", 0.25, Color(0.5, 0.58, 0.68))
+	_mats["quay"] = _tex("stacked_stone_wall", 0.25, Color(0.72, 0.74, 0.76))
 	_mats["tower"] = _tex("plastered_wall_02", 0.2, Color(1.05, 1.05, 1.05))
 	_mats["roof"] = _tex("roof_slates_02", 0.4, Color(0.42, 0.46, 0.5))
 	_mats["wood"] = _tex("oak_wood_planks", 0.5, Color(0.85, 0.82, 0.78))
