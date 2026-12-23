@@ -1126,3 +1126,14 @@ static func row_neighbour_doors(hm: HeightMap) -> Array:
 static func row_neighbour_spots() -> Array:
 	var r := bagshot_row()
 	return [before_door(r[1], 5.5, 0.6), before_door(r[2], 5.0, -1.4), before_door(r[2], 5.8, 1.6)]
+
+## Word to Buckland, the dogs' way: the gate of Maggot's dogs' yard, round behind his house from
+## the lane (the side away from the watchers' camp), where they are shut in by day.
+static func maggot_dogs_gate(hm: HeightMap) -> Vector2:
+	var farm := cottages(hm, "bamfurlong")
+	var m: Vector2 = maggot_spot(hm)[0]
+	if farm.is_empty():
+		return m
+	var h: Dictionary = farm[0]
+	var back := Vector2(sin(float(h.facing)), cos(float(h.facing))) * -1.0
+	return (h.pos as Vector2) + back * ((h.size as Vector2).y * 0.5 + 4.0)

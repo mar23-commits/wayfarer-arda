@@ -2816,6 +2816,13 @@ func test_the_bridge_gate() -> void:
 		check(st.flags.has("gate_open") and st.check({"quest": "bridge_gate", "outcome": path[0]}), "through the gate: %s" % path[0])
 		check(st.echoes.size() == 1, "%s has an echo" % path[0])
 		check(Dialogue.new(QuestBook.DIALOGUES["gate_keeper"], st).node_id == "open", "the gate stays open")
+	var raft := QuestState.new(QuestBook.QUESTS)
+	raft.fire(QuestBook.TRIGGERS, "ferry", "bucklebury")
+	check(raft.check({"quest": "bridge_gate", "notStarted": true}), "the ferry is only a ferry before the gate")
+	raft.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	check(JSON.stringify(QuestBook.DIALOGUES["gate_keeper"].nodes.toll).contains("Bucklebury"), "the keepers let slip the ferry")
+	raft.fire(QuestBook.TRIGGERS, "ferry", "bucklebury")
+	check(raft.check({"quest": "bridge_gate", "outcome": "ferried"}) and raft.echoes.size() == 1, "round by the Bucklebury Ferry")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	poor.apply([{"quest": "bridge_gate", "stage": "gate"}])
 	var d := _talk(poor, "gate_keeper", ["To Bree"])
@@ -2839,7 +2846,7 @@ func test_the_bridge_gate() -> void:
 ## watching his farm: unseen, seen (a tale of mushrooms), or fought. Buckland holds, as in the books.
 func test_word_to_buckland() -> void:
 	var outcomes := {}
-	for path: Array in [["unseen", []], ["seen", ["Mushrooms", "Go on up"]], ["fought", ["Where I please", "Draw"]]]:
+	for path: Array in [["unseen", []], ["seen", ["Mushrooms", "Go on up"]], ["fought", ["Where I please", "Draw"]], ["dogs", []]]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.LOCKHOLES
 		st.apply([{"quest": "thain_bounds", "stage": "men"}, {"quest": "thain_bounds", "complete": "turned"}])
@@ -2860,6 +2867,9 @@ func test_word_to_buckland() -> void:
 			check(st.flags.has("watch_hostile"), "they fight")
 			st.fire(QuestBook.TRIGGERS, "cleared", "watchers")
 			check(st.flags.has("watch_down"), "one down, the other runs")
+		elif path[0] == "dogs":
+			st.fire(QuestBook.TRIGGERS, "pickup", "maggot_dogs")
+			check(st.flags.has("watch_dogs"), "the dogs go down the lane")
 		var echoes_before := st.echoes.size()
 		_talk(st, "maggot", ["Thank you"])
 		check(st.check({"quest": "word_buckland", "outcome": path[0]}), "the letter goes over the river: %s" % path[0])
@@ -2875,7 +2885,7 @@ func test_word_to_buckland() -> void:
 		check(st.check({"quest": "buckland_answer", "outcome": "carried"}) and st.gold == gold + 10 and not st.items.has("buckland_reply"), "the Thain's thanks")
 		check(Dialogue.new(QuestBook.DIALOGUES["maggot"], st).node_id == "letter_after", "Maggot remembers it")
 		check(Dialogue.new(QuestBook.DIALOGUES["took"], st).node_id == "answer_after", "and the Took")
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
 	check(Story.TARGETS["buckland_answer"].has("took"), "the compass points the answer home")
 	var struck := QuestState.new(QuestBook.QUESTS)
 	struck.fire(QuestBook.TRIGGERS, "struck", "watchers")

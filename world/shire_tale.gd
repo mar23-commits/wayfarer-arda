@@ -63,6 +63,7 @@ var _keepers_routed := false
 var _gate_hailed := false
 const WATCH := "watchers"
 var _watchers: Array = []
+var _dogs_gate := false
 var _watch_fire: Node3D
 var _watch_hailed := false
 var _watch_hostile := false
@@ -573,8 +574,15 @@ func _marish(st: QuestState, hp: Vector2) -> void:
 		add_child(fire)
 		fire.global_position = Vector3(camp.x, hm.height(camp.x, camp.y), camp.y)
 		_watch_fire = fire
+	if on and not _dogs_gate:
+		_dogs_gate = true
+		var dg := ShirePlan.maggot_dogs_gate(hm)
+		story.add_clue("maggot_dogs", "the gate of Maggot's dogs' yard", Vector3(dg.x, hm.height(dg.x, dg.y) + 0.9, dg.y), "pickup", "word_buckland", "watch")
 	if _watchers.is_empty():
 		return
+	if on and st.flags.has("watch_dogs") and not _watch_routed:
+		_watch_routed = true
+		story.director.rout(WATCH)
 	if not on and not st.check({"quest": "word_buckland", "done": true}):
 		return
 	var hour := story.sky.clock.hour if story.sky else 12.0
