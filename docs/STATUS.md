@@ -653,3 +653,12 @@
   the cold barrow gold and laying it back; The Ranger's Cache (old watch-tower; Hob's word or the
   Ranger's token for `strider_trust`); Seed for the Sowing gets a fourth way, the Cotton lads'
   fight by the pool ("drawn"). Next per `docs/QUEST_PLAN.md`, waiting on Marcus's card.
+- Quest review built in full (23 Dec 2026, Marcus chose "all of it, in the review's order"):
+  - New ways out: Seed corn (Cotton lads), Gatherers' Share (Rosie; a watching Gatherer now
+    catches you), Bows (Jolly's hay-wain), Bagshot Row (the neighbours stand), Bridge gate
+    (Bucklebury Ferry), Word to Buckland (Maggot's dogs).
+  - New quests: The Fight at Bree (`core/bree_fight.gd`, `world/bree_fight_tale.gd`; harvest beat,
+    from the Green Dragon), A Pony Comes Home (`core/pony_home.gd`, `world/pony_home_tale.gd`),
+    Lobelia's Umbrella, The Man Who Wants Out (`core/deserter.gd`; shows at the battle), Robin
+    Smallburrow's Feather (the Rules board), Apples in the Night (year of plenty; the deserter
+    comes back if refused). Earlier: the cold barrow gold, The Ranger's Cache.

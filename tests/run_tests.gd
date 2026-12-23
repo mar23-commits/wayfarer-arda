@@ -124,6 +124,12 @@ func _init() -> void:
 		"test_dwarves_on_the_far_downs",
 		"test_wolves_under_the_towers",
 		"test_old_choices_come_back",
+		"test_the_fight_at_bree",
+		"test_a_pony_comes_home",
+		"test_lobelias_umbrella",
+		"test_the_man_who_wants_out",
+		"test_robin_smallburrows_feather",
+		"test_apples_in_the_night",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3508,6 +3514,171 @@ func test_not_true_only_on_flags() -> void:
 	walk.call(QuestBook.DIALOGUES, "dialogues", walk)
 	walk.call(QuestBook.TRIGGERS, "triggers", walk)
 	check(bad.is_empty(), "\"not\": true is used only with a flag %s" % str(bad))
+
+## The Fight at Bree (autumn 3019): word at the Green Dragon (Barliman's letter for a friend of
+## Bree), the West-gate held at dusk; what the hero did with Ferny and Ulbert in 3018 comes back.
+func test_the_fight_at_bree() -> void:
+	var outcomes := {}
+	for path: Array in [["held", []], ["ulbert_away", ["ulbert_spared"]], ["ulbert_came", ["ulbert_bribed"]], ["held", ["ulbert_spared", "ulbert_dead"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.flags["tale"] = Tale.HARVEST
+		for f: String in path[1]:
+			st.flags[f] = true
+		st.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+		var d := Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st)
+		check(d.options().any(func(o: Dictionary) -> bool: return String(o.text).contains("news from Bree")), "the landlord has news from Bree")
+		_talk(st, "dragon_landlord", ["news from Bree", "I'll go"])
+		check(st.check({"quest": "bree_fight", "stage": "go"}), "the hero goes back to Bree")
+		st.apply([{"quest": "bree_fight", "stage": "hold"}, {"quest": "bree_fight", "stage": "after"}, {"setFlag": "met_barliman"}])
+		check(BreeFight.outcome(st.flags) == path[0], "Ulbert's part: %s" % path[0])
+		_talk(st, "barliman", ["southerners are gone", "Drink with him"])
+		check(st.check({"quest": "bree_fight", "outcome": path[0]}), "the fight at Bree: %s" % path[0])
+		check(st.echoes.size() >= 1, "%s has an echo" % path[0])
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	var friend := QuestState.new(QuestBook.QUESTS)
+	friend.flags["tale"] = Tale.HARVEST
+	friend.flags["bree_friend"] = true
+	friend.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+	_talk(friend, "dragon_landlord", ["news from Bree", "Take the letter", "I'll go"])
+	check(friend.check({"quest": "bree_fight", "stage": "go"}), "Barliman writes to his friend")
+	var late := QuestState.new(QuestBook.QUESTS)
+	late.flags["tale"] = Tale.HOMECOMING
+	late.apply([{"quest": "cotton_harvest", "stage": "go"}, {"quest": "cotton_harvest", "complete": "hidden"}])
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], late).options()).contains("news from Bree"), "not once the four are home")
+	check(BreeFight.band_size({}) == 4 and BreeFight.band_size({"ulbert_spared": true}) == 2 and BreeFight.band_size({"ulbert_bribed": true}) == 6, "how many come")
+	check(BreeFight.ambushed({"ferny_enemy": true}) and not BreeFight.ambushed({}), "Ferny remembers who faced him")
+	check(BreeFight.dusk(19.0) and not BreeFight.dusk(12.0), "they come at dusk")
+	for stage: String in QuestBook.QUESTS["bree_fight"].stages:
+		check(Story.TARGETS["bree_fight"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var hm := heights()
+	for dist: float in [BreeFight.COME_FROM, BreeFight.AMBUSH_AT]:
+		var p := BreeFight.west_of_gate(dist)
+		check(WorldLayout.road_distance(p) < 2.0 and p.distance_to(BreeFight.gate()) > dist * 0.8, "on the Road west of the gate (%d m)" % int(dist))
+		check(hm.height(p.x, p.y) > WorldLayout.RIVER_LEVEL, "on dry ground")
+	check(not JSON.stringify(QuestBook.DIALOGUES["barliman"]).contains("Mat Heathertoes, and Rowlie"), "the dead named in our own words")
+
+## A Pony Comes Home (spring 3019): the stray at the Chetwood's edge, shy of a running hero, taken
+## with an apple, led to Brannock's stable, where Barliman knows him.
+func test_a_pony_comes_home() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.flags["met_barliman"] = true
+	st.flags["tale"] = Tale.BOUNDS
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["barliman"], st).options()).contains("stray pony"), "not before he has come back")
+	st.flags["tale"] = Tale.SOWING
+	_talk(st, "barliman", ["stray pony", "come to me"])
+	check(st.check({"quest": "pony_home", "stage": "coax"}) and st.check({"hasItem": "apple"}), "an apple from Nob")
+	st.apply([{"take": "apple"}])
+	st.fire(QuestBook.TRIGGERS, "use", "stray_pony")
+	check(st.check({"quest": "pony_home", "stage": "coax"}), "no apple, no pony")
+	st.apply([{"give": "apple"}])
+	st.fire(QuestBook.TRIGGERS, "use", "stray_pony")
+	check(st.check({"quest": "pony_home", "stage": "lead"}) and not st.check({"hasItem": "apple"}), "he takes the apple and follows")
+	check(not JSON.stringify(Dialogue.new(QuestBook.DIALOGUES["barliman"], st).options()).contains("brought in the stray"), "not until he is in the stable")
+	st.flags["stray_stabled"] = true
+	_talk(st, "barliman", ["brought in the stray", "come back"])
+	check(st.check({"quest": "pony_home", "outcome": "home"}) and st.echoes.size() == 1, "Barliman keeps him for whoever owns him")
+	check(PonyHome.shies(10.0, 4.0) and not PonyHome.shies(10.0, 1.4) and not PonyHome.shies(20.0, 6.0), "he shies from a runner close by")
+	var hm := heights()
+	var g := PonyHome.grazing(hm)
+	check(WorldLayout.town_ellipse(g) > 1.5 and WorldLayout.road_distance(g) > 60.0, "out of town, off the Road")
+	check(hm.normal(g.x, g.y).y > 0.96, "on level grass")
+	check(g.distance_to(WorldLayout.TOWN_CENTRE) < 1500.0, "near Bree")
+	var to := PonyHome.shy_to(g + Vector2(40.0, 0.0), g + Vector2(30.0, 0.0), g)
+	check(to.distance_to(g) <= PonyHome.ROAM + 0.01, "he keeps near his grazing")
+	check(PonyHome.open(Tale.LOCKHOLES) and not PonyHome.open(Tale.HOMECOMING) and not PonyHome.open(Tale.COMPANY), "only while the four are away")
+	for stage: String in QuestBook.QUESTS["pony_home"].stages:
+		check(Story.TARGETS["pony_home"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Lobelia's Umbrella (summer 3019): two of the Chief's Men taking old Lobelia from Bag End's gate;
+## calm them, stand in their way, or keep out of it. Whatever happens she goes to the Lockholes (as
+## in the book), and comes out after the battle.
+func test_lobelias_umbrella() -> void:
+	var outcomes := {}
+	for path: Array in [["calmed", ["old woman", "Watch her go"]], ["watched", ["Keep out of it", "Let them go"]], ["stood", ["Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "lobelia", "stage": "scene"}])
+		_talk(st, "lobelia", path[1])
+		if path[0] == "stood":
+			check(st.flags.has("lobelia_hostile") and not st.check({"quest": "lobelia", "done": true}), "a fight")
+			st.apply([{"quest": "lobelia", "complete": "stood"}])
+		check(st.check({"quest": "lobelia", "outcome": path[0]}), "Lobelia: %s" % path[0])
+		var echo: Dictionary = st.echoes[0]
+		check(String(echo.text).contains("Lockholes") and String(echo.text).contains("Bag End"), "she comes out after the battle, and gives Bag End back")
+		check(float(echo.at) - st.time >= Tale.DAY[Tale.BYWATER] - Tale.DAY[Tale.MILL], "not before the battle")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	check(ShirePlan.lobelia_time(Tale.MILL, 12.0) and ShirePlan.lobelia_time(Tale.ROW, 12.0), "between the mill and the harvest")
+	check(not ShirePlan.lobelia_time(Tale.MILL, 22.0) and not ShirePlan.lobelia_time(Tale.HARVEST, 12.0) and not ShirePlan.lobelia_time(Tale.SOWING, 12.0), "by day, and only then")
+	for stage: String in QuestBook.QUESTS["lobelia"].stages:
+		check(Story.TARGETS["lobelia"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("lobelia"), "Lobelia can be drawn")
+
+## The Man Who Wants Out (spring 3019): a young Man of the Chief's behind the Green Dragon; what
+## the hero does with him shows at the Battle of Bywater.
+func test_the_man_who_wants_out() -> void:
+	var outcomes := {}
+	for path: Array in [["south", ["Pay 5", "Let him go"]], ["tooks", ["to the Tooks", "Go back"]], ["eyes", ["Keep your ears open", "(Go)"]], ["stayed", ["chose your side", "(Go)"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.gold = 6
+		st.apply([{"quest": "deserter", "stage": "met"}])
+		_talk(st, "deserter", path[1])
+		check(st.check({"quest": "deserter", "outcome": path[0]}), "the young Man: %s" % path[0])
+		outcomes[path[0]] = true
+		var line := Deserter.battle_line(st)
+		check((line != "") == (path[0] != "south"), "the battle remembers him: %s" % path[0])
+	check(outcomes.size() == 4, "all four endings reached")
+	var poor := QuestState.new(QuestBook.QUESTS)
+	check(not Dialogue.new(QuestBook.DIALOGUES["deserter"], poor).options().any(func(o): return String(o.text).contains("Pay 5")), "nothing to give without money")
+	check(not JSON.stringify(QuestBook.DIALOGUES["deserter"]).contains("Sharkey"), "no Sharkey before the autumn")
+	check(Deserter.about(Tale.SOWING, 20.0) and not Deserter.about(Tale.SOWING, 12.0) and not Deserter.about(Tale.HARVEST, 20.0), "at dusk, sowing to harvest")
+	var hm := heights()
+	var sp := Deserter.spot(hm)
+	var inn: Dictionary = ShirePlan.green_dragon(hm)
+	check(sp.distance_to(inn.pos) < 20.0 and sp.distance_to(inn.pos) > (inn.size as Vector2).y * 0.5, "behind the inn, outside its walls")
+	for stage: String in QuestBook.QUESTS["deserter"].stages:
+		check(Story.TARGETS["deserter"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Robin Smallburrow's Feather (April 3019): asked by the youngest Shirriff after talking the Rules
+## through; the Rules board at the Floating Log, torn down or written on, by night.
+func test_robin_smallburrows_feather() -> void:
+	for path: Array in [["torn", "Pull the board"], ["written", "Write one more Rule"]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "the_rules", "stage": "stopped"}])
+		_talk(st, "shirriff", ["believe", "Thank you", "see to it"])
+		check(st.check({"quest": "the_rules", "outcome": "talked"}), "the Rules talked through")
+		check(st.check({"quest": "robin_feather", "stage": "board"}), "Robin asks")
+		_talk(st, "rules_board", [path[1]])
+		check(st.check({"quest": "robin_feather", "outcome": path[0]}) and st.echoes.size() >= 1, "the board: %s" % path[0])
+		check(st.flags.has("rules_board_down") == (path[0] == "torn"), "only torn down takes it off its post")
+	var fined := QuestState.new(QuestBook.QUESTS)
+	fined.gold = 5
+	fined.apply([{"quest": "the_rules", "stage": "stopped"}])
+	_talk(fined, "shirriff", ["fine", "Pay 3"])
+	check(fined.check({"quest": "robin_feather", "notStarted": true}), "Robin only speaks to one who asked the question")
+	for stage: String in QuestBook.QUESTS["robin_feather"].stages:
+		check(Story.TARGETS["robin_feather"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Apples in the Night (the year of plenty): a starving Man left over from the Chief's in Farmer
+## Cotton's orchard; the young Man the hero would not help, if it was so.
+func test_apples_in_the_night() -> void:
+	for path: Array in [["shirriffs", ["Shirriffs", "Hand him over"]], ["sack", ["sack", "Watch him go"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "apple_thief", "stage": "caught"}])
+		check(Dialogue.new(QuestBook.DIALOGUES["apple_thief"], st).node_id == "first", "a stranger")
+		_talk(st, "apple_thief", path[1])
+		check(st.check({"quest": "apple_thief", "outcome": path[0]}), "the apple thief: %s" % path[0])
+	var st2 := QuestState.new(QuestBook.QUESTS)
+	st2.apply([{"quest": "deserter", "stage": "met"}, {"quest": "deserter", "complete": "stayed"}, {"quest": "apple_thief", "stage": "caught"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["apple_thief"], st2).node_id == "known", "the young Man from behind the Green Dragon")
+	check(ShirePlan.apple_thief_time(Tale.PLENTY, 23.0) and not ShirePlan.apple_thief_time(Tale.PLENTY, 12.0) and not ShirePlan.apple_thief_time(Tale.WEDDING, 23.0), "by night in the year of plenty")
+	var hm := heights()
+	var sp := ShirePlan.apple_thief_spot(hm)
+	for b: Vector2 in ShirePlan.plenty_baskets(hm):
+		check(sp.distance_to(b) > 1.5, "clear of the apple baskets")
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("apple_thief") and ppl.has("deserter"), "they can be drawn")
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.

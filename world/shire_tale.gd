@@ -236,6 +236,9 @@ func _process(_dt: float) -> void:
 	_sowing(st, hp)
 	_rules(st, hp)
 	_mill(st, hp)
+	_lobelia(st, hp)
+	_deserter(st, hp)
+	_apple_thief(st, hp)
 	_row(st, hp)
 	_harvest(st, hp)
 	_arms(st, hp)
@@ -1123,6 +1126,14 @@ func _build_board() -> void:
 	u.position = Vector3(0.0, 1.4, 0.2)
 	_board.add_child(u)
 	u.on_use = func(_by: Node3D) -> void:
+		var bs: QuestState = story.state
+		if bs.check({"quest": "robin_feather", "stage": "board"}):
+			if bs.is_night():
+				story.talk_to("rules_board")
+				return
+			if story.hud:
+				story.hud.say("Not by day, with folk at every window of the Floating Log. Some night.")
+			return
 		if story.hud:
 			story.hud.say("RULES, by order of the Chief. No folk from outside the Shire to go about the Farthings without leave. No food or goods to be carried from one Farthing to another without leave. No gathering of more than three, save at the Chief's Shirriff-houses. All produce to be brought in for fair sharing. Below, in a smaller hand somebody has tried to rub out: and no beer.")
 	_board.visible = false
@@ -1137,7 +1148,7 @@ func _rules(st: QuestState, hp: Vector2) -> void:
 	else:
 		st.flags.erase("near_frogmorton")
 	if _board:
-		_board.visible = Tale.beat(st) >= Tale.RULES
+		_board.visible = Tale.beat(st) >= Tale.RULES and not st.flags.has("rules_board_down")
 	var on := st.check({"quest": "the_rules", "stage": "stopped"})
 	var settled := st.check({"quest": "the_rules", "done": true})
 	if on and _shirriffs.is_empty():
@@ -1846,6 +1857,88 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 		story.director.make_hostile(SEARCHER)
 	_hay_wain(st, hp, by_day)
 
+## Apples in the Night: in the year of plenty, by night, a starving Man left over from the Chief's
+## at Farmer Cotton's trees; he is caught by a hero who comes near.
+var _thief: Person
+var _thief_hailed := false
+func _apple_thief(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var sp := ShirePlan.apple_thief_spot(hm)
+	var want := st.check({"quest": "apple_thief", "notStarted": true}) and ShirePlan.apple_thief_time(Tale.beat(st), hour)
+	if want and _thief == null and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		var farm: Vector2 = ShirePlan.cotton_farm(hm).pos
+		var look := farm - sp
+		_thief = story.place_shire_person("apple_thief", Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(look.x, look.y), false)
+	elif _thief and not want and not story.talk_page.is_open() and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		_thief.queue_free()
+		_thief = null
+	if _thief and want and not _thief_hailed and hp.distance_to(sp) < 10.0 and story.talk_page and not story.talk_page.is_open():
+		_thief_hailed = true
+		st.apply([{"quest": "apple_thief", "stage": "caught"}])
+		Usable.face_for_talk(_thief, hero)
+		story.talk_to("apple_thief")
+
+## The Man Who Wants Out: behind the Green Dragon at dusk, from the sowing until the harvest; he
+## stops a hero who comes near, once.
+var _deserter_p: Person
+var _deserter_hailed := false
+func _deserter(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var sp := Deserter.spot(hm)
+	var want := st.check({"quest": Deserter.QUEST, "notStarted": true}) and Deserter.about(Tale.beat(st), hour)
+	if want and _deserter_p == null and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		var inn: Dictionary = ShirePlan.green_dragon(hm)
+		var look: Vector2 = (inn.pos as Vector2) - sp
+		_deserter_p = story.place_shire_person("deserter", Vector3(sp.x, hm.height(sp.x, sp.y), sp.y), atan2(-look.x, -look.y), false)
+	elif _deserter_p and not want and not story.talk_page.is_open() and (hp.distance_to(sp) > 40.0 or not _seen(sp)):
+		_deserter_p.queue_free()
+		_deserter_p = null
+	if _deserter_p and want and not _deserter_hailed and hp.distance_to(sp) < Deserter.NEAR and story.talk_page and not story.talk_page.is_open():
+		_deserter_hailed = true
+		st.apply([{"quest": Deserter.QUEST, "stage": "met"}])
+		Usable.face_for_talk(_deserter_p, hero)
+		story.talk_to("deserter")
+
+## Lobelia's Umbrella: at Bag End's gate by day between the mill and the harvest, two of the
+## Chief's Men taking old Lobelia to the Lockholes; the hero coming near opens the scene.
+const LOBELIA_MEN := "lobelia_men"
+var _lobelia_p: Person
+var _lobelia_men: Array = []
+var _lobelia_gone := false
+func _lobelia(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var e: Array = ShirePlan.lobelia_spots()
+	var lp: Vector2 = e[0]
+	if st.check({"quest": "lobelia", "notStarted": true}) and ShirePlan.lobelia_time(Tale.beat(st), hour):
+		if _lobelia_p == null and hp.distance_to(lp) > 60.0:
+			_lobelia_p = story.place_shire_person("lobelia", Vector3(lp.x, hm.height(lp.x, lp.y), lp.y), PI, false)
+			var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(1, 3)
+			_lobelia_men = story.director.add_band(get_parent(), band, (e[1][0] + e[1][1]) * 0.5, hm, LOBELIA_MEN, true)
+			for k in _lobelia_men.size():
+				var m: Foe = _lobelia_men[k]
+				var mp: Vector2 = e[1][k]
+				m.position = Vector3(mp.x, hm.height(mp.x, mp.y), mp.y)
+				var to := lp - mp
+				m.facing = atan2(-to.x, -to.y)
+		if _lobelia_p and hp.distance_to(lp) < 22.0 and story.talk_page and not story.talk_page.is_open():
+			st.apply([{"quest": "lobelia", "stage": "scene"}])
+			Usable.face_for_talk(_lobelia_p, hero)
+			story.talk_to("lobelia")
+		return
+	if st.flags.has("lobelia_hostile") and not st.check({"quest": "lobelia", "done": true}):
+		story.director.make_hostile(LOBELIA_MEN)
+		if _lobelia_men.all(func(g): return not is_instance_valid(g) or (g as Foe).is_down() or (g as Foe).fleeing):
+			st.apply([{"quest": "lobelia", "complete": "stood"}, {"msg": "Lobelia looks at the Men in the grass, and then at you, and sniffs. \"Well. I suppose I must thank you.\" She goes in and bangs the round door. In the night, they say, more of them came for her."}])
+		return
+	# Settled: she and the Men go, once out of sight.
+	if not _lobelia_gone and (_lobelia_p or not _lobelia_men.is_empty()) and (hp.distance_to(lp) > 50.0 or not _seen(lp)):
+		_lobelia_gone = true
+		if _lobelia_p:
+			_lobelia_p.queue_free()
+			_lobelia_p = null
+		story.director.send_away(LOBELIA_MEN)
+		_lobelia_men.clear()
+
 ## Bagshot Row's neighbours: their doors to knock on once the Gaffer has named them, and once all
 ## three are asked, the three of them out on the slope before the Row (the foreman faces them).
 func _row_neighbours(st: QuestState, hp: Vector2, on: bool) -> void:
@@ -1960,7 +2053,7 @@ func _rising(st: QuestState, hp: Vector2) -> void:
 		if is_instance_valid(g) and not (g as Foe).is_down() and not (g as Foe).fleeing:
 			return
 	st.apply([{"setFlag": "rising_held"},
-		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won."}])
+		{"msg": "The last of them is down or running back towards Waymeet. Behind you, from the lanes of Bywater, a great shout goes up, and then the sound of a horn, long and clear: the battle in the lane is won." + Deserter.battle_line(st)}])
 
 
 ## The lane on the battle's morning: two farm carts dragged across it, and hobbits with the Tooks'

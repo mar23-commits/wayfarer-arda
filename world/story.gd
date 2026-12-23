@@ -93,6 +93,12 @@ const TARGETS := {
 	"dwarf_caravan": {"track": "caravan_camp", "return": "caravan"},
 	"tower_wolves": {"fold": "tower_fold", "back": "tower_warden"},
 	"ranger_cache": {"seek": "ranger_cache", "letter": "barliman"},
+	"bree_fight": {"go": "west_gate", "hold": "west_gate", "after": "barliman"},
+	"pony_home": {"coax": "stray_pony", "lead": "stable"},
+	"lobelia": {"scene": "bag_end_gate"},
+	"deserter": {"met": "green_dragon"},
+	"robin_feather": {"board": "rules_board"},
+	"apple_thief": {"caught": "cotton"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -1351,6 +1357,15 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"rules_board":
+			var rb: Vector2 = ShirePlan.rules_board(hm)[0]
+			return Vector3(rb.x, 0, rb.y)
+		"bag_end_gate":
+			var bg: Vector2 = ShirePlan.lobelia_spots()[0]
+			return Vector3(bg.x, 0, bg.y)
+		"stray_pony":
+			var sp := PonyHome.grazing(hm)
+			return Vector3(sp.x, 0, sp.y)
 		"ranger_cache":
 			var rc := WildPlaces.ranger_cache()
 			return Vector3(rc.x, 0, rc.y)
