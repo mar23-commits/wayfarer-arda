@@ -236,6 +236,7 @@ func _process(_dt: float) -> void:
 	_sowing(st, hp)
 	_rules(st, hp)
 	_mill(st, hp)
+	_lobelia(st, hp)
 	_row(st, hp)
 	_harvest(st, hp)
 	_arms(st, hp)
@@ -1845,6 +1846,46 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
 	_hay_wain(st, hp, by_day)
+
+## Lobelia's Umbrella: at Bag End's gate by day between the mill and the harvest, two of the
+## Chief's Men taking old Lobelia to the Lockholes; the hero coming near opens the scene.
+const LOBELIA_MEN := "lobelia_men"
+var _lobelia_p: Person
+var _lobelia_men: Array = []
+var _lobelia_gone := false
+func _lobelia(st: QuestState, hp: Vector2) -> void:
+	var hour := story.sky.clock.hour if story.sky else 12.0
+	var e: Array = ShirePlan.lobelia_spots()
+	var lp: Vector2 = e[0]
+	if st.check({"quest": "lobelia", "notStarted": true}) and ShirePlan.lobelia_time(Tale.beat(st), hour):
+		if _lobelia_p == null and hp.distance_to(lp) > 60.0:
+			_lobelia_p = story.place_shire_person("lobelia", Vector3(lp.x, hm.height(lp.x, lp.y), lp.y), PI, false)
+			var band: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(1, 3)
+			_lobelia_men = story.director.add_band(get_parent(), band, (e[1][0] + e[1][1]) * 0.5, hm, LOBELIA_MEN, true)
+			for k in _lobelia_men.size():
+				var m: Foe = _lobelia_men[k]
+				var mp: Vector2 = e[1][k]
+				m.position = Vector3(mp.x, hm.height(mp.x, mp.y), mp.y)
+				var to := lp - mp
+				m.facing = atan2(-to.x, -to.y)
+		if _lobelia_p and hp.distance_to(lp) < 22.0 and story.talk_page and not story.talk_page.is_open():
+			st.apply([{"quest": "lobelia", "stage": "scene"}])
+			Usable.face_for_talk(_lobelia_p, hero)
+			story.talk_to("lobelia")
+		return
+	if st.flags.has("lobelia_hostile") and not st.check({"quest": "lobelia", "done": true}):
+		story.director.make_hostile(LOBELIA_MEN)
+		if _lobelia_men.all(func(g): return not is_instance_valid(g) or (g as Foe).is_down() or (g as Foe).fleeing):
+			st.apply([{"quest": "lobelia", "complete": "stood"}, {"msg": "Lobelia looks at the Men in the grass, and then at you, and sniffs. \"Well. I suppose I must thank you.\" She goes in and bangs the round door. In the night, they say, more of them came for her."}])
+		return
+	# Settled: she and the Men go, once out of sight.
+	if not _lobelia_gone and (_lobelia_p or not _lobelia_men.is_empty()) and (hp.distance_to(lp) > 50.0 or not _seen(lp)):
+		_lobelia_gone = true
+		if _lobelia_p:
+			_lobelia_p.queue_free()
+			_lobelia_p = null
+		story.director.send_away(LOBELIA_MEN)
+		_lobelia_men.clear()
 
 ## Bagshot Row's neighbours: their doors to knock on once the Gaffer has named them, and once all
 ## three are asked, the three of them out on the slope before the Row (the foreman faces them).

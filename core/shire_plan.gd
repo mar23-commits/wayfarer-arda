@@ -1137,3 +1137,12 @@ static func maggot_dogs_gate(hm: HeightMap) -> Vector2:
 	var h: Dictionary = farm[0]
 	var back := Vector2(sin(float(h.facing)), cos(float(h.facing))) * -1.0
 	return (h.pos as Vector2) + back * ((h.size as Vector2).y * 0.5 + 4.0)
+
+## Lobelia's Umbrella (from the MILL beat until the harvest, by day): at the gate of Bag End.
+## [Lobelia, the two Men].
+static func lobelia_spots() -> Array:
+	var g := bag_end() + Vector2(0.0, 9.0)
+	return [g + Vector2(0.0, 1.5), [g + Vector2(-1.3, 2.6), g + Vector2(1.2, 2.8)]]
+
+static func lobelia_time(beat: int, hour: float) -> bool:
+	return beat >= Tale.MILL and beat < Tale.HARVEST and hour >= 9.0 and hour < 18.0

@@ -126,6 +126,7 @@ func _init() -> void:
 		"test_old_choices_come_back",
 		"test_the_fight_at_bree",
 		"test_a_pony_comes_home",
+		"test_lobelias_umbrella",
 		"test_not_true_only_on_flags",
 		"test_the_wilds_have_places",
 		"test_built_meshes_are_finished",
@@ -3585,6 +3586,31 @@ func test_a_pony_comes_home() -> void:
 	check(PonyHome.open(Tale.LOCKHOLES) and not PonyHome.open(Tale.HOMECOMING) and not PonyHome.open(Tale.COMPANY), "only while the four are away")
 	for stage: String in QuestBook.QUESTS["pony_home"].stages:
 		check(Story.TARGETS["pony_home"].has(stage), "the compass has somewhere to point for %s" % stage)
+
+## Lobelia's Umbrella (summer 3019): two of the Chief's Men taking old Lobelia from Bag End's gate;
+## calm them, stand in their way, or keep out of it. Whatever happens she goes to the Lockholes (as
+## in the book), and comes out after the battle.
+func test_lobelias_umbrella() -> void:
+	var outcomes := {}
+	for path: Array in [["calmed", ["old woman", "Watch her go"]], ["watched", ["Keep out of it", "Let them go"]], ["stood", ["Draw"]]]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		st.apply([{"quest": "lobelia", "stage": "scene"}])
+		_talk(st, "lobelia", path[1])
+		if path[0] == "stood":
+			check(st.flags.has("lobelia_hostile") and not st.check({"quest": "lobelia", "done": true}), "a fight")
+			st.apply([{"quest": "lobelia", "complete": "stood"}])
+		check(st.check({"quest": "lobelia", "outcome": path[0]}), "Lobelia: %s" % path[0])
+		var echo: Dictionary = st.echoes[0]
+		check(String(echo.text).contains("Lockholes") and String(echo.text).contains("Bag End"), "she comes out after the battle, and gives Bag End back")
+		check(float(echo.at) - st.time >= Tale.DAY[Tale.BYWATER] - Tale.DAY[Tale.MILL], "not before the battle")
+		outcomes[path[0]] = true
+	check(outcomes.size() == 3, "all three endings reached")
+	check(ShirePlan.lobelia_time(Tale.MILL, 12.0) and ShirePlan.lobelia_time(Tale.ROW, 12.0), "between the mill and the harvest")
+	check(not ShirePlan.lobelia_time(Tale.MILL, 22.0) and not ShirePlan.lobelia_time(Tale.HARVEST, 12.0) and not ShirePlan.lobelia_time(Tale.SOWING, 12.0), "by day, and only then")
+	for stage: String in QuestBook.QUESTS["lobelia"].stages:
+		check(Story.TARGETS["lobelia"].has(stage), "the compass has somewhere to point for %s" % stage)
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("lobelia"), "Lobelia can be drawn")
 
 ## Old choices come back (quest review, 22 Dec 2026): the barrow gold stays cold until it is laid
 ## back; telling Strider about Ferny, or Hob's talk of the towers, leads to the Ranger's Cache.

@@ -95,6 +95,7 @@ const TARGETS := {
 	"ranger_cache": {"seek": "ranger_cache", "letter": "barliman"},
 	"bree_fight": {"go": "west_gate", "hold": "west_gate", "after": "barliman"},
 	"pony_home": {"coax": "stray_pony", "lead": "stable"},
+	"lobelia": {"scene": "bag_end_gate"},
 	"woodcutters_supper": {"ask": "woodcutter"},
 	"thain_bounds": {"post": "bounds_stone", "wait": "bounds_stone", "men": "bounds_men", "fight": "bounds_men"},
 }
@@ -1353,6 +1354,9 @@ func _shire_place(place: String) -> Variant:
 					return Vector3(stumps[i].x, 0, stumps[i].y)
 			var sh: Vector2 = ShirePlan.homecoming_spots(hm)[2][1]
 			return Vector3(sh.x, 0, sh.y)
+		"bag_end_gate":
+			var bg: Vector2 = ShirePlan.lobelia_spots()[0]
+			return Vector3(bg.x, 0, bg.y)
 		"stray_pony":
 			var sp := PonyHome.grazing(hm)
 			return Vector3(sp.x, 0, sp.y)

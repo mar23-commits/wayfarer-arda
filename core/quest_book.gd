@@ -418,6 +418,22 @@ const QUESTS := {
 			"home": {"after_days": 5, "text": "In Hobbiton they say old Gamgee's potatoes are up already at Number Three, a fortnight before anybody else's, and that he goes out to look at them twice a day."},
 		},
 	},
+	"lobelia": {
+		"title": "Lobelia's Umbrella",
+		"stages": {
+			"scene": "At the gate of Bag End two of the Chief's Men are trying to take old Lobelia Sackville-Baggins away, and she is laying into them with her umbrella.",
+		},
+		"outcomes": {
+			"calmed": "At the gate of Bag End two of the Chief's Men came to take old Lobelia Sackville-Baggins to the Lockholes for going at them with her umbrella. I talked them out of laying a hand on her, and she walked to Michel Delving between them with her head up, telling them what she thought of them all the way.",
+			"stood": "At the gate of Bag End two of the Chief's Men came to take old Lobelia Sackville-Baggins to the Lockholes for going at them with her umbrella, and I stood in their way and put them down. More of them came for her in the night, and took her anyway. She went, they say, still swinging.",
+			"watched": "At the gate of Bag End two of the Chief's Men took old Lobelia Sackville-Baggins away to the Lockholes for going at them with her umbrella. I stood by and let them. She looked at me as she went, and did not say a word.",
+		},
+		"echoes": {
+			"calmed": {"after_days": 200, "text": "Word comes round in the Shire that when the Lockholes were opened after the battle, old Lobelia Sackville-Baggins came out on her own feet, very thin, umbrella and all, and the crowd cheered her, and she was so astonished she cried. They say she has given Bag End back to Mr Frodo and is leaving what she has to help hobbits the Men turned out of their homes."},
+			"stood": {"after_days": 200, "text": "Word comes round in the Shire that when the Lockholes were opened after the battle, old Lobelia Sackville-Baggins came out on her own feet, very thin, umbrella and all, and the crowd cheered her, and she was so astonished she cried. They say she has given Bag End back to Mr Frodo and is leaving what she has to help hobbits the Men turned out of their homes."},
+			"watched": {"after_days": 200, "text": "Word comes round in the Shire that when the Lockholes were opened after the battle, old Lobelia Sackville-Baggins came out on her own feet, very thin, umbrella and all, and the crowd cheered her, and she was so astonished she cried. They say she has given Bag End back to Mr Frodo and is leaving what she has to help hobbits the Men turned out of their homes."},
+		},
+	},
 	"pony_home": {
 		"title": "A Pony Comes Home",
 		"stages": {
@@ -1577,6 +1593,20 @@ const DIALOGUES := {
 				"options": [{"text": "I'll tell them."}]},
 			"after": {"text": "Frodo is walking among the prisoners with Farmer Cotton, and the Men drop their eyes before him. He stops when he sees you. \"It is over here,\" he says. \"Thank you.\" He does not say what is not over.",
 				"options": [{"text": "Farewell."}]},
+		}},
+	"lobelia": {"id": "lobelia", "speaker": "Lobelia Sackville-Baggins",
+		"entries": [{"cond": {"quest": "lobelia", "stage": "scene"}, "node": "first"}, {"node": "gone"}],
+		"nodes": {
+			"first": {"text": "At the gate of Bag End an old hobbit-woman in a purple bonnet is laying into two of the Chief's Men with an umbrella. \"Thieves! Ruffians! Out of my garden, and take your filthy carts with you!\" One of them has caught the umbrella by its end; the other has her by the arm, and he is not being gentle. \"Lockholes for you, missus,\" he says. \"Chief's orders. Resisting.\" She kicks him on the shin.",
+				"options": [{"text": "She's an old woman. Let go of her arm, and walk her there if you must.", "next": "calm"},
+					{"text": "Let her go. (Draw)", "effects": [{"setFlag": "lobelia_hostile"}, {"msg": "The Man lets go of Lobelia and swings round on you, and his friend drops the umbrella and draws."}]},
+					{"text": "(Keep out of it)", "next": "watch"}]},
+			"calm": {"text": "The Men look at you, and at each other, and at the old hobbit, who has stopped kicking to stare at you. The one holding her lets go of her arm. \"Walk, then,\" he says, sulkily. \"But you're going, missus.\" Lobelia snatches her umbrella back, straightens her bonnet, and sets off down the Hill between them at a great pace, so that they have to hurry. At the bottom she looks back at you. \"I don't know who you are,\" she calls, \"but you have better manners than my son's friends!\"",
+				"options": [{"text": "(Watch her go)", "effects": [{"quest": "lobelia", "complete": "calmed"}]}]},
+			"watch": {"text": "You stay where you are. The Men twist the umbrella out of her hands and break it over a knee, and march her off down the Hill between them, and she does not stop telling them what she thinks of them until they are out of hearing. As they go by, she looks at you once, and you look away.",
+				"options": [{"text": "(Let them go)", "effects": [{"quest": "lobelia", "complete": "watched"}]}]},
+			"gone": {"text": "The gate of Bag End stands open, and the garden is trampled.",
+				"options": [{"text": "(Go)"}]},
 		}},
 	"jolly": {"id": "jolly", "speaker": "Jolly Cotton",
 		"entries": [{"cond": {"flag": "arms_wain"}, "node": "after"},
