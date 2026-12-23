@@ -366,3 +366,14 @@ What was decided and why. Newest first.
   effect); The Ranger's Cache at the old watch-tower, reached by Hob's word or by a Ranger's token
   at the Pony for those who told Strider about Ferny. Rule test: `"not": true` only with a flag.
   The rest waits on Marcus's card (all / fixes only / new quests only / comments first).
+- 23 Dec 2026: Marcus picked "all of it, in the review's order". Decided while building:
+  - Robin Smallburrow is still a Shirriff in November 3019 in the book, so he does not quit: his
+    quest is the Rules board at Frogmorton (torn down or written on, by night).
+  - Lobelia always ends up in the Lockholes (as in the book); the choice is how. Her release and
+    her giving Bag End back come as an echo after the battle.
+  - Bill Ferny is never in the Fight at Bree (he is still in Bree when the four come home). The
+    five Bree dead are named by Barliman in our own words.
+  - The quest-giver spread is met by the new givers (Robin, Lobelia, the deserter, Rosie, Jolly,
+    the neighbours) rather than moving the landlord's existing quests, which would have meant
+    reworking their beats.
+  - "Sharkey" is not named before the autumn of 3019.

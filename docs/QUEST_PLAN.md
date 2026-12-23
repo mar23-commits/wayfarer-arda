@@ -19,3 +19,7 @@ Ideas for later stories: https://claude.ai/artifact/93KY8v83yYCe4Dv8PjEiD7
    Robin Smallburrow, Lobelia.
 3. New: The Fight at Bree (Sept 3019), A Pony Comes Home (Bill, spring 3019), Lobelia's Umbrella.
 4. New: The Man Who Wants Out, Robin Smallburrow's Feather; a hungry ruffian in The Year of Plenty.
+
+## Done (23 Dec 2026)
+All four steps are built. See STATUS.md for the list and DECISIONS.md for the changes made on
+the way (Robin's quest, Lobelia, the givers).
