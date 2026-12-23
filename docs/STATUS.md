@@ -677,3 +677,6 @@
     `FarWestTale._build_slip`); talk him home (he comes back to her door) or ask the shipwright to
     let him work a season.
   - Tests `test_the_far_west_is_lived_in`, `test_the_stones_of_the_beacon`, `test_the_lad_who_went_west`.
+- Build "westmarch" (23 Dec 2026, PR 97). The pck zip is 519.1 MB at zip -9 and the shared folder
+  refuses files over 500 MiB (524.3 MB): about 5 MB of room left. Zip with -9, and slim the
+  textures or split the pck before the land or the people grow again.
