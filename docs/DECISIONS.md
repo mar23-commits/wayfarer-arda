@@ -397,3 +397,9 @@ What was decided and why. Newest first.
 - 23 Dec 2026 (faces): Marcus liked the new hair and clothes ("Nice. Carry on with the game"). Next
   came the faces: more natural features for everyone, as a rule, while each person stays their own.
   After that the look of the land, then Bree's houses.
+- 23 Dec 2026 (land): grass blades and the ground share one colour (`shaders/meadow.gdshaderinc`),
+  greener or yellower from place to place and with the season; both sides of blades and leaves are
+  lit alike. The near field is denser over a smaller circle, the far one sparser with broader
+  blades, and there are wild flowers from April to October, all within 1.7 million triangles
+  (a test holds it). The ground shader reads only the layers that show. The Road is grey-brown.
+  Tune with `tools/land_shot.gd` (the bare land in under a minute).

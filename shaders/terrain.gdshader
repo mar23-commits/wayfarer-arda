@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://shaders/meadow.gdshaderinc"
+
 uniform sampler2D grass_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D forest_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -19,7 +21,8 @@ uniform vec2 world_min = vec2(-2048.0);
 uniform vec2 world_extent = vec2(4096.0);
 uniform float tile_near = 0.25;   // repeats per metre, near
 uniform float tile_far = 0.045;   // repeats per metre, far
-uniform vec3 grass_tint : source_color = vec3(0.70, 0.86, 0.52);
+uniform vec3 grass_tint : source_color = vec3(0.637, 0.798, 0.679);   // MEADOW over the picture's own mean
+uniform float dryness = 0.18;   // the season's straw, as on the blades (grass.gdshader)
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -29,17 +32,23 @@ void vertex() {
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
-vec4 two_scale(sampler2D t, vec2 p, float far_w) {
-	vec4 a = texture(t, p * tile_near);
-	vec4 b = texture(t, p * tile_far);
-	return mix(a, b, far_w);
+// Each layer is read only where it shows. The reads stand inside branches, so they are given how
+// fast the ground slides past from pixel to pixel (gx, gz) instead of working it out themselves.
+vec4 two_scale(sampler2D t, vec2 p, float far_w, vec2 gx, vec2 gz) {
+	vec4 a = textureGrad(t, p * tile_near, gx * tile_near, gz * tile_near);
+	if (far_w <= 0.0) {
+		return a;
+	}
+	return mix(a, textureGrad(t, p * tile_far, gx * tile_far, gz * tile_far), far_w);
 }
 
 // Rock on steep faces is projected from the sides so it does not stretch.
-vec4 tri(sampler2D t, vec3 p, vec3 n, float scale) {
+vec4 tri(sampler2D t, vec3 p, vec3 n, float scale, vec3 gx, vec3 gz) {
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= (w.x + w.y + w.z);
-	return texture(t, p.zy * scale) * w.x + texture(t, p.xz * scale) * w.y + texture(t, p.xy * scale) * w.z;
+	gx *= scale;
+	gz *= scale;
+	return textureGrad(t, p.zy * scale, gx.zy, gz.zy) * w.x + textureGrad(t, p.xz * scale, gx.xz, gz.xz) * w.y + textureGrad(t, p.xy * scale, gx.xy, gz.xy) * w.z;
 }
 
 void fragment() {
@@ -63,36 +72,45 @@ void fragment() {
 	float town_mud = m.g * smoothstep(0.55, 0.75, n2) * 0.8;
 	float mud_w = max(smoothstep(0.72, 0.85, n1) * 0.6, town_mud);
 
-	vec4 ga = two_scale(grass_alb, p, far_w);
-	vec4 gn = two_scale(grass_nrm, p, far_w);
-	ga.rgb *= grass_tint * mix(0.85, 1.12, n1);
-	vec4 fa = two_scale(forest_alb, p, far_w);
-	vec4 fn = two_scale(forest_nrm, p, far_w);
-	vec4 ma = two_scale(mud_alb, p, far_w);
-	vec4 mn = two_scale(mud_nrm, p, far_w);
-	vec4 ra = texture(road_alb, p * 0.22);
-	// The Road is packed grey-brown earth, not red clay.
-	ra.rgb = mix(vec3(dot(ra.rgb, vec3(0.3, 0.5, 0.2))), ra.rgb, 0.45) * vec3(0.92, 0.86, 0.78);
-	vec4 rn = texture(road_nrm, p * 0.22);
-	vec4 ka = tri(rock_alb, wpos, wnrm, 0.12);
-	vec4 kn = tri(rock_nrm, wpos, wnrm, 0.12);
+	vec3 wx = dFdx(wpos);
+	vec3 wz = dFdy(wpos);
+	vec2 gx = wx.xz;
+	vec2 gz = wz.xz;
+	vec4 ga = two_scale(grass_alb, p, far_w, gx, gz);
+	vec4 gn = two_scale(grass_nrm, p, far_w, gx, gz);
+	ga.rgb *= grass_tint * meadow_tone(n1, n2, dryness);
 
 	// Height-aware blending: the darker crevices of one layer give way first.
 	vec3 alb = ga.rgb; vec3 nrm = gn.rgb; float rough = 0.92;
 	float h;
-	h = clamp(forest_w * 1.4 - (1.0 - dot(fa.rgb, vec3(0.33))) * 0.4, 0.0, 1.0);
-	alb = mix(alb, fa.rgb, h); nrm = mix(nrm, fn.rgb, h);
-	h = clamp(mud_w * 1.4 - (1.0 - dot(ma.rgb, vec3(0.33))) * 0.4, 0.0, 1.0);
-	alb = mix(alb, ma.rgb, h); nrm = mix(nrm, mn.rgb, h); rough = mix(rough, 0.8, h);
-	h = clamp(road_w * 1.5 - (1.0 - dot(ra.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
-	alb = mix(alb, ra.rgb, h); nrm = mix(nrm, rn.rgb, h); rough = mix(rough, 0.85, h);
-	// Ruts: darker, damper, smoother where the wheels run.
-	alb = mix(alb, ra.rgb * vec3(0.62, 0.6, 0.58), rut * 0.85); rough = mix(rough, 0.85, rut * 0.7);   // damp but not shiny: at a low sun shiny ruts read as white stripes
-	// The grass strip between the ruts, and grass creeping in from the sides on the quiet stretches.
-	float creep = road_w * (1.0 - wear) * smoothstep(0.55, 0.8, n3) * 0.7;
-	float g = clamp(max(crown, creep) * 1.4 - (1.0 - dot(ga.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
-	alb = mix(alb, ga.rgb * 0.92, g); nrm = mix(nrm, gn.rgb, g); rough = mix(rough, 0.92, g);
-	alb = mix(alb, ka.rgb, rock_w); nrm = mix(nrm, kn.rgb, rock_w); rough = mix(rough, 0.75, rock_w);
+	if (forest_w > 0.0) {
+		vec4 fa = two_scale(forest_alb, p, far_w, gx, gz);
+		h = clamp(forest_w * 1.4 - (1.0 - dot(fa.rgb, vec3(0.33))) * 0.4, 0.0, 1.0);
+		alb = mix(alb, fa.rgb, h); nrm = mix(nrm, two_scale(forest_nrm, p, far_w, gx, gz).rgb, h);
+	}
+	if (mud_w > 0.0) {
+		vec4 ma = two_scale(mud_alb, p, far_w, gx, gz);
+		h = clamp(mud_w * 1.4 - (1.0 - dot(ma.rgb, vec3(0.33))) * 0.4, 0.0, 1.0);
+		alb = mix(alb, ma.rgb, h); nrm = mix(nrm, two_scale(mud_nrm, p, far_w, gx, gz).rgb, h); rough = mix(rough, 0.8, h);
+	}
+	if (road_w > 0.0) {
+		vec4 ra = textureGrad(road_alb, p * 0.22, gx * 0.22, gz * 0.22);
+		// The Road is packed grey-brown earth; the picture is of dark red clay (mean 0.08, 0.03, 0.01).
+		ra.rgb = mix(vec3(dot(ra.rgb, vec3(0.3, 0.5, 0.2))), ra.rgb, 0.3) * vec3(3.0, 3.5, 2.9);
+		vec4 rn = textureGrad(road_nrm, p * 0.22, gx * 0.22, gz * 0.22);
+		h = clamp(road_w * 1.5 - (1.0 - dot(ra.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
+		alb = mix(alb, ra.rgb, h); nrm = mix(nrm, rn.rgb, h); rough = mix(rough, 0.85, h);
+		// Ruts: darker, damper, smoother where the wheels run.
+		alb = mix(alb, ra.rgb * vec3(0.62, 0.6, 0.58), rut * 0.85); rough = mix(rough, 0.85, rut * 0.7);   // damp but not shiny: at a low sun shiny ruts read as white stripes
+		// The grass strip between the ruts, and grass creeping in from the sides on the quiet stretches.
+		float creep = road_w * (1.0 - wear) * smoothstep(0.55, 0.8, n3) * 0.7;
+		float g = clamp(max(crown, creep) * 1.4 - (1.0 - dot(ga.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
+		alb = mix(alb, ga.rgb * 0.92, g); nrm = mix(nrm, gn.rgb, g); rough = mix(rough, 0.92, g);
+	}
+	if (rock_w > 0.0) {
+		alb = mix(alb, tri(rock_alb, wpos, wnrm, 0.12, wx, wz).rgb, rock_w);
+		nrm = mix(nrm, tri(rock_nrm, wpos, wnrm, 0.12, wx, wz).rgb, rock_w); rough = mix(rough, 0.75, rock_w);
+	}
 
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;

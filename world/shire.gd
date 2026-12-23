@@ -13,7 +13,7 @@ var on_ferry: Callable          # (by: Node3D, to: Vector2) -> void: carries the
 
 func setup(heights: HeightMap) -> void:
 	hm = heights
-	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.6, 0.78, 0.44))   # as the terrain shader tints its grass
+	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.55, 0.72, 0.59))   # as the terrain shader tints its grass
 	(_mats["turf"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["earth"] = _tex_mat("brown_mud_02", 0.3, Color(0.8, 0.72, 0.6))
 	_mats["bed"] = _tex_mat("brown_mud_02", 0.5, Color(0.55, 0.45, 0.36))

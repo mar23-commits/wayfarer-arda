@@ -5,6 +5,7 @@ extends Node
 
 var sky: SkyRig
 var grass: GrassField
+var ground: ShaderMaterial   # the terrain's: its grass goes to straw with the blades
 var shire: Shire
 var _day := -1
 
@@ -24,5 +25,8 @@ func apply(day: int) -> void:
 	h.set_shader_parameter("leaf_left", Season.hedge_leaves(day))
 	if grass:
 		grass.set_dryness(Season.grass_dryness(day))
+		grass.set_blooms(Season.blooms(day))
+	if ground:
+		ground.set_shader_parameter("dryness", Season.grass_dryness(day))
 	if shire:
 		shire.set_blooms(Season.blooms(day))

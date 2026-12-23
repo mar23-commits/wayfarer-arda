@@ -146,6 +146,7 @@ func _init() -> void:
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
 		"test_faces_are_believable",
+		"test_grass_belongs_to_its_ground",
 		"test_canon_people_look_as_described",
 	]
 	# Every test in this file is in the list above: one left out never runs (as nearly happened
@@ -1756,6 +1757,54 @@ func test_wolves_can_go_for_nat() -> void:
 	check(not f.receive(Fighter.Blow.QUICK, 9.0).hit, "a fallen Nat is not bitten again")
 	# The whole fight (wolves running in, one going for Nat, the bites) needs a running scene
 	# tree: godot --headless --path . --script res://tools/ally_fight_check.gd
+
+
+## Blades of grass take the colour of the ground they stand on (they looked like dark weeds on a lime
+## green lawn, 23 Dec 2026), and all the grass together stays as cheap to draw as Marcus asked.
+func test_grass_belongs_to_its_ground() -> void:
+	var blades := FileAccess.get_file_as_string("res://shaders/grass.gdshader")
+	var ground := FileAccess.get_file_as_string("res://shaders/terrain.gdshader")
+	for src: String in [blades, ground]:
+		check(src.contains('#include "res://shaders/meadow.gdshaderinc"') and src.contains("meadow_tone("), "blades and ground share one meadow colour")
+	for reading: String in ["p * 0.0021", "p * 0.013 + vec2(0.37, 0.71)"]:
+		check(blades.contains(reading) and ground.contains(reading), "read at the same spots of the same noise (%s)" % reading)
+	# Blades and leaves are cards seen from both sides: the side turned over must not go dark.
+	for src: String in [blades, FileAccess.get_file_as_string("res://shaders/leaves.gdshader")]:
+		check(src.contains("if (!FRONT_FACING) {\n\t\tNORMAL = -NORMAL;"), "both sides of a card are lit alike")
+	# The shared mean colour is the ground picture's own mean under its tint.
+	var img := (load("res://assets/textures/leafy_grass/leafy_grass_diff.jpg") as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var mean := Vector3.ZERO
+	var step := maxi(1, img.get_width() / 64)
+	var count := 0
+	for y in range(0, img.get_height(), step):
+		for x in range(0, img.get_width(), step):
+			var c := img.get_pixel(x, y).srgb_to_linear()
+			mean += Vector3(c.r, c.g, c.b)
+			count += 1
+	mean /= count
+	var t := _shader_vec3(ground, "grass_tint")
+	var tint := Color(t.x, t.y, t.z).srgb_to_linear()
+	var meadow := _shader_vec3(FileAccess.get_file_as_string("res://shaders/meadow.gdshaderinc"), "MEADOW")
+	var seen := Vector3(mean.x * tint.r, mean.y * tint.g, mean.z * tint.b)
+	check(seen.distance_to(meadow) < 0.03, "the blades' ground colour is the ground's (%s, %s)" % [seen, meadow])
+	# Cheap: fewer triangles in all than the 1.7 million of the build Marcus tried, flowers included.
+	var hm := Image.create(4, 4, false, Image.FORMAT_L8)
+	var field := GrassField.new()
+	field.setup(heights(), ImageTexture.create_from_image(hm), ImageTexture.create_from_image(hm))
+	var tris := 0
+	for f in field._fields:
+		tris += f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_index_len(0) / 3 if f.multimesh.mesh.surface_get_array_index_len(0) > 0 else f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_len(0) / 3
+	check(tris > 500000 and tris < 1700000, "all the grass and flowers are %d triangles" % tris)
+	field.set_blooms(false)
+	check(float(field._mats[2].get_shader_parameter("bloom")) == 0.0 and field._mats[2].get_shader_parameter("flowers"), "no wild flowers out of season")
+	field.free()
+
+func _shader_vec3(src: String, name: String) -> Vector3:
+	var rx := RegEx.create_from_string("vec3 " + name + "[^=]*= vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)")
+	var m := rx.search(src)
+	return Vector3(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3))) if m else Vector3.ZERO
 
 
 ## Hunting and the hearth (Marcus chose it after chapter 1): deer on the open land and boar in the

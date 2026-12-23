@@ -12,7 +12,7 @@ func setup(heights: HeightMap) -> void:
 	# Weathered grey stone: the rock picture, greyed (its moss alone reads too dark in shadow).
 	var stone := _tex_mat("rocky_terrain_02", 0.9, Color(0.82, 0.82, 0.78))
 	_mats["stone"] = stone
-	_mats["turf"] = _tex_mat("leafy_grass", 0.6, Color(0.5, 0.6, 0.34))
+	_mats["turf"] = _tex_mat("leafy_grass", 0.6, Color(0.46, 0.57, 0.45))
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.01, 0.01, 0.01)
 	dark.roughness = 1.0

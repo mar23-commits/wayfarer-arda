@@ -6,9 +6,11 @@ extends Node3D
 ## this, so no grass reaches a Man's knee (or hides a hobbit). A test holds that.
 const NEAR_HEIGHT := 0.25
 const FAR_HEIGHT := 0.28
+const FLOWER_HEIGHT := 0.27
 const BLADE_MAX := 1.15     # the tallest blade in a clump (clump_mesh)
 const TALLEST := BLADE_MAX * 1.3     # times the tallest clump (0.7 + r * 0.6 in grass.gdshader)
 
+var _tone: Texture2D
 var _mats: Array[ShaderMaterial] = []
 var _fields: Array[MultiMeshInstance3D] = []
 
@@ -24,7 +26,14 @@ func set_dryness(amount: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter("dryness", amount)
 
-func setup(hm: HeightMap, mask: Texture2D) -> void:
+## Whether the meadows' wild flowers are out (core/season.gd).
+func set_blooms(on: bool) -> void:
+	for m in _mats:
+		m.set_shader_parameter("bloom", 1.0 if on else 0.0)
+
+## `tone` is the noise that varies the ground's colour (world/terrain.gd): the blades follow it.
+func setup(hm: HeightMap, mask: Texture2D, tone: Texture2D) -> void:
+	_tone = tone
 	var img := Image.create_from_data(HeightMap.RES_X, HeightMap.RES_Z, false, Image.FORMAT_RF, hm.data.to_byte_array())
 	var htex := ImageTexture.create_from_image(img)
 	var wind := NoiseTexture2D.new()
@@ -35,12 +44,14 @@ func setup(hm: HeightMap, mask: Texture2D) -> void:
 	wind.noise = fn
 	# Near: dense, fine blades. Far: sparser clumps so distant meadows still read as grass; they
 	# only stand where the near field thins out, or they poke up tall among the fine blades.
-	_add_field(htex, mask, wind, 90.0, 0.4, 5, NEAR_HEIGHT, 3, 0.0)
-	_add_field(htex, mask, wind, 240.0, 1.7, 7, FAR_HEIGHT, 2, 28.0)
+	_add_field(htex, mask, wind, 50.0, 0.25, 5, NEAR_HEIGHT, 3, 0.0)
+	_add_field(htex, mask, wind, 240.0, 1.45, 7, FAR_HEIGHT, 2, 14.0)
+	_add_field(htex, mask, wind, 70.0, 0.9, 0, FLOWER_HEIGHT, 0, 0.0)   # 0 blades: wild flowers
 
 func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float, segs: int, inner: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/grass.gdshader")
+	mat.set_shader_parameter("macro_noise", _tone)
 	mat.set_shader_parameter("height_map", htex)
 	mat.set_shader_parameter("ground_mask", mask)
 	mat.set_shader_parameter("wind_noise", wind)
@@ -63,6 +74,12 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	for q: Vector2 in WorldLayout.THE_WATER:
 		wp.append(q)
 	mat.set_shader_parameter("water_pts", wp)
+	var box := Rect2(wp[0], Vector2.ZERO)
+	for q in wp:
+		box = box.expand(q)
+	box = box.grow(WorldLayout.WATER_WIDTH + 10.0)
+	mat.set_shader_parameter("water_box", Vector4(box.position.x, box.position.y, box.end.x, box.end.y))
+	mat.set_shader_parameter("flowers", blades == 0)
 	mat.set_shader_parameter("water_half", WorldLayout.WATER_WIDTH * 0.5)
 	mat.set_shader_parameter("pool", Vector3(WorldLayout.BYWATER_POOL.x, WorldLayout.BYWATER_POOL.y, WorldLayout.BYWATER_POOL_RADIUS))
 	var paved := PackedVector3Array()
@@ -74,7 +91,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = clump_mesh(blades, segs)
+	mm.mesh = clump_mesh(blades, segs, 2.4 if inner > 0.0 else 1.0) if blades > 0 else flower_mesh()
 	var n := int(size / spacing)
 	mm.instance_count = n * n
 	var rng := RandomNumberGenerator.new()
@@ -102,8 +119,8 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 
 ## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip. Each blade is
 ## `segs` pieces ending in a point, with shared corners: the shader reads the land per corner, so
-## fewer corners is what makes grass cheap.
-static func clump_mesh(blades: int, segs: int) -> ArrayMesh:
+## fewer corners is what makes grass cheap. `wide`: broader blades for the far, sparser field.
+static func clump_mesh(blades: int, segs: int, wide := 1.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -116,7 +133,7 @@ static func clump_mesh(blades: int, segs: int) -> ArrayMesh:
 		var side := Vector3(-dir.z, 0, dir.x)
 		var lean := rng.randf_range(0.06, 0.2)
 		var hgt := rng.randf_range(0.7, BLADE_MAX)
-		var w := rng.randf_range(0.01, 0.018)
+		var w := rng.randf_range(0.007, 0.013) * wide
 		for s in range(segs + 1):
 			var t := float(s) / segs
 			var centre := off + dir * lean * t * t + Vector3(0, hgt * t, 0)
@@ -130,6 +147,27 @@ static func clump_mesh(blades: int, segs: int) -> ArrayMesh:
 				for i: int in ([l, l + 1, l + 2] if s == segs else [l, l + 1, l + 2, l + 1, l + 3, l + 2]):
 					st.add_index(i)
 		first += segs * 2 + 1
+	return MeshKit.finish(st)
+
+## A few wild flowers on thin stems, each with a small domed head. UV.x is 1 on the heads.
+static func flower_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for b in 4:
+		var foot := Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2))
+		var top := foot + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(0.7, BLADE_MAX - 0.05), rng.randf_range(-0.06, 0.06))
+		for v: Array in [[foot - Vector3(0.004, 0, 0), 0.0], [foot + Vector3(0.004, 0, 0), 0.0], [top, 0.8]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5, v[1]))
+			st.add_vertex(v[0])
+		var wide := rng.randf_range(0.014, 0.024)
+		for k in 4:
+			for v: Vector3 in [Vector3(0, 0.05, 0), Vector3(cos(k * TAU / 4) * wide, 0, sin(k * TAU / 4) * wide), Vector3(cos((k + 1) * TAU / 4) * wide, 0, sin((k + 1) * TAU / 4) * wide)]:
+				st.set_normal(Vector3(v.x, 0.03, v.z).normalized())
+				st.set_uv(Vector2(1.0, 1.0))
+				st.add_vertex(top + v)
 	return MeshKit.finish(st)
 
 func _process(_dt: float) -> void:

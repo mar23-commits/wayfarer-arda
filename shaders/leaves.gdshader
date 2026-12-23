@@ -40,6 +40,9 @@ void fragment() {
 	c = mix(c, autumn, step(1.0 - autumn_amount, fract(pick * 7.0 + v_rand)) * (1.0 - needles));
 	c *= (0.8 + 0.4 * v_rand) * t.g;
 	ALBEDO = c;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;   // cards seen from behind keep the crown's light: turned over, they went dark
+	}
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.25;
 	BACKLIGHT = c * 0.5;

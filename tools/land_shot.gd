@@ -1,0 +1,56 @@
+## Pictures of the bare land (ground, grass, flowers, sky; no trees, houses or people), for tuning
+## how it looks: it loads far faster than the whole game.
+## godot --path . --script res://tools/land_shot.gd -- views.txt out [quality 0-3] [day]
+## views.txt is as for main.gd's --tour: "name x,z look_x,look_z height hour" on each line.
+## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
+extends SceneTree
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var level := int(a[2]) if a.size() > 2 else 1
+	var hm := HeightMap.new()
+	if not hm.load_baked():
+		print("no baked land")
+		quit(1)
+		return
+	var root := Node3D.new()
+	get_root().add_child(root)
+	await process_frame
+	var sky := SkyRig.new()
+	root.add_child(sky)
+	sky.clock.running = false
+	var land := TerrainWorld.new()
+	root.add_child(land)
+	land.setup(hm)
+	var grass := GrassField.new()
+	root.add_child(grass)
+	grass.setup(hm, load(GroundMask.PATH), land.material.get_shader_parameter("macro_noise"))
+	var seasons := SeasonRig.new()
+	seasons.grass = grass
+	seasons.ground = land.material
+	root.add_child(seasons)
+	seasons.apply(int(a[3]) if a.size() > 3 else sky.clock.day_of_year)
+	Quality.apply(level, sky.env, sky.sun, get_root())
+	grass.set_quality(level)
+	var cam := Camera3D.new()
+	cam.far = 6000.0
+	cam.fov = 70.0
+	root.add_child(cam)
+	cam.make_current()
+	for line in FileAccess.get_file_as_string(a[0]).split("\n", false):
+		var w := line.strip_edges().split(" ", false)
+		if w.size() < 5 or w[0].begins_with("#"):
+			continue
+		var at := w[1].split_floats(",")
+		var to := w[2].split_floats(",")
+		sky.clock.hour = float(w[4])
+		cam.position = Vector3(at[0], hm.height(at[0], at[1]) + float(w[3]), at[1])
+		cam.look_at(Vector3(to[0], hm.height(to[0], to[1]) + 2.0, to[1]))
+		land.focus = cam.position
+		while not land.near_ready():
+			await process_frame
+		for i in 8:
+			await process_frame
+		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])
+		print("saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	quit()

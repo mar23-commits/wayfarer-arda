@@ -52,7 +52,7 @@ func _ready() -> void:
 	terrain.setup(heights)
 	grass = GrassField.new()
 	add_child(grass)
-	grass.setup(heights, mask_tex)
+	grass.setup(heights, mask_tex, terrain.material.get_shader_parameter("macro_noise"))
 	flora = Flora.new()
 	add_child(flora)
 	flora.setup(heights, mask_img)
@@ -225,6 +225,7 @@ func _ready() -> void:
 	var seasons := SeasonRig.new()
 	seasons.sky = sky
 	seasons.grass = grass
+	seasons.ground = terrain.material
 	seasons.shire = shire
 	add_child(seasons)
 	# January 3019: the Chief's Men in the Shire; the gatherers; word to the Tooks.
