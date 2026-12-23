@@ -123,6 +123,9 @@ func _init() -> void:
 		"test_the_ending_feast",
 		"test_dwarves_on_the_far_downs",
 		"test_wolves_under_the_towers",
+		"test_the_far_west_is_lived_in",
+		"test_the_stones_of_the_beacon",
+		"test_the_lad_who_went_west",
 		"test_old_choices_come_back",
 		"test_the_fight_at_bree",
 		"test_a_pony_comes_home",
@@ -3759,6 +3762,120 @@ func test_wolves_under_the_towers() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	check(info.has("tower_warden"), "the warden can be drawn")
 
+## The far west is not empty (23 Dec 2026): ruins, cairns, walls and huts by the wilds' rule on the
+## Far Downs and the Tower Hills, a fallen beacon, a lonely steading and the Furrows' farm, all on
+## dry land, clear of the Road, the Havens and the far west's story places.
+func test_the_far_west_is_lived_in() -> void:
+	var far := WildPlaces.sites().filter(func(s): return WildPlaces.in_far_west(s.pos))
+	var minor := far.filter(func(s): return String(s.name) == "")
+	check(minor.size() >= 25, "lesser sites about the far west (%d)" % minor.size())
+	for k: String in ["cairn", "wall", "hut_ruin"]:
+		check(minor.any(func(s): return s.kind == k), "a %s in the far west" % k)
+	for id: String in ["far_beacon", "downs_steading", "furrow_farm"]:
+		check(not WildPlaces.named(id).is_empty() and WildPlaces.in_far_west(WildPlaces.named(id).pos), "%s stands in the far west" % id)
+	var hm := heights()
+	for s: Dictionary in far:
+		var p: Vector2 = s.pos
+		check(hm.height(p.x, p.y) > WorldLayout.SEA_LEVEL + 3.0 and WorldLayout.sea_depth(p) < -100.0, "%s stands on dry land, off the shore" % s.id)
+		check(p.distance_to(WorldLayout.MITHLOND) > 500.0 and p.distance_to(FarWestPlan.camp()) > 100.0, "%s keeps off the Havens and the brigands' hollow" % s.id)
+	check(WildPlaces.named("furrow_farm").pos == FarWestPlan.FARM, "the farm is where its folk stand")
+	check(Scatter.is_kept_clear(FarWestPlan.FARM + Vector2(8, 4)) and Scatter.is_kept_clear(FarWestPlan.slip()), "no trees in the farmyard or on the slip")
+	check(Places.all().any(func(pl): return pl.id == "furrow_farm"), "the farm goes on the compass once found")
+
+## The Stones of the Beacon: Hending Furrow carts the fallen beacon's stones away for a byre; the
+## carved one is a watchman's marker. Four ways: let him, pay for quarry stone, call in the fold you
+## held, or tell him who the Rangers are (only if you know them).
+func test_the_stones_of_the_beacon() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "goodwife_furrow", ["look for him"])
+	check(st.check({"quest": "old_stones", "stage": "beacon"}), "his wife sends you up to the beacon")
+	_talk(st, "westmarch_shepherd", ["look at that stone"])
+	check(st.check({"quest": "old_stones", "stage": "stone"}), "he shows you the carved stone")
+	check(Dialogue.new(QuestBook.DIALOGUES["westmarch_shepherd"], st).node_id == "wait", "not until you have looked at it")
+	st.fire(QuestBook.TRIGGERS, "pickup", "beacon_stone")
+	check(st.check({"quest": "old_stones", "stage": "choose"}), "the stone read")
+	var d := Dialogue.new(QuestBook.DIALOGUES["westmarch_shepherd"], st)
+	var texts: Array = d.options().map(func(o): return String(o.text))
+	check(not texts.any(func(t): return t.contains("ten pennies")), "no quarry stone without the money")
+	check(not texts.any(func(t): return t.contains("held your fold")), "no favour for a fold you never held")
+	check(not texts.any(func(t): return t.contains("Rangers")), "no word of the Rangers from a stranger to them")
+	_say(d, "Take it")
+	_say(d, "Good day")
+	check(st.check({"quest": "old_stones", "outcome": "taken"}), "let him take it")
+	var cases := [["bought", [{"gold": 12}], ["ten pennies", "Thank you"]],
+		["spared", [{"quest": "tower_wolves", "complete": "pin"}], ["held your fold", "Thank you"]],
+		["rangers", [{"setFlag": "strider_trust"}], ["Rangers", "Help him"]],
+		["rangers", [{"quest": "ranger_cache", "complete": "returned"}], ["Rangers", "Help him"]]]
+	for c: Array in cases:
+		var s2 := QuestState.new(QuestBook.QUESTS)
+		s2.apply(c[1])
+		s2.apply([{"quest": "old_stones", "stage": "stone"}, {"quest": "old_stones", "stage": "choose"}])
+		_talk(s2, "westmarch_shepherd", c[2])
+		check(s2.check({"quest": "old_stones", "outcome": c[0]}), "the stone stays: %s" % c[0])
+		if c[0] == "bought":
+			check(s2.gold == 2, "ten pennies paid")
+	for o: String in QuestBook.QUESTS["old_stones"].outcomes:
+		check(QuestBook.QUESTS["old_stones"].echoes.has(o), "the beacon is heard of again: %s" % o)
+	for stage: String in QuestBook.QUESTS["old_stones"].stages:
+		check(Story.TARGETS["old_stones"].has(stage), "the compass has somewhere to point for %s" % stage)
+		check(Story._task("old_stones", stage) != "", "a task line for %s" % stage)
+	var hm := heights()
+	var site := WildPlaces.named(FarWestPlan.BEACON_SITE)
+	for p: Vector2 in [FarWestPlan.stone_cart(), FarWestPlan.shepherd_at_beacon(), FarWestPlan.carved_stone()]:
+		check(p.distance_to(site.pos) > 13.5 and p.distance_to(site.pos) < float(site.room), "outside the ring wall, on the beacon's own ground")
+		check(hm.normal(p.x, p.y).y > 0.9, "on fairly level ground")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for id: String in ["westmarch_shepherd", "goodwife_furrow"]:
+		check(info.has(id), "%s can be drawn" % id)
+	check(FarWestPlan.goodwife().distance_to(FarWestPlan.FARM) < 12.0 and FarWestPlan.shepherd_home().distance_to(FarWestPlan.FARM) < 12.0, "the Furrows stand in their garden")
+
+## The Lad Who Went West: Tolly Wellbank followed the Elves to the Havens; talk him home to his
+## mother in Michel Delving, or ask the shipwright to let him work a season at the slip.
+func test_the_lad_who_went_west() -> void:
+	var st := QuestState.new(QuestBook.QUESTS)
+	_talk(st, "mistress_wellbank", ["go west and look"])
+	check(st.check({"quest": "sea_longing", "stage": "find"}), "his mother asks")
+	check(Dialogue.new(QuestBook.DIALOGUES["mistress_wellbank"], st).node_id == "wait", "she waits for word")
+	_talk(st, "tolly", ["Come home", "tell her"])
+	check(st.check({"quest": "sea_longing", "stage": "back"}) and st.flags.has("tolly_home"), "he sets off home")
+	_talk(st, "mistress_wellbank", ["six pennies"])
+	check(st.check({"quest": "sea_longing", "outcome": "home"}) and st.gold == 6, "home to his mother")
+	var s2 := QuestState.new(QuestBook.QUESTS)
+	s2.apply([{"quest": "sea_longing", "stage": "find"}])
+	check(Dialogue.new(QuestBook.DIALOGUES["havens_shipwright"], s2).node_id == "first", "the shipwright says nothing of the lad until asked")
+	_talk(s2, "tolly", ["Why the sea", "ask the shipwright", "Wait here"])
+	_talk(s2, "havens_shipwright", ["Thank you"])
+	check(s2.flags.has("tolly_stays") and s2.check({"quest": "sea_longing", "stage": "back"}), "a season at the slip")
+	check(Dialogue.new(QuestBook.DIALOGUES["tolly"], s2).node_id == "stays_after", "planing boards")
+	_talk(s2, "mistress_wellbank", ["Stay for tea"])
+	check(s2.check({"quest": "sea_longing", "outcome": "stays"}), "his mother is told")
+	# Found before his mother asks: he goes home all the same.
+	var s3 := QuestState.new(QuestBook.QUESTS)
+	_talk(s3, "tolly", ["anyone know", "go home", "tell her"])
+	check(s3.check({"quest": "sea_longing", "stage": "back"}), "met first at the Havens")
+	check(Dialogue.new(QuestBook.DIALOGUES["mistress_wellbank"], s3).node_id == "told_home", "and his mother sees him come")
+	var s4 := QuestState.new(QuestBook.QUESTS)
+	s4.flags["tale"] = Tale.FAREWELL
+	check(Dialogue.new(QuestBook.DIALOGUES["mistress_wellbank"], s4).node_id == "calm", "no lad goes missing in the year of the last ship")
+	check(FarWestPlan.sea_longing_open(Tale.START) and not FarWestPlan.sea_longing_open(Tale.FAREWELL), "he is gone west until then")
+	for stage: String in QuestBook.QUESTS["sea_longing"].stages:
+		check(Story.TARGETS["sea_longing"].has(stage), "the compass has somewhere to point for %s" % stage)
+		check(Story._task("sea_longing", stage) != "", "a task line for %s" % stage)
+	var hm := heights()
+	var sl := FarWestPlan.slip()
+	check(WorldLayout.sea_depth(sl) < -4.0 and WorldLayout.sea_depth(sl) > -20.0, "the slip stands on the shore, just above the water")
+	check(hm.height(sl.x, sl.y) > WorldLayout.SEA_LEVEL + 0.5, "on dry shingle")
+	check(absf(sl.y - WorldLayout.MITHLOND.y) > 90.0, "south of the quays and the sea wall")
+	for p: Vector2 in [FarWestPlan.shipwright(), FarWestPlan.tolly_at_slip()]:
+		check(hm.height(p.x, p.y) > WorldLayout.SEA_LEVEL + 0.3, "the folk at the slip stand dry")
+	var h := FarWestPlan.wellbank_hole()
+	check(h.village == "michel_delving", "she lives in Michel Delving")
+	check(FarWestPlan.wellbank().distance_to(FarWestPlan.tolly_home()) > 1.5, "mother and son stand side by side")
+	check(h.pos != ShirePlan.lockholes().pos, "not in the Lockholes")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	for id: String in ["mistress_wellbank", "tolly", "havens_shipwright"]:
+		check(info.has(id) and QuestBook.DIALOGUES.has(id), "%s can be drawn and talks" % id)
+
 ## Dwarves on the Far Downs (far west side quest): Brokk by his broken cart on the Road; the
 ## brigands' hollow up in the downs; the packs carried back; silver taken or a ring instead.
 func test_dwarves_on_the_far_downs() -> void:
@@ -4246,7 +4363,7 @@ func test_the_wilds_have_places() -> void:
 		ids[st.id] = true
 		check(WildPlaces.on_site(p) and Scatter.is_kept_clear(p), "no tree grows on %s" % st.id)
 		check(((p - WorldLayout.OLD_FOREST) / WorldLayout.OLD_FOREST_RADII).length() > 1.2 and ((p - WorldLayout.BARROW_DOWNS) / WorldLayout.BARROW_DOWNS_RADII).length() > 1.1, "%s keeps out of the Old Forest and the downs" % st.id)
-		check(p.x > WorldLayout.brandywine_x(p.y), "%s is east of the Brandywine" % st.id)
+		check(p.x > WorldLayout.brandywine_x(p.y) or WildPlaces.in_far_west(p), "%s is east of the Brandywine or in the far west" % st.id)
 		if st.kind == "milestone":
 			var rd := WorldLayout.road_distance(p)
 			check(rd > WorldLayout.road_half_width(p) + 2.0 and rd < 16.0, "%s stands beside the Road, off it" % st.id)

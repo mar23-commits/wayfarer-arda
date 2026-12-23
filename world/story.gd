@@ -92,6 +92,8 @@ const TARGETS := {
 	"the_last_ship": {"ride": "havens", "quay": "havens_quay"},
 	"dwarf_caravan": {"track": "caravan_camp", "return": "caravan"},
 	"tower_wolves": {"fold": "tower_fold", "back": "tower_warden"},
+	"old_stones": {"beacon": "beacon_cart", "stone": "beacon_stone", "choose": "beacon_cart"},
+	"sea_longing": {"find": "havens_slip", "back": "wellbank_door"},
 	"ranger_cache": {"seek": "ranger_cache", "letter": "barliman"},
 	"bree_fight": {"go": "west_gate", "hold": "west_gate", "after": "barliman"},
 	"pony_home": {"coax": "stray_pony", "lead": "stable"},
@@ -1088,6 +1090,16 @@ func followed() -> Dictionary:
 
 static func _task(id: String, stage: String) -> String:
 	match [id, stage]:
+		["old_stones", "beacon"]:
+			return "Find Hending Furrow at the fallen beacon"
+		["old_stones", "stone"]:
+			return "Look at the carved stone in the grass"
+		["old_stones", "choose"]:
+			return "Speak with Hending Furrow about the stones"
+		["sea_longing", "find"]:
+			return "Look for Tolly Wellbank at the Grey Havens"
+		["sea_longing", "back"]:
+			return "Tell Mistress Wellbank in Michel Delving"
 		["grey_rider", "pony"]:
 			return "Speak with the grey rider by the Pony's fire"
 		["spies", "follow"]:
@@ -1375,6 +1387,18 @@ func _shire_place(place: String) -> Variant:
 		"tower_warden":
 			var tw := FarWestPlan.warden()
 			return Vector3(tw.x, 0, tw.y)
+		"beacon_cart":
+			var bc := FarWestPlan.shepherd_at_beacon()
+			return Vector3(bc.x, 0, bc.y)
+		"beacon_stone":
+			var bs := FarWestPlan.carved_stone()
+			return Vector3(bs.x, 0, bs.y)
+		"havens_slip":
+			var hs := FarWestPlan.tolly_at_slip()
+			return Vector3(hs.x, 0, hs.y)
+		"wellbank_door":
+			var wb := FarWestPlan.wellbank()
+			return Vector3(wb.x, 0, wb.y)
 		"caravan_camp":
 			var cc := FarWestPlan.camp()
 			return Vector3(cc.x, 0, cc.y)

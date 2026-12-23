@@ -3296,5 +3296,275 @@
     0.2
    ]
   }
+ },
+ "westmarch_shepherd": {
+  "name": "westmarch_shepherd",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_04.glb",
+  "scale": 0.76,
+  "tints": {
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ],
+   "tunic": [
+    0.44,
+    0.4,
+    0.3
+   ],
+   "breeches": [
+    0.36,
+    0.32,
+    0.26
+   ],
+   "hair": [
+    0.42,
+    0.3,
+    0.2
+   ],
+   "beard": [
+    0.42,
+    0.3,
+    0.2
+   ],
+   "trim": [
+    0.3,
+    0.27,
+    0.2
+   ]
+  }
+ },
+ "goodwife_furrow": {
+  "name": "goodwife_furrow",
+  "kind": "story",
+  "female": true,
+  "model": "res://assets/people/shirefolk_03.glb",
+  "scale": 0.74,
+  "tints": {
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ],
+   "tunic": [
+    0.5,
+    0.36,
+    0.3
+   ],
+   "breeches": [
+    0.4,
+    0.3,
+    0.24
+   ],
+   "hair": [
+    0.55,
+    0.38,
+    0.24
+   ],
+   "beard": [
+    0.55,
+    0.38,
+    0.24
+   ],
+   "trim": [
+    0.35,
+    0.25,
+    0.2
+   ],
+   "apron": [
+    0.78,
+    0.72,
+    0.6
+   ]
+  }
+ },
+ "mistress_wellbank": {
+  "name": "mistress_wellbank",
+  "kind": "story",
+  "female": true,
+  "model": "res://assets/people/shirefolk_01.glb",
+  "scale": 0.74,
+  "tints": {
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ],
+   "tunic": [
+    0.3,
+    0.42,
+    0.5
+   ],
+   "breeches": [
+    0.3,
+    0.3,
+    0.34
+   ],
+   "hair": [
+    0.7,
+    0.66,
+    0.6
+   ],
+   "beard": [
+    0.7,
+    0.66,
+    0.6
+   ],
+   "trim": [
+    0.22,
+    0.3,
+    0.36
+   ]
+  }
+ },
+ "tolly": {
+  "name": "tolly",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/shirefolk_02.glb",
+  "scale": 0.72,
+  "tints": {
+   "boots": [
+    0.9,
+    0.85,
+    0.8
+   ],
+   "belt": [
+    0.75,
+    0.68,
+    0.6
+   ],
+   "shirt": [
+    0.86,
+    0.8,
+    0.68
+   ],
+   "pouch": [
+    0.8,
+    0.7,
+    0.58
+   ],
+   "tunic": [
+    0.62,
+    0.5,
+    0.3
+   ],
+   "breeches": [
+    0.4,
+    0.35,
+    0.28
+   ],
+   "hair": [
+    0.68,
+    0.48,
+    0.26
+   ],
+   "beard": [
+    0.68,
+    0.48,
+    0.26
+   ],
+   "trim": [
+    0.45,
+    0.36,
+    0.22
+   ]
+  }
+ },
+ "havens_shipwright": {
+  "name": "havens_shipwright",
+  "kind": "story",
+  "female": false,
+  "model": "res://assets/people/elf_1.glb",
+  "scale": 1.0,
+  "tints": {
+   "tunic": [
+    0.42,
+    0.46,
+    0.5
+   ],
+   "breeches": [
+    0.5,
+    0.48,
+    0.44
+   ],
+   "boots": [
+    0.45,
+    0.4,
+    0.36
+   ],
+   "belt": [
+    0.4,
+    0.32,
+    0.25
+   ],
+   "hair": [
+    0.62,
+    0.52,
+    0.36
+   ],
+   "beard": [
+    0.62,
+    0.52,
+    0.36
+   ],
+   "shirt": [
+    0.82,
+    0.8,
+    0.74
+   ],
+   "trim": [
+    0.6,
+    0.62,
+    0.66
+   ]
+  }
  }
 }

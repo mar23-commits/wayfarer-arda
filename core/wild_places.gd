@@ -20,6 +20,12 @@ const NAMED := [
 	["woodcutter", "the woodcutter's hut", "camp", "shack", Vector2(560.0, -1010.0), 2.6],
 	["shepherd", "the shepherd's hut", "camp", "fold", Vector2(1465.0, 1465.0), 0.9],
 	["old_bridge", "the old bridge", "ruin", "old_bridge", Vector2(5334.6, 600.0), 0.0],
+	# The far west, beyond the Shire's last farms: a beacon of the old kingdom on the Far Downs'
+	# crest, and a steading south of the Road that nobody has farmed since the plague years.
+	["far_beacon", "the fallen beacon", "ruin", "tower", Vector2(-6580.0, -680.0), 0.8],
+	["downs_steading", "the lonely steading", "ruin", "steading", Vector2(-7160.0, 640.0), 2.4],
+	# The Furrows' farm, on the Tower Hills' lower slope below their fold (core/far_west_plan.gd).
+	["furrow_farm", "the Furrows' farm", "camp", "farm", FarWestPlan.FARM, 0.0],
 ]
 ## Sites that stand in or over water, by their nature (not held to `is_wild`, which keeps the
 ## rest away from rivers): the broken piers of an older bridge over the Hoarwell, south of the
@@ -30,13 +36,15 @@ const IN_WATER := ["old_bridge"]
 const MINOR_ROOM := {"cairn": 4.0, "wall": 14.0, "hut_ruin": 7.0, "lean_to": 6.0}
 const MILESTONE_EVERY := 900.0     # metres along the Road
 const MILESTONE_OFF := 6.0         # off the Road's edge
-const ROOM := {"tower": 16.0, "keep": 24.0, "steading": 18.0, "shack": 14.0, "fold": 18.0, "old_bridge": 26.0}
+const ROOM := {"tower": 16.0, "keep": 24.0, "steading": 18.0, "shack": 14.0, "fold": 18.0, "old_bridge": 26.0, "farm": 20.0}
 const SPACING := 160.0             # lesser sites keep this far from any other site
 const GRID := 256.0                # one try at a lesser site per cell of this size
 
 ## True where a site of radius r may stand: the wilds east of the Brandywine and west of the
 ## Loudwater's valley, clear of everything that is already somewhere.
 static func is_wild(p: Vector2, r: float) -> bool:
+	if in_far_west(p):
+		return _far_wild(p, r)
 	if p.x < WorldLayout.brandywine_x(p.y) + WorldLayout.BRANDYWINE_WIDTH * 0.5 + 80.0 + r:
 		return false
 	if p.x > WorldLayout.loudwater_x(p.y) - WorldLayout.LOUDWATER_VALLEY - r:
@@ -67,6 +75,33 @@ static func is_wild(p: Vector2, r: float) -> bool:
 		[WorldLayout.LAST_BRIDGE, 220.0], [WorldLayout.ford(), 300.0], [Marsh.hut(), 120.0]]
 	for c: Vector2 in WorldLayout.CAMPS.values():
 		keep_off.append([c, WorldLayout.CAMP_CLEARING + 100.0])
+	for k: Array in keep_off:
+		if p.distance_to(k[0]) < float(k[1]) + r:
+			return false
+	return true
+
+## The far west (the Far Downs, the Tower Hills and the land down to the Gulf) is wild too, west of
+## the Shire's last farms: the same kinds of site, by the same rule, kept off the Road, the shore,
+## the Havens, the Elf-towers and the far west's own story places.
+const FAR_WEST_X := -5700.0
+static func in_far_west(p: Vector2) -> bool:
+	return p.x < FAR_WEST_X
+
+static func _far_wild(p: Vector2, r: float) -> bool:
+	var m := 40.0
+	if p.x < WorldLayout.MIN.x + m or p.y < WorldLayout.MIN.y + m or p.y > WorldLayout.MAX.y - m:
+		return false
+	if WorldLayout.sea_depth(p) > -150.0 - r:
+		return false
+	if WorldLayout.road_distance(p) < 30.0 + r:
+		return false
+	if p.distance_to(WorldLayout.MITHLOND) < 520.0 + r:
+		return false
+	for t: Vector2 in WorldLayout.ELF_TOWERS:
+		if p.distance_to(t) < 80.0 + r:
+			return false
+	var keep_off := [[FarWestPlan.camp(), 120.0], [FarWestPlan.caravan(), 60.0], [FarWestPlan.FOLD, 60.0],
+		[FarWestPlan.slip(), 60.0]]
 	for k: Array in keep_off:
 		if p.distance_to(k[0]) < float(k[1]) + r:
 			return false

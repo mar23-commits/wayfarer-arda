@@ -662,3 +662,18 @@
     Lobelia's Umbrella, The Man Who Wants Out (`core/deserter.gd`; shows at the battle), Robin
     Smallburrow's Feather (the Rules board), Apples in the Night (year of plenty; the deserter
     comes back if refused). Earlier: the cold barrow gold, The Ranger's Cache.
+- Far west filled (23 Dec 2026, night; the "what next" card's recommended option):
+  - Places: the wilds' rule now scatters cairns, field walls, roofless huts and lean-tos over the
+    Far Downs and the Tower Hills; named sites the fallen beacon (a tower ruin on the downs' crest),
+    the lonely steading (south of the Road) and the Furrows' farm (`Wilds._farm`: a stone cottage
+    under thatch with smoke and lit windows, a walled garden, the wolf-broken byre, the new byre's
+    footings of pale beacon stone, a well with a sweep).
+  - The Stones of the Beacon (`old_stones`): Goodwife Furrow at the farm, Hending at the beacon with
+    a cart of stone; read the carved marker; let him take it, pay 10 pennies for quarry stone, call
+    in the fold you held (`tower_wolves`), or tell him of the Rangers (`strider_trust` or the
+    Ranger's Cache). The stone stands up again unless taken.
+  - The Lad Who Went West (`sea_longing`): Mistress Wellbank at Michel Delving's westmost hole;
+    Tolly on the shingle by the shipwrights' slip south of the Havens' quays (a hull on its stocks,
+    `FarWestTale._build_slip`); talk him home (he comes back to her door) or ask the shipwright to
+    let him work a season.
+  - Tests `test_the_far_west_is_lived_in`, `test_the_stones_of_the_beacon`, `test_the_lad_who_went_west`.
