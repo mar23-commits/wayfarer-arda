@@ -390,3 +390,7 @@ What was decided and why. Newest first.
     the Rangers needs `strider_trust` or the Ranger's Cache done (old choices matter again).
 - 23 Dec 2026: the Windows download is three zips (exe, main pck, people pck), unzipped into one
   folder, so every file stays under the shared folder's 500 MiB limit with room to grow.
+- 23 Dec 2026 (graphics): Marcus asked for better graphics and chose **people first**, before the land
+  and Bree. The light is fine as it is: only cheap changes there. He finds the grass too tall in
+  places and wants it lighter to run. His card: GTX 1080 Max-Q (laptop, 8 GB), so High is the level
+  to get right and Ultra already lags a little.

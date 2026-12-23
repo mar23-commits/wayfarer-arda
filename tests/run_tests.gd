@@ -27,6 +27,7 @@ func _init() -> void:
 		"test_start_on_the_road",
 		"test_world_has_natural_edges",
 		"test_performance_budgets",
+		"test_beards_are_dark_beneath",
 		"test_hero_moves_relative_to_camera",
 		"test_sprint_forward_only",
 		"test_turning_takes_the_short_way",
@@ -347,6 +348,13 @@ func test_world_has_natural_edges() -> void:
 	check(Horizon.REACH > 4000.0 and int(WorldLayout.EXTENT.x) % int(Horizon.STEP) == 0 and int(WorldLayout.EXTENT.y) % int(Horizon.STEP) == 0, "the horizon meets the land's edge point for point")
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
+## The solid shape under a beard is the shade between its hairs: darker than the strands over it,
+## whatever the beard's colour (a grey one once shone white through its strands).
+func test_beards_are_dark_beneath() -> void:
+	for c: Color in [Color(1.02, 1.02, 1.02), Color(1.5, 1.5, 1.5), Color(0.61, 0.42, 0.31), Color(0.2, 0.18, 0.16)]:
+		var strands := Color(0.5, 0.5, 0.5) if c.r > 0.7 else Color(c.r * PersonLook.STRAND.r, c.g * PersonLook.STRAND.g, c.b * PersonLook.STRAND.b)
+		check(PersonLook.under_beard(c).get_luminance() < strands.get_luminance(), "under a beard of tint %s it is darker" % c)
+
 func test_performance_budgets() -> void:
 	var env := Environment.new()
 	var sun := DirectionalLight3D.new()
@@ -535,8 +543,19 @@ func test_people_models_are_complete() -> void:
 				var look := PersonLook.fix(mm, {})
 				if kind in ["hair", "lashes", "eyes", "teeth"] or (kind == "cloth" and not mm.resource_name.ends_with("~plain")):
 					check(look.albedo_texture != null, "%s: %s finds its picture" % [f, mm.resource_name])
-		for part in ["ShirtCollar", "ShirtCuffs", "Buckle", "HairCards"]:
+		for part in ["ShirtCollar", "ShirtCuffs", "TunicBinding", "Buckle", "HairCards"]:
 			check(mesh_names.has(part), "%s has its %s" % [f, part])
+		# Strands are lit like the head they lie on: their normals point away from it, not each its own way.
+		for mi: MeshInstance3D in model.find_children("HairCards*", "MeshInstance3D", true, false):
+			var ha := mi.mesh.surface_get_arrays(0)
+			var hv: PackedVector3Array = ha[Mesh.ARRAY_VERTEX]
+			var hn: PackedVector3Array = ha[Mesh.ARRAY_NORMAL]
+			var mid := mi.mesh.get_aabb().get_center()
+			var outward := 0
+			for i in hv.size():
+				if hn[i].dot(Vector3(hv[i].x - mid.x, 0.0, hv[i].z - mid.z)) > -0.01:
+					outward += 1
+			check(outward > hv.size() * 0.8, "%s: hair is lit from outside (%d of %d)" % [f, outward, hv.size()])
 		var spec_path := "res://tools/people/specs/%s.json" % f.get_basename()
 		var spec = JSON.parse_string(FileAccess.get_file_as_string(spec_path)) if FileAccess.file_exists(spec_path) else {}
 		if spec is Dictionary and spec.get("clothes", {}).has("cloak"):

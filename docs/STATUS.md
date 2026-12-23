@@ -692,3 +692,23 @@
   the exported main pack beside the people pack: the world builds with everyone in it (the log warns
   that the people's UIDs are not in the main pack's cache and falls back to their paths, harmlessly).
   Rule test `test_the_build_ships_in_two_packs`.
+
+## Better graphics, first step: grass and people (23 Dec 2026)
+- Grass: every blade stays below 0.45 m (it reached 0.75 m); the far field's big clumps no longer stand
+  among the fine blades near the camera; blades have shared corners and end in one point, so all the
+  grass is about 1.7 million triangles, down from 3.1. Rules in `test_performance_budgets`.
+- People (`make_person.py`, all 55 rebuilt): finer strands gathered to wisps, more and narrower hair
+  cards lit like the head they lie on, the hair caps brought to the strands' colour
+  (`even_hair.py`), dark shade under beards (`PersonLook.under_beard`), uneven folds in tunics,
+  sleeves, breeches, skirts and cloaks, a tunic cut close round the neck with bound edges
+  (`TunicBinding`), a fitted shirt collar, a rolled hood.
+- Blender in a fresh container: `python3.11 -m venv v && v/bin/pip install bpy==4.5.18`; MPFB2 from
+  files.makehumancommunity.org/plugins/mpfb2-latest.zip into
+  `~/.config/blender/4.5/extensions/user_default/`, and
+  asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip into
+  `~/.config/blender/4.5/extensions/.user/user_default/mpfb/data/`. A small wrapper sets
+  `sys.argv = ["blender", "--", spec, out]`, runs make_person.py and leaves with `os._exit(0)`
+  (the module hangs on a normal exit). Fitting the moves takes
+  minutes a person: when the body has not changed, build with `"animations": false` (under a minute)
+  and take the moves from the old model with `tools/people/graft_moves.py old.glb new.glb`.
+- Next on Marcus's list if he likes it: the land (denser grass, flowers, trees), then Bree's houses.
