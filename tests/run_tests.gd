@@ -3291,7 +3291,7 @@ func test_cotton_harvest() -> void:
 ## lane by day: come back by night, pay him, or fight him.
 func test_bows_for_bywater() -> void:
 	var outcomes := {}
-	for path: String in ["unseen", "bribed", "fought"]:
+	for path: String in ["unseen", "bribed", "fought", "wain"]:
 		var st := QuestState.new(QuestBook.QUESTS)
 		st.flags["tale"] = Tale.HARVEST
 		st.gold = 6
@@ -3319,6 +3319,11 @@ func test_bows_for_bywater() -> void:
 				_talk(st, "searcher", ["Pay 5", "Go on"])
 				check(st.gold == 1 and st.flags.has("arms_bribed"), "five pennies to the Man in the lane")
 				_talk(st, "cotton", ["Soon"])
+			"wain":
+				check(Dialogue.new(QuestBook.DIALOGUES["jolly"], st).node_id == "wain", "Jolly at the wain")
+				_talk(st, "jolly", ["Put the bundle in the wain"])
+				check(st.flags.has("arms_wain"), "the bows go up under the hay")
+				_talk(st, "cotton", ["Soon"])
 			"fought":
 				_talk(st, "searcher", ["No.", "Draw"])
 				check(st.flags.has("arms_hostile"), "he draws")
@@ -3332,7 +3337,13 @@ func test_bows_for_bywater() -> void:
 		check(Dialogue.new(QuestBook.DIALOGUES["dragon_landlord"], st).node_id.begins_with("arms_after"), "the landlord says nothing, carefully")
 		check(Dialogue.new(QuestBook.DIALOGUES["cotton"], st).node_id == "arms_after", "and Farmer Cotton talks of rabbits")
 		outcomes[path] = true
-	check(outcomes.size() == 3, "all three endings reached")
+	check(outcomes.size() == 4, "all four endings reached")
+	var w: Array = ShirePlan.hay_wain()
+	for sp: Vector2 in ShirePlan.lane_stumps():
+		check(sp.distance_to(w[0]) > 3.0, "the wain stands clear of the lane's stumps")
+	check(absf(ShirePlan.battle_lane(0.4).distance_to(w[0]) - 2.2) < 0.01, "on the lane, inside its hedges")
+	var ppl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
+	check(ppl.has("jolly"), "Jolly can be drawn")
 	var poor := QuestState.new(QuestBook.QUESTS)
 	var d := _talk(poor, "searcher", [])
 	check(not d.options().any(func(o): return String(o.text).contains("Pay 5")), "no bribing without the money")

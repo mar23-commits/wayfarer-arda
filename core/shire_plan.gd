@@ -1099,3 +1099,14 @@ static func harvest_rosie_spot(hm: HeightMap, _talking: bool) -> Vector2:
 	var h := cotton_farm(hm)
 	var f := float(h.facing)
 	return cotton_spot(hm) + Vector2(cos(f), -sin(f)) * 3.0
+
+## Bows for Bywater, Jolly Cotton's way: his father's hay-wain loading at the bottom of the lane,
+## below the Man who searches it, by day in the ARMS beat. [wain spot, yaw along the lane].
+static func hay_wain() -> Array:
+	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
+	var up := WorldLayout.BYWATER - r
+	return [battle_lane(0.4, 2.2), atan2(up.x, up.y)]
+
+static func jolly_spot() -> Vector2:
+	var w: Array = hay_wain()
+	return (w[0] as Vector2) + Vector2(cos(float(w[1])), -sin(float(w[1]))) * 1.6

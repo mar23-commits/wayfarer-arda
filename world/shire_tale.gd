@@ -99,6 +99,8 @@ var _cotton: Person
 var _cotton_hailed := false
 var _gatherer: Foe
 var _harvest_rosie: Person
+var _wain: Node3D
+var _jolly: Person
 var _harvest_picked := 0
 var _gatherer_hostile := false
 const SEARCHER := "searcher"
@@ -1827,6 +1829,56 @@ func _arms(st: QuestState, hp: Vector2) -> void:
 	if not _searcher_hostile and st.flags.has("arms_hostile"):
 		_searcher_hostile = true
 		story.director.make_hostile(SEARCHER)
+	_hay_wain(st, hp, by_day)
+
+## Jolly Cotton and his father's hay-wain at the lane's foot, by day in the ARMS beat, until the
+## bows have gone up under the hay (then the wain is gone up the lane, once unseen).
+func _hay_wain(st: QuestState, hp: Vector2, by_day: bool) -> void:
+	var w: Array = ShirePlan.hay_wain()
+	var wp: Vector2 = w[0]
+	var want := Tale.beat(st) >= Tale.ARMS and by_day and not st.flags.has("arms_wain") and not st.check({"quest": "bows_for_bywater", "done": true})
+	var far := hp.distance_to(wp) > 50.0 or not _seen(wp)
+	if want and _wain == null and far:
+		_wain = _build_wain(wp, float(w[1]))
+		var js := ShirePlan.jolly_spot()
+		var look := wp - js
+		_jolly = story.place_shire_person("jolly", Vector3(js.x, hm.height(js.x, js.y), js.y), atan2(look.x, look.y))
+	elif not want and _wain != null and far:
+		_wain.queue_free()
+		_wain = null
+		if _jolly:
+			_jolly.queue_free()
+			_jolly = null
+
+func _build_wain(at: Vector2, yaw: float) -> Node3D:
+	var wood := _planks(Color(0.55, 0.45, 0.33))
+	var hay := StandardMaterial3D.new()
+	hay.albedo_color = Color(0.8, 0.7, 0.42)
+	hay.roughness = 1.0
+	var n := Node3D.new()
+	n.name = "HayWain"
+	add_child(n)
+	n.position = Vector3(at.x, hm.height(at.x, at.y), at.y)
+	n.rotation.y = yaw
+	_part(n, _boxm(Vector3(1.6, 0.12, 3.0)), wood, Vector3(0, 0.85, 0))
+	for sd: float in [-1.0, 1.0]:
+		_part(n, _boxm(Vector3(0.07, 0.45, 3.0)), wood, Vector3(sd * 0.78, 1.12, 0))
+		for e: float in [-1.0, 1.0]:
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.55
+			wheel.bottom_radius = 0.55
+			wheel.height = 0.1
+			wheel.radial_segments = 14
+			_part(n, wheel, wood, Vector3(sd * 0.88, 0.55, e * 1.0), Vector3(0, 0, PI * 0.5))
+		_part(n, _boxm(Vector3(0.07, 0.07, 1.9)), wood, Vector3(sd * 0.4, 0.6, 2.3), Vector3(0.18, 0, 0))
+	var mound := SphereMesh.new()
+	mound.radius = 1.0
+	mound.height = 1.3
+	mound.radial_segments = 12
+	mound.rings = 6
+	var mi := _part(n, mound, hay, Vector3(0, 1.3, -0.2))
+	mi.scale = Vector3(0.85, 1.0, 1.45)
+	return n
 
 
 ## From the HOMECOMING beat the four are at Farmer Cotton's; from the BYWATER beat Men come up
