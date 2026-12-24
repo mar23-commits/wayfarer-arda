@@ -239,6 +239,42 @@ func _disc_mesh(r: float, t: float) -> CylinderMesh:
 		_shared[key] = cm
 	return _shared[key]
 
+## A hole's face and its hood, as _build_hole places them. Their triangles run clockwise seen from
+## outside: the other way round they are lit from within, and turf turns dark blue.
+static func face_mesh(rx: float, ry: float) -> ArrayMesh:
+	var nt := 20
+	var face := SurfaceTool.new()
+	face.begin(Mesh.PRIMITIVE_TRIANGLES)
+	face.set_normal(Vector3(0, 0.2, 0.98))
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01)]:   # clockwise: the side that is lit
+			face.set_uv(Vector2(v.x, v.y) * 0.25)
+			face.add_vertex(v)
+	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(rx, -0.6, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(-rx, 0.0, 0.01), Vector3(rx, 0.0, 0.01)]:
+		face.set_uv(Vector2(v.x, v.y) * 0.25)
+		face.add_vertex(v)
+	return MeshKit.finish(face)
+
+static func hood_mesh(rx: float, ry: float) -> ArrayMesh:
+	var nt := 20
+	var hood := SurfaceTool.new()
+	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := -ShirePlan.HOOD - 0.6
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
+		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
+		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
+		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
+		for q in [[p0, n0, 0.0], [p1, n1, 0.0], [p1, n1, back], [p0, n0, 0.0], [p1, n1, back], [p0, n0, back]]:
+			hood.set_normal((q[1] as Vector3).lerp(Vector3.UP, 0.75).normalized())   # lit as the grass round it is
+			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
+			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
+	return MeshKit.finish(hood)
+
 ## One hole: the bank (the back half of a low dome, turfed), its face (earth and stone, a half
 ## ellipse), the round door with its frame and knob, round windows, and a chimney pot on top.
 func _build_hole(h: Dictionary) -> void:
@@ -254,37 +290,10 @@ func _build_hole(h: Dictionary) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(p.x, floor_y, p.y))
 	# The face: a half ellipse of earth from below the yard to the bank's brow, with a stone front
 	# round the door.
-	var nt := 20
-	var face := SurfaceTool.new()
-	face.begin(Mesh.PRIMITIVE_TRIANGLES)
-	face.set_normal(Vector3(0, 0.6, 0.8) if big else Vector3(0, 0, 1))     # (turf is lit as the grass round it is)
-	for i in nt:
-		var a0 := PI * i / nt
-		var a1 := PI * (i + 1) / nt
-		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01)]:
-			face.set_uv(Vector2(v.x, v.y) * 0.25)
-			face.add_vertex(v)
-	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
-		face.set_uv(Vector2(v.x, v.y) * 0.25)
-		face.add_vertex(v)
-	_part(MeshKit.finish(face), _mats["turf" if big else "earth"], xf)
+	_part(face_mesh(rx, ry), _mats["turf" if big else "earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
 	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
-	var hood := SurfaceTool.new()
-	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var back := -ShirePlan.HOOD - 0.6
-	for i in nt:
-		var a0 := PI * i / nt
-		var a1 := PI * (i + 1) / nt
-		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
-		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
-		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
-		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
-		for q in [[p0, n0, 0.0], [p1, n1, back], [p1, n1, 0.0], [p0, n0, 0.0], [p0, n0, back], [p1, n1, back]]:
-			hood.set_normal((q[1] as Vector3).lerp(Vector3.UP, 0.75).normalized())   # lit as the grass round it is
-			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
-			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
-	_part(MeshKit.finish(hood), _mats["turf"], xf)
+	_part(hood_mesh(rx, ry), _mats["turf"], xf)
 	# Grass and weeds on it, hanging over the brow.
 	_part(_hood_greens(rx, ry), Bree.weed_material(), xf, "greens")
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
@@ -330,6 +339,11 @@ func _build_hole(h: Dictionary) -> void:
 			_round(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
 		_round(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
 		_round(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _paint(h.door))
+		for k in range(-2, 3):      # the door's boards
+			var gx := door_r * 0.36 * k
+			var seam := BoxMesh.new()
+			seam.size = Vector3(0.025, 2.0 * sqrt(door_r * door_r - gx * gx) - 0.1, 0.02)
+			_part(seam, _mats["wood"], xf * Transform3D(Basis(), Vector3(dx + gx, dc, 0.555 + dz)))
 		var knob := SphereMesh.new()
 		knob.radius = 0.08
 		knob.height = 0.16

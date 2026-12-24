@@ -1613,6 +1613,19 @@ func test_ponies_off_the_tether() -> void:
 ## windows look west over the river from a hill that stands above the valley; Bucklebury lies behind
 ## it, all of it between the Brandywine and the Hay; the road, the ferry and the gate are joined up.
 func test_buckland_from_the_plan() -> void:
+	for mesh: ArrayMesh in [Shire.face_mesh(50.0, 10.5), Shire.hood_mesh(50.0, 10.5), Shire.face_mesh(3.0, 3.0), Shire.hood_mesh(3.0, 3.0)]:
+		var arr := mesh.surface_get_arrays(0)
+		var at: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var lit: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var order = arr[Mesh.ARRAY_INDEX]
+		if order == null:
+			order = range(at.size())
+		var inside_out := 0
+		for k in range(0, order.size(), 3):
+			var out := (at[order[k + 2]] - at[order[k]]).cross(at[order[k + 1]] - at[order[k]])
+			if out.length() > 0.0001 and out.dot(lit[order[k]]) < 0.0:
+				inside_out += 1
+		check(inside_out == 0, "a hole's turf is lit from outside (%d triangles are not)" % inside_out)
 	var hm := heights()
 	var hall: Dictionary = ShirePlan.holes().filter(func(h): return h.kind == "brandy_hall")[0]
 	check(ShirePlan.hole_layout(hall).windows.size() in range(95, 110) and hall.doors == 3, "about a hundred windows and three great doors")
