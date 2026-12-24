@@ -414,3 +414,8 @@ What was decided and why. Newest first.
 - 23 Dec 2026 (hedges): every hedge (Bree's, the High Hay, the bounds, the Bywater lane, Ferny's garden)
   is grown by `world/hedge.gd`: a solid leafy body with sprays on it, in 40 m lengths, the sprays
   drawn to 170 m. Bree's hedge can still be walked through, as before; the High Hay cannot.
+- 24 Dec 2026 (trees): Marcus saw leaves floating beside the trees and asked for saplings, young and old
+  trees if that is lighter to draw. Every leaf now hangs on a drawn twig and every twig is rooted on a
+  limb; trees have four ages (`TreeFactory.Age`), young at a wood's edge, old in its heart, lone field
+  trees mostly grown or old. The Chetwood's heart costs under half the triangles it did. Saplings can be
+  walked through and are not drawn far off.

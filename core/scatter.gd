@@ -98,23 +98,39 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 				item = Item.SHRUB
 			elif roll < 0.017:
 				item = Item.BOULDER
+			if is_tree(item):   # its variant is its age: one drawn shape for each kind and age
+				variant = age_at(wood, fposmod(rot * 57.3 + scl * 13.7, 1.0))
 			if item >= 0:
 				out.append({"kind": item, "variant": variant, "pos": Vector3(p.x, y, p.y), "rot": rot, "scale": scl})
 	return out
+
+## A tree's age (TreeFactory.Age: 0 sapling, 1 young, 2 grown, 3 old), by how deep in the wood it
+## stands: young growth at the wood's edge, old trees in its heart. In the open fields the lone
+## trees are grown or old. `luck` runs from 0 to 1.
+const AGES_DEEP := [0.2, 0.5, 0.86]    # the share up to and with saplings, young, grown trees
+const AGES_EDGE := [0.3, 0.72, 0.95]
+const AGES_FIELD := [0.05, 0.25, 0.7]
+static func age_at(wood: float, luck: float) -> int:
+	var shares: Array = AGES_FIELD if wood < 0.05 else (AGES_EDGE if wood < 0.5 else AGES_DEEP)
+	for age in 3:
+		if luck < float(shares[age]):
+			return age
+	return 3
 
 static func is_tree(kind: int) -> bool:
 	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE
 
 ## How wide the solid part of a placement is at the ground (a trunk, a rock), for collisions; 0 for
-## things you walk through (ferns, shrubs). Matches the trunks TreeFactory builds (base radius x 1.25).
-static func solid_radius(kind: int, scale: float) -> float:
+## things you walk through (ferns, shrubs, saplings). Trunks match TreeFactory.HABIT (radius x 1.25).
+const TRUNKS := {
+	Item.OAK: [0.0, 0.14, 0.62, 1.06],
+	Item.ASH: [0.0, 0.13, 0.38, 0.56],
+	Item.PINE: [0.0, 0.13, 0.34, 0.5],
+}
+static func solid_radius(kind: int, scale: float, age := 2) -> float:
+	if TRUNKS.has(kind):
+		return float(TRUNKS[kind][age]) * scale
 	match kind:
-		Item.OAK:
-			return 0.62 * scale
-		Item.ASH:
-			return 0.38 * scale
-		Item.PINE:
-			return 0.34 * scale
 		Item.BOULDER:
 			return 0.7 * scale
 		Item.MOSSY_ROCKS:

@@ -40,9 +40,10 @@ static func model_mesh(name: String) -> Mesh:
 func setup(hm: HeightMap, mask: Image) -> void:
 	var kinds := {Scatter.Item.OAK: TreeFactory.Kind.OAK, Scatter.Item.ASH: TreeFactory.Kind.ASH, Scatter.Item.PINE: TreeFactory.Kind.PINE}
 	for item in kinds:
-		for v in range(3):
-			_tree_near[[item, v]] = TreeFactory.build(kinds[item], 100 * item + v, 1)
-			_tree_far[[item, v]] = TreeFactory.build(kinds[item], 100 * item + v, 0)
+		for age: int in TreeFactory.Age.values():
+			_tree_near[[item, age]] = TreeFactory.build(kinds[item], 100 * item + age, 1, age)
+			if age != TreeFactory.Age.SAPLING:   # saplings are too small to see from afar
+				_tree_far[[item, age]] = TreeFactory.build(kinds[item], 100 * item + age, 0, age)
 	for item in PROP_MODELS:
 		var meshes: Array = []
 		for n in PROP_MODELS[item]:
@@ -59,7 +60,7 @@ func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 	var groups := {}
 	var solid: Array = []
 	for pl in Scatter.cell(hm, mask, c):
-		var r := Scatter.solid_radius(pl.kind, pl.scale)
+		var r := Scatter.solid_radius(pl.kind, pl.scale, pl.variant if Scatter.is_tree(pl.kind) else 2)
 		if r > 0.0:
 			solid.append([pl.pos, r])
 		var key: Array
@@ -78,7 +79,8 @@ func _build_cell(hm: HeightMap, mask: Image, c: Vector2i) -> void:
 		var list: Array = groups[key]
 		if Scatter.is_tree(key[0]):
 			_add_mm(_tree_near[key], list, 0.0, TREE_NEAR_END, true)
-			_add_mm(_tree_far[key], list, TREE_NEAR_END, TREE_FAR_END, false)
+			if _tree_far.has(key):
+				_add_mm(_tree_far[key], list, TREE_NEAR_END, TREE_FAR_END, false)
 		else:
 			_add_mm(_props[key[0]][key[1]], list, 0.0, PROP_END, key[0] == Scatter.Item.BOULDER or key[0] == Scatter.Item.MOSSY_ROCKS)
 

@@ -15,6 +15,8 @@
 - Hedges: `Hedge.grow` (`world/hedge.gd`, `shaders/hedge.gdshader`) for every hedge. Test `test_hedges_are_solid`.
 - Cloaks, skirts and long hair settle at once after a jump and hang with the body in backward steps
   (`Person._settle_cloth`). Still open: an elbow can show through the cloak at a run.
+- Trees: `TreeFactory.grow` (limbs and leaf sprays by kind and age, `HABIT`), `build` draws it near or far;
+  `LeafAtlas` paints the sprays; `Scatter.age_at` picks ages. Test `test_no_leaf_floats_beside_its_tree`.
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
