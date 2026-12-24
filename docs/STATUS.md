@@ -15,6 +15,8 @@
   (`_quarters`), each with a plain mesh for far off. The dike is about 810 x 860 m (was 500 x 400), the
   hill 100 m high, the streets cut into it level (`TerrainHeight._terraces`, `_footings`, `lay_street`).
   Bake after a change: `tools/bake_world.gd -- --only=-330,-460,640,520` (half a minute; the mask 3 more).
+  Found while measuring: campfires a kilometre off drew their lights' shadows (24 of 35 million triangles
+  by the Pony), and people were drawn at any distance; both stop near by now (`Fire`, `Person.SEEN_WITHIN`).
   Tests `test_bree_is_a_town_not_houses_in_a_field`, `test_bree_houses_stand_on_level_ground`,
   `test_bree_is_light_to_draw`. Next, by the same tools: Staddle, Combe, Archet, Hobbiton and Bywater,
   Michel Delving, Buckland, Rivendell. Run the tests side by side with `PART=1/4` to `4/4`.

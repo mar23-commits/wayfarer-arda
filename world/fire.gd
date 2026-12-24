@@ -42,6 +42,11 @@ func _ready() -> void:
 	_light.omni_range = 9.0
 	_light.position.y = 0.8
 	_light.shadow_enabled = true
+	# Its shadows are drawn six ways round: only while one is near enough to see them.
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 90.0
+	_light.distance_fade_length = 20.0
+	_light.distance_fade_shadow = 22.0
 	add_child(_light)
 
 func _particles(color: Color, amount: int, life: float, rise: float, size: float, glow: bool) -> GPUParticles3D:

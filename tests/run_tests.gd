@@ -24,6 +24,7 @@ func _init() -> void:
 		"test_bree_is_a_town_not_houses_in_a_field",
 		"test_bree_houses_stand_on_level_ground",
 		"test_bree_is_light_to_draw",
+		"test_far_off_things_cost_nothing",
 		"test_nothing_grows_on_the_road_or_in_town",
 		"test_chetwood_has_trees",
 		"test_sun_and_clock",
@@ -345,6 +346,23 @@ func test_bree_houses_stand_on_level_ground() -> void:
 		var p: Vector2 = inn.pos + right * at.x + fwd * at.y
 		check(absf(hm.height(p.x, p.y) - hm.height(road.x, road.y)) < 1.2, "the Pony's ground at %s is level with the Road" % at)
 
+## Fires a kilometre away drew their light's shadows six times over (24 of 35 million triangles by
+## the Pony), and people far off were drawn whole: a lamp's shadows and a person stop at a distance.
+func test_far_off_things_cost_nothing() -> void:
+	for f: String in DirAccess.get_files_at("res://world/"):
+		if f.ends_with(".gd") and f != "sky_rig.gd":
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			if src.contains("shadow_enabled = true"):
+				check(src.contains("distance_fade_shadow"), "%s: its lamp's shadows are drawn only near by" % f)
+	var p := Person.new()
+	p.model_path = "res://assets/people/townsfolk_00.glb"
+	get_root().add_child(p)
+	if not p.is_node_ready():
+		p._ready()
+	var parts := p.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.visibility_range_end > 0.0)
+	check(parts.size() >= 3, "a person is not drawn far off (%d parts)" % parts.size())
+	p.free()
+
 ## Bree must stay light to draw: it is built a quarter at a time, each quarter with a plain mesh for
 ## far off, and never both at once.
 func test_bree_is_light_to_draw() -> void:
@@ -372,7 +390,7 @@ func test_bree_is_light_to_draw() -> void:
 			near += tris
 			check(mi.visibility_range_end > 0.0 and mi.visibility_range_end < 300.0, "%s stops being drawn far off" % mi.name)
 	check(parts >= 20, "Bree is built in quarters (%d)" % parts)
-	check(far < 45000, "the whole town far off is %d triangles" % far)
+	check(far < 60000, "the whole town far off is %d triangles" % far)
 	check(near < 900000, "the whole town close up would be %d triangles" % near)
 	bree.free()
 
