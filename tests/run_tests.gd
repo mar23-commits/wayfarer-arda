@@ -389,11 +389,12 @@ func test_nothing_grows_on_the_road_or_in_town() -> void:
 				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0:
 					check(false, "item %d at %s is on the Road" % [pl.kind, p])
 					return
-				if WorldLayout.is_inside_town(p) and not planted.has(p):
+				if WorldLayout.is_inside_town(p):
 					check(false, "item %d at %s grows wild in town" % [pl.kind, p])
 					return
 	# Bree's own planted trees stand clear of its streets and buildings.
 	var solid := TownPlan.buildings(hm)
+	check(planted.size() > 500, "orchards and garden trees (%d)" % planted.size())
 	for p: Vector2 in planted:
 		check(WorldLayout.street_distance(p, 8.0) > 1.5, "the tree at %s is off the street" % p)
 		check(not solid.any(func(h): return h.pos.distance_squared_to(p) < 1600.0 and TownPlan._near_box(h, p) < 2.0), "and off the houses")
@@ -455,7 +456,7 @@ func test_world_has_natural_edges() -> void:
 	check(WorldLayout.forest_density(Vector2(5950.0, -700.0), 0.6) > 0.5, "and wooded")
 	check(WorldLayout.forest_density(WorldLayout.BARROWS[1], 0.6) < 0.1, "the Barrow-downs are bare grass")
 	check(th.height(WorldLayout.COMBE.x, WorldLayout.COMBE.y) < th.height(WorldLayout.COMBE.x + 160.0, WorldLayout.COMBE.y) - 8.0, "Combe lies in a deep valley")
-	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 120.0, "the Greenway crosses the Road by Bree's West-gate")
+	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 260.0, "the Greenway crosses the Road by Bree's West-gate")
 	# The land runs on past the edges (the horizon mesh uses the same rules), and nothing past the
 	# walls is reachable.
 	check(absf(th.height(WorldLayout.MAX.x + 500.0, 0.0) - th.height(WorldLayout.MAX.x - 10.0, 0.0)) < 120.0, "the land carries on past the edge")
@@ -1974,7 +1975,7 @@ func test_houses_are_of_stone_and_oak() -> void:
 			for i in (c as MeshInstance3D).mesh.get_surface_count():
 				var arr := (c as MeshInstance3D).mesh.surface_get_arrays(i)
 				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-	check(tris > 50000 and tris < 300000, "all of Bree's houses are %d triangles" % tris)
+	check(tris > 50000 and tris < 520000, "all of Bree's houses are %d triangles" % tris)
 	var hearths := bree.get_children().filter(func(c: Node) -> bool: return c is GPUParticles3D).size()
 	check(hearths > houses.size() * 0.4 and hearths < houses.size(), "most houses have a fire lit: %d of %d chimneys smoke" % [hearths, houses.size()])
 	check(bree._greens.size() == 2 and bree._yard_bodies.size() == 1, "greenery and yard things stand apart")
@@ -2026,7 +2027,7 @@ func test_hunting_and_the_hearth() -> void:
 	check(not Quarry.turns_on_you("boar", false, 15.0), "an unhurt boar with room runs")
 	var away := Quarry.flee_dir(Vector2(600, -500), Vector2(590, -500))
 	check(away.x > 0.5, "a beast runs away from you")
-	var into_town := Quarry.flee_dir(WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0), WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0 - 10.0))
+	var into_town := Quarry.flee_dir(WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 1.85), WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 1.85 - 10.0))
 	check(absf(into_town.x) > 0.3, "a beast fleeing toward Bree veers aside (%s)" % into_town)
 	# Dressing, cooking, eating.
 	var bag := {}
@@ -4622,7 +4623,7 @@ func test_hedges_are_solid() -> void:
 				var up := w.y - hm.height(w.x, w.z)
 				if up > 1.6:
 					tops.append(Vector2(w.x, w.z))
-	check(tris > 20000 and tris < 60000, "Bree's whole hedge is %d triangles" % tris)
+	check(tris > 20000 and tris < 85000, "Bree's whole hedge is %d triangles" % tris)
 	var open := 0
 	for p: Vector2 in WorldLayout.hedge_line():
 		if not WorldLayout.is_gate_gap(p, 9.0) and not tops.any(func(q: Vector2) -> bool: return q.distance_to(p) < 2.6):

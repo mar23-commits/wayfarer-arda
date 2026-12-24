@@ -419,3 +419,14 @@ What was decided and why. Newest first.
   limb; trees have four ages (`TreeFactory.Age`), young at a wood's edge, old in its heart, lone field
   trees mostly grown or old. The Chetwood's heart costs under half the triangles it did. Saplings can be
   walked through and are not drawn far off.
+- 24 Dec 2026 (towns): Marcus found Bree "a couple of houses randomly placed on a grass-field", gave plans
+  of eight towns to follow, scaled to the game, the largest to feel like those of Kingdom Come 2 and The
+  Witcher 3. Bree first. Checked against the books: the plans agree with them. Decided while building:
+  - Bree is built at the plan's full size, with the book's "some hundred stone houses" (125) rather than a
+    city's number: it feels large by its size, its full rows along the streets, sheds, yards, walls,
+    gardens and orchards.
+  - The Road is graded through the town and every house stands on ground levelled for it; the Pony's yard
+    is cut into the hill, as the book has it.
+  - Bree's hedge is solid now: one goes in and out by the gates (or over the open hill side, as drawn).
+  - Archet, Staddle, Combe, the Forsaken Inn and two camps moved a little to make room.
+  - 28 people are about in Bree by day (the 12 models in each other's clothes), on the lanes too.

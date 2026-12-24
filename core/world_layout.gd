@@ -251,8 +251,8 @@ static func start_position() -> Vector2:
 ## ponies (Ponies off the Tether) on the south-west edge of the Chetwood. Each is a level clearing.
 const CAMP_CLEARING := 16.0      # metres kept free of trees round a camp
 const CAMPS := {
-	"ulbert": Vector2(900.0, -560.0),
-	"pony_thieves": Vector2(1250.0, -20.0),
+	"ulbert": Vector2(925.0, -585.0),
+	"pony_thieves": Vector2(1150.0, -95.0),
 }
 static func camp(id: String) -> Vector2:
 	return CAMPS[id]

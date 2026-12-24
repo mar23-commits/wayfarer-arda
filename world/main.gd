@@ -62,6 +62,8 @@ func _ready() -> void:
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)
+	for c: Vector2i in bree.tree_solids:   # the town's trees are solid like the wild ones
+		flora.solids[c] = flora.solids.get(c, []) + bree.tree_solids[c]
 	east = EastLand.new()
 	add_child(east)
 	east.setup(heights)
@@ -473,7 +475,7 @@ func _tour(path: String, shot: String, wait: int) -> void:
 			await get_tree().process_frame
 			terrain.focus = walker.cam.global_position
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [base, w[0]])
-		print("tour saved ", w[0])
+		print("tour saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 func _process(_dt: float) -> void:
 	if not _ready_done:

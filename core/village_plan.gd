@@ -36,7 +36,7 @@ static func houses(hm: HeightMap, id: String) -> Array:
 			continue
 		if ShirePlan.holes().any(func(hh): return hh.village == id and p.distance_to(hh.pos) < float(hh.width) + 10.0):
 			continue   # clear of a hole's bank and yard (Staddle's holes)
-		if hm and TownPlan._slope_under(hm, h) > 4.0:
+		if hm and (TownPlan._slope_under(hm, h) > 4.0 or TownPlan.door_steps(hm, h).size() > 2):
 			continue
 		out.append(h)
 	if id == "archet" and not out.is_empty():

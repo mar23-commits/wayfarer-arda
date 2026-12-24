@@ -24,6 +24,7 @@ var _planks := {}              # surfaces of planks: the grain runs along the lo
 var _greens: Array[GeometryInstance3D] = []
 var _yard_bodies: Array[StaticBody3D] = []
 var _plain: Array = []         # what the far, plain mesh is made of: [surface, transform, foot, size, roof...]
+var _shadows: Array = []       # [full mesh, plain shadow caster] of each part
 var _lit_glass: SurfaceTool    # the surface of the windows that light at dusk
 var _panes: Array = []         # its windows: [lit, transform, middle, size]
 
@@ -34,12 +35,58 @@ func setup(heights: HeightMap) -> void:
 	for q: Dictionary in _quarters():
 		_build(q.houses, q.salt, q)
 	_hedge_and_gates()
+	_town_trees()
 	# The villages of Bree-land (chapter 1): Archet by the Chetwood, Staddle on the hill's slope.
 	for id: String in VillagePlan.VILLAGES:
 		_build(VillagePlan.houses(hm, id))
 	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
 	for id: String in ShirePlan.VILLAGES:
 		_build(ShirePlan.cottages(hm, id))
+
+## The town's planted trees: young oaks for the small broad trees of the orchards and gardens, grown
+## ones by the garths, an old one on the green. Drawn a quarter at a time like the houses, the full
+## tree only near by, so an orchard costs little. `solids` is filled for world/solids.gd as Flora's is.
+const TREE_NEAR := 70.0
+const TREE_FAR := 900.0
+const OAK_TALL := [1.8, 5.2, 10.5, 13.5]   # metres at scale 1, by age (TreeFactory.HABIT)
+var tree_solids := {}          # Scatter cell -> [[pos, radius]]
+
+func _town_trees() -> void:
+	var groups := {}
+	for t: Dictionary in TownPlan.trees(hm):
+		var age := 1 if t.size < 8.0 else 2 if t.size < 12.0 else 3
+		var scl: float = t.size / OAK_TALL[age]
+		var turn := fposmod(t.pos.x * 12.9898 + t.pos.y * 78.233, TAU)
+		var at := Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y) - 0.15, t.pos.y)
+		var key := [floori(t.pos.x / 64.0), floori(t.pos.y / 64.0), age]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * scl), at))
+		var c := Scatter.cell_of(t.pos)
+		if not tree_solids.has(c):
+			tree_solids[c] = []
+		tree_solids[c].append([at, Scatter.solid_radius(Scatter.Item.OAK, scl, age)])
+	var meshes := {}
+	for key: Array in groups:
+		for detail: int in [1, 0]:
+			if not meshes.has([key[2], detail]):
+				meshes[[key[2], detail]] = TreeFactory.build(TreeFactory.Kind.OAK, key[2], detail, key[2])
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = meshes[[key[2], detail]]
+			mm.instance_count = groups[key].size()
+			var mid := Vector3.ZERO
+			for x: Transform3D in groups[key]:
+				mid += x.origin / groups[key].size()
+			for i in groups[key].size():
+				mm.set_instance_transform(i, (groups[key][i] as Transform3D).translated(-mid))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.position = mid
+			mmi.visibility_range_begin = 0.0 if detail == 1 else TREE_NEAR
+			mmi.visibility_range_end = TREE_NEAR if detail == 1 else TREE_FAR
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if detail == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mmi)
 
 const QUARTER := 95.0          # metres of town in one mesh
 const NEAR_END := 120.0        # past this (and the mesh's own size) houses are drawn plain
@@ -290,6 +337,15 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	# The two must change over at one distance, so both are measured from the same middle.
 	far.custom_aabb = mi.get_aabb()
 	add_child(far)
+	# Its shadow is the plain mesh's, except on the higher settings (set_quality): glazing bars and
+	# pegs cost as much again in each of the sun's shadow maps, and hardly show there.
+	var caster := MeshInstance3D.new()
+	caster.mesh = far.mesh
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	caster.visibility_range_end = reach
+	caster.custom_aabb = mi.get_aabb()
+	add_child(caster)
+	_shadows.append([mi, caster])
 	# Walls, roofs, steps and fences are solid.
 	var faces := far.mesh.get_faces()
 	for f: Array in also.get("fences", []):
@@ -717,6 +773,9 @@ func _add_green(node: GeometryInstance3D) -> void:
 
 ## Quality: Low leaves out the ivy, weeds and yard things.
 func set_quality(level: int) -> void:
+	for s: Array in _shadows:
+		s[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level > 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s[1].visible = level <= 2
 	for g in _greens:
 		g.visible = level > 0
 	for b in _yard_bodies:   # nothing unseen to walk into

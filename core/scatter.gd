@@ -102,7 +102,6 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 				variant = age_at(wood, fposmod(rot * 57.3 + scl * 13.7, 1.0))
 			if item >= 0:
 				out.append({"kind": item, "variant": variant, "pos": Vector3(p.x, y, p.y), "rot": rot, "scale": scl})
-	out.append_array(town_trees(hm, c))
 	return out
 
 ## A tree's age (TreeFactory.Age: 0 sapling, 1 young, 2 grown, 3 old), by how deep in the wood it
@@ -117,18 +116,6 @@ static func age_at(wood: float, luck: float) -> int:
 		if luck < float(shares[age]):
 			return age
 	return 3
-
-## Bree's own trees in this cell: young oaks for the small broad trees of the orchards and gardens,
-## grown ones by the garths, an old one on the green.
-const OAK_TALL := [1.8, 5.2, 10.5, 13.5]   # metres at scale 1, by age (TreeFactory.HABIT)
-static func town_trees(hm: HeightMap, c: Vector2i) -> Array:
-	var out: Array = []
-	for t: Dictionary in TownPlan.trees(hm):
-		if cell_of(t.pos) == c:
-			var turn := fposmod(t.pos.x * 12.9898 + t.pos.y * 78.233, TAU)
-			var age := 1 if t.size < 8.0 else 2 if t.size < 12.0 else 3
-			out.append({"kind": Item.OAK, "variant": age, "pos": Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y), t.pos.y), "rot": turn, "scale": float(t.size) / OAK_TALL[age]})
-	return out
 
 static func is_tree(kind: int) -> bool:
 	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE

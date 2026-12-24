@@ -7,8 +7,17 @@
 - Grass that wraps round the camera, swaying in the wind.
 - Trees made in code (oak, ash, Scots pine), CC0 bushes, ferns, stones and stumps.
 - Sky with sun, moon, stars and clouds; real sun path by latitude and season; 30-minute day.
-- Bree from outside: about 95 stone houses, the inn, the hedge and dike, West-gate and South-gate,
+- Bree from outside: about 125 stone houses, the inn, the hedge and dike, West-gate and South-gate,
   chimney smoke, windows lit at night.
+- Bree from Marcus's plan (24 Dec): `docs/town_plans/` holds his sketches and text; `tools/plans/plan_to_gd.py`
+  turns a plan's SVG into data (`core/bree_sketch.gd`), and `core/town_plan.gd` lays the town out from it
+  (houses, sheds, walls, beds, trees, ricks). `world/bree.gd` builds it a quarter at a time
+  (`_quarters`), each with a plain mesh for far off. The dike is about 810 x 860 m (was 500 x 400), the
+  hill 100 m high, the streets cut into it level (`TerrainHeight._terraces`, `_footings`, `lay_street`).
+  Bake after a change: `tools/bake_world.gd -- --only=-330,-460,640,520` (half a minute; the mask 3 more).
+  Tests `test_bree_is_a_town_not_houses_in_a_field`, `test_bree_houses_stand_on_level_ground`,
+  `test_bree_is_light_to_draw`. Next, by the same tools: Staddle, Combe, Archet, Hobbiton and Bywater,
+  Michel Delving, Buckland, Rivendell. Run the tests side by side with `PART=1/4` to `4/4`.
 - Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
   `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
   `test_houses_are_of_stone_and_oak`.
