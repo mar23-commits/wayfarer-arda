@@ -118,6 +118,20 @@ static func blocks() -> Array:
 ## The doors of the house: [place on the ground before it, the way it faces].
 const DOORS := [[Vector2(-34.0, 15.0), 0.0], [Vector2(34.5, 11.5), 0.0], [Vector2(-41.0, 0.0), -PI * 0.5], [Vector2(-3.0, -22.5), PI], [Vector2(74.0, -15.5), 0.0], [Vector2(13.0, -22.5), PI]]
 
+## The streams that fall down the valley's sides: how far from the river they start, and where along it.
+const FALLS := [Vector2(-112.0, -60.0), Vector2(-112.0, 96.0), Vector2(100.0, 250.0)]
+
+## A stream's course from the valley's rim down to the river, close over the ground all the way.
+static func fall(hm: HeightMap, spot: Vector2) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var z := WorldLayout.RIVENDELL_HOUSE.y + spot.y
+	for k in 49:
+		var far := lerpf(absf(spot.x), WorldLayout.LOUDWATER_WIDTH * 0.5 - 1.0, k / 48.0)
+		var x := WorldLayout.loudwater_x(z) + signf(spot.x) * far
+		var bend := z + sin(k * 0.55) * 1.1
+		out.append(Vector3(x, maxf(hm.height(x, bend), WorldLayout.LOUDWATER_LEVEL) + 0.3, bend))
+	return out
+
 static func beds() -> Array:
 	var out: Array = []
 	# Herbs and flowers in short rows either side of the terrace, and the kitchen garden by the orchard.

@@ -69,13 +69,40 @@ func _box(local: Vector3, size: Vector3, mat: String, solid := true) -> MeshInst
 
 ## A pitched roof: a prism along local x, `w` long, `d` deep, rising `rise` over the walls' top.
 func _roof(local: Vector3, w: float, d: float, rise: float) -> void:
-	var pm := PrismMesh.new()
-	pm.size = Vector3(d + 1.2, rise, w + 1.2)
-	var mi := MeshInstance3D.new()
-	mi.mesh = pm
-	mi.material_override = _mats["roof"]
-	mi.transform = frame() * Transform3D(Basis(Vector3.UP, PI * 0.5), local + Vector3(0, rise * 0.5, 0))
-	add_child(mi)
+	_gabled(Transform3D(Basis(Vector3.UP, PI * 0.5), local), d, w, rise)
+
+## A roof of two slopes of slate reaching past the walls, over gables of the walls' own plaster with a
+## round-headed window high in each; `at` stands at the walls' top, the ridge along its z.
+func _gabled(at: Transform3D, across: float, long: float, rise: float) -> void:
+	var put := func(mesh: Mesh, mat: Material, local: Transform3D) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.transform = frame() * at * local
+		add_child(mi)
+	var gable := PrismMesh.new()
+	gable.size = Vector3(across, rise, long)
+	put.call(gable, _mats["stone"], Transform3D(Basis(), Vector3(0, rise * 0.5, 0)))
+	var pitch := atan2(rise, across * 0.5)
+	var slope := Vector2(rise, across * 0.5).length() + 0.8
+	for side: float in [-1.0, 1.0]:
+		var slab := BoxMesh.new()
+		slab.size = Vector3(slope, 0.22, long + 1.3)
+		var turn := Basis(Vector3.BACK, -side * pitch)
+		put.call(slab, _mats["roof"], Transform3D(turn, Vector3(side * cos(pitch) * (slope * 0.5), rise - sin(pitch) * slope * 0.5 + 0.12, 0)))
+		if rise >= 4.5:      # a carved board along the eaves, and a window in the gable
+			var pane := CylinderMesh.new()
+			for r: Array in [[0.75, 0.1, "dark_stone"], [0.55, 0.16, ""]]:
+				pane = CylinderMesh.new()
+				pane.top_radius = r[0]
+				pane.bottom_radius = r[0]
+				pane.height = r[1]
+				pane.radial_segments = 24
+				put.call(pane, _glass() if r[2] == "" else _mats[r[2]], Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, rise * 0.36, side * (long * 0.5 + 0.02))))
+		for end: float in [-1.0, 1.0]:      # the barge-boards
+			var board := BoxMesh.new()
+			board.size = Vector3(slope, 0.36, 0.12)
+			put.call(board, _mats["wood"], Transform3D(turn, Vector3(side * cos(pitch) * (slope * 0.5), rise - sin(pitch) * slope * 0.5, end * (long * 0.5 + 0.66))))
 
 var _pane: StandardMaterial3D
 ## The windows' glass, one for the whole house: lit at dusk.
@@ -95,6 +122,8 @@ func _windows_on(local: Vector3, w: float, count: int, face_z: float, height: fl
 	var out := signf(face_z)
 	for k in count:
 		var x := -w * 0.5 + w * (k + 0.5) / count
+		if RivendellPlan.DOORS.any(func(q): return absf(q[0].y - local.z - face_z) < 0.6 and absf(q[0].x - local.x - x) < 1.6):
+			continue
 		var c := local + Vector3(x, height, face_z)
 		var mi := _box(c, Vector3(0.9, 2.2, 0.12), "", false)
 		mi.material_override = m
@@ -202,7 +231,17 @@ func _build_wings() -> void:
 		if long_way:
 			for side: float in [-1.0, 1.0]:
 				for k in 6:
+					if RivendellPlan.DOORS.any(func(q): return absf(q[0].x - at.x - side * size.x * 0.5) < 0.6 and absf(q[0].y - at.y - lerpf(-0.42, 0.42, k / 5.0) * size.z) < 2.2):
+						continue
 					_side_window(Vector3(at.x + side * (size.x * 0.5 + 0.02), 3.2, at.y + lerpf(-0.42, 0.42, k / 5.0) * size.z), side)
+			# Dormers in the long roofs of the wings.
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					var z := at.y + lerpf(-0.27, 0.27, k / 2.0) * size.z
+					var x := at.x + side * size.x * 0.3
+					_box(Vector3(x, size.y + 1.9, z), Vector3(3.0, 2.0, 1.7), "stone", false)
+					_gabled(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, size.y + 2.9, z)), 1.7, 3.0, 1.1)
+					_side_window_small(Vector3(x + side * 1.52, size.y + 1.95, z))
 		# A chimney at the ridge's end.
 		if b[0] != "stable" and b[0] != "store":
 			_box(Vector3(at.x + (0.0 if long_way else size.x * 0.33), size.y + float(b[4]) * 0.75, at.y + (size.z * 0.33 if long_way else 0.0)), Vector3(1.1, float(b[4]) + 1.4, 1.1), "dark_stone", false)
@@ -229,8 +268,17 @@ func _build_wings() -> void:
 		_box(p + Vector3(s.x * 0.5 - 0.35, 4.05, z), Vector3(0.56, 0.2, 0.56), "dark_stone", false)
 	# Low walls where the lawn ends above the river, open where the way comes up from the bridge.
 	for w: Vector2 in [Vector2(-62.0, -12.0), Vector2(36.0, 64.0)]:
-		_box(Vector3((w.x + w.y) * 0.5, -0.35, 24.6), Vector3(w.y - w.x, 2.1, 0.5), "dark_stone")
-		_box(Vector3((w.x + w.y) * 0.5, 0.74, 24.6), Vector3(w.y - w.x + 0.2, 0.14, 0.7), "stone", false)
+		# In short lengths, so the wall bends with the lawn's edge as the river does.
+		var n := ceili((w.y - w.x) / 4.0)
+		for k in n:
+			var from := RivendellPlan.laid(Vector2(lerpf(w.x, w.y, float(k) / n), 24.6))
+			var to := RivendellPlan.laid(Vector2(lerpf(w.x, w.y, (k + 1.0) / n), 24.6))
+			var mid := (from + to) * 0.5
+			var turn := Transform3D(Basis(Vector3.UP, -(to - from).angle()), Vector3(mid.x, 0.0, mid.y))
+			var stones := _box(Vector3.ZERO, Vector3(from.distance_to(to) + 0.1, 2.1, 0.5), "dark_stone")
+			stones.transform = frame() * turn * Transform3D(Basis(), Vector3(0, -0.35, 0))
+			var coping := _box(Vector3.ZERO, Vector3(from.distance_to(to) + 0.2, 0.14, 0.7), "stone", false)
+			coping.transform = frame() * turn * Transform3D(Basis(), Vector3(0, 0.74, 0))
 
 func _front(p: Vector2) -> Vector3:
 	var q := RivendellPlan.laid(p)
@@ -241,13 +289,7 @@ func _ridge_roof(local: Vector3, w: float, d: float, rise: float, deep: bool) ->
 	if not deep:
 		_roof(local, w, d, rise)
 		return
-	var pm := PrismMesh.new()
-	pm.size = Vector3(w + 1.2, rise, d + 1.2)
-	var mi := MeshInstance3D.new()
-	mi.mesh = pm
-	mi.material_override = _mats["roof"]
-	mi.transform = frame() * Transform3D(Basis(), local + Vector3(0, rise * 0.5, 0))
-	add_child(mi)
+	_gabled(Transform3D(Basis(), local), w, d, rise)
 
 ## An arched window in a wing's side wall, which faces along x.
 func _side_window(c: Vector3, out: float) -> void:
@@ -266,6 +308,12 @@ func _side_window(c: Vector3, out: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		_box(c + Vector3(-out * 0.02, 0, side * 0.56), Vector3(0.1, 2.0, 0.22), "dark_stone", false)
 	_box(c + Vector3(out * 0.05, -1.08, 0), Vector3(0.26, 0.12, 1.3), "dark_stone", false)
+
+func _side_window_small(c: Vector3) -> void:
+	_box(c, Vector3(0.08, 1.2, 0.8), "", false).material_override = _glass()
+	for side: float in [-1.0, 1.0]:
+		_box(c + Vector3(0, 0, side * 0.46), Vector3(0.12, 1.3, 0.12), "wood", false)
+		_box(c + Vector3(0, side * 0.62, 0), Vector3(0.12, 0.12, 1.0), "wood", false)
 
 ## A door of oak in a frame of dressed stone, with an arched head; `yaw` turns it from facing the river.
 func _door(at: Vector3, yaw: float, size := Vector2(1.3, 2.2)) -> void:
@@ -352,12 +400,7 @@ func _build_bridge() -> void:
 
 ## Streams falling down the valley's sides, white over the rock.
 func _build_falls() -> void:
-	for spot: Vector2 in [Vector2(-70.0, -60.0), Vector2(-75.0, 96.0), Vector2(85.0, 250.0)]:
-		var z := WorldLayout.RIVENDELL_HOUSE.y + spot.y
-		var x := WorldLayout.loudwater_x(z) + spot.x
-		var top := hm.height(x, z)
-		var foot_x := WorldLayout.loudwater_x(z) + signf(spot.x) * 32.0
-		var foot := hm.height(foot_x, z)
+	for spot: Vector2 in RivendellPlan.FALLS:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.92, 0.95, 1.0, 0.75)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -370,14 +413,18 @@ func _build_falls() -> void:
 		_falls.append(m)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var a := Vector3(x, top + 0.3, z)
-		var b := Vector3(foot_x, foot + 0.2, z)
-		var across := Vector3(0, 0, 1.4)
-		var quad := [a - across, a + across, b + across, a - across, b + across, b - across]
-		var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
-		for k in 6:
-			st.set_uv(uvs[k])
-			st.add_vertex(quad[k] + Vector3(0, 0.6, 0))
+		var course := RivendellPlan.fall(hm, spot)
+		var n := course.size() - 1
+		var line: Array = []
+		for k in n + 1:
+			line.append([course[k], Vector3(0, 0, lerpf(0.8, 2.0, float(k) / n))])
+		for k in n:
+			var quad := [line[k][0] - line[k][1], line[k][0] + line[k][1], line[k + 1][0] + line[k + 1][1], line[k][0] - line[k][1], line[k + 1][0] + line[k + 1][1], line[k + 1][0] - line[k + 1][1]]
+			var v0 := k * 0.12
+			var uvs := [Vector2(0, v0), Vector2(1, v0), Vector2(1, v0 + 0.12), Vector2(0, v0), Vector2(1, v0 + 0.12), Vector2(0, v0 + 0.12)]
+			for c in 6:
+				st.set_uv(uvs[c])
+				st.add_vertex(quad[c])
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.mesh = MeshKit.finish(st)

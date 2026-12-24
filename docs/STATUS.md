@@ -31,10 +31,15 @@
   `centre`; `_shire_places` the named buildings; `story_ground` the tale's own ground). `ShirePlan` takes its holes and cottages
   from there. All bridges come from `VillagePlan.bridges()`; stand on them with `stand_height`. The Water, the Hill, the Pool's
   bank and the scarp over Michel Delving are in `core/terrain_height.gd`. To see a plan from above: `tools/plan_dump.gd`, then
-  `tools/plan_map.py`. Next: Rivendell.
+  `tools/plan_map.py`.
 - Buckland from the plan (24 Dec): village `bucklebury` in `VillagePlan`, with `squeeze` (narrower west to east than north to
   south). `HIGH_HAY_OFF` moved the Hay 200 m east and the Old Forest with it. Buck Hill: `TerrainHeight.buck_hill`. Brandy Hall:
   `ShirePlan.hole_layout` (`BRANDY_WINDOWS`). Test `test_buckland_from_the_plan`.
+- Rivendell from the plan (24 Dec): `core/rivendell_plan.gd` (in the house's own frame), built by `world/rivendell.gd` (`_build_wings`,
+  merged by material), its beds and trees by `world/bree.gd`, its folk by `DayPlan` (`rivendell` in `PLACES`, elf_1 to 3 in other
+  colours), their talk in `TalkBook.ELF_TALKS`. Land: `RivendellPlan.shelf`, `widening`, `TerrainHeight._valley_path`. The great hall
+  and its porch stay as they were: the Council, the feast and the Company's leaving are set by its frame. Test
+  `test_rivendell_from_the_plan`. All eight plans are now built.
 - Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
   stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
   `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).

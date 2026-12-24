@@ -257,13 +257,15 @@ func _build_hole(h: Dictionary) -> void:
 	var nt := 20
 	var face := SurfaceTool.new()
 	face.begin(Mesh.PRIMITIVE_TRIANGLES)
-	face.set_normal(Vector3(0, 0, 1))
+	face.set_normal(Vector3(0, 0.6, 0.8) if big else Vector3(0, 0, 1))     # (turf is lit as the grass round it is)
 	for i in nt:
 		var a0 := PI * i / nt
 		var a1 := PI * (i + 1) / nt
 		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01)]:
+			face.set_uv(Vector2(v.x, v.y) * 0.25)
 			face.add_vertex(v)
 	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
+		face.set_uv(Vector2(v.x, v.y) * 0.25)
 		face.add_vertex(v)
 	_part(MeshKit.finish(face), _mats["turf" if big else "earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank

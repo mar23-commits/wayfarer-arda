@@ -3499,6 +3499,16 @@ func test_rivendell() -> void:
 ## high moor to the bridge; the walks are level; and only Elves live there.
 func test_rivendell_from_the_plan() -> void:
 	var hm := heights()
+	for spot: Vector2 in RivendellPlan.FALLS:      # no stream hangs in the air, between its points either
+		var course := RivendellPlan.fall(hm, spot)
+		var high := 0.0
+		for k in course.size() - 1:
+			var m := (course[k] + course[k + 1]) * 0.5
+			high = maxf(high, m.y - maxf(hm.height(m.x, m.z), WorldLayout.LOUDWATER_LEVEL))
+		check(high < 1.0, "a stream keeps to the ground (%.1f m over it)" % high)
+		check(course[0].y - course[-1].y > 10.0, "and falls (%.0f m)" % (course[0].y - course[-1].y))
+	for b: Dictionary in RivendellPlan.beds():     # beds keep inside the lawn's wall
+		check(RivendellPlan.local(b.pos).y + b.size.y * 0.5 < 24.0, "a bed lies on the lawn, not through its wall")
 	for b: Dictionary in RivendellPlan.blocks():
 		for c: Vector2 in TownPlan.corners(b):
 			check(absf(hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR) < 1.0, "the %s stands on the shelf (%.1f)" % [b.kind, hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR])

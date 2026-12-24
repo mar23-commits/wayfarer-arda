@@ -463,6 +463,14 @@ What was decided and why. Newest first.
 ## 24 December 2026 (Buckland)
 - Buckland was 190 m wide, too narrow for the plan, so the High Hay and the Old Forest's edge moved 200 m east (the Forest is a little
   narrower for it). The plan is drawn together to 0.28 from west to east and 0.62 from north to south.
-- Brandy Hall is a front of about 70 m (the plan's is 300) with its three doors, 102 windows in three rows, and gardens open to the river.
+- Brandy Hall is a front of 88 m (the plan's is 300) with its three doors, 100 windows in three rows that step back up the hill, and gardens open to the river.
 - Crickhollow moved to a lane of its own by the Hay, east of the road.
 - Nobody is given work, a garden or a home that no way leads to; the old folk choose their benches first.
+
+## 24 December 2026 (Rivendell)
+- The plan's river runs east to west; the game's valley runs north to south, so the plan is turned with the house, which still looks
+  over the river. Drawn together to 0.62.
+- The house stands 12 m above the river (it was 7) on a longer shelf. The great hall with its porch is as it was, because the tale's
+  scenes are set there; ranges, wings, a second porch, stables, a smithy, a guest-house and a store stand round it.
+- The winding path comes down the western side from the moor in seven turns. The way along the valley's floor from the Ford stays.
+- 24 Elves live there by day and night. They smoke no pipes, and go by one (made-up) name.

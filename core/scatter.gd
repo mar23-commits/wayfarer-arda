@@ -75,7 +75,11 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 			var steep := hm.normal(p.x, p.y).y < 0.86          # about 30 degrees
 			var y := hm.height(p.x, p.y)
 			var item := -1
-			if steep:
+			if steep and wood > 0.15 and p.x > WorldLayout.RIVENDELL_HIGH.x - 700.0 and WorldLayout.rivendell_gorge(p) > 0.3 and hm.normal(p.x, p.y).y > 0.55:
+				# Rivendell's sides are wooded, steep as they are: pines above, broad trees lower down.
+				if roll < wood * 0.5:
+					item = Item.PINE if pick < smoothstep(WorldLayout.LOUDWATER_LEVEL + 15.0, WorldLayout.LOUDWATER_LEVEL + 50.0, y) else Item.ASH if pick < 0.75 else Item.OAK
+			elif steep:
 				if roll < 0.10:
 					item = Item.BOULDER if pick < 0.5 else Item.MOSSY_ROCKS
 			elif roll < wood * 0.62:
