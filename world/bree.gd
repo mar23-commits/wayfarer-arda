@@ -50,7 +50,8 @@ func setup(heights: HeightMap) -> void:
 	water.setup(hm, _mats["stone"], _mats["dressed"], _mats["wood"])
 	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
 	for id: String in ShirePlan.VILLAGES:
-		_build(ShirePlan.cottages(hm, id))
+		if not VillagePlan.VILLAGES.has(id):
+			_build(ShirePlan.cottages(hm, id))
 
 ## The town's planted trees: young oaks for the small broad trees of the orchards and gardens, grown
 ## ones by the garths, an old one on the green. Drawn a quarter at a time like the houses, the full
@@ -126,6 +127,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	_plain.clear()
 	_panes.clear()
 	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hedge := SurfaceTool.new(); hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plaster := SurfaceTool.new(); plaster.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var thatch := SurfaceTool.new(); thatch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var straw := SurfaceTool.new(); straw.begin(Mesh.PRIMITIVE_TRIANGLES)   # the Shire's newer, golden thatch
@@ -168,6 +170,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 		var floor_y := TownPlan.floor_height(hm, h)
 		# Hobbits build lower than Men (TownPlan.hobbit_built): low storeys, small doors, low windows.
 		var hob := TownPlan.hobbit_built(h)
+		_round_panes = hob
 		var storey_h := TownPlan.storey_height(h)
 		var wall_h: float = storey_h * h.storeys
 		var xf := Transform3D(Basis(Vector3.UP, h.facing), Vector3(h.pos.x, floor_y, h.pos.y))
@@ -254,6 +257,12 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 			for k: float in [-0.55, 0.55]:
 				_box(wood, xf, Vector3(-3.4 + k, 3.35, d * 0.5 + 1.6), Vector3(0.03, 0.3, 0.03), 1.0)
 		if h.kind == "inn_small":
+			# A thatched hood on two posts over the door.
+			var hood := Vector3(w * TownPlan.DOOR_X, 0, d * 0.5 + 0.8)
+			for k: float in [-1.0, 1.0]:
+				_box(wood, xf, hood + Vector3(k * 0.95, 1.0, 0.5), Vector3(0.15, 2.3, 0.15), 1.0)
+				_box(wood, xf, hood + Vector3(k * 0.95, 2.1, 0), Vector3(0.13, 0.15, 1.5), 1.0)
+			_gable_roof(straw if hob else thatch, wood, plaster, xf, hood + Vector3(0, 2.15, 0), Vector3(2.0, 0, 1.4), 0.75, true, 0.2, THATCHES[0], LIMES[1], look)
 			# A Shire inn's sign, hanging from a bracket by the door.
 			_box(wood, xf, Vector3(2.4, 2.9, d * 0.5 + 0.8), Vector3(0.1, 0.1, 1.6), 1.0)
 			_box(wood, xf, Vector3(2.4, 2.4, d * 0.5 + 0.12), Vector3(0.08, 1.1, 0.08), 1.0)   # the bracket's stay
@@ -321,13 +330,14 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	if not also.is_empty():
 		_works(also, walls, wood, thatch, slate, smoke_points, look)
 		_fences(also.fences, walls, wood)
+		_hedges(also.fences, hedge)
 		_ricks(also.ricks, thatch, look)
 		Crops.lay(self, hm, also.beds, _mats["earth"], NEAR_END + 60.0, look)
 	var mesh := ArrayMesh.new()
 	var pairs: Array = []
 	for k in PAINTS.size():
 		pairs.append([paints[k], "paint_%d" % k])
-	for pair in pairs + [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [straw, "straw"], [slate, "slate"], [wood, "wood"], [pot, "pot"], [dressed, "dressed"], [glass, "glass"], [dark_glass, "dark_glass"]]:
+	for pair in pairs + [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [straw, "straw"], [slate, "slate"], [wood, "wood"], [pot, "pot"], [dressed, "dressed"], [hedge, "hedge"], [glass, "glass"], [dark_glass, "dark_glass"]]:
 		var st: SurfaceTool = pair[0]
 		# An empty surface cannot be committed (nor its tangents made): skip it, whatever it is.
 		if not _filled.has(st):
@@ -395,6 +405,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 
 func _make_materials() -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.5)
+	_mats["hedge"] = TreeFactory.hedge_body_material()
 	(_mats["stone"] as StandardMaterial3D).albedo_color = Color(0.86, 0.85, 0.83)
 	_mats["plaster"] = _tex_mat("plastered_wall_02", 0.33)
 	_mats["thatch"] = Roofing.thatch(Roofing.OLD, 0.3, false)    # (world/roofing.gd: the one thatch rule)
@@ -808,6 +819,9 @@ func _quad(st: SurfaceTool, lx: Transform3D, q: Array, uv: Array, order: Array, 
 ## `facing` +1 for the front, -1 for the back): dark glass set back in a wooden frame with a cross
 ## of glazing bars, a stone sill under it and a lintel over it, and open shutters on some.
 func _window(glass: SurfaceTool, wood: SurfaceTool, stone: SurfaceTool, paint: SurfaceTool, xf: Transform3D, at: Vector3, size: Vector2, facing: float, shutters: bool) -> void:
+	if _round_panes:
+		_round_window(glass, wood, xf, at, maxf(size.x, size.y) * 0.5, facing)
+		return
 	var z := at.z + facing * 0.02
 	var fz := at.z + facing * 0.06
 	_box(glass, xf, Vector3(at.x, at.y, z), Vector3(size.x, size.y, 0.04), 1.0)
@@ -824,6 +838,32 @@ func _window(glass: SurfaceTool, wood: SurfaceTool, stone: SurfaceTool, paint: S
 	if shutters:
 		for side: float in [-1.0, 1.0]:
 			_box(paint, xf, Vector3(at.x + side * (size.x + f * 1.5) , at.y, at.z + facing * 0.05), Vector3(size.x * 0.5, size.y + f * 2.0, 0.05), 1.0)
+
+var _round_panes := false      # the house being built is a hobbits' one
+
+## A hobbits' window: round, in a ring of dark wood, with a cross of glazing bars.
+const PANE_SIDES := 16
+func _round_window(glass: SurfaceTool, wood: SurfaceTool, xf: Transform3D, at: Vector3, r: float, facing: float) -> void:
+	_filled[glass] = true
+	_filled[wood] = true
+	_panes.append([glass == _lit_glass, xf, at, Vector2(r, r) * 1.75, facing])
+	var rim := func(k: int, out: float, z: float) -> Vector3:
+		var a := TAU * k / PANE_SIDES
+		return at + Vector3(sin(a) * out, cos(a) * out, facing * z)
+	_tint = Color.WHITE
+	var n := Vector3(0, 0, facing)
+	var way := [0, 1, 2, 0, 2, 3] if facing < 0.0 else [0, 2, 1, 0, 3, 2]
+	for k in PANE_SIDES:
+		var mid := at + Vector3(0, 0, facing * 0.03)
+		_quad(glass, xf, [mid, rim.call(k, r, 0.03), rim.call(k + 1, r, 0.03)], [Vector2(0.5, 0.5), Vector2(0, 0), Vector2(0.1, 0)], [0, 2, 1] if facing < 0.0 else [0, 1, 2], n, 1.0)
+		var a := TAU * (k + 0.5) / PANE_SIDES
+		var outward := Vector3(sin(a), cos(a), 0)
+		var u0 := k * 0.18
+		var u1 := u0 + 0.18
+		_quad(wood, xf, [rim.call(k, r + 0.1, 0.1), rim.call(k, r - 0.02, 0.1), rim.call(k + 1, r - 0.02, 0.1), rim.call(k + 1, r + 0.1, 0.1)], [Vector2(u0, 0), Vector2(u0, 0.12), Vector2(u1, 0.12), Vector2(u1, 0)], way, n, 1.0)
+		_quad(wood, xf, [rim.call(k, r + 0.1, 0.0), rim.call(k, r + 0.1, 0.1), rim.call(k + 1, r + 0.1, 0.1), rim.call(k + 1, r + 0.1, 0.0)], [Vector2(u0, 0), Vector2(u0, 0.1), Vector2(u1, 0.1), Vector2(u1, 0)], way, outward, 1.0)
+	_box(wood, xf, at + Vector3(0, 0, facing * 0.05), Vector3(0.05, r * 2.0, 0.05), 1.0)
+	_box(wood, xf, at + Vector3(0, 0, facing * 0.05), Vector3(r * 2.0, 0.05, 0.05), 1.0)
 
 ## Timber framing on a plastered house: posts at the corners and beside the ends, a beam at the
 ## foot of the wall, at each floor and under the eaves, on all four sides.
@@ -1098,12 +1138,61 @@ func _fences(list: Array, walls: SurfaceTool, wood: SurfaceTool) -> void:
 		if f[2] == "stone":
 			_stone_length(walls, a, b)
 			continue
+		if f[2] == "hedge":
+			continue      # (_hedges)
 		var pa := Vector3(a.x, hm.height(a.x, a.y), a.y)
 		var pb := Vector3(b.x, hm.height(b.x, b.y), b.y)
 		_box(wood, Transform3D(Basis(Vector3.UP, a.angle_to_point(b)), pa), Vector3(0, 0.45, 0), Vector3(0.13, 1.4, 0.13), 1.0)
 		for y: float in [0.45, 0.92]:
 			var at := (pa + pb) * 0.5 + Vector3(0, y, 0)
 			_box(wood, Transform3D(Basis.looking_at(pb - pa), at), Vector3.ZERO, Vector3(0.05, 0.12, pa.distance_to(pb) + 0.1), 1.0)
+
+## The garden and field hedges of the Shire: clipped low and thick, shaped like every hedge
+## (world/hedge.gd) but laid in one mesh with the houses round about.
+const HEDGE_TALL := 1.25
+const HEDGE_WIDE := 1.0
+func _hedges(list: Array, st: SurfaceTool) -> void:
+	for f: Array in list:
+		if f[2] != "hedge":
+			continue
+		_filled[st] = true
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var from := a.dot(dir)
+		var rings: Array = []
+		for k in 3:
+			var p := a.lerp(b, k * 0.5) - dir * (0.12 if k == 0 else -0.12 if k == 2 else 0.0)
+			var y := hm.height(p.x, p.y)
+			var tall := HEDGE_TALL + sin(p.x * 0.9 + p.y * 1.3) * 0.14
+			var ring: Array = []
+			for c: Vector2 in Hedge.CUT:
+				var wide := HEDGE_WIDE * 0.5 * (1.0 + 0.16 * sin(p.x * 2.1 + c.x * 3.0 + p.y * 1.7))
+				var q := p + side * c.x * wide
+				ring.append(Vector3(q.x, y + (c.y * tall if c.y > 0.0 else -0.3), q.y))
+			rings.append(ring)
+		for k in 2:
+			var round_ := 0.0
+			for j in Hedge.CUT.size() - 1:
+				var q := [rings[k][j], rings[k + 1][j], rings[k + 1][j + 1], rings[k][j + 1]]
+				var long: float = (q[3] - q[0]).length()
+				for i: int in [0, 1, 3, 3, 1, 2]:
+					var c: Vector2 = Hedge.CUT[j if i < 2 else j + 1]
+					var out := side * c.x
+					st.set_normal(Vector3(out.x, (c.y - 0.45) * 1.4, out.y).normalized())
+					st.set_uv(Vector2(from + a.distance_to(b) * 0.5 * (k + (1 if i in [1, 2] else 0)), round_ + (0.0 if i < 2 else long)))
+					st.set_color(Color(0.0, clampf(c.y, 0.0, 1.0), 0.0))
+					st.add_vertex(q[i])
+				round_ += long
+		for e: int in [0, 2]:      # its ends, where nothing joins on
+			for j in range(1, Hedge.CUT.size() - 1):
+				for i: int in ([0, j, j + 1] if e == 0 else [0, j + 1, j]):
+					var c: Vector2 = Hedge.CUT[i]
+					st.set_normal(Vector3(dir.x, 0, dir.y) * (-1.0 if e == 0 else 1.0))
+					st.set_uv(Vector2(c.x * 0.5, c.y * HEDGE_TALL))
+					st.set_color(Color(0.0, clampf(c.y, 0.0, 1.0), 0.0))
+					st.add_vertex(rings[e][i])
 
 func _stone_length(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
 	_filled[st] = true
@@ -1207,6 +1296,8 @@ func _plain_mesh(fences: Array, ricks: Array) -> ArrayMesh:
 	for f: Array in fences:
 		if f[2] == "stone":
 			_stone_length(get_st.call("stone"), f[0], f[1])
+	if fences.any(func(f): return f[2] == "hedge"):
+		_hedges(fences, get_st.call("hedge"))
 	if not ricks.is_empty():
 		_ricks(ricks, get_st.call("straw"), null)
 	var mesh := ArrayMesh.new()

@@ -12,8 +12,8 @@ const NAMES := {
 	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver", "Hob Underhill", "Largo Tunnelly", "Tolman Burrows", "Bunce Banks"],
 	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse", "Daisy Underhill", "Myrtle Sandheaver", "Pansy Burrows", "Ruby Banks"],
 	# The Shire's own hobbits (made-up folk of old Shire families, none from the books).
-	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower"],
-	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand"],
+	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower", "Marl Goodbody", "Odger Noakes", "Jago Bunce", "Wat Sandyman", "Perrin Chubb", "Hamnet Burrows", "Bodger Grubb", "Tully Goodenough", "Corin Bracegirdle", "Nob Proudfoot", "Alfric Twofoot"],
+	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand", "Bryony Chubb", "Sorrel Goodbody", "Hazel Bunce", "Teasel Puddifoot", "Betony Burrows", "Fern Grubb", "Marjoram Twofoot", "Celery Goodenough", "Damson Proudfoot", "Linnet Bracegirdle", "Yarrow Sandyman"],
 }
 
 const TALKS := [

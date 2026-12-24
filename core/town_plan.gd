@@ -574,7 +574,7 @@ static func door_height(h: Dictionary) -> float:
 ## width of a corner.
 static func window_xs(h: Dictionary, storey: int) -> Array:
 	var w := float(h.size.x)
-	var n := maxi(2, int(w / 3.2))
+	var n := maxi(2, int(w / (2.5 if h.kind == "inn_small" else 3.2)))
 	var out: Array = []
 	for k in n:
 		var x := -w * 0.5 + (k + 0.5) * w / n

@@ -33,7 +33,7 @@ uniform float loud_level = 26.0;
 uniform float bw_x = -1640.0;       // the Brandywine (core/world_layout.gd brandywine_x)
 uniform float bw_half = 23.0;
 uniform float bw_level = 9.0;
-uniform vec2 water_pts[9];          // the Water's line (WorldLayout.THE_WATER)
+uniform vec2 water_pts[12];          // the Water's line (WorldLayout.THE_WATER)
 uniform float water_half = 4.0;
 uniform vec4 water_box = vec4(-1e9, -1e9, 1e9, 1e9);   // round the Water's line (x, z, x, z), to skip it elsewhere
 uniform vec3 pool = vec3(0.0, 0.0, -10.0);   // Bywater's pool (x, z, radius)
@@ -110,7 +110,7 @@ void vertex() {
 		keep *= smoothstep(sea_level + 0.6, sea_level + 1.4, h);   // none on the shore or under the sea
 		if (p.x > water_box.x && p.y > water_box.y && p.x < water_box.z && p.y < water_box.w) {
 			float wd = 1e9;
-			for (int i = 0; i < 8; i++) {
+			for (int i = 0; i < 11; i++) {
 				vec2 a = water_pts[i];
 				vec2 ab = water_pts[i + 1] - a;
 				float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);

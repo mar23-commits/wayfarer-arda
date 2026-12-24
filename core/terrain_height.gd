@@ -103,8 +103,15 @@ func _west_land(p: Vector2) -> float:
 	var dh := p.distance_to(WorldLayout.HOBBITON_HILL) / WorldLayout.HOBBITON_HILL_RADIUS
 	if dh < 2.5:
 		add += WorldLayout.HOBBITON_HILL_HEIGHT * exp(-dh * dh * 2.4)
+	# A long low bank north of Bywater's pool, with holes along its foot.
+	var bank := (p - WorldLayout.BYWATER_POOL - Vector2(16.0, -135.0)) / Vector2(170.0, 75.0)
+	if bank.length_squared() < 6.0:
+		add += 9.0 * exp(-bank.length_squared())
 	var swell := smoothstep(-0.5, 0.7, _broad.get_noise_2d(p.x * 3.2 + 900.0, p.y * 3.2))
 	add += WorldLayout.downs(p, WorldLayout.WHITE_DOWNS, WorldLayout.WHITE_DOWNS_RADII) * WorldLayout.WHITE_DOWNS_HEIGHT * (0.5 + 0.5 * swell)
+	# The scarp above Michel Delving: the Downs' chalk face, rising from the town's street.
+	var scarp := smoothstep(330.0, 200.0, absf(p.x - WorldLayout.TOWN_HOLE.x)) * smoothstep(22.0, -105.0, p.y - WorldLayout.TOWN_HOLE.y) * smoothstep(-400.0, -150.0, p.y - WorldLayout.TOWN_HOLE.y)
+	add += scarp * 17.0
 	var gh := WorldLayout.downs(p, WorldLayout.GREEN_HILLS, WorldLayout.GREEN_HILLS_RADII)
 	if gh > 0.0:
 		add += gh * WorldLayout.GREEN_HILLS_HEIGHT * (0.45 + 0.55 * (_mid.get_noise_2d(p.x * 0.7 + 2200.0, p.y * 0.7) * 0.5 + 0.5))
@@ -611,6 +618,9 @@ func _wet_land(p: Vector2, h: float) -> float:
 	if wc.x < 130.0:
 		var wl := water_level(wc.y)
 		var wside := wl + 1.0 + maxf(0.0, wc.x - WorldLayout.WATER_WIDTH * 0.5 - 6.0) * 0.08
+		# (Below the Hill the land climbs at once, so its lanes do too, with no step in the slope.)
+		if p.y < WorldLayout.HOBBITON.y:
+			wside += maxf(0.0, wc.x - 16.0) * 0.165 * (1.0 - smoothstep(300.0, 460.0, p.distance_to(WorldLayout.HOBBITON_HILL)))
 		var wk := 1.0 - smoothstep(80.0, 130.0, wc.x)
 		h = lerpf(h, minf(h, wside), wk)
 		if wc.x < 40.0:

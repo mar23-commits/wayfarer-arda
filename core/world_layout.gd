@@ -39,22 +39,27 @@ const OLD_FOREST := Vector2(-1090.0, 760.0)
 const OLD_FOREST_RADII := Vector2(300.0, 560.0)
 ## The Water: a small river that rises north-west of Hobbiton, runs past the Hill and through
 ## Bywater's pool, and east to the Brandywine north of the Bridge.
-const THE_WATER := [Vector2(-3560.0, -900.0), Vector2(-3300.0, -640.0), Vector2(-3110.0, -420.0), Vector2(-2980.0, -300.0),
-	Vector2(-2830.0, -205.0), Vector2(-2600.0, -175.0), Vector2(-2250.0, -215.0), Vector2(-1960.0, -270.0), Vector2(-1720.0, -300.0)]
+const THE_WATER := [Vector2(-3760.0, -900.0), Vector2(-3700.0, -610.0), Vector2(-3590.0, -380.0), Vector2(-3370.0, -341.0),
+	Vector2(-3060.0, -336.5), Vector2(-2932.0, -324.0), Vector2(-2779.0, -335.5), Vector2(-2626.0, -330.0),
+	Vector2(-2512.0, -315.0), Vector2(-2366.0, -305.0), Vector2(-1960.0, -270.0), Vector2(-1720.0, -300.0)]
 const WATER_WIDTH := 8.0
-## Hobbiton: the Hill, with Bag End dug into its south side, above the Water and the mill.
+## Hobbiton, laid out from Marcus's plan (docs/town_plans/hobbiton_bywater.md; core/village_plan.gd):
+## the wide Hill, with Bag End dug into its south side near the top; rows of holes round its foot;
+## the Water, the bridge and the mill below it.
 const HOBBITON_HILL := Vector2(-3060.0, -580.0)
-const HOBBITON_HILL_HEIGHT := 26.0
-const HOBBITON_HILL_RADIUS := 170.0
-const HOBBITON := Vector2(-3010.0, -410.0)
-## Bywater, by its pool on the Water, beside the Road a little south of Hobbiton.
-const BYWATER := Vector2(-2840.0, -120.0)
-const BYWATER_POOL := Vector2(-2860.0, -200.0)
-const BYWATER_POOL_RADIUS := 42.0
+const HOBBITON_HILL_HEIGHT := 32.0
+const HOBBITON_HILL_RADIUS := 250.0
+const BAG_END := HOBBITON_HILL + Vector2(0.0, 42.0)
+const HOBBITON := Vector2(-3036.0, -300.0)       # the crossroads by the bridge and the mill
+## Bywater, by its pool on the Water, between Hobbiton and the Road; the lane before the Green Dragon.
+const BYWATER := Vector2(-2552.0, -228.0)
+const BYWATER_POOL := Vector2(-2566.0, -328.0)
+const BYWATER_POOL_RADIUS := 44.0
 ## Frogmorton and the Three-Farthing Stone, and Michel Delving under the White Downs.
 const FROGMORTON := Vector2(-2240.0, 120.0)
-const MICHEL_DELVING := Vector2(-4300.0, 80.0)
-const WHITE_DOWNS := Vector2(-4450.0, -440.0)
+const MICHEL_DELVING := Vector2(-4300.0, -146.0)     # its market place
+const TOWN_HOLE := Vector2(-4300.0, -226.0)          # at the foot of the scarp, at the head of the street
+const WHITE_DOWNS := Vector2(-4450.0, -655.0)
 const WHITE_DOWNS_RADII := Vector2(760.0, 460.0)
 const WHITE_DOWNS_HEIGHT := 55.0
 ## The far west (22 Dec 2026; Marcus chose "Finish the tale to the last ship"): past Michel Delving

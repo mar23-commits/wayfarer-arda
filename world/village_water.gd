@@ -1,5 +1,6 @@
-## Combe's water: the brook down the dale, the mill-pond with the mill's wheel below it, the still
-## mere at the dale's end, and the old stone bridge the lane crosses on (core/village_plan.gd).
+## Combe's water: the brook down the dale, the mill-pond with the mill's wheel below it and the still
+## mere at the dale's end; and every bridge the villages' ways cross water on (VillagePlan.bridges):
+## Combe's old stone one, Hobbiton's by the mill, and plank footbridges.
 class_name VillageWater
 extends Node3D
 
@@ -8,7 +9,11 @@ var hm: HeightMap
 func setup(heights: HeightMap, stone: Material, dressed: Material, wood: Material) -> void:
 	hm = heights
 	_surface()
-	_bridge(stone, dressed)
+	for b: Dictionary in VillagePlan.bridges():
+		if b.foot:
+			_footbridge(b, wood)
+		else:
+			_bridge(b, stone, dressed)
 	for h: Dictionary in VillagePlan.houses(hm, "combe"):
 		if h.kind == "mill":
 			var at: Vector2 = h.pos + Vector2(float(h.size.y) * 0.5 + 1.5, 0.0)
@@ -65,24 +70,20 @@ func _sheet(st: SurfaceTool, ring: PackedVector2Array, y: float) -> void:
 	for i: int in tri:
 		st.add_vertex(Vector3(ring[i].x, y, ring[i].y))
 
-const DECK_HALF := 9.0         # half the bridge's length
-const DECK_WIDE := 4.6
+const DECK_HALF := 9.0         # half the bridge's length (VillagePlan.bridges)
 const ARCH_HALF := 3.7
 ## One low arch under a humped deck, with parapets a cart's hub high. Solid to walk over.
-func _bridge(stone: Material, dressed: Material) -> void:
-	var b := VillagePlan.bridge()
-	if b.is_empty():
-		return
-	var c: Vector2 = b[0]
-	var dir: Vector2 = b[1]
+func _bridge(b: Dictionary, stone: Material, dressed: Material) -> void:
+	var c: Vector2 = b.pos
+	var dir: Vector2 = b.dir
 	var xf := Transform3D(Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(-dir.y, 0, dir.x)), Vector3(c.x, 0, c.y))
-	var water := TerrainHeight.brook_level(c)
+	var water := _level(b)
 	var ends: Array = []
 	for s: float in [-1.0, 1.0]:
 		var p := c + dir * s * DECK_HALF
 		ends.append(hm.height(p.x, p.y) - 0.05)
 	var deck := func(x: float) -> float:
-		return lerpf(ends[0], ends[1], (x / DECK_HALF + 1.0) * 0.5) + 1.0 * pow(cos(x / DECK_HALF * PI * 0.5), 2.0)
+		return VillagePlan.deck_height(hm, b, x)
 	var under := func(x: float) -> float:
 		if absf(x) < ARCH_HALF:
 			return water - 0.5 + 1.75 * sqrt(1.0 - pow(x / ARCH_HALF, 2.0))
@@ -91,7 +92,7 @@ func _bridge(stone: Material, dressed: Material) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cap := SurfaceTool.new()
 	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wide := DECK_WIDE * 0.5
+	var wide := float(b.width) * 0.5
 	var steps: Array[float] = []
 	for k in 13:
 		steps.append(lerpf(-DECK_HALF, -ARCH_HALF, k / 12.0))
@@ -133,8 +134,15 @@ func _bridge(stone: Material, dressed: Material) -> void:
 	MeshKit.finish(cap, mesh)
 	mesh.surface_set_material(0, stone)
 	mesh.surface_set_material(1, dressed)
+	_stand(mesh, "%sBridge" % String(b.village).capitalize())
+
+## The water's level under a bridge.
+func _level(b: Dictionary) -> float:
+	return TerrainHeight.brook_level(b.pos) if b.village == "combe" else hm.height(b.pos.x, b.pos.y) + 1.05
+
+func _stand(mesh: ArrayMesh, title: String) -> void:
 	var mi := MeshInstance3D.new()
-	mi.name = "CombeBridge"
+	mi.name = title
 	mi.mesh = mesh
 	mi.visibility_range_end = 900.0
 	add_child(mi)
@@ -146,6 +154,44 @@ func _bridge(stone: Material, dressed: Material) -> void:
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
+
+## A footbridge: planks laid across two long beams on trestles, with a handrail on each side.
+func _footbridge(b: Dictionary, wood: Material) -> void:
+	var dir: Vector2 = b.dir
+	var xf := Transform3D(Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(-dir.y, 0, dir.x)), Vector3(b.pos.x, 0, b.pos.y))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = b.half
+	var wide: float = float(b.width) * 0.5
+	var box := func(a: Vector3, size: Vector3, to := Vector3.INF) -> void:      # a beam from a to `to`, or a box round a
+		var frame := Transform3D(Basis(), a)
+		if to != Vector3.INF:
+			frame = Transform3D(Basis(Vector3.BACK, atan2(to.y - a.y, to.x - a.x)), (a + to) * 0.5)
+		var h := size * 0.5
+		for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+			var u := Vector3(n.y, n.z, n.x).abs()
+			var v := n.abs().cross(u).abs()
+			_face(st, xf * frame, [(n - u - v) * h, (n + u - v) * h, (n + u + v) * h, (n - u + v) * h], n)
+	var planks := int(half * 2.0 / 0.3)
+	for k in planks:
+		var x := (k + 0.5) / planks * half * 2.0 - half
+		box.call(Vector3(x, VillagePlan.deck_height(hm, b, x) - 0.04, sin(k * 7.3) * 0.04), Vector3(0.27, 0.08, wide * 2.0))
+	for k in 6:
+		var x0 := lerpf(-half, half, k / 6.0)
+		var x1 := lerpf(-half, half, (k + 1) / 6.0)
+		var y0 := VillagePlan.deck_height(hm, b, x0)
+		var y1 := VillagePlan.deck_height(hm, b, x1)
+		for s: float in [-1.0, 1.0]:
+			var z := s * (wide - 0.08)
+			box.call(Vector3(x0, y0 - 0.2, z), Vector3(x1 - x0 + 0.1, 0.24, 0.16), Vector3(x1, y1 - 0.2, z))
+			box.call(Vector3(x0, y0 + 0.92, z), Vector3(x1 - x0 + 0.1, 0.08, 0.1), Vector3(x1, y1 + 0.92, z))
+			var foot := xf * Vector3(x0, 0, z)
+			var low := hm.height(foot.x, foot.z) - 0.3
+			box.call(Vector3(x0, (low + y0 + 0.95) * 0.5, z), Vector3(0.13, y0 + 0.95 - low, 0.13))
+	st.generate_tangents()
+	var mesh := MeshKit.finish(st)
+	mesh.surface_set_material(0, wood)
+	_stand(mesh, "Footbridge")
 
 ## A four-cornered face with its normal `n` (in the bridge's frame), wound to face that way.
 func _face(st: SurfaceTool, xf: Transform3D, q: Array, n: Vector3) -> void:

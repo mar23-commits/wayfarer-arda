@@ -30,8 +30,17 @@ var _last_hour := -1.0
 var _clock := 0.0
 
 ## Those a town draws its folk from: the people we have, and more of them in each other's clothes.
-static func people_of(_id: String) -> Array:
-	return TownsfolkPlan.crowd(Townsfolk.read_list(Townsfolk.MANIFEST), 60)
+static func people_of(id: String) -> Array:
+	var list := Townsfolk.read_list(Townsfolk.MANIFEST)
+	if not id in VillagePlan.SHIRE:
+		return TownsfolkPlan.crowd(list, 60)
+	# The Shire's own hobbits, and Bree's hobbits' faces under Shire names among them.
+	var shire := Townsfolk.read_list("res://assets/people/shirefolk.json")
+	for one: Dictionary in list.filter(func(p): return p.get("kind", "") == "hobbit"):
+		var here := one.duplicate(true)
+		here.kind = "shire"
+		shire.append(here)
+	return TownsfolkPlan.crowd(shire, 60)
 
 func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 	hm = heights
@@ -48,7 +57,7 @@ func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 			var r := RandomNumberGenerator.new()
 			r.seed = folk.size() * 7919 + 13
 			one.merge({"town": id, "nth": nth[sort], "body": null, "slot": -1, "stop": 0, "way": PackedVector2Array(), "along": 0.0, "wait": 0.0, "leg": 0,
-				"pos": Vector2.ZERO, "face": 0.0, "speed": (HOBBIT_WALK if sort[0] == "hobbit" else WALK) * r.randf_range(0.9, 1.1), "since": 0.0})
+				"pos": Vector2.ZERO, "face": 0.0, "speed": (HOBBIT_WALK if sort[0] in ["hobbit", "shire"] else WALK) * r.randf_range(0.9, 1.1), "since": 0.0})
 			folk.append(one)
 
 ## The stalls, anvils, benches: each a mesh and a plain solid box.
@@ -192,7 +201,7 @@ func _embody(one: Dictionary) -> void:
 	one.body = p
 	one.halted = false
 	p.rotation.y = one.face
-	p.position = Vector3(one.pos.x, hm.height(one.pos.x, one.pos.y), one.pos.y)
+	p.position = Vector3(one.pos.x, VillagePlan.stand_height(hm, one.pos), one.pos.y)
 
 ## The person themself, in their own clothes, who can be talked to.
 func make_person(one: Dictionary, under: Node3D) -> Person:
@@ -231,7 +240,7 @@ func _show(one: Dictionary, dt: float, here: Vector2, indoors: bool) -> void:
 	var move: String = s.by if walking else s.do
 	if p.work != move:
 		p.work = move
-	var y := hm.height(one.pos.x, one.pos.y)
+	var y := VillagePlan.stand_height(hm, one.pos)
 	# Up the doorsteps, over the sill.
 	for q: Dictionary in ([s] if s.do == "inside" else []) + ([stops[(one.stop - 1 + stops.size()) % stops.size()]] if walking else []):
 		if q.has("step"):

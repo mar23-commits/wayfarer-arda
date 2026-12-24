@@ -29,19 +29,21 @@ func setup(heights: HeightMap) -> void:
 	# Bagshot Row's holes go in their own group: torn out for the quarry while Sharkey's Men hold the
 	# Shire (world/shire_tale.gd hides them then), dug out fresh in the spring of 3020.
 	var row_smoke: Array = []
-	for h: Dictionary in ShirePlan.holes():
-		var n0 := get_child_count()
-		var s0 := _smoke.size()
-		_build_hole(h)
-		for i in range(n0, get_child_count()):   # knobs, panes and flowers are not drawn from afar
-			var part := get_child(i) as GeometryInstance3D
-			if part:
-				part.visibility_range_end = 140.0 if part.get_aabb().get_longest_axis_size() * part.scale.x < 1.2 else 900.0
-		if ShirePlan.in_bagshot_row(h):
-			for i in range(n0, get_child_count()):
-				get_child(i).add_to_group("bagshot_row")
-			row_smoke.append_array(_smoke.slice(s0))
-			_smoke.resize(s0)
+	for row: bool in [false, true]:
+		_batch.clear()
+		for h: Dictionary in ShirePlan.holes():
+			if ShirePlan.in_bagshot_row(h) != row:
+				continue
+			var s0 := _smoke.size()
+			_cell = Vector2i(((h.pos as Vector2) / QUARTER).floor())
+			var n0 := get_child_count()
+			_build_hole(h)
+			if row:
+				for i in range(n0, get_child_count()):
+					get_child(i).add_to_group("bagshot_row")
+				row_smoke.append_array(_smoke.slice(s0))
+				_smoke.resize(s0)
+		_draw_batch("bagshot_row" if row else "")
 	_build_crickhollow()
 	Bree.add_smoke(self, _smoke)
 	var n1 := get_child_count()
@@ -165,6 +167,48 @@ func _mesh(mesh: Mesh, mat: Material, xf: Transform3D) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+const QUARTER := 95.0          # metres of holes drawn as one mesh
+const FINE := 140.0            # knobs, panes, frames and flowers are not drawn from further off
+var _batch := {}               # [quarter, "", "fine", "greens" or "blooms"] -> {material: [[mesh, transform], ...]}
+var _cell := Vector2i.ZERO
+
+## A part of a hole, to be drawn together with its neighbours' by _draw_batch: what is small, and
+## the plants, go in meshes of their own that are left out from afar.
+func _part(mesh: Mesh, mat: Material, xf: Transform3D, kind := "") -> void:
+	if kind == "" and mesh.get_aabb().get_longest_axis_size() < 1.2:
+		kind = "fine"
+	var key := [_cell, kind]
+	if not _batch.has(key):
+		_batch[key] = {}
+	if not _batch[key].has(mat):
+		_batch[key][mat] = []
+	_batch[key][mat].append([mesh, xf])
+
+func _draw_batch(group: String) -> void:
+	for key: Array in _batch:
+		var mesh := ArrayMesh.new()
+		for mat: Material in _batch[key]:
+			var st := SurfaceTool.new()
+			for part: Array in _batch[key][mat]:
+				st.append_from(part[0], 0, part[1])
+			MeshKit.finish(st, mesh)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.visibility_range_end = 900.0 if key[1] == "" else FINE + QUARTER * 0.5
+		if key[1] in ["greens", "blooms"]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key[1] == "blooms":
+			_blooms.append(mi)
+		if group != "":
+			mi.add_to_group(group)
+		add_child(mi)
+
+func _paint(c: Color) -> StandardMaterial3D:
+	if not _mats.has(c):
+		_mats[c] = _plain(c, 0.0, 0.55)
+	return _mats[c]
+
 func _solid(xf: Transform3D, size: Vector3) -> void:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -177,12 +221,23 @@ func _solid(xf: Transform3D, size: Vector3) -> void:
 
 ## A disc facing +z in the frame `xf`, at `at`, radius r, thickness t.
 func _disc(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> void:
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = t
-	cm.radial_segments = 28
-	_mesh(cm, mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+	_mesh(_disc_mesh(r, t), mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+
+## The same as a part of a hole.
+func _round(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> void:
+	_part(_disc_mesh(r, t), mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+
+func _disc_mesh(r: float, t: float) -> CylinderMesh:
+	var key := ["disc", r, t]
+	if not _shared.has(key):
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = t
+		cm.radial_segments = 24
+		cm.rings = 0
+		_shared[key] = cm
+	return _shared[key]
 
 ## One hole: the bank (the back half of a low dome, turfed), its face (earth and stone, a half
 ## ellipse), the round door with its frame and knob, round windows, and a chimney pot on top.
@@ -210,7 +265,7 @@ func _build_hole(h: Dictionary) -> void:
 			face.add_vertex(v)
 	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
 		face.add_vertex(v)
-	_mesh(MeshKit.finish(face), _mats["earth"], xf)
+	_part(MeshKit.finish(face), _mats["earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
 	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
 	var hood := SurfaceTool.new()
@@ -227,9 +282,9 @@ func _build_hole(h: Dictionary) -> void:
 			hood.set_normal((q[1] as Vector3).lerp(Vector3.UP, 0.75).normalized())   # lit as the grass round it is
 			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
 			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
-	_mesh(MeshKit.finish(hood), _mats["turf"], xf)
+	_part(MeshKit.finish(hood), _mats["turf"], xf)
 	# Grass and weeds on it, hanging over the brow.
-	_mesh(_hood_greens(rx, ry), Bree.weed_material(), xf).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_part(_hood_greens(rx, ry), Bree.weed_material(), xf, "greens")
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	# Where the front, doors and windows go: ShirePlan.hole_layout (tested).
 	var lay := ShirePlan.hole_layout(h)
@@ -242,61 +297,59 @@ func _build_hole(h: Dictionary) -> void:
 	if big:
 		var front := BoxMesh.new()
 		front.size = Vector3(front_w, front_h, 0.5)
-		_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
+		_part(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
 		# Dressed work on the long front: a plinth along its foot, a cornice under the turf, and
 		# pilasters at its ends, so it reads as built, not as a slab.
 		for band: Array in [[0.2, Vector3(front_w + 0.3, 0.4, 0.7)], [front_h - 0.12, Vector3(front_w + 0.5, 0.26, 0.8)]]:
 			var bm := BoxMesh.new()
 			bm.size = band[1]
-			_mesh(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
+			_part(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
 		for px: float in [-front_w * 0.5 + 0.25, front_w * 0.5 - 0.25]:
 			var pm := BoxMesh.new()
 			pm.size = Vector3(0.5, front_h - 0.4, 0.66)
-			_mesh(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, front_h * 0.5, 0.25)))
+			_part(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, front_h * 0.5, 0.25)))
 	else:
-		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
+		_round(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
 	var win_z := 0.47 if big else 0.06
 	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
 	for dx: float in lay.doors:
 		var dc := door_r + 0.05
 		var dz := 0.12 if big else 0.0   # great doors sit out on their stone rings
 		if big:   # a ring of dressed stone round each great door, standing proud of the front
-			_disc(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
-		_disc(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
-		_disc(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _plain(h.door, 0.0, 0.55))
+			_round(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
+		_round(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
+		_round(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _paint(h.door))
 		var knob := SphereMesh.new()
 		knob.radius = 0.08
 		knob.height = 0.16
 		var kx := dx if h.kind == "bag_end" else dx + door_r * 0.6
-		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
+		_part(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
 		# A step and a little path out from the door.
 		var step := BoxMesh.new()
 		step.size = Vector3(1.6, 0.18, 0.8)
-		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
+		_part(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
 	# Round windows either side of the doors, in one row (two rows at the greatest warrens).
 	for wpos: Vector2 in lay.windows:
 		if big:   # a ring of dressed stone round each window of a stone front
-			_disc(xf, Vector3(wpos.x, wpos.y, win_z - 0.01), 0.66, 0.06, _mats["stone"])
-		_disc(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
-		_disc(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
+			_round(xf, Vector3(wpos.x, wpos.y, win_z - 0.01), 0.66, 0.06, _mats["stone"])
+		_round(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
+		_round(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
 		# Glazing bars: a cross over the glass, so a lit window reads as a window and not a lamp.
 		for bar_size: Vector3 in [Vector3(0.06, 0.84, 0.05), Vector3(0.84, 0.06, 0.05)]:
 			var bar := BoxMesh.new()
 			bar.size = bar_size
-			_mesh(bar, _mats["wood"], xf * Transform3D(Basis(), Vector3(wpos.x, wpos.y, win_z + 0.07)))
+			_part(bar, _mats["wood"], xf * Transform3D(Basis(), Vector3(wpos.x, wpos.y, win_z + 0.07)))
 	# A garden: flower beds either side of the door and stepping stones down the yard.
 	if not big:
 		var bed_x := front_w * 0.5 + 0.9
 		for side in [-1.0, 1.0]:
 			var bed := BoxMesh.new()
 			bed.size = Vector3(1.5, 0.22, 1.1)
-			_mesh(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
+			_part(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
 			var kind := posmod(int(p.x * 13.0 + p.y * 7.0 + side * 3.0), BED_KINDS)
 			var at := xf * Transform3D(Basis(), Vector3(side * bed_x, 0.17, 1.2))
-			_mesh(_bed_leaves(kind), Bree.weed_material(), at).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var blooms := _mesh(_bed_flowers(kind), _flower_mat(), at)
-			blooms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_blooms.append(blooms)
+			_part(_bed_leaves(kind), Bree.weed_material(), at, "greens")
+			_part(_bed_flowers(kind), _flower_mat(), at, "blooms")
 		var sh2 := ShirePlan.hole_shape(h)
 		for k in int(float(sh2.yard) / 1.1):
 			var stone := CylinderMesh.new()
@@ -304,7 +357,7 @@ func _build_hole(h: Dictionary) -> void:
 			stone.bottom_radius = 0.34
 			stone.height = 0.08
 			stone.radial_segments = 8
-			_mesh(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
+			_part(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
 	# Chimney pots poking up through the turf.
 	for k in (3 if big else 1):
 		var cx := lerpf(-rx * 0.4, rx * 0.4, 0.5 if k == 0 and not big else float(k) / 2.0)
@@ -313,7 +366,7 @@ func _build_hole(h: Dictionary) -> void:
 		pot.top_radius = 0.22
 		pot.bottom_radius = 0.28
 		pot.height = 1.4
-		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
+		_part(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
 		if k == 0:   # lived in: smoke from the first pot (Bree's smoke)
 			_smoke.append(xf * Vector3(cx, top + 1.3, -rz * 0.4))
 

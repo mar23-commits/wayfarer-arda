@@ -22,11 +22,18 @@ static func bake(th: TerrainHeight) -> Image:
 	var low_x := RES_X / 4
 	var low_z := RES_Z / 4
 	var wood := Image.create(low_x, low_z, false, Image.FORMAT_L8)
-	for j in range(low_z):
+	WorldLayout.road_path()                          # (made once, before the worker threads read them)
+	WorldLayout.town_ellipse(Vector2.ZERO)
+	VillagePlan.near_village(Vector2.ZERO)
+	ShirePlan.near_hole(Vector2.ZERO)
+	var bytes := PackedByteArray()
+	bytes.resize(low_x * low_z)
+	var row := func(j: int) -> void:
 		for i in range(low_x):
 			var p := px_to_world((i + 0.5) * 4.0, (j + 0.5) * 4.0)
-			var d := WorldLayout.forest_density(p, th.wood_noise(p.x, p.y))
-			wood.set_pixel(i, j, Color(d, d, d))
+			bytes[j * low_x + i] = clampi(roundi(WorldLayout.forest_density(p, th.wood_noise(p.x, p.y)) * 255.0), 0, 255)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(row, low_z, -1, true))
+	wood.set_data(low_x, low_z, false, Image.FORMAT_L8, bytes)
 	wood.resize(RES_X, RES_Z, Image.INTERPOLATE_CUBIC)
 	var img := Image.create(RES_X, RES_Z, false, Image.FORMAT_RGBA8)
 	for j in range(RES_Z):
@@ -156,6 +163,12 @@ static func _village(img: Image, id: String) -> void:
 		if h.village == id:
 			for i in 4:
 				_trodden(img, h.pos + Vector2(sin(h.facing), cos(h.facing)) * (1.5 + i * 1.7), Vector2(1.6 if i > 0 else 4.0, 1.6), h.facing, 0.9, 1.6)
+	for kind: String in ["square", "yard"]:
+		for a: PackedVector2Array in VillagePlan.areas(id, kind):
+			var box := Rect2(a[0], Vector2.ZERO)
+			for q: Vector2 in a:
+				box = box.expand(q)
+			_each(img, box, func(p: Vector2) -> float: return (0.9 if kind == "square" else 0.5) if Geometry2D.is_point_in_polygon(p, a) else 0.0)
 	var w := VillagePlan.well(id)
 	if w != Vector2.INF:
 		_trodden(img, w, Vector2(3.0, 3.0), 0.0, 1.0, 5.0)

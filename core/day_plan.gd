@@ -12,7 +12,7 @@
 class_name DayPlan
 extends RefCounted
 
-const PLACES := ["bree", "archet", "staddle", "combe"]
+const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving"]
 const SEAT_TOP := 0.47        # metres: the top of a bench or stool
 
 static func path_of(id: String) -> String:
@@ -93,11 +93,12 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 	for h: Dictionary in VillagePlan.houses(hm, id):
 		if h.kind in ["inn", "inn_small"]:
 			inn = _home(h, hm, TownPlan.hobbit_built(h))
-		elif h.kind == "house":
+		elif h.kind == "house" and h.id != "11":      # (Farmer Cotton's is the tale's)
 			homes.append(_home(h, hm, TownPlan.hobbit_built(h)))
 	var holes: Array = VillagePlan.holes().filter(func(h): return h.village == id)
 	for h: Dictionary in holes:
-		homes.append(_hole_home(h, hm))
+		if not h.id in ["1", "row1", "row2", "row3", "sister", "town_hole"] and h.pos != ShirePlan.lockholes().pos:      # (nor Bag End and the Row, whose folk it knows)
+			homes.append(_hole_home(h, hm))
 	var smithy := {}
 	var barns: Array = []
 	for w: Dictionary in VillagePlan.works(id):
@@ -106,19 +107,30 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 		elif w.kind in ["barn", "mill", "woodyard", "stable"]:
 			barns.append(w)
 	barns.append_array(VillagePlan.houses(hm, id).filter(func(h): return h.kind == "mill"))
+	if barns.is_empty():      # no barn in the town: its sacks are fetched at the hall or the inn
+		barns = VillagePlan.houses(hm, id).filter(func(h): return h.kind in ["hall", "inn", "inn_small"])
 	var well := VillagePlan.well(id)
 	var green: Vector2 = well if well != Vector2.INF else (inn.door if not inn.is_empty() else v.centre)
-	var small: bool = id == "staddle"
+	var shire: bool = id in VillagePlan.SHIRE
+	if shire:
+		green = {"hobbiton": WorldLayout.HOBBITON, "bywater": WorldLayout.BYWATER}.get(id, well)
+	var small: bool = id == "staddle" or shire
 	var trades := {"archet": {"smith": 1, "seller": 1, "woodcutter": 6, "washer": 2, "water": 2, "carrier": 2, "sweeper": 2, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2},
 		"staddle": {"seller": 2, "woodcutter": 1, "washer": 2, "water": 3, "carrier": 1, "sweeper": 4, "gardener": 9, "picker": 2, "shopper": 3, "old": 3, "stroller": 2, "piper": 1},
-		"combe": {"smith": 1, "seller": 1, "woodcutter": 1, "washer": 3, "water": 1, "carrier": 4, "sweeper": 3, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "fisher": 2}}
+		"combe": {"smith": 1, "seller": 1, "woodcutter": 1, "washer": 3, "water": 1, "carrier": 4, "sweeper": 3, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "fisher": 2},
+		"hobbiton": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 3, "sweeper": 6, "gardener": 13, "picker": 4, "shopper": 5, "old": 5, "stroller": 5, "fisher": 2, "piper": 1},
+		"bywater": {"seller": 2, "woodcutter": 2, "washer": 3, "water": 2, "carrier": 2, "sweeper": 3, "gardener": 7, "picker": 1, "shopper": 3, "old": 4, "stroller": 3, "fisher": 3, "piper": 1},
+		"michel_delving": {"seller": 4, "woodcutter": 4, "washer": 5, "water": 3, "carrier": 3, "sweeper": 8, "gardener": 9, "picker": 1, "shopper": 8, "old": 6, "stroller": 8, "piper": 1}}
+	var wet := func(p: Vector2) -> bool:
+		return VillagePlan.wet_distance(id, p) < 1.4 and not VillagePlan.bridges().any(func(b): return p.distance_to(b.pos) < (5.0 if id == "combe" else 7.5) and absf((p - b.pos).cross(b.dir)) < float(b.width) * 0.5)
+	var fish: Array = [VillagePlan.mere()] if id == "combe" else [WorldLayout.BYWATER_POOL] if id == "bywater" else [Vector2(-3160.0, -335.5)] if id == "hobbiton" else []
 	return {"id": id, "box": Rect2(v.centre - Vector2.ONE * (float(v.radius) + 40.0), Vector2.ONE * (float(v.radius) + 40.0) * 2.0), "ways": ways, "homes": homes,
 		"blocks": VillagePlan.houses(hm, id) + VillagePlan.works(id), "holes": holes, "fences": VillagePlan.fences(id), "beds": VillagePlan.beds(id),
 		"trees": VillagePlan.trees(id), "ricks": VillagePlan.ricks(id),
-		"wet": func(p: Vector2) -> bool: return id == "combe" and VillagePlan.water_distance(p) < 1.4 and p.distance_to(VillagePlan.bridge()[0]) > 5.0,
+		"wet": wet, "kept": VillagePlan.story_ground(id),
 		"green": green, "well": well, "inn": inn, "gates": [], "smithy": smithy, "barns": barns,
-		"fish": [VillagePlan.mere()] if id == "combe" else [],
-		"wares": ["greens", "bread"], "scale": 0.82 if small else 1.0, "trades": trades[id], "hobbits": {"archet": 0.0, "staddle": 1.0, "combe": 0.35}[id], "seed": int(v.seed)}
+		"fish": fish,
+		"wares": ["bread", "greens", "pots", "cloth"] if id == "michel_delving" else ["greens", "bread"], "scale": 0.82 if small else 1.0, "trades": trades[id], "hobbits": {"archet": 0.0, "staddle": 1.0, "combe": 0.35}.get(id, 1.0), "seed": int(v.seed)}
 
 # ---- laying the ground --------------------------------------------------------------------------
 
@@ -140,6 +152,8 @@ static func ground(t: Dictionary, hm: HeightMap) -> TownGround:
 		g.add_box({"pos": h.pos - fwd * 2.6, "size": Vector2(8.0, 5.0), "facing": h.facing}, TownGround.SOLID, 0.0)
 	for f: Array in t.fences:
 		g.add_line(f[0], f[1], 0.2, TownGround.SOLID)
+	for k: Dictionary in t.get("kept", []):        # where the tale has its own business
+		g.add_box(k, TownGround.KEPT if k.get("open", false) else TownGround.SOLID, 0.0)
 	for r: Dictionary in t.get("ricks", []):
 		g.add_disc(r.pos, (r.size as Vector2).x * 0.5 + 0.6, TownGround.SOLID)
 	for tr: Dictionary in t.trees:
@@ -400,7 +414,7 @@ static func _choose(people: Array, used: Dictionary, trade: String, hobbit: bool
 	for i in people.size():
 		var p: Dictionary = people[i]
 		var score := float(used.get(i, 0)) * 2.0 + rng.randf()
-		if (p.get("kind", "") == "hobbit") != hobbit:
+		if (p.get("kind", "") in ["hobbit", "shire"]) != hobbit:
 			score += 100.0
 		if trade in WOMEN and not p.get("female", false) or trade in MEN and p.get("female", false):
 			score += 1.5 if trade in WOMEN else 20.0
@@ -525,7 +539,7 @@ static func _trade(trade: String, i: int, t: Dictionary, s: Dictionary, free: Di
 		"fisher":
 			if i >= s.fish.size():
 				return []
-			var f: Dictionary = s.fish[i * s.fish.size() / 2]
+			var f: Dictionary = s.fish[i * s.fish.size() / int(t.trades.fisher)]
 			s.things.append({"kind": "stool", "pos": f.pos, "facing": f.facing, "scale": t.scale})
 			stops = [_stop("sit_fish", f.pos, f.facing, 60.0, "", SEAT_TOP * float(t.scale))]
 			start = 6.4

@@ -912,7 +912,7 @@ func test_work_moves() -> void:
 ## work, home at night, none through a wall or on top of another.
 func test_a_day_in_every_town() -> void:
 	var hm := heights()
-	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24}
+	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60}
 	for id: String in DayPlan.PLACES:
 		var days := DayPlan.load_days(id)
 		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
@@ -1608,7 +1608,7 @@ func test_ponies_off_the_tether() -> void:
 ## north edge for the wolves to come to, and all on the compass.
 func test_villages_of_bree_land() -> void:
 	var hm := heights()
-	var fewest := {"archet": 45, "staddle": 10, "combe": 32}    # (the plans' 80, 5 and 60, drawn together)
+	var fewest := {"archet": 45, "staddle": 10, "combe": 32, "hobbiton": 60, "bywater": 22, "michel_delving": 90}    # (the plans' 80, 5 and 60, drawn together)
 	for id: String in VillagePlan.VILLAGES:
 		var v: Dictionary = VillagePlan.VILLAGES[id]
 		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
@@ -1623,11 +1623,11 @@ func test_villages_of_bree_land() -> void:
 			check(not TownPlan.touches(h, all.slice(0, i), 0.0), "%s building %d touches no other" % [id, i])
 			check(VillagePlan._off_ways(h), "%s building %d is off the lanes" % [id, i])
 			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s building %d" % [id, i])
-			check(VillagePlan.water_distance(h.pos) > float(h.size.y) * 0.5, "%s building %d is out of the water" % [id, i])
+			check(VillagePlan.wet_distance(id, h.pos) > float(h.size.y) * 0.5, "%s building %d is out of the water" % [id, i])
 			if i < hs.size():
 				check(TownPlan.door_steps(hm, h).size() <= 3, "%s house %d's door reaches the ground" % [id, i])
 				stone += 1 if h.walls == "stone" else 0
-		check(id == "combe" or stone == 0, "stone houses stand in Combe, not in %s" % id)
+		check(id == "combe" or stone == (1 if id == "hobbiton" else 0), "stone houses stand in Combe, not in %s (but for the mill)" % id)
 		for f: Array in VillagePlan.fences(id):
 			var m: Vector2 = (f[0] + f[1]) * 0.5
 			check(VillagePlan.way_distance(m, 4.0) > 0.0, "no wall of %s crosses a lane" % id)
@@ -1657,7 +1657,7 @@ func test_village_lanes_and_combes_brook() -> void:
 			for k in int(a.distance_to(b) / 8.0):
 				var p := a.lerp(b, k * 8.0 / a.distance_to(b))
 				var q := p + (b - a).normalized() * 8.0
-				if w.village != "combe" or VillagePlan.water_distance(p) > 10.0:
+				if VillagePlan.wet_distance(w.village, p) > 14.0:
 					steep = maxf(steep, absf(hm.height(q.x, q.y) - hm.height(p.x, p.y)) / 8.0)
 		check(steep < (0.45 if w.kind == "path" else 0.36), "%s's %s %s can be climbed (steepest %.2f)" % [w.village, w.kind, w.id, steep])
 	var line := VillagePlan.brook()
@@ -1679,9 +1679,10 @@ func test_village_lanes_and_combes_brook() -> void:
 		check(VillagePlan.way_distance(e, 5.0) < 0.5, "and on the lane")
 	for id: String in VillagePlan.VILLAGES:
 		for f: Dictionary in DayPlan.load_days(id).get("folk", []):
-			var hobbit: bool = f.who.get("kind", "") == "hobbit"
-			check(not hobbit or id != "archet", "no hobbits live in Archet")
-			check(hobbit or id != "staddle", "Staddle's people are hobbits")
+			var kind: String = f.who.get("kind", "")
+			check(kind != "hobbit" or id != "archet", "no hobbits live in Archet")
+			check(kind == "hobbit" or id != "staddle", "Staddle's people are hobbits")
+			check((kind == "shire") == (id in VillagePlan.SHIRE), "and the Shire's are the Shire's own")
 			for s: Dictionary in f.slots:
 				for q: Dictionary in s.stops:
 					for p: Vector2 in q.way:
@@ -3725,7 +3726,7 @@ func test_bagshot_row() -> void:
 	for stage: String in QuestBook.QUESTS["bagshot_row"].stages:
 		check(Story.TARGETS["bagshot_row"].has(stage), "the compass has somewhere to point for %s" % stage)
 	var row := ShirePlan.bagshot_row()
-	check(row.size() == 4, "four holes in Bagshot Row")
+	check(row.size() == 3, "three holes in Bagshot Row, as on the plan")
 	var gh := ShirePlan.gaffer_hole()
 	for p: Vector2 in ShirePlan.gaffer_things() + [ShirePlan.gaffer_spot(), ShirePlan.row_foreman_spot()]:
 		for h: Dictionary in row:
@@ -5009,7 +5010,7 @@ func test_bagshot_row_quarried() -> void:
 	check(ShirePlan.row_quarried(Tale.HOMECOMING) and ShirePlan.row_quarried(Tale.BYWATER), "a quarry when the hobbits come home")
 	check(not ShirePlan.row_quarried(Tale.NEW_ROW), "dug out fresh in the spring of 3020")
 	check(not ShirePlan.row_quarried(Tale.HOMECOMING, true), "not while the Gaffer's things wait on his step")
-	check(ShirePlan.bagshot_row().size() == 4 and ShirePlan.bagshot_row().has(ShirePlan.gaffer_hole()), "the Row's four holes, Number Three among them")
+	check(ShirePlan.bagshot_row().size() == 3 and ShirePlan.bagshot_row().has(ShirePlan.gaffer_hole()), "the Row's three holes, Number Three among them")
 	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"bagshot_row\")"), "the Row's holes can be hidden")
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_quarry") and src.contains("ShirePlan.row_quarried("), "the quarry shows in their place")
@@ -5059,7 +5060,7 @@ func test_the_old_grange() -> void:
 	if g.is_empty():
 		return
 	var p: Vector2 = g.pos
-	check(p.distance_to(WorldLayout.BYWATER) < 300.0 and p.distance_to(WorldLayout.HOBBITON) < 300.0, "between Bywater and Hobbiton")
+	check(p.distance_to(ShirePlan.old_mill(hm).pos) < 80.0, "by the mill at Hobbiton")
 	check(ShirePlan.grange_stage(Tale.MILL) == 0 and ShirePlan.grange_stage(Tale.HOMECOMING) == 1 and ShirePlan.grange_stage(Tale.NEW_ROW) == 2, "the grange, then sheds, then cleared")
 	var big := {"pos": p, "size": ShirePlan.GRANGE_SIZE + Vector2(4.0, 12.0), "facing": g.facing}
 	for id: String in ["bywater", "hobbiton"]:
