@@ -483,3 +483,5 @@ What was decided and why. Newest first.
 - The Bridge Inn is pulled down while the Chief's Men hold the Shire, and stands again when it is put right, as in the book.
 - Hens, dogs, cats, sheep and cows live in the towns and on the farms, but not in Rivendell. They are made only near the player.
 - No children yet: the people models are grown folk, and shrunk ones would look wrong.
+- The High Hay runs on from its north corner to the Brandywine, 5.5 m high, so Buckland is entered from the north only by its gate.
+- No table, stall, bench or anvil stands in a street of any town, and the great Road counts as a street where it passes one.

@@ -43,6 +43,8 @@
 - Between the towns (24 Dec): `core/farm_plan.gd`: `LONE` (ten farms, hay barns, a shepherd's and a charcoal-burner's hut, the
   Bridge Inn, the lodge at the Hay Gate) and `HAMLETS` (lanes, plots, sheds and fields for Frogmorton, Stock, Bamfurlong and
   Tuckborough round their old cottages). Built by `world/bree.gd`, lived in by `DayPlan.places()` (= `TOWNS` + `FarmPlan.lived_in()`).
+  Buckland's gate and the High Hay's north end: `FarmPlan.HAY_NORTH_*`, built by `WestLand._build_hay_north`. After moving any of
+  them: `tools/bake_world.gd -- --farms`, then `tools/bake_days.gd`.
   The Bridge Inn is gone while the Shire is held (`Bree.set_bridge_inn`). Test `test_farms_between_the_towns`.
 - Farm animals (24 Dec): `DayPlan._animals` sets out hens, dogs and cats by the homes and sheep and cows in the pastures (baked
   with the days); `world/town_life.gd` makes them only near the hero; `world/farm_animal.gd` moves them (hens, sheep and cows are
