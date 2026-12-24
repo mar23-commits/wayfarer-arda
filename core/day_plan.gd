@@ -12,7 +12,7 @@
 class_name DayPlan
 extends RefCounted
 
-const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving"]
+const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury"]
 const SEAT_TOP := 0.47        # metres: the top of a bench or stool
 
 static func path_of(id: String) -> String:
@@ -99,6 +99,12 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 	for h: Dictionary in holes:
 		if not h.id in ["1", "row1", "row2", "row3", "sister", "town_hole"] and h.pos != ShirePlan.lockholes().pos:      # (nor Bag End and the Row, whose folk it knows)
 			homes.append(_hole_home(h, hm))
+	if id == "bucklebury":      # Brandy Hall is home to a great many: some come and go by each front door
+		var hall: Dictionary = ShirePlan.holes().filter(func(h): return h.kind == "brandy_hall")[0]
+		for x: float in ShirePlan.hole_layout(hall).doors:
+			for k in 2:
+				homes.append(_hole_home(hall.merged({"pos": hall.pos + Vector2(0.0, x)}, true), hm))
+		holes.append(hall)
 	var smithy := {}
 	var barns: Array = []
 	for w: Dictionary in VillagePlan.works(id):
@@ -109,6 +115,8 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 	barns.append_array(VillagePlan.houses(hm, id).filter(func(h): return h.kind == "mill"))
 	if barns.is_empty():      # no barn in the town: its sacks are fetched at the hall or the inn
 		barns = VillagePlan.houses(hm, id).filter(func(h): return h.kind in ["hall", "inn", "inn_small"])
+		if id == "bucklebury":      # (here Brandy Hall's cellars, by its middle door)
+			barns = [{"pos": WorldLayout.BRANDY_HALL, "size": Vector2(6.0, 2.0), "facing": -PI * 0.5}]
 	var well := VillagePlan.well(id)
 	var green: Vector2 = well if well != Vector2.INF else (inn.door if not inn.is_empty() else v.centre)
 	var shire: bool = id in VillagePlan.SHIRE
@@ -120,10 +128,11 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 		"combe": {"smith": 1, "seller": 1, "woodcutter": 1, "washer": 3, "water": 1, "carrier": 4, "sweeper": 3, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "fisher": 2},
 		"hobbiton": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 3, "sweeper": 6, "gardener": 13, "picker": 4, "shopper": 5, "old": 5, "stroller": 5, "fisher": 2, "piper": 1},
 		"bywater": {"seller": 2, "woodcutter": 2, "washer": 3, "water": 2, "carrier": 2, "sweeper": 3, "gardener": 7, "picker": 1, "shopper": 3, "old": 4, "stroller": 3, "fisher": 3, "piper": 1},
-		"michel_delving": {"seller": 4, "woodcutter": 4, "washer": 5, "water": 3, "carrier": 3, "sweeper": 8, "gardener": 9, "picker": 1, "shopper": 8, "old": 6, "stroller": 8, "piper": 1}}
+		"michel_delving": {"seller": 4, "woodcutter": 4, "washer": 5, "water": 3, "carrier": 3, "sweeper": 8, "gardener": 9, "picker": 1, "shopper": 8, "old": 6, "stroller": 8, "piper": 1},
+		"bucklebury": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 2, "sweeper": 6, "gardener": 10, "picker": 2, "shopper": 5, "old": 5, "stroller": 8, "fisher": 3, "piper": 1}}
 	var wet := func(p: Vector2) -> bool:
 		return VillagePlan.wet_distance(id, p) < 1.4 and not VillagePlan.bridges().any(func(b): return p.distance_to(b.pos) < (5.0 if id == "combe" else 7.5) and absf((p - b.pos).cross(b.dir)) < float(b.width) * 0.5)
-	var fish: Array = [VillagePlan.mere()] if id == "combe" else [WorldLayout.BYWATER_POOL] if id == "bywater" else [Vector2(-3160.0, -335.5)] if id == "hobbiton" else []
+	var fish: Array = [VillagePlan.mere()] if id == "combe" else [WorldLayout.BYWATER_POOL] if id == "bywater" else [Vector2(-3160.0, -335.5)] if id == "hobbiton" else [Vector2(WorldLayout.brandywine_x(715.0) + 4.0, 715.0)] if id == "bucklebury" else []
 	return {"id": id, "box": Rect2(v.centre - Vector2.ONE * (float(v.radius) + 40.0), Vector2.ONE * (float(v.radius) + 40.0) * 2.0), "ways": ways, "homes": homes,
 		"blocks": VillagePlan.houses(hm, id) + VillagePlan.works(id), "holes": holes, "fences": VillagePlan.fences(id), "beds": VillagePlan.beds(id),
 		"trees": VillagePlan.trees(id), "ricks": VillagePlan.ricks(id),
@@ -375,6 +384,10 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
 	var g := ground(t, hm)
 	var set_out := _set_out(t, g, rng)
 	g.make_net()
+	set_out.fish = set_out.fish.filter(func(f): return not g.way(f.pos, t.green).is_empty())      # (this side of the river)
+	var homes: Array = t.homes.filter(func(h): return not g.way(inside(h, 1.0).step, t.green).is_empty())      # (some doors are walled in)
+	t = t.duplicate()
+	t.beds = t.beds.filter(func(b): return not g.way(_off(b.pos, b.facing, 0.95, 0.0), t.green).is_empty())      # (nor is there a way into every garden)
 	var free := {"seats_noon": set_out.seats.duplicate(), "seats_eve": set_out.seats.duplicate(), "seats_day": set_out.seats.duplicate(),
 		"meets_noon": _pairs(set_out.meets), "meets_eve": _pairs(set_out.meets), "meets_day": _pairs(set_out.meets)}
 	free.meets_eve.reverse()
@@ -382,22 +395,28 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
 	var used := {}         # person number -> times used, so all get a turn
 	var folk: Array = []
 	var hobbits_left := 0.0
-	for trade: String in t.trades:
+	var trades: Array = t.trades.keys()
+	if trades.has("old"):
+		trades.erase("old")
+		trades.push_front("old")      # the old folk have first choice of the benches
+	for trade: String in trades:
 		for i in int(t.trades[trade]):
 			hobbits_left += float(t.hobbits)
 			var hobbit := hobbits_left >= 1.0 and trade != "gatekeeper"
 			if hobbit:
 				hobbits_left -= 1.0
 			var who := _choose(people, used, trade, hobbit, rng)
-			var work := _trade(trade, i, t, set_out, free, rng)
-			if work.is_empty():
-				continue
-			var near: Vector2 = work[0].stops[0].pos
-			var home := _choose_home(t.homes, lodgers, near, hobbit)
-			var one := _day(trade, i, work, home, t, g, free, rng)
-			if not one.is_empty():
-				one["who"] = who
-				folk.append(one)
+			for turn in 3:      # (where no way leads to the work, the next place for it is tried)
+				var work := _trade(trade, i + turn * int(t.trades[trade]), t, set_out, free, rng)
+				if work.is_empty():
+					break
+				var near: Vector2 = work[0].stops[0].pos
+				var home := _choose_home(homes, lodgers, near, hobbit)
+				var one := _day(trade, i, work, home, t, g, free, rng)
+				if not one.is_empty():
+					one["who"] = who
+					folk.append(one)
+					break
 	return {"things": set_out.things, "folk": folk}
 
 static func _pairs(meets: Array) -> Array:
@@ -598,6 +617,7 @@ static func _day(trade: String, i: int, work: Array, home: Dictionary, t: Dictio
 	else:
 		var from: float = work[0].from
 		slots.append(work[0])
+		work[0]["work"] = true
 		var noon := rng.randf_range(11.8, 12.6)
 		var back := noon + rng.randf_range(0.9, 1.4)
 		var here: Vector2 = work[0].stops[0].pos
@@ -657,7 +677,7 @@ static func _lay_ways(trade: String, slots: Array, home: Dictionary, g: TownGrou
 			if one.do == "inside" and one.pos == door.pos or not _walk(g, door, one).is_empty():
 				stops.append(one)
 		if stops.is_empty() or stops.all(func(q): return q.do == "inside") and not s.stops.all(func(q): return q.has("home") or q.do == "inside"):
-			if s.get("whole", false) or s == slots[0] and slots.size() < 3:
+			if s.get("whole", false) or s.get("work", false) or s == slots[0] and slots.size() < 3:      # (no way to the day's work: someone else's job)
 				return {}
 			continue
 		kept.append({"from": fposmod(float(s.from), 24.0), "stops": stops, "inn": s.get("inn", false)})

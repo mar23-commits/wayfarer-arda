@@ -116,11 +116,13 @@ func _west_land(p: Vector2) -> float:
 	if gh > 0.0:
 		add += gh * WorldLayout.GREEN_HILLS_HEIGHT * (0.45 + 0.55 * (_mid.get_noise_2d(p.x * 0.7 + 2200.0, p.y * 0.7) * 0.5 + 0.5))
 	add += WorldLayout.old_forest(p) * _mid.get_noise_2d(p.x * 1.3, p.y * 1.3) * 9.0
-	# Buck Hill, with Brandy Hall dug into its west side above the river.
-	var db := p.distance_to(ShirePlan.buck_hill()) / ShirePlan.BUCK_HILL_RADIUS
-	if db < 2.5:
-		add += ShirePlan.BUCK_HILL_HEIGHT * exp(-db * db * 2.4)
+	add += buck_hill(p)
 	return add
+
+## Buck Hill, long from north to south, with Brandy Hall dug into its west side above the river.
+static func buck_hill(p: Vector2) -> float:
+	var r := (p - ShirePlan.buck_hill()) / ShirePlan.BUCK_HILL_RADII
+	return ShirePlan.BUCK_HILL_HEIGHT * exp(-r.length_squared() * 2.4) if r.length_squared() < 6.0 else 0.0
 
 ## The Water's surface along its course, every WATER_STEP metres from its source: never rising,
 ## always a little under the land it runs through, meeting the Brandywine at the river's level.
@@ -604,7 +606,7 @@ func _wet_land(p: Vector2, h: float) -> float:
 	var bw := WorldLayout.brandywine_distance(p)
 	var bhalf := WorldLayout.BRANDYWINE_WIDTH * 0.5
 	if bw < WorldLayout.BRANDYWINE_VALLEY:
-		var bside := WorldLayout.BRANDYWINE_LEVEL + 3.5 + maxf(0.0, bw - bhalf - 14.0) * 0.06
+		var bside := WorldLayout.BRANDYWINE_LEVEL + 3.5 + maxf(0.0, bw - bhalf - 14.0) * 0.06 + buck_hill(p)
 		var bkv := 1.0 - smoothstep(WorldLayout.BRANDYWINE_VALLEY * 0.6, WorldLayout.BRANDYWINE_VALLEY, bw)
 		h = lerpf(h, minf(h, bside), bkv)
 		if bw < bhalf + 60.0:

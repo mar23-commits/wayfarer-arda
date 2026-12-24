@@ -912,7 +912,7 @@ func test_work_moves() -> void:
 ## work, home at night, none through a wall or on top of another.
 func test_a_day_in_every_town() -> void:
 	var hm := heights()
-	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60}
+	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60, "bucklebury": 45}
 	for id: String in DayPlan.PLACES:
 		var days := DayPlan.load_days(id)
 		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
@@ -921,6 +921,10 @@ func test_a_day_in_every_town() -> void:
 		var folk: Array = days.folk
 		check(folk.size() >= int(least.get(id, 20)), "%s: people enough (%d)" % [id, folk.size()])
 		var t := DayPlan.town(id, hm)
+		var planned := 0
+		for trade: String in t.trades:
+			planned += int(t.trades[trade])
+		check(folk.size() >= planned * 0.85, "%s: hardly anyone is without a way to their work (%d of %d)" % [id, folk.size(), planned])
 		var solid: Array = t.blocks
 		var at_ten := {}
 		var night := 0
@@ -1603,12 +1607,28 @@ func test_ponies_off_the_tether() -> void:
 	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
 	pony.free()
 
+## Buckland as the books and Marcus's plan have it: Brandy Hall's three doors and about a hundred
+## windows look west over the river from a hill that stands above the valley; Bucklebury lies behind
+## it, all of it between the Brandywine and the Hay; the road, the ferry and the gate are joined up.
+func test_buckland_from_the_plan() -> void:
+	var hm := heights()
+	var hall: Dictionary = ShirePlan.holes().filter(func(h): return h.kind == "brandy_hall")[0]
+	check(ShirePlan.hole_layout(hall).windows.size() in range(95, 110) and hall.doors == 3, "about a hundred windows and three great doors")
+	var top := ShirePlan.buck_hill()
+	check(hm.height(top.x, top.y) > hm.height(hall.pos.x - 60.0, hall.pos.y) + 12.0, "Buck Hill stands above its gardens")
+	for h: Dictionary in VillagePlan.houses(hm, "bucklebury") + VillagePlan.holes().filter(func(o): return o.village == "bucklebury"):
+		check(WorldLayout.in_buckland(h.pos) and WorldLayout.high_hay_x(h.pos.y) - h.pos.x > 12.0, "every house lies between the river and the Hay")
+		check(h.pos.x > hall.pos.x, "Bucklebury lies behind the Hall")
+	for p: Vector2 in [ShirePlan.ferry_east(), OldForest.gate(), ShirePlan.VILLAGES.crickhollow.centre]:
+		check(VillagePlan.way_distance(p) < 12.0, "a lane leads to the ferry, the gate in the Hay and Crickhollow (%.0f m)" % VillagePlan.way_distance(p))
+	check(VillagePlan.ways().any(func(w): return w.village == "bucklebury" and w.id == "R4" and (WorldLayout.road_distance(w.pts[0]) < 6.0 or WorldLayout.road_distance(w.pts[-1]) < 6.0)), "Buckland's road leaves the East Road")
+
 ## Staddle, Combe and Archet, laid out from the plans: outside Bree, off the Road, their houses in
 ## rows facing the lanes, apart and reached by their doors, no trees in them, a farm at Archet's
 ## north edge for the wolves to come to, and all on the compass.
 func test_villages_of_bree_land() -> void:
 	var hm := heights()
-	var fewest := {"archet": 45, "staddle": 10, "combe": 32, "hobbiton": 60, "bywater": 22, "michel_delving": 90}    # (the plans' 80, 5 and 60, drawn together)
+	var fewest := {"archet": 45, "staddle": 10, "combe": 32, "hobbiton": 60, "bywater": 22, "michel_delving": 90, "bucklebury": 30}    # (the plans' 80, 5 and 60, drawn together)
 	for id: String in VillagePlan.VILLAGES:
 		var v: Dictionary = VillagePlan.VILLAGES[id]
 		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
@@ -3050,7 +3070,7 @@ func test_the_shire_hobbits() -> void:
 			check((ShirePlan.VILLAGES[e.village].centre as Vector2).distance_to(p) < 160.0, "%d stands in their village" % e.person)
 			check(WorldLayout.water_closest(p).x > 5.0, "and not in the water")
 			check(p.distance_to(ShirePlan.bag_end()) > 6.0, "nobody idles on Bag End's step")
-	check(villages.size() >= 4, "they live in several villages")
+	check(villages.size() >= 3, "they live in several villages")     # (the plans' towns have DayPlan's folk)
 	check(plan.filter(func(e): return e.mode == "walk").size() == 3, "three of them walk about (a clear way was found)")
 	for i in list.size():
 		var t := TalkBook.for_person(i, "shire", bool(list[i].female))

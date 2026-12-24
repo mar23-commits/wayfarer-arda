@@ -12,13 +12,13 @@ const VILLAGES := {
 	"bywater": {"name": "Bywater", "centre": WorldLayout.BYWATER, "radius": 55.0, "cottages": 0, "seed": 4102},
 	"frogmorton": {"name": "Frogmorton", "centre": WorldLayout.FROGMORTON, "radius": 45.0, "cottages": 5, "seed": 4103},
 	"michel_delving": {"name": "Michel Delving", "centre": WorldLayout.MICHEL_DELVING, "radius": 70.0, "cottages": 0, "seed": 4104},
-	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL + Vector2(70.0, 110.0), "radius": 50.0, "cottages": 6, "seed": 4105},
+	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL + Vector2(74.0, 142.0), "radius": 70.0, "cottages": 0, "seed": 4105},
 	# Stock, on the west bank north of the ferry; Farmer Maggot's Bamfurlong in the Marish; the
 	# house at Crickhollow in a quiet lane of Buckland; Tuckborough and the Great Smials, the
 	# Tooks' great warren, in the Green Hill Country.
 	"stock": {"name": "Stock", "centre": Vector2(-1690.0, 520.0), "radius": 40.0, "cottages": 5, "seed": 4106},
 	"bamfurlong": {"name": "Bamfurlong", "centre": Vector2(-1800.0, 730.0), "radius": 28.0, "cottages": 3, "seed": 4107},
-	"crickhollow": {"name": "Crickhollow", "centre": Vector2(-1445.0, 500.0), "radius": 12.0, "cottages": 1, "seed": 4108},
+	"crickhollow": {"name": "Crickhollow", "centre": Vector2(-1230.0, 505.0), "radius": 12.0, "cottages": 1, "seed": 4108},
 	"tuckborough": {"name": "Tuckborough", "centre": Vector2(-2560.0, 600.0), "radius": 55.0, "cottages": 5, "seed": 4109},
 }
 
@@ -56,11 +56,13 @@ static func bag_end_spoiled(beat: int) -> bool:
 static func party_tree() -> Vector2:
 	return VillagePlan.PARTY_TREE
 
+## Brandy Hall has about a hundred windows, in three rows.
+const BRANDY_WINDOWS := 102
 ## Buck Hill: Brandy Hall's hill, just east of the Hall's front, which looks west to the river.
-const BUCK_HILL_HEIGHT := 14.0
-const BUCK_HILL_RADIUS := 70.0
+const BUCK_HILL_HEIGHT := 17.0
+const BUCK_HILL_RADII := Vector2(66.0, 125.0)
 static func buck_hill() -> Vector2:
-	return WorldLayout.BRANDY_HALL + Vector2(34.0, 0.0)
+	return WorldLayout.BRANDY_HALL + Vector2(54.0, 0.0)
 
 ## The Bucklebury Ferry: a raft on a rope across the Brandywine below the Hall.
 static func ferry_z() -> float:
@@ -85,7 +87,7 @@ static func holes() -> Array:
 		out.append({"pos": c + (v[1] as Vector2), "facing": float(v[2]), "width": 6.0, "door": Color(0.55, 0.4, 0.22), "kind": "hole", "doors": 1, "windows": 2, "village": v[0]})
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
-	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 16, "village": "bucklebury"})
+	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 80.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": BRANDY_WINDOWS, "village": "bucklebury"})
 	# The Great Smials: dug into the hillside above Tuckborough, looking south.
 	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
 	# The rows laid out from the plans (VillagePlan.holes): Bag End, Bagshot Row and the holes round
@@ -126,7 +128,7 @@ const HOOD := 4.0     # metres the turfed hood over a hole's face reaches back i
 static func hole_shape(h: Dictionary) -> Dictionary:
 	var w := float(h.width)
 	var big := ShirePlan.is_big(h)
-	var ry := 6.6 if h.kind in ["brandy_hall", "great_smials"] else (3.9 if big else 3.0)
+	var ry := 10.5 if h.kind == "brandy_hall" else 6.6 if h.kind == "great_smials" else (3.9 if big else 3.0)
 	return {"rx": w * 0.62, "rz": w * (0.55 if big else 0.95), "ry": ry, "bank": ry + 0.25,
 		"yard": 9.0 if big else 5.0, "yard_half": w * 0.62 + 1.5}
 
@@ -141,9 +143,9 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 	var rx: float = sh.rx
 	var ry: float = sh.ry
 	var big := is_big(h)
-	var two_rows: bool = h.kind in ["brandy_hall", "great_smials"]
+	var rows: int = {"brandy_hall": 3, "great_smials": 2}.get(h.kind, 1)
 	var front_w := minf(float(h.width) * 0.86, rx * 1.5)
-	var front_h := minf(2.7, ry - 0.3) if not big else (5.1 if two_rows else ry * 0.62)
+	var front_h := minf(2.7, ry - 0.3) if not big else (0.3 + 2.4 * rows if rows > 1 else ry * 0.62)
 	var door_r := 1.05 if h.kind == "bag_end" else 0.95
 	var n_doors := int(h.doors)
 	var doors: Array = []
@@ -152,7 +154,6 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 		var spread := minf(front_w * (0.4 if n_doors == 2 else 0.32), front_w * 0.5 - (door_r + 0.5) - 0.3)
 		doors.append(0.0 if n_doors == 1 else lerpf(-spread, spread, float(k) / (n_doors - 1)))
 	var windows: Array = []
-	var rows := 2 if two_rows else 1
 	var per := int(ceil(float(int(h.windows)) / rows))
 	var ring := door_r + (0.5 if big else 0.6)    # the stone ring round each door
 	for row in rows:
@@ -300,7 +301,7 @@ static func near_village(p: Vector2) -> bool:
 ## Where the Shire's hobbits are (assets/people/shirefolk.json, in order): which village, and whether
 ## they stroll between two doors or stand at one. Same entries as TownsfolkPlan.plan.
 const FOLK := [["frogmorton", "walk"], ["frogmorton", "stand"], ["tuckborough", "stand"], ["stock", "walk"],
-	["tuckborough", "stand"], ["bucklebury", "walk"]]
+	["tuckborough", "stand"]]
 const HOBBIT_STROLL := 0.9       # m/s
 
 ## A spot a step in front of each door in a village: [pos, facing (out from the door)]. Not Bag

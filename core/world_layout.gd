@@ -32,11 +32,11 @@ const BRANDYWINE_VALLEY := 420.0
 ## Buckland: the east bank south of the Bridge, between the river and the High Hay, a great hedge
 ## that keeps out the Old Forest. Brandy Hall stands on Buck Hill above the river.
 const BUCKLAND_Z := Vector2(170.0, 1250.0)      # its north and south ends
-const HIGH_HAY_OFF := 190.0                       # the Hay's distance east of the river
-const BRANDY_HALL := Vector2(-1480.0, 620.0)
+const HIGH_HAY_OFF := 390.0                       # the Hay's distance east of the river
+const BRANDY_HALL := Vector2(-1440.0, 620.0)     # the middle of its three front doors
 ## The Old Forest: old, close, unfriendly trees east of the Hay, west of the Barrow-downs.
-const OLD_FOREST := Vector2(-1090.0, 760.0)
-const OLD_FOREST_RADII := Vector2(300.0, 560.0)
+const OLD_FOREST := Vector2(-1010.0, 760.0)
+const OLD_FOREST_RADII := Vector2(265.0, 560.0)
 ## The Water: a small river that rises north-west of Hobbiton, runs past the Hill and through
 ## Bywater's pool, and east to the Brandywine north of the Bridge.
 const THE_WATER := [Vector2(-3760.0, -900.0), Vector2(-3700.0, -610.0), Vector2(-3590.0, -380.0), Vector2(-3370.0, -341.0),

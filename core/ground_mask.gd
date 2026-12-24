@@ -163,12 +163,12 @@ static func _village(img: Image, id: String) -> void:
 		if h.village == id:
 			for i in 4:
 				_trodden(img, h.pos + Vector2(sin(h.facing), cos(h.facing)) * (1.5 + i * 1.7), Vector2(1.6 if i > 0 else 4.0, 1.6), h.facing, 0.9, 1.6)
-	for kind: String in ["square", "yard"]:
-		for a: PackedVector2Array in VillagePlan.areas(id, kind):
-			var box := Rect2(a[0], Vector2.ZERO)
-			for q: Vector2 in a:
-				box = box.expand(q)
-			_each(img, box, func(p: Vector2) -> float: return (0.9 if kind == "square" else 0.5) if Geometry2D.is_point_in_polygon(p, a) else 0.0)
+	for a: PackedVector2Array in VillagePlan.areas(id, "square"):      # the market place: gravel, worn away at its edge
+		var ring := a.duplicate()
+		ring.append(a[0])
+		_each(img, _around(a), func(p: Vector2) -> float: return smoothstep(0.0, 7.0, WorldLayout.line_closest(ring, p)[0]) if Geometry2D.is_point_in_polygon(p, a) else 0.0, true)
+	for a: PackedVector2Array in VillagePlan.areas(id, "yard"):
+		_each(img, _around(a), func(p: Vector2) -> float: return 0.5 if Geometry2D.is_point_in_polygon(p, a) else 0.0)
 	var w := VillagePlan.well(id)
 	if w != Vector2.INF:
 		_trodden(img, w, Vector2(3.0, 3.0), 0.0, 1.0, 5.0)
@@ -189,13 +189,23 @@ static func _trodden(img: Image, at: Vector2, size: Vector2, facing: float, much
 		return much * (1.0 - smoothstep(0.0, out, Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length())))
 
 ## Raises the trodden share (G) of every pixel in `box` to what `much` gives for its middle.
-static func _each(img: Image, box: Rect2, much: Callable) -> void:
+static func _around(a: PackedVector2Array) -> Rect2:
+	var box := Rect2(a[0], Vector2.ZERO)
+	for q: Vector2 in a:
+		box = box.expand(q)
+	return box
+
+## Wears the ground (or, with `paved`, lays the road's gravel on it) as much as `much` says at each point.
+static func _each(img: Image, box: Rect2, much: Callable, paved := false) -> void:
 	var a := world_to_px(box.position)
 	var b := world_to_px(box.end)
 	for j in range(maxi(0, int(a.y)), mini(RES_Z, int(b.y) + 1)):
 		for i in range(maxi(0, int(a.x)), mini(RES_X, int(b.x) + 1)):
 			var g: float = much.call(px_to_world(i + 0.5, j + 0.5))
 			var col := img.get_pixel(i, j)
-			if g > col.g:
+			if paved and g > col.r:
+				col.r = g
+				img.set_pixel(i, j, col)
+			elif not paved and g > col.g:
 				col.g = g
 				img.set_pixel(i, j, col)

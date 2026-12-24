@@ -20,8 +20,11 @@ const VILLAGES := {
 	"hobbiton": {"name": "Hobbiton", "centre": WorldLayout.BAG_END + Vector2(0.0, 62.0), "origin": Vector2(0.0, 100.0), "radius": 330.0, "scale": 0.62, "gap": 7.0, "hole_gap": 17.0, "seed": 4101},
 	"bywater": {"name": "Bywater", "centre": WorldLayout.BYWATER, "origin": Vector2(1050.0, 480.0), "radius": 175.0, "scale": 0.62, "gap": 6.0, "hole_gap": 17.0, "seed": 4102},
 	"michel_delving": {"name": "Michel Delving", "centre": WorldLayout.MICHEL_DELVING, "origin": Vector2(0.0, 55.0), "radius": 330.0, "scale": 0.62, "gap": 3.5, "hole_gap": 17.0, "seed": 4104},
+	# Buckland is narrower here than on the plan, between the Brandywine and the High Hay: `squeeze` draws
+	# it together more from west to east than from north to south.
+	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL, "radius": 330.0, "scale": 0.62, "squeeze": Vector2(0.28, 0.62), "gap": 4.0, "hole_gap": 17.0, "seed": 4105},
 }
-const SHIRE := ["hobbiton", "bywater", "michel_delving"]
+const SHIRE := ["hobbiton", "bywater", "michel_delving", "bucklebury"]
 const WAY_KINDS := ["street", "lane", "road", "path"]
 ## The plan draws a palisade on Archet's wood side, but no book tells of one: left out.
 const ARCHET_PALISADE := false
@@ -37,12 +40,14 @@ const WITHIN := {
 	"hobbiton": Rect2(-620.0, -620.0, 1080.0, 1230.0),
 	"bywater": Rect2(800.0, 150.0, 560.0, 545.0),
 	"michel_delving": Rect2(-500.0, -300.0, 1010.0, 790.0),
+	"bucklebury": Rect2(-370.0, -620.0, 1230.0, 1240.0),
 }
 ## Where a plan's fields and pastures reach further out than its streets do.
 const FIELDS := {
 	"hobbiton": Rect2(-850.0, -620.0, 1555.0, 1380.0),
 	"bywater": Rect2(1070.0, -620.0, 290.0, 1330.0),
 	"michel_delving": Rect2(-680.0, -530.0, 1360.0, 950.0),
+	"bucklebury": Rect2(-190.0, -620.0, 1020.0, 1240.0),
 }
 ## The ways that join the villages to each other, to the Road and to the Greenway: [village, kind,
 ## id, width, points in the world]. An end near a lane's end is laid on it.
@@ -68,6 +73,14 @@ const LINKS := [
 	["michel_delving", "lane", "M2", 4.0, [Vector2(-4359.0, -143.0), Vector2(-4330.0, -141.0), Vector2(-4298.0, -142.0), Vector2(-4268.0, -145.0), Vector2(-4238.0, -149.0)]],
 	["michel_delving", "path", "S", 2.0, [Vector2(-4260.0, -203.0), Vector2(-4256.0, -222.0), Vector2(-4238.0, -243.0), Vector2(-4212.0, -258.0), Vector2(-4190.0, -286.5)]],
 	["michel_delving", "path", "S", 2.0, [Vector2(-4380.0, -199.0), Vector2(-4383.0, -222.0), Vector2(-4400.0, -240.0), Vector2(-4425.0, -258.0), Vector2(-4445.0, -283.0)]],
+	# Buckland: up from the Ferry to the Hall's doors and round its south end to the town; the road from
+	# the Bridge; Crickhollow's quiet lane; the way to the gate in the Hay; the path under the hill's holes.
+	["bucklebury", "lane", "R1", 4.0, [Vector2(-1540.0, 680.0), Vector2(-1518.0, 676.0), Vector2(-1494.0, 660.0), Vector2(-1472.0, 636.0), Vector2(-1454.0, 620.0)]],
+	["bucklebury", "lane", "R2", 4.0, [Vector2(-1454.0, 575.0), Vector2(-1453.0, 598.0), Vector2(-1454.0, 620.0), Vector2(-1453.0, 645.0), Vector2(-1454.0, 670.0), Vector2(-1452.0, 700.0), Vector2(-1443.0, 722.0), Vector2(-1429.0, 733.0)]],
+	["bucklebury", "road", "R4", 5.0, [Vector2(-1272.0, 236.0), Vector2(-1274.0, 200.0), Vector2(-1290.0, 160.0), Vector2(-1312.0, 125.0), Vector2(-1330.0, 91.0)]],
+	["bucklebury", "lane", "R6", 3.0, [Vector2(-1283.0, 562.0), Vector2(-1268.0, 552.0), Vector2(-1254.0, 536.0), Vector2(-1243.0, 522.0), Vector2(-1234.0, 514.0)]],
+	["bucklebury", "path", "G", 2.2, [Vector2(-1283.0, 640.0), Vector2(-1250.0, 636.0), Vector2(-1215.0, 641.0), Vector2(-1192.0, 640.0)]],
+	["bucklebury", "path", "H", 2.0, [Vector2(-1422.0, 741.0), Vector2(-1406.0, 728.0), Vector2(-1380.0, 727.0), Vector2(-1352.0, 721.0), Vector2(-1328.0, 706.0), Vector2(-1312.0, 684.0), Vector2(-1306.0, 655.0), Vector2(-1304.0, 620.0), Vector2(-1306.0, 585.0), Vector2(-1312.0, 555.0)]],
 	["bywater", "path", "N", 2.0, [Vector2(-2837.0, -350.0), Vector2(-2780.0, -356.0), Vector2(-2720.0, -362.0), Vector2(-2680.0, -374.0), Vector2(-2650.0, -386.0)]],
 	["bywater", "path", "H", 2.0, [Vector2(-2650.0, -386.0), Vector2(-2608.0, -394.0), Vector2(-2566.0, -397.0), Vector2(-2520.0, -389.0), Vector2(-2480.0, -372.0), Vector2(-2440.0, -350.0)]],
 	["bywater", "path", "B", 2.0, [Vector2(-2494.0, -378.0), Vector2(-2489.0, -350.0), Vector2(-2489.0, -313.0), Vector2(-2492.0, -285.0), Vector2(-2512.0, -262.0), Vector2(-2530.0, -248.0)]],
@@ -78,12 +91,16 @@ const LANE_FOOT := Vector2(-2514.0, 42.0)
 const LANE_TOP := Vector2(-2509.0, -100.0)
 
 static func sketch(id: String) -> GDScript:
-	return {"archet": ArchetSketch, "staddle": StaddleSketch, "combe": CombeSketch, "hobbiton": HobbitonSketch, "bywater": HobbitonSketch, "michel_delving": DelvingSketch}[id]
+	return {"archet": ArchetSketch, "staddle": StaddleSketch, "combe": CombeSketch, "hobbiton": HobbitonSketch, "bywater": HobbitonSketch, "michel_delving": DelvingSketch, "bucklebury": BucklandSketch}[id]
 
 ## A point of a village's plan in the world.
 static func at(id: String, p: Vector2) -> Vector2:
 	var v: Dictionary = VILLAGES[id]
-	return (v.centre as Vector2) + (p - (v.get("origin", Vector2.ZERO) as Vector2)) * float(v.scale)
+	return (v.centre as Vector2) + (p - (v.get("origin", Vector2.ZERO) as Vector2)) * drawn(id)
+
+## How much a plan is drawn together, from west to east and from north to south.
+static func drawn(id: String) -> Vector2:
+	return VILLAGES[id].get("squeeze", Vector2.ONE * float(VILLAGES[id].scale))
 
 ## Where something on the plan stands: as far from its street as the plan has it (in true metres),
 ## along a street drawn together.
@@ -99,11 +116,12 @@ static func place(id: String, p: Vector2) -> Vector2:
 			on = c[1]
 	var off := p - on
 	var keep := off.limit_length(TRUE_OFFSET)
-	return at(id, on) + keep + (off - keep) * float(VILLAGES[id].scale)
+	return at(id, on) + keep + (off - keep) * drawn(id)
 
 ## Whether a line of the plan is one of the village's ways (its R4 at Hobbiton is the East Road itself).
 static func is_way(id: String, l: Array) -> bool:
-	return l[0] in WAY_KINDS and not (id in ["hobbiton", "bywater"] and l[1] == "R4")
+	return l[0] in WAY_KINDS and not (id in ["hobbiton", "bywater"] and l[1] == "R4") \
+		and not (id == "bucklebury" and l[1] in ["R1", "R2", "R5", "R6"])
 
 static var _ways: Array = []
 ## Every lane, street and footpath of the villages, like WorldLayout.streets: {village, kind, id,
@@ -271,7 +289,7 @@ static func shire_water(p: Vector2) -> float:
 
 ## Metres from p to the water that runs by a village.
 static func wet_distance(id: String, p: Vector2) -> float:
-	return water_distance(p) if id == "combe" else shire_water(p) if id in SHIRE else INF
+	return water_distance(p) if id == "combe" else maxf(0.0, WorldLayout.brandywine_distance(p) - WorldLayout.BRANDYWINE_WIDTH * 0.5) if id == "bucklebury" else shire_water(p) if id in SHIRE else INF
 
 static func _off_area(a: PackedVector2Array, p: Vector2) -> float:
 	if Geometry2D.is_point_in_polygon(p, a):
@@ -353,7 +371,7 @@ static func _lay(id: String) -> Dictionary:
 	for b: Array in list:
 		if not (WITHIN[id] as Rect2).has_point(b[2]):
 			continue
-		if id in SHIRE and b[1] in ["2", "4", "5", "7", "8", "9", "11"]:
+		if id in SHIRE and b[1] in ["2", "4", "5", "7", "8", "9", "11"] or b[0] in ["ferry", "landing"]:
 			continue      # (laid below, _shire_places)
 		if b[0] in ["bridge", "well"] or (b[0] == "shed" and b[1] == ""):
 			continue
@@ -459,6 +477,10 @@ static func story_ground(id: String) -> Array:
 			{"pos": PARTY_TREE + Vector2(0.0, 6.0), "size": Vector2(48.0, 44.0), "facing": 0.0, "open": true}, {"pos": WorldLayout.BAG_END + Vector2(0.0, 8.0), "size": Vector2(54.0, 22.0), "facing": 0.0, "open": true}]
 	if id == "bywater":
 		return [{"pos": SEED_SHED.pos, "size": Vector2(17.0, 17.0), "facing": SEED_SHED.facing}, {"pos": COTTON_FARM + Vector2(8.0, 8.0), "size": Vector2(48.0, 12.0), "facing": 0.0, "open": true}]
+	if id == "bucklebury":      # Brandy Hall in its hill, its gardens, which lie open to the river, and Crickhollow
+		return [{"pos": WorldLayout.BRANDY_HALL + Vector2(22.0, 0.0), "size": Vector2(108.0, 62.0), "facing": -PI * 0.5, "open": true},
+			{"pos": WorldLayout.BRANDY_HALL + Vector2(-46.0, 0.0), "size": Vector2(112.0, 74.0), "facing": -PI * 0.5, "open": true},
+			{"pos": ShirePlan.VILLAGES.crickhollow.centre, "size": Vector2(17.0, 13.0), "facing": 0.35}]
 	return []
 
 ## The named places of the plan: the mill by the bridge, the Ivy Bush, the Green Dragon, Farmer
@@ -473,6 +495,8 @@ static func _shire_places(id: String, houses_: Array, solid: Array) -> void:
 		# The Mathom-house, a long low hall on the market's east side; and the inn across from it.
 		made.append({"pos": Vector2(-4250.0, -170.0), "size": Vector2(30.0, 9.0), "facing": 0.0, "storeys": 1, "roof": "thatch", "kind": "hall", "village": id, "id": "2", "name": "The Mathom-house", "walls": "timber"})
 		made.append(inn.merged({"pos": Vector2(-4366.0, -163.0), "facing": 0.0, "id": "7", "name": "The Market Inn", "size": Vector2(16.0, 8.5)}))
+	elif id == "bucklebury":
+		pass
 	else:
 		made.append(inn.merged({"pos": place(id, Vector2(1046.0, 460.0)), "facing": 2.967, "id": "9", "name": "The Green Dragon", "size": Vector2(17.0, 9.0)}))
 		made.append({"pos": COTTON_FARM, "size": Vector2(13.0, 6.5), "facing": 0.0, "storeys": 1, "roof": "thatch", "kind": "house", "village": id, "id": "11", "walls": "lime"})
@@ -636,7 +660,7 @@ static func holes() -> Array:
 			while run < long:
 				var q := a.lerp(b, run / long)
 				var up := (b - a).normalized().orthogonal()
-				var hill: Vector2 = {"staddle": WorldLayout.HILL_TOP - q, "combe": Vector2(-1.0, 0.0), "hobbiton": WorldLayout.HOBBITON_HILL - q, "bywater": Vector2(0.0, -1.0), "michel_delving": Vector2(0.0, -1.0)}[w.village]
+				var hill: Vector2 = {"staddle": WorldLayout.HILL_TOP - q, "combe": Vector2(-1.0, 0.0), "hobbiton": WorldLayout.HOBBITON_HILL - q, "bywater": Vector2(0.0, -1.0), "michel_delving": Vector2(0.0, -1.0), "bucklebury": ShirePlan.buck_hill() - q}[w.village]
 				if up.dot(hill) < 0.0:
 					up = -up
 				run += gap * (1.0 if not w.village in SHIRE else 1.0 + 0.7 * pow(fposmod(q.x * 12.9898 + q.y * 78.233, 1.0), 2.0))
@@ -693,7 +717,7 @@ static func _way_through(id: String, ring: Array) -> bool:
 	return ways().any(func(w): return w.kind != "path" and Array(w.pts).any(func(p): return Geometry2D.is_point_in_polygon(p, there)))
 
 ## The well on a village's green, or INF.
-const WELLS := {"hobbiton": Vector2(-3019.0, -297.0), "bywater": Vector2(-2518.0, -238.0), "michel_delving": Vector2(-4316.0, -128.0)}
+const WELLS := {"hobbiton": Vector2(-3019.0, -297.0), "bywater": Vector2(-2518.0, -238.0), "michel_delving": Vector2(-4316.0, -128.0), "bucklebury": Vector2(-1468.0, 722.0)}
 static func well(id: String) -> Vector2:
 	if WELLS.has(id):
 		return WELLS[id]
@@ -780,7 +804,7 @@ static func trees(id: String) -> Array:
 				out.append({"pos": p, "size": rng.randf_range(4.5, 9.0), "kind": "great"})
 	if id in SHIRE:        # willows by the Water and round the Pool
 		var w: Rect2 = WITHIN[id]
-		var frame := Rect2(at(id, w.position), w.size * float(VILLAGES[id].scale))
+		var frame := Rect2(at(id, w.position), w.size * drawn(id))
 		for i in WorldLayout.THE_WATER.size() - 1:
 			var a: Vector2 = WorldLayout.THE_WATER[i]
 			var b: Vector2 = WorldLayout.THE_WATER[i + 1]
@@ -824,6 +848,10 @@ static func beds(id: String) -> Array:
 		for row: Array in [[9.0, 5.0, [4.5, 6.2, 7.9, 13.0, 14.7, 16.4, 18.1, -4.5, -6.2]], [17.0, 6.0, [5.5, 7.2, 8.9, 14.0, 15.7, 17.4, -34.0, -32.3]]]:
 			for x: float in row[2]:
 				out.append({"pos": WorldLayout.BAG_END + Vector2(x, row[0]), "size": Vector2(1.0, row[1]), "facing": 0.0})
+	if id == "bucklebury":     # Brandy Hall's gardens, in rows below the lane, with the way to the ferry between them
+		for col in 4:
+			for z: float in [-48.0, -36.0, -24.0, 32.0, 44.0]:
+				out.append({"pos": WorldLayout.BRANDY_HALL + Vector2(-24.0 - 2.6 * col, z), "size": Vector2(1.1, 9.0), "facing": 0.0})
 	return out + TownPlan.lay_beds(plots(id), int(VILLAGES[id].seed) + 9, func(b: Dictionary) -> bool:
 		return _off_ways(b) and _off_holes(b, 1.0) and _free(id, b.pos, 1.2, 0.5) and not TownPlan.touches(b, _lay(id).houses + _lay(id).works, 0.7) and not trees(id).any(func(t): return TownPlan._near_box(b, t.pos) < 0.8))
 
@@ -846,7 +874,7 @@ static func _mark_lived() -> Dictionary:
 				if ((Vector2(i, j) + Vector2(0.5, 0.5)) * LIVED_CELL).distance_to(at_) < r + LIVED_CELL * 0.5:
 					lived[Vector2i(i, j)] = true
 	for id: String in VILLAGES:
-		mark.call(VILLAGES[id].centre, 40.0)
+		mark.call(VILLAGES[id].centre, 95.0 if id == "bucklebury" else 40.0)
 		for h: Dictionary in _lay(id).houses:
 			mark.call(h.pos, 30.0)
 		for h: Dictionary in _lay(id).works + _lay(id).plots:

@@ -459,3 +459,10 @@ What was decided and why. Newest first.
   stand at fixed places so the tale of the Scouring still fits.
 - The plan asks whether the Mathom-house is a hall or a hole: built as a long timber hall until Marcus says otherwise.
 - Hobbit houses have round windows, and the Shire's gardens and fields have hedges where Bree-land has walls and rails.
+
+## 24 December 2026 (Buckland)
+- Buckland was 190 m wide, too narrow for the plan, so the High Hay and the Old Forest's edge moved 200 m east (the Forest is a little
+  narrower for it). The plan is drawn together to 0.28 from west to east and 0.62 from north to south.
+- Brandy Hall is a front of about 70 m (the plan's is 300) with its three doors, 102 windows in three rows, and gardens open to the river.
+- Crickhollow moved to a lane of its own by the Hay, east of the road.
+- Nobody is given work, a garden or a home that no way leads to; the old folk choose their benches first.
