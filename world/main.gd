@@ -32,6 +32,7 @@ var talk_page: TalkPage
 var story: Story
 var journal: JournalPage
 var herds: Herds
+var birds: Birds
 
 func _ready() -> void:
 	_build_ui()
@@ -152,6 +153,11 @@ func _ready() -> void:
 	add_child(herds)
 	herds.setup(heights, walker, fights, story.state)
 	herds.hud = hud
+	# The birds in the sky, on the fields and on the water.
+	birds = Birds.new()
+	add_child(birds)
+	birds.setup(heights, walker, sky.clock)
+	story.pony.outdoors.append(birds)
 	# Chapter 2: the Midgewater's reeds, plank way, lamps and midges; Cobb Fenn on his step.
 	marsh = Midgewater.new()
 	add_child(marsh)

@@ -26,9 +26,9 @@ var hero: Node3D
 var folk: Array = []
 var gone: Array = []           # places that are not there now, nor their people (the Bridge Inn, for a while)
 var animals: Array = []        # {kind, pos, reach, facing, town, body} (core/day_plan.gd)
-const ANIMAL_WITHIN := {"hen": 45.0, "cat": 50.0, "dog": 70.0, "sheep": 110.0, "cow": 140.0}
-const HENS_OUT := Vector2(6.0, 18.5)      # they roost at dusk
 var _models := {}
+var _lamps: Array = []         # the lights on the lamp-posts
+var _lit := -1
 var _tick := 0
 var _last_hour := -1.0
 var _clock := 0.0
@@ -50,6 +50,17 @@ static func people_of(id: String) -> Array:
 		here.kind = "shire"
 		shire.append(here)
 	return TownsfolkPlan.crowd(shire, 60)
+
+## The children: two of Men and two hobbits, and the same again in other clothes.
+const CHILDREN := "res://assets/people/children.json"
+const RUN := 2.7       # metres a second, at play
+static func children_of(id: String) -> Array:
+	var list := Townsfolk.read_list(CHILDREN)
+	if id in VillagePlan.SHIRE or FarmPlan.is_hobbits(id):
+		for one: Dictionary in list:
+			if one.kind == "hobbit":
+				one.kind = "shire"
+	return TownsfolkPlan.crowd(list, 24)
 
 func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 	hm = heights
@@ -81,6 +92,8 @@ func _stand(things: Array) -> void:
 		n.rotation.y = t.facing
 		n.scale = Vector3.ONE * float(t.scale)
 		add_child(n)
+		if t.kind == "lamp_post":
+			_lamps.append(n.get_node("Light"))
 		var bounds := WorkThings.mesh(t.kind).get_aabb()
 		var shape := BoxShape3D.new()
 		# (a stall's roof is over one's head: only its board is solid)
@@ -108,6 +121,13 @@ func step(dt: float) -> void:
 	_last_hour = hour
 	var makes := 2 if not jump else 1000
 	_animals_live(dt, here, jump)
+	var lit := int(WorkThings.lamps_lit(hour))
+	if lit != _lit:
+		_lit = lit
+		for lamp: Node3D in _lamps:
+			lamp.visible = lit == 1
+		if WorkThings.lamp_glass:
+			WorkThings.lamp_glass.emission_energy_multiplier = 3.0 * lit
 	for i in folk.size():
 		var one: Dictionary = folk[i]
 		if jump:
@@ -134,8 +154,8 @@ func _animals_live(dt: float, here: Vector2, at_once: bool) -> void:
 		if a.body == null and not at_once and (i + _tick) % FAR_TICKS != 0:
 			continue
 		var d := here.distance_to(a.pos)
-		var out: bool = (a.kind != "hen" or hour > HENS_OUT.x and hour < HENS_OUT.y) and not a.town in gone
-		var within: float = ANIMAL_WITHIN[a.kind]
+		var out: bool = FarmAnimal.is_out(a.kind, hour) and not a.town in gone
+		var within: float = CreatureModel.SHAPES[a.kind].far
 		if a.body == null and out and d < within:
 			var one := FarmAnimal.new()
 			add_child(one)
@@ -203,7 +223,7 @@ func _all_here(stops: Array) -> bool:
 
 func _walk(one: Dictionary, dt: float, here: Vector2) -> void:
 	var way: PackedVector2Array = one.way
-	var go := float(one.speed) * dt
+	var go := _pace(one) * dt
 	one.halted = false
 	if one.body:
 		var ahead := (way[one.leg + 1] - way[one.leg]).normalized()
@@ -230,6 +250,10 @@ func _walk(one: Dictionary, dt: float, here: Vector2) -> void:
 	one.pos = a + dir * one.along + Vector2(-dir.y, dir.x) * KEEP_RIGHT * clampf(near_end / 2.0, 0.0, 1.0)
 	one.face = atan2(-dir.x, -dir.y)
 
+func _pace(one: Dictionary) -> float:
+	var s: Dictionary = one.slots[one.slot].stops[one.stop]
+	return RUN * float(one.speed) / WALK * float(one.who.get("scale", 1.0)) if s.get("run", false) else float(one.speed)
+
 func _embody(one: Dictionary) -> void:
 	var p := make_person(one, self)
 	one.body = p
@@ -248,7 +272,9 @@ func make_person(one: Dictionary, under: Node3D) -> Person:
 	var u := Usable.new()
 	u.verb = "Talk to"
 	u.label = String(talk_data.who)
-	u.position.y = 1.45
+	var tall := float(one.who.get("tall", 1.75))      # (a child's face is lower)
+	u.position.y = tall - 0.3
+	p.set_meta("face_height", tall - 0.15)
 	u.on_use = func(by: Node3D) -> void:
 		if not WorkMoves.is_seated(p.work):
 			Usable.face_for_talk(p, by)
@@ -270,7 +296,7 @@ func _show(one: Dictionary, dt: float, here: Vector2, indoors: bool) -> void:
 	var stops: Array = one.slots[one.slot].stops
 	var s: Dictionary = stops[one.stop]
 	var walking: bool = not one.way.is_empty()
-	var speed: float = float(one.speed) if walking and not one.get("halted", false) else 0.0
+	var speed: float = _pace(one) if walking and not one.get("halted", false) else 0.0
 	var move: String = s.by if walking else s.do
 	if p.work != move:
 		p.work = move

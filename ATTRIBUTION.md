@@ -51,12 +51,16 @@ own skeleton and moves (idle, walk, canter, run, jump). Like the wolf, Grab3D sa
 AI-assisted (image-to-3D, then cleaned up in Blender), so this asset counts as AI-assisted too. We
 thinned it to 30k triangles and scaled it to a pony (`tools/creatures/make_pony.py`, `world/pony.gd`).
 
-## Grab3D (CC0) — https://grab3d.com/models/animals/ (chicken, sheep, cow, labrador-retriever, maine-coon-cat)
+## Grab3D (CC0) — https://grab3d.com/models/animals/ (farm animals, wild animals and birds)
 
-The hens, sheep, cows, dogs and cats of the towns and farms (`assets/creatures/hen.glb`, `sheep.glb`,
-`cow.glb`, `dog.glb`, `cat.glb`) are Grab3D's models, CC0 1.0, given here with thanks. Grab3D says its
-models are AI-assisted. Made lighter with `tools/creatures/make_still.py` and `make_beast.py`; their
-coats' colours are tinted in the game.
+The hens, sheep, cows, dogs, cats, pigs, goats, donkeys and hedgehogs of the towns and farms, the foxes, hares
+(their "rabbit"), squirrels, badgers and otters of the wilds, and the crows, robins (their "bird"), ducks,
+swans and owls (`assets/creatures/hen.glb`, `sheep.glb`, `cow.glb`, `dog.glb`, `cat.glb`, `pig.glb`, `goat.glb`,
+`donkey.glb`, `hedgehog.glb`, `fox.glb`, `hare.glb`, `squirrel.glb`, `badger.glb`, `otter.glb`, `crow.glb`,
+`robin.glb`, `duck.glb`, `swan.glb`, `owl.glb`) are Grab3D's models, CC0 1.0, given here with thanks. Grab3D
+says its models are AI-assisted. Made into light closed skins with `tools/creatures/make_smooth.py`, those
+with bones thinned with `make_beast.py`; their coats' colours are tinted in the game. The birds on the wing
+are our own, made in code (`world/bird_mesh.gd`).
 
 ## Grab3D (CC0) — https://grab3d.com/models/animals/red-deer-stag/ and https://grab3d.com/models/animals/wild-boar/
 

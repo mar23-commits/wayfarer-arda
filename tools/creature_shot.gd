@@ -1,5 +1,5 @@
-## The farm animals in a row, to check them by eye:
-## godot --path . --resolution 1600x700 --script res://tools/creature_shot.gd -- out.png [yaw in degrees] [seconds into the move] [move] [feed 0..1] [any word: hens and dogs, close to]
+## The animals in a row, to check them by eye (world/creature_model.gd):
+## godot --path . --resolution 1600x700 --script res://tools/creature_shot.gd -- out.png [yaw in degrees] [seconds into the move] [move] [feed 0..1] [kinds, by commas]
 extends SceneTree
 
 func _init() -> void:
@@ -20,21 +20,41 @@ func _init() -> void:
 	sun.rotation_degrees = Vector3(-40, 25, 0)
 	sun.light_energy = 1.6
 	root.add_child(sun)
-	var x := -2.6
-	var close := a.size() > 5
-	for kind: String in (["hen", "hen", "hen", "dog", "dog", "dog"] if close else ["hen", "cat", "dog", "sheep", "cow"]):
-		var one := FarmAnimal.new()
+	var kinds: PackedStringArray = a[5].split(",") if a.size() > 5 else PackedStringArray(["hen", "cat", "dog", "sheep", "cow"])
+	var made: Array = []
+	var wide := 0.0
+	for i in kinds.size():
+		var one := CreatureModel.new()
 		root.add_child(one)
-		one.setup(kind, get_root().get_child_count() + int(x * 10.0))
-		one.position.x = x
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		one.setup(kinds[i], rng)
 		one.rotation.y = deg_to_rad(float(a[1]) if a.size() > 1 else 90.0)
-		one.pose(a[3] if a.size() > 3 else "idle", float(a[2]) if a.size() > 2 else 0.0, float(a[4]) if a.size() > 4 else 0.0)
-		x += {"hen": 0.55 if close else 0.8, "cat": 1.0, "dog": 0.8 if close else 1.4, "sheep": 2.0}.get(kind, 0.0)
+		var clip: String = a[3] if a.size() > 3 else "idle"
+		var at := float(a[2]) if a.size() > 2 else 0.0
+		if one.player and one.player.has_animation(clip):
+			one.player.play(clip)
+			one.player.seek(at, true)
+			one.player.pause()
+		elif clip in ["walk", "run"]:
+			for k in 40:
+				one.go(2.0 if clip == "run" else 0.6, clip == "run", 0.01 + at * 0.005)
+		else:
+			one.feed_at(float(a[4]) if a.size() > 4 else 0.0)
+		var long := 0.0
+		for mi: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			long = maxf(long, mi.get_aabb().size.z * one.get_child(0).scale.z)
+		one.position.x = wide + long * 0.6
+		wide += long * 1.2 + 0.05
+		made.append(one)
+	for one: Node3D in made:
+		one.position.x -= wide * 0.5
 	var cam := Camera3D.new()
-	cam.fov = 40.0
+	cam.fov = 30.0
 	root.add_child(cam)
-	cam.position = Vector3(-1.0, 0.8, 2.6) if close else Vector3(0, 1.0, 5.2)
-	cam.look_at(Vector3(-0.6, 0.3, 0) if close else Vector3(0, 0.6, 0))
+	var back := maxf(wide * 0.5 / (tan(deg_to_rad(15.0)) * 1600.0 / 700.0), 0.8)
+	cam.position = Vector3(0, back * 0.2, back)
+	cam.look_at(Vector3(0, back * 0.06, 0))
 	for k in 4:
 		await process_frame
 	get_root().get_texture().get_image().save_png(a[0])

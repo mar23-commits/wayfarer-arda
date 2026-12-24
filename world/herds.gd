@@ -15,6 +15,8 @@ var _herds: Array = []
 var _live := {}                 # herd id -> [Beast]
 var _taken := {}                # herd id -> [day, count taken that day]
 var _check := 0.0
+var _cells := {}                # Vector2i -> Quarry.small_in of that cell, looked up once
+var _free: Array = []           # the beasts no one hunts: they think here, not in the fights
 
 func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector, quests: QuestState) -> void:
 	hm = heights
@@ -27,6 +29,8 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector, quests: Qu
 func _physics_process(dt: float) -> void:
 	if hero == null:
 		return
+	for b: Beast in _free:
+		b.think(dt, hero, hero.sneaking, hero.quiet())
 	if fed_left > 0.0:
 		fed_left -= dt
 		hero.fighter.breath_regen = Quarry.FED_BREATH if fed_left > 0.0 else 1.0
@@ -41,6 +45,28 @@ func _physics_process(dt: float) -> void:
 			_spawn(h)
 		elif d > Quarry.DESPAWN_BEYOND and _live.has(h.id):
 			_despawn(h.id)
+	_small(hp)
+
+## The smaller beasts, cell by cell round the hero, each at its own hours.
+func _small(hp: Vector2) -> void:
+	var hour := fposmod(state.time, 1.0) * 24.0 if state else 12.0
+	var at := Vector2i(((hp - WorldLayout.MIN) / Quarry.SMALL_GRID).floor())
+	for z in range(-2, 3):
+		for x in range(-2, 3):
+			var c := at + Vector2i(x, z)
+			if not _cells.has(c):
+				_cells[c] = Quarry.small_in(c)
+			var h: Dictionary = _cells[c]
+			if h.is_empty() or _live.has(h.id):
+				continue
+			var d: float = (h.pos as Vector2).distance_to(hp)
+			if d < Quarry.SMALL_WITHIN and d > 30.0 and Quarry.is_out(h.kind, hour):
+				_spawn(h)
+	for id: String in _live.keys():
+		if id.begins_with("small_"):
+			var left: Array = _live[id].filter(func(b): return is_instance_valid(b) and b.ground_pos().distance_to(hp) < (Quarry.SMALL_BEYOND if Quarry.is_out(b.kind, hour) else 60.0))
+			if left.is_empty():
+				_despawn(id)
 
 func _day() -> int:
 	return int(state.time) if state else 0
@@ -53,17 +79,21 @@ func _spawn(h: Dictionary) -> void:
 		var b := Beast.new()
 		add_child(b)
 		var a := TAU * i / maxf(count, 1)
-		var at: Vector2 = h.pos + Vector2(cos(a), sin(a)) * (3.0 + i * 1.7)
+		var at: Vector2 = h.pos + Vector2(cos(a), sin(a)) * (3.0 + i * 1.7) * minf(1.0, float(Quarry.KINDS[h.kind].get("roam", 14.0)) / 14.0)
 		b.setup(h.kind, hm, at, hash(h.id) + i, h.id)
 		b.dressed.connect(_on_dressed)
 		made.append(b)
-		director.game.append(b)
+		if Quarry.is_hunted(h.kind):
+			director.game.append(b)
+		else:
+			_free.append(b)
 	_live[h.id] = made
 
 func _despawn(id: String) -> void:
 	for b: Beast in _live[id]:
 		if is_instance_valid(b):
 			director.game.erase(b)
+			_free.erase(b)
 			b.queue_free()
 	_live.erase(id)
 

@@ -341,6 +341,8 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 		var p: Vector2 = put.call("crate_apples", _off(s.sell, s.facing, 1.9 * k, 0.4), s.facing, 0.5, 2.0, TownGround.SOLID | TownGround.THING | TownGround.KEPT)
 		if p != Vector2.INF:
 			g.add_disc(p, 0.4, TownGround.THING)
+	if t.id != "rivendell":
+		_dress_yards(t, g, out, put, rng)
 	if t.well != Vector2.INF:
 		for a in 6:
 			var at: Vector2 = t.well + Vector2.from_angle(TAU * a / 6.0) * 1.45
@@ -374,6 +376,75 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 			out.meets.append(ring)
 	return out
 
+## What people leave about their houses: a rain-butt or pots of flowers by the door, a barrow, beehives
+## or a hen-coop in the yard, hay and sacks by the barns, and lamps on posts by the gates, the inn, the
+## smithy, the green and along the streets. Nothing stands in a street, a bed or a doorway.
+const BY_DOOR := ["barrel", "flowerpots", "woodstack", "flowerpots", "barrel", "sacks", "pumpkins"]
+const IN_YARD := ["barrow", "coop", "woodstack", "grindstone", "skeps", "hay", "pumpkins"]
+const TAKES := {"barrel": 0.42, "flowerpots": 0.5, "woodstack": 0.85, "sacks": 0.6, "pumpkins": 0.65, "barrow": 0.75, "coop": 0.85, "grindstone": 0.5, "skeps": 0.65, "hay": 1.15, "lamp_post": 0.25}
+const LAMPS_APART := 34.0      # metres, along the streets of the towns; the villages have half as many
+static func _dress_yards(t: Dictionary, g: TownGround, out: Dictionary, put: Callable, rng: RandomNumberGenerator) -> void:
+	var set_down := func(kind: String, near: Vector2, facing: float, reach: float) -> Vector2:
+		var p: Vector2 = put.call(kind, near, facing, float(TAKES[kind]) * float(t.scale), reach)
+		if p != Vector2.INF and (t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, p)[0]) < float(w.half) + 0.1) \
+				or t.blocks.any(func(b): return b.pos.distance_squared_to(p) < 900.0 and TownPlan._near_box(b, p) < 0.3)):
+			out.things.pop_back()
+			return Vector2.INF
+		if p != Vector2.INF:
+			g.add_disc(p, float(TAKES[kind]) * float(t.scale), TownGround.THING)
+		return p
+	var lone: bool = t.homes.size() < 3
+	for i in t.homes.size():
+		var h: Dictionary = t.homes[i]
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		if lone or rng.randf() < 0.8:
+			set_down.call(BY_DOOR[(i + rng.randi() % 2) % BY_DOOR.size()], _off(h.door, h.facing, side * 1.9, 0.75), h.facing, 2.2 if not lone else 8.0)
+		if rng.randf() < 0.55:
+			set_down.call(IN_YARD[(i * 3 + rng.randi() % 2) % IN_YARD.size()], _off(h.door, h.facing, -side * rng.randf_range(4.0, 7.0), rng.randf_range(0.5, 4.0)), float(h.facing) + rng.randf_range(-0.5, 0.5), 6.0)
+	for b: Dictionary in t.barns:
+		for k: String in ["hay", "sacks", "barrow"]:
+			set_down.call(k, _off(b.pos, b.facing, rng.randf_range(-3.0, 3.0), float(b.size.y) * 0.5 + 1.6), float(b.facing) + rng.randf_range(-0.4, 0.4), 7.0)
+	for s: Dictionary in out.anvils:
+		for k: String in ["grindstone", "barrel"]:
+			set_down.call(k, s.pos + Vector2.from_angle(rng.randf() * TAU) * 2.6, s.facing, 5.0)
+	for s: Dictionary in out.stalls:
+		set_down.call("sacks" if rng.randf() < 0.6 else "barrel", _off(s.sell, s.facing, -1.9 * float(t.scale), -0.5), s.facing, 2.5)
+	if not t.inn.is_empty():
+		for x: float in [-3.0, 3.4]:
+			set_down.call("barrel", _off(t.inn.door, t.inn.facing, x, 0.8), t.inn.facing, 2.5)
+	# The lamps. (A lone farm has the one, by its door.)
+	var lamps: Array = []
+	var light := func(near: Vector2, toward: Vector2, reach: float) -> void:
+		if lamps.any(func(q): return q.distance_to(near) < 14.0):
+			return
+		var p: Vector2 = set_down.call("lamp_post", near, _to(near, toward), reach)
+		if p != Vector2.INF:
+			out.things[-1].facing = _to(p, toward)
+			lamps.append(p)
+	for gate: Dictionary in t.gates:
+		light.call(gate.pos, _way_near(t.ways[0], gate.pos), 5.0)
+	if not t.inn.is_empty():
+		light.call(_off(t.inn.door, t.inn.facing, 2.2, 1.6), t.inn.door, 4.0)
+	for s: Dictionary in out.anvils:
+		light.call(s.pos + Vector2(2.5, 0.0), s.pos, 5.0)
+	if lone:
+		for h: Dictionary in t.homes.slice(0, 1):
+			light.call(_off(h.door, h.facing, 2.0, 1.4), h.door, 12.0)
+		return
+	light.call(t.green + Vector2(3.0, 0.0), t.green, 6.0)
+	var apart := LAMPS_APART * (1.0 if t.id in ["bree", "michel_delving"] else 2.0)
+	for w: Dictionary in t.ways:
+		var gone := apart * 0.5
+		var side := 1.0
+		for i in w.pts.size() - 1:
+			gone += w.pts[i].distance_to(w.pts[i + 1])
+			var a: Vector2 = w.pts[i + 1]
+			if gone < apart or not t.homes.any(func(h): return h.door.distance_to(a) < 22.0):
+				continue
+			gone = 0.0
+			side = -side
+			light.call(a + (a - w.pts[i]).normalized().orthogonal() * side * (float(w.half) + 0.6), a, 3.0)
+
 static func _way_near(w: Dictionary, p: Vector2) -> Vector2:
 	var best: Vector2 = w.pts[0]
 	for i in w.pts.size() - 1:
@@ -398,10 +469,10 @@ static func _around(w: Dictionary, p: Vector2, reach: float) -> PackedVector2Arr
 # ---- the people ---------------------------------------------------------------------------------
 
 ## The whole town's days. `people`: those to choose from (TownsfolkPlan.crowd's kind of list).
-static func make(id: String, hm: HeightMap, people: Array) -> Dictionary:
-	return make_for(town(id, hm), hm, people)
+static func make(id: String, hm: HeightMap, people: Array, children: Array = []) -> Dictionary:
+	return make_for(town(id, hm), hm, people, children)
 
-static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
+static func make_for(t: Dictionary, hm: HeightMap, people: Array, children: Array = []) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(t.seed) * 7 + 1
 	var g := ground(t, hm)
@@ -446,7 +517,96 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
 				for stop: Dictionary in slot.stops:
 					if stop.do == "sit_pipe":
 						stop.do = "sit"
-	return {"things": set_out.things, "folk": folk, "animals": _animals(t, g, int(t.seed) * 11 + 5)}
+	var animals := _animals(t, g, int(t.seed) * 11 + 5)
+	if not children.is_empty() and t.id != "rivendell":
+		folk.append_array(_children(t.merged({"homes": homes}, true), g, set_out, animals, children))
+	return {"things": set_out.things, "folk": folk, "animals": animals}
+
+## The children: they play in twos to fours on the grass near their homes, running from one to the
+## next round a ring, go in to eat at noon, watch the smith or hang about the stalls, play again, and
+## are home before it is dark. Few enough that a street is never full of them.
+const PLAY_ROOM := 3.4       # metres: the half-width of the ground they play on
+const HOMES_A_CHILD := 6.0
+static func _children(t: Dictionary, g: TownGround, s: Dictionary, animals: Array, faces: Array) -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(t.seed) * 17 + 3
+	var many := clampi(roundi(t.homes.size() / HOMES_A_CHILD), 2, 14)
+	if t.homes.size() < 3:
+		many = 2 if int(t.seed) % 3 != 0 and t.homes.size() > 0 else 0
+	var order: Array = t.homes.duplicate()
+	order.sort_custom(func(a, b): return a.door.distance_to(t.green) < b.door.distance_to(t.green))
+	var grounds: Array = []
+	var group := 0
+	var nth := 0
+	while many > 1 and group < 8:
+		var home: Dictionary = order[(group * maxi(3, order.size() / 4)) % order.size()]
+		group += 1
+		var mid := Vector2.INF
+		for tries in 14:
+			var near: Vector2 = (t.green if grounds.is_empty() else home.door) + Vector2.from_angle(rng.randf() * TAU) * (6.0 + 2.0 * tries)
+			var p := g.find(near, PLAY_ROOM, 9.0)
+			if p != Vector2.INF and g.is_level(p, PLAY_ROOM, 0.3) and not grounds.any(func(q): return q.distance_to(p) < 20.0) \
+					and not animals.any(func(a): return a.pos.distance_to(p) < PLAY_ROOM + float(a.reach) + 0.5) and not g.way(p, t.green).is_empty():
+				mid = p
+				break
+		if mid == Vector2.INF:
+			continue
+		grounds.append(mid)
+		var size := mini(many, rng.randi_range(2, 4))
+		if many - size == 1:
+			size += 1
+		for i in size:
+			var own: Dictionary = order[0]
+			for h: Dictionary in order:      # they live near by, two to a house
+				if h.door.distance_to(mid) + rng.randf() * 12.0 + (0.0 if bool(h.hobbit) == bool(home.hobbit) else 200.0) < own.door.distance_to(mid) + (0.0 if bool(own.hobbit) == bool(home.hobbit) else 200.0):
+					own = h
+			var like := faces.filter(func(f): return (f.kind in ["hobbit", "shire"]) == bool(own.hobbit))
+			if like.is_empty():
+				break
+			var up := rng.randf_range(8.2, 9.0)
+			var noon := 12.0 + rng.randf() * 0.4
+			var back := noon + rng.randf_range(0.8, 1.2)
+			var again := rng.randf_range(14.6, 15.4)
+			var slots: Array = [{"from": up, "stops": _play(mid, i, rng), "work": true}, {"from": noon, "stops": [inside(own, 3600.0)]}]
+			var look := _look_on(t, s, nth, rng)
+			if not look.is_empty():
+				slots.append({"from": back, "stops": look})
+				slots.append({"from": again, "stops": _play(mid, i, rng)})
+			else:
+				slots.append({"from": back, "stops": _play(mid, i, rng)})
+			slots.append({"from": rng.randf_range(17.2, 18.0), "stops": [inside(own, 3600.0)]})
+			var one := _lay_ways("child", slots, own, g)
+			if not one.is_empty():
+				one["who"] = like[(nth + int(t.seed)) % like.size()]
+				out.append(one)
+				nth += 1
+				many -= 1
+	return out
+
+## Tag: across and round the ring in short runs, with a breath here and there. `i`: which of them.
+static func _play(mid: Vector2, i: int, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	var turn := rng.randf() * TAU
+	for k in 9:
+		var p := mid + Vector2.from_angle(TAU * (k * 4 + i * 2) / 9.0 + 0.35 * i) * (PLAY_ROOM - 0.5) * (0.72 + 0.28 * float((k + i) % 2))
+		var rest := k % 3 == i % 3
+		var one := _stop("talk" if rest and k % 2 == 0 else "", p, _to(p, mid) if rest else turn, rng.randf_range(1.5, 5.0) if rest else rng.randf_range(0.1, 0.5))
+		one["run"] = true
+		out.append(one)
+	return out
+
+## Something to look at of an afternoon: the smith at the anvil, or the stalls.
+static func _look_on(t: Dictionary, s: Dictionary, nth: int, rng: RandomNumberGenerator) -> Array:
+	if nth % 2 == 0 and not s.anvils.is_empty():
+		var a: Dictionary = s.anvils[0]
+		var p := _off(a.pos, a.facing, -0.9 + 0.9 * (nth % 4), 2.4 * float(t.scale) + 0.4)
+		return [_stop("listen", p, _to(p, a.pos), 60.0)]
+	if not s.stalls.is_empty():
+		var a: Dictionary = s.stalls[nth % s.stalls.size()]
+		var p := _off(a.sell, a.facing, (1.9 if nth % 4 < 2 else -1.9) * float(t.scale), 2.6 * float(t.scale))
+		return [_stop("listen" if rng.randf() < 0.5 else "folded", p, _to(p, a.sell), 60.0)]
+	return []
 
 ## The hens by the houses, a dog or a cat here and there, and the beasts in the pastures: [{kind, pos,
 ## reach (how far round it the ground is free), facing}]. Played by world/town_life.gd (FarmAnimal).
@@ -481,6 +641,22 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 			var p: Vector2 = put.call("cat", _off(h.door, h.facing, -1.8, 0.8), 0.7, 4.0)
 			if p != Vector2.INF:
 				g.add_disc(p, 0.6, TownGround.THING)
+		# A pig or two, a goat on the grass, ducks that have walked up from the pond, crows and robins; and
+		# when it is dark, a hedgehog.
+		var yard: Array = [["pig", 1.6], [], ["goat", 1.8], ["duck", 1.8], [], ["robin", 1.6], ["crow", 2.0], [], ["hedgehog", 2.5]][(i * 2 + int(t.seed)) % 9]
+		if not yard.is_empty() and i % 2 == 0:
+			var p: Vector2 = put.call(yard[0], _off(h.door, h.facing, rng.randf_range(-9.0, 9.0), rng.randf_range(4.0, 9.0)), yard[1], 9.0)
+			if p != Vector2.INF:
+				if yard[0] != "robin":
+					for k in rng.randi_range(0, 2) if yard[0] != "duck" else 3:
+						if yard[0] != "hedgehog":
+							out.append({"kind": yard[0], "pos": p + Vector2.from_angle(TAU * k / 3.0 + 0.4) * float(yard[1]) * 0.62, "reach": float(yard[1]) * 0.4, "facing": rng.randf() * TAU})
+				g.add_disc(p, float(yard[1]), TownGround.THING)
+	for b: Dictionary in t.barns.slice(0, 1 if n < 12 else 3):      # the carrier's donkey, by the barn
+		var p: Vector2 = put.call("donkey", _off(b.pos, b.facing, -3.0, float(b.size.y) * 0.5 + 2.4), 1.3, 8.0)
+		if p != Vector2.INF:
+			out[-1].reach = 0.0
+			g.add_disc(p, 1.3, TownGround.THING)
 	if n < 3 and n > 0:      # every farm has its hens and its dog
 		put.call("dog", _off(homes[0].door, homes[0].facing, 3.0, 3.0), 1.4, 7.0)
 	var pastures: Array = t.get("pastures", [])
@@ -507,7 +683,17 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 			elif out.any(func(o): return o.pos.distance_to(p) < r * 2.0) or t.trees.any(func(q): return q.pos.distance_to(p) < r + 1.0) or t.ricks.any(func(q): return q.pos.distance_to(p) < r + 3.0) \
 					or t.blocks.any(func(b): return TownPlan._near_box(b, p) < r) or VillagePlan.way_distance(p, 8.0) < r:      # (a pasture beyond the ground known to the walkers)
 				continue
-			out.append({"kind": kind, "pos": p, "reach": 0.0, "facing": rng.randf() * TAU})
+			# (each has the ground between it and the fence and the next beast to graze over)
+			var free := minf(float(WorldLayout.line_closest(edge, p)[0]) - r - 0.6, 5.0)
+			for tr: Dictionary in t.trees + t.ricks:
+				free = minf(free, tr.pos.distance_to(p) - r - (3.0 if tr.has("size") and tr.size is Vector2 else 1.0))
+			for b: Dictionary in t.blocks:
+				free = minf(free, TownPlan._near_box(b, p) - r)
+			for o: Dictionary in out:
+				free = minf(free, o.pos.distance_to(p) - r * 2.0 - float(o.reach))
+			if t.box.grow(-3.0).has_point(p) and not g.clear(p, r + maxf(free, 0.0)):
+				free = 0.0
+			out.append({"kind": kind, "pos": p, "reach": maxf(free, 0.0), "facing": rng.randf() * TAU})
 			g.add_disc(p, r, TownGround.THING)
 			want -= 1
 	return out

@@ -6,6 +6,7 @@
 ## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
 ## FOLK=1 adds the townsfolk (TownLife) as they are at each view's hour; a view may then start from one of
 ## them: "name folk:town:trade[:number] metres,degrees 1.5 hour" stands that far off, that much round from their front.
+## BIRDS=1 adds the birds and the smaller beasts of the wilds that are about at that hour.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
 
@@ -65,6 +66,14 @@ func _init() -> void:
 		root.add_child(life)
 		life.setup(hm, hero, DayPlan.places())
 		life.set_physics_process(false)
+	var birds: Birds = null       # BIRDS=1: the birds, and the smaller beasts of the wilds
+	var beasts := Node3D.new()
+	root.add_child(beasts)
+	if OS.get_environment("BIRDS") != "":
+		birds = Birds.new()
+		root.add_child(birds)
+		birds.set_process(false)
+		birds.setup(hm, hero, sky.clock)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
@@ -113,6 +122,20 @@ func _init() -> void:
 			life._last_hour = -1.0
 			for i in 30:
 				life.step(1.0 / 30.0)
+		if birds:
+			for b in beasts.get_children():
+				b.queue_free()
+			birds._was = Vector2.INF
+			for i in 60:
+				birds.step(0.2, Vector2(at[0], at[1]), float(w[4]), BirdLife.month_of(sky.clock.day_of_year))
+			var mid := Vector2i(((Vector2(at[0], at[1]) - WorldLayout.MIN) / Quarry.SMALL_GRID).floor())
+			for k in 49:
+				var small := Quarry.small_in(mid + Vector2i(k % 7 - 3, k / 7 - 3))
+				if not small.is_empty() and Quarry.is_out(small.kind, float(w[4])):
+					for i in int(small.count):
+						var b := Beast.new()
+						beasts.add_child(b)
+						b.setup(small.kind, hm, small.pos + Vector2.from_angle(TAU * i / float(small.count)) * 2.5, hash(small.id) + i, small.id)
 		for i in 8:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])

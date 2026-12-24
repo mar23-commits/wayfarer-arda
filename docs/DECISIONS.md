@@ -482,6 +482,15 @@ What was decided and why. Newest first.
   gardens, barns and fields were laid round them.
 - The Bridge Inn is pulled down while the Chief's Men hold the Shire, and stands again when it is put right, as in the book.
 - Hens, dogs, cats, sheep and cows live in the towns and on the farms, but not in Rivendell. They are made only near the player.
-- No children yet: the people models are grown folk, and shrunk ones would look wrong.
+- No children yet: the people models are grown folk, and shrunk ones would look wrong. (Later the same day: made as true children, see below.)
 - The High Hay runs on from its north corner to the Brandywine, 5.5 m high, so Buckland is entered from the north only by its gate.
 - No table, stall, bench or anvil stands in a street of any town, and the great Road counts as a street where it passes one.
+
+## 24 December 2026 (birds, wild animals, yards and children)
+- Marcus: birds in the sky and about the wilds, more kinds of wild animals, and more life and detail in the towns.
+- Birds follow the season: swallows from April to September, geese and starling flocks from September to March; owls by night only.
+- The small beasts keep to their own country and hours. Hedgehogs, squirrels, badgers and otters are not hunted and give nothing.
+- Children are true children's bodies (MakeHuman's own age setting), two of Men and two hobbits, in other clothes for more of them.
+  At most 14 in a town, always in company, home before dark. They cannot be fought.
+- Things by the houses never stand in a doorway, a street or a garden bed. The towns have a lamp every 34 m where people live, villages half as many.
+- Rivendell has no farm gear, street lamps, farm animals or children.

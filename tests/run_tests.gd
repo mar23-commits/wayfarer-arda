@@ -45,6 +45,11 @@ func _init() -> void:
 		"test_townsfolk_of_bree",
 		"test_work_moves",
 		"test_a_day_in_every_town",
+		"test_yards_and_lamps",
+		"test_the_children_play",
+		"test_the_birds_of_the_land",
+		"test_birds_fly_up_and_settle",
+		"test_the_small_beasts",
 		"test_farms_between_the_towns",
 		"test_animals_of_the_towns",
 		"test_the_day_is_lived",
@@ -945,7 +950,7 @@ func test_a_day_in_every_town() -> void:
 			for s: Dictionary in f.slots:
 				check(s.enter.all(func(w): return not w.is_empty()), "%s: the %s can get to each part of the day" % [id, f.trade])
 				for q: Dictionary in s.stops:
-					check(q.do == "inside" or WorkMoves.has(q.do), "%s is a known move" % q.do)
+					check(q.do == "inside" or q.do == "" and f.trade == "child" or WorkMoves.has(q.do), "%s is a known move" % q.do)
 					check(q.by == "" or WorkMoves.is_walk(q.by), "%s is a way to walk" % q.by)
 					check(not q.way.is_empty(), "%s: the %s's walks are laid" % [id, f.trade])
 					if q.do == "inside":
@@ -1065,15 +1070,16 @@ func test_animals_of_the_towns() -> void:
 			elif t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half) - 0.4):      # (the ground is known to the metre)
 				wrong.append(a)
 			var crowd := beasts.filter(func(o): return o.pos.distance_squared_to(a.pos) < 2500.0).size()
-			check(crowd <= 26, "%s: not too many beasts in one place (%d)" % [id, crowd])
+			check(crowd <= 36, "%s: not too many beasts in one place (%d)" % [id, crowd])
 		check(wrong.is_empty(), "%s: no beast in a wall or on a street %s" % [id, wrong])
 		kinds_all.merge(kinds)
 		if not t.pastures.is_empty():
 			check(kinds.has("sheep") or kinds.has("cow"), "%s: beasts in the pasture" % id)
 		if t.homes.size() > 8:
 			check(kinds.has("hen") and kinds.has("dog"), "%s has hens and a dog (%s)" % [id, kinds])
-	check(kinds_all.size() == 5, "every kind of beast is somewhere (%s)" % [kinds_all.keys()])
-	var budget := {"hen": 12000, "cat": 8000, "dog": 9500, "sheep": 6000, "cow": 7000}
+	for kind: String in ["hen", "dog", "cat", "sheep", "cow", "pig", "goat", "donkey", "duck", "crow", "robin", "hedgehog"]:
+		check(kinds_all.has(kind), "there is a %s somewhere (%s)" % [kind, kinds_all.keys()])
+	var budget := {"hen": 3500, "cat": 8000, "dog": 9500, "sheep": 6000, "cow": 7000, "pig": 4500, "goat": 6500, "donkey": 6500, "duck": 3000, "swan": 3500, "crow": 3000, "robin": 2000, "hedgehog": 3000}
 	for kind: String in FarmAnimal.KINDS:
 		var one := FarmAnimal.new()
 		get_root().add_child(one)
@@ -1084,6 +1090,170 @@ func test_animals_of_the_towns() -> void:
 				n += m.mesh.surface_get_array_index_len(s) / 3
 		check(n > 500 and n <= int(budget[kind]), "a %s is light to draw (%d triangles)" % [kind, n])
 		one.free()
+
+## What stands about by the houses: things we have a shape for, out of doorways and beds, and lamps by
+## the inn and along the streets that burn from dusk until near midnight.
+func test_yards_and_lamps() -> void:
+	var hm := heights()
+	for id: String in DayPlan.places():
+		var things: Array = DayPlan.load_days(id).get("things", [])
+		var yard: Array = things.filter(func(q): return q.kind in WorkThings.HOUSEHOLD)
+		if id == "rivendell":
+			check(yard.is_empty(), "no farm gear in the hidden valley")
+			continue
+		var t := DayPlan.town(id, hm)
+		check(things.all(func(q): return q.kind in WorkThings.STANDING), "%s: all that is set out has a shape" % id)
+		if id.begins_with("hut_") or id == "hay_gate":      # (a hut on a slope has no room for much)
+			continue
+		check(yard.size() >= t.homes.size() * 0.8, "%s: the yards are lived in (%d things, %d homes)" % [id, yard.size(), t.homes.size()])
+		var in_door: Array = yard.filter(func(q): return t.homes.any(func(h): return DayPlan._off(h.door, h.facing, 0.0, 0.8).distance_to(q.pos) < 0.8))
+		check(in_door.is_empty(), "%s: no doorway is blocked %s" % [id, in_door])
+		var in_wall: Array = yard.filter(func(q): return t.blocks.any(func(b): return b.pos.distance_squared_to(q.pos) < 900.0 and TownPlan._near_box(b, q.pos) < 0.1))
+		check(in_wall.is_empty(), "%s: nothing stands in a wall %s" % [id, in_wall])
+		check(yard.any(func(q): return q.kind == "lamp_post") or t.homes.is_empty(), "%s has a lamp" % id)
+	for kind: String in WorkThings.HOUSEHOLD:
+		var m := WorkThings.mesh(kind)
+		check(m.get_faces().size() / 3 < 12500, "a %s is light to draw (%d)" % [kind, m.get_faces().size() / 3])
+		check(m.get_aabb().position.y > (-0.05 if kind != "hay" else -0.3), "a %s stands on the ground" % kind)
+	check(WorkThings.lamps_lit(19.0) and WorkThings.lamps_lit(6.0) and not WorkThings.lamps_lit(12.0) and not WorkThings.lamps_lit(2.0), "the lamps burn at dusk and dawn")
+
+## The children: some in every town, never one alone, home before dark, on free ground, and they speak
+## as children. No child is ever a foe or can be fought.
+func test_the_children_play() -> void:
+	for id: String in ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury"]:
+		var kids: Array = DayPlan.load_days(id).folk.filter(func(f): return f.trade == "child")
+		check(kids.size() >= 2 and kids.size() <= 14, "%s has its children (%d)" % [id, kids.size()])
+		for k: Dictionary in kids:
+			for hour: float in [2.0, 7.0, 18.2, 21.0]:
+				check(not DayPlan.is_out(k.slots[DayPlan.slot_at(k, hour)]), "%s: no child is out at %.1f" % [id, hour])
+			check(String(k.who.model).contains("child_"), "a child has a child's body")
+			var at: Vector2 = k.slots[DayPlan.slot_at(k, 10.0)].stops[0].pos
+			check(kids.any(func(o): return o != k and o.slots[DayPlan.slot_at(o, 10.0)].stops[0].pos.distance_to(at) < DayPlan.PLAY_ROOM * 2.5), "%s: no child plays alone" % id)
+	for i in 9:
+		var talk := TalkBook.for_person(i, "shire" if i % 2 == 0 else "man", i % 3 == 0, "child")
+		check(not talk.topics.has("trade") and not talk.topics.has("work") and talk.start.all(func(q): return talk.topics.has(q)), "a child talks of a child's things")
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(TownLife.CHILDREN))
+	check(list.size() == 4 and list.all(func(c): return float(c.tall) * float(c.scale) < 1.4), "four children, none as tall as the grown")
+
+## The birds in the sky: each in its place, hours and season; never under the ground, never faster than
+## a bird, and a flock never on one spot.
+func test_the_birds_of_the_land() -> void:
+	var hm := heights()
+	var ground := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	check(not BirdLife.flies("swallow", 12.0, 12) and BirdLife.flies("swallow", 12.0, 6), "the swallows are gone in winter")
+	check(BirdLife.flies("goose", 12.0, 10) and not BirdLife.flies("goose", 12.0, 6), "the geese come in autumn")
+	check(BirdLife.flies("owl", 23.0, 10) and not BirdLife.flies("owl", 12.0, 10), "owls fly by night")
+	for hour: float in [0.0, 3.0]:
+		check(BirdLife.over(WorldLayout.BREE, hour, 10).keys().all(func(k): return k == "owl"), "at night there are only owls")
+	check(BirdLife.over(WorldLayout.BREE, 11.0, 10).size() >= 4, "many kinds over Bree by day")
+	check(not BirdLife.over(WorldLayout.BREE, 11.0, 10).has("eagle"), "no eagle over the town")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for kind: String in BirdLife.KINDS:
+		for place: Vector2 in [WorldLayout.BREE, WorldLayout.HOBBITON, WorldLayout.BYWATER, Vector2(2600, 0)]:
+			var f := BirdLife.make_flight(kind, place, rng, ground, place)
+			if f.mode == "away":
+				f = BirdLife.put_up(kind, Vector3(place.x, ground.call(place), place.y), 3, place + Vector2(3, 0), rng)
+			var low := INF
+			var fast := 0.0
+			for i in mini(f.n, 6):
+				var was := BirdLife.place(f, i, 0.0)
+				for k in 80:
+					var t := (k + 1) * minf(float(f.life), 60.0) / 80.0
+					var p := BirdLife.place(f, i, t)
+					low = minf(low, p.y - ground.call(Vector2(p.x, p.z)))
+					fast = maxf(fast, BirdLife.place(f, i, t + 0.1).distance_to(p) / 0.1)
+					was = p
+			check(low > (1.0 if f.mode != "away" else -6.0), "the %s keeps above the land (%.1f m)" % [kind, low])
+			check(fast < 34.0, "the %s flies no faster than a bird (%.0f m/s)" % [kind, fast])
+	for kind: String in BirdLife.KINDS:
+		var m := BirdMesh.of(kind)
+		check(m.get_faces().size() / 3 < 400, "a flying %s is light to draw (%d)" % [kind, m.get_faces().size() / 3])
+
+## In the world: the sky fills round the hero, birds on the ground fly up when he comes near, ducks sit
+## on the water, and all is cleared away behind him.
+func test_birds_fly_up_and_settle() -> void:
+	var birds := Birds.new()
+	get_root().add_child(birds)
+	birds.set_process(false)
+	birds.setup(heights(), null, null)
+	var kinds := {}
+	var water := 0
+	for z in 220:
+		for x in 220:
+			var s := BirdLife.settled_in(Vector2i(x * 2, z))
+			if s.is_empty():
+				continue
+			kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
+			var swims: bool = s.kind in ["duck", "swan"]
+			water += int(swims)
+			check(BirdLife.is_water(s.pos) == swims, "the %s at %s is in its element" % [s.kind, s.pos])
+	check(kinds.size() == 4, "crows, robins, ducks and swans (%s)" % kinds)
+	# Walk up to a crow in the open.
+	var c := Vector2i.ZERO
+	for i in 400:
+		c = Vector2i(((WorldLayout.BREE - WorldLayout.MIN) / BirdLife.GRID).floor()) + Vector2i(12 + i % 20, 14 + i / 20)
+		var s := BirdLife.settled_in(c)
+		if not s.is_empty() and s.kind == "crow":
+			break
+	var at: Vector2 = BirdLife.settled_in(c).pos
+	birds.step(0.1, at + Vector2(40, 0), 11.0, 10)
+	check(birds.flights.size() >= 2, "there are birds in the sky (%d)" % birds.flights.size())
+	check(birds.settled.has(c), "the crows are on the ground")
+	birds.step(0.1, at + Vector2(4, 0), 11.0, 10)
+	check(not birds.settled.has(c) and birds.flights.any(func(f): return f.mode == "away" and f.kind == "crow"), "they fly up when you come")
+	for k in 60:
+		birds.step(0.5, at + Vector2(4, 0), 11.0, 10)
+	check(not birds.settled.has(c), "and do not come straight back")
+	check(birds.settled.size() < 26 and birds.flights.size() < 14, "never too many at once")
+	birds.step(0.1, at + Vector2(3000, 0), 23.0, 10)
+	check(not birds.settled.values().any(func(s): return s.pos.distance_to(at) < 200.0), "those left behind are cleared")
+	check(birds.flights.all(func(f): return f.kind == "owl"), "at night only the owl is about")
+	birds.free()
+
+## The smaller beasts of the wilds: each in its own country and at its own hours, never in a town, on the
+## road or in the water; what is hunted gives something, and what it gives has a name and cooks.
+func test_the_small_beasts() -> void:
+	var kinds := {}
+	var bad: Array = []
+	var n := Vector2i(((WorldLayout.MAX - WorldLayout.MIN) / Quarry.SMALL_GRID).floor())
+	var all := 0
+	for z in range(0, n.y):
+		for x in range(z % 3, n.x, 3):
+			var h := Quarry.small_in(Vector2i(x, z))
+			all += 1
+			if h.is_empty():
+				continue
+			kinds[h.kind] = int(kinds.get(h.kind, 0)) + 1
+			if WorldLayout.is_inside_town(h.pos) or VillagePlan.near_village(h.pos) or Quarry.is_wet(h.pos) or WorldLayout.road_distance(h.pos) < 10.0:
+				bad.append(h)
+			if h.kind in ["squirrel", "badger"]:
+				check(WorldLayout.forest_density(h.pos, 0.5) > 0.3, "the %s lives in the woods" % h.kind)
+			elif h.kind == "otter":
+				check(Quarry.is_wet(h.pos, 26.0) or WorldLayout.marsh(h.pos) > 0.2, "the otter lives by the water")
+	check(bad.is_empty(), "none in a town, on the road or in the water %s" % [bad.slice(0, 5)])
+	var small: Array = Quarry.KINDS.keys().filter(func(k): return Quarry.KINDS[k].has("look"))
+	for kind: String in small:
+		check(int(kinds.get(kind, 0)) >= 3, "there are %ss in the land (%d)" % [kind, kinds.get(kind, 0)])
+		var one := CreatureModel.new()
+		get_root().add_child(one)
+		var rng := RandomNumberGenerator.new()
+		one.setup(kind, rng)
+		var tris := 0
+		for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			for s in m.mesh.get_surface_count():
+				tris += m.mesh.surface_get_array_index_len(s) / 3
+		check(tris > 500 and tris <= 7500, "a %s is light to draw (%d)" % [kind, tris])
+		check(one.can_walk(), "a %s can walk" % kind)
+		one.free()
+	check(kinds.values().reduce(func(a, b): return a + b, 0) < all * 0.75, "the wilds are not a farmyard")
+	check(Quarry.is_out("badger", 23.0) and not Quarry.is_out("badger", 12.0) and Quarry.is_out("hare", 7.0), "each has its hours")
+	for kind: String in Quarry.KINDS:
+		for item: String in Quarry.KINDS[kind].gives:
+			check(Quarry.ITEM_NAMES.has(item), "%s has a name" % item)
+	check(not Quarry.is_hunted("hedgehog") and not Quarry.is_hunted("squirrel") and Quarry.is_hunted("hare"), "no one hunts hedgehogs")
+	var bag := {"coney": 2, "goat_meat": 1}
+	check(Quarry.cook(bag) == {"stewed_coney": 2, "roast_goat": 1}, "coneys and goat cook at a hearth")
 
 ## The same day lived through (TownLife): nobody jumps from place to place, everyone keeps to the
 ## plan, a body is made only for those near, and a night slept away puts all where they should be.
@@ -1104,7 +1274,7 @@ func test_the_day_is_lived() -> void:
 		life.step(dt)
 		for i in life.folk.size():
 			var one: Dictionary = life.folk[i]
-			if was.size() == life.folk.size() and was[i].distance_to(one.pos) > float(one.speed) * dt * TownLife.FAR_TICKS + 1.2:
+			if was.size() == life.folk.size() and was[i].distance_to(one.pos) > life._pace(one) * dt * TownLife.FAR_TICKS + 1.2:
 				jumps += 1
 			seen[one.slots[one.slot].stops[one.stop].do] = true
 		was = life.folk.map(func(o): return o.pos)
@@ -2587,7 +2757,7 @@ func _specs() -> Dictionary:
 
 func _looks() -> Dictionary:
 	var out := {}
-	for j in ["townsfolk", "brigands", "shirefolk"]:
+	for j in ["townsfolk", "brigands", "shirefolk", "children"]:
 		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/%s.json" % j)):
 			out[e.name] = e
 	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))

@@ -46,9 +46,23 @@
   Buckland's gate and the High Hay's north end: `FarmPlan.HAY_NORTH_*`, built by `WestLand._build_hay_north`. After moving any of
   them: `tools/bake_world.gd -- --farms`, then `tools/bake_days.gd`.
   The Bridge Inn is gone while the Shire is held (`Bree.set_bridge_inn`). Test `test_farms_between_the_towns`.
-- Farm animals (24 Dec): `DayPlan._animals` sets out hens, dogs and cats by the homes and sheep and cows in the pastures (baked
-  with the days); `world/town_life.gd` makes them only near the hero; `world/farm_animal.gd` moves them (hens, sheep and cows are
-  still models that bend their necks in `shaders/farm_animal.gdshader`). By eye: `tools/creature_shot.gd`. Test `test_animals_of_the_towns`.
+- Animals of the towns (24 Dec): `DayPlan._animals` sets out hens, dogs, cats, pigs, goats, ducks, donkeys, crows, robins and
+  hedgehogs by the homes and sheep and cows in the pastures (baked with the days), each with the ground it may walk over;
+  `world/town_life.gd` makes them only near the hero; `world/farm_animal.gd` moves them. Test `test_animals_of_the_towns`.
+- One body for every small animal: `world/creature_model.gd` (`SHAPES`: where the neck and legs are). Models without bones walk, hop,
+  run and bend their necks in `shaders/farm_animal.gdshader`; new ones are made with `tools/creatures/make_smooth.py`. By eye:
+  `tools/creature_shot.gd` (stands them in a row, any gait).
+- Small wild beasts (24 Dec): hares, foxes, wild goats, badgers, otters, squirrels, hedgehogs. `Quarry.small_in(cell)` says what lives
+  where (the same every game), `world/herds.gd` makes them near the hero at their hours. Hares, goats and foxes can be hunted, coneys
+  and goat cooked, hides and pelts sold to Tam. Test `test_the_small_beasts`.
+- Birds (24 Dec): `core/bird_life.gd` (which kinds, where, hour, month, and the path of each flight), `world/birds.gd` (four flights in
+  the sky at most, one draw per kind; crows, robins, ducks and swans on the ground and water that fly up), `world/bird_mesh.gd`,
+  `shaders/bird.gdshader`. By eye: `tools/bird_shot.gd`, or `BIRDS=1` with `tools/land_shot.gd`. Tests `test_the_birds_of_the_land`,
+  `test_birds_fly_up_and_settle`.
+- Yards, lamps and children (24 Dec): `DayPlan._dress_yards` (things: `WorkThings.HOUSEHOLD`; lamps lit in `LAMP_HOURS`),
+  `DayPlan._children` (play, dinner, something to watch, home before dark), four bodies in `assets/people/children.json` made from
+  `tools/people/specs/child_*.json`, talk in `TalkBook.CHILD_TALKS`. A child is not a foe and has no part in fights.
+  Tests `test_yards_and_lamps`, `test_the_children_play`.
 - Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
   stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
   `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).

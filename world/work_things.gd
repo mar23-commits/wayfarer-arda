@@ -66,21 +66,30 @@ static func thing_node(kind: String) -> Node3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh(kind)
 	n.name = kind
-	n.visibility_range_end = 160.0 if kind in STANDING else 60.0
+	n.visibility_range_end = 60.0 if not kind in STANDING else 90.0 if kind in HOUSEHOLD and kind != "lamp_post" else 160.0
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	if kind == "lantern":
+	if kind in ["lantern", "lamp_post"]:
 		var lamp := OmniLight3D.new()
+		lamp.name = "Light"
 		lamp.light_color = Color(1.0, 0.72, 0.4)
 		lamp.light_energy = 1.6
-		lamp.omni_range = 9.0
-		lamp.position.y = -0.18
+		lamp.omni_range = 9.0 if kind == "lantern" else 11.0
+		lamp.position = Vector3(0, -0.18, 0) if kind == "lantern" else Vector3(0, 2.02, 0.42)
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 60.0
 		lamp.distance_fade_length = 20.0
 		n.add_child(lamp)
 	return n
 
-const STANDING := ["anvil", "forge", "block", "tub", "bench", "table", "stool", "stall_bread", "stall_greens", "stall_pots", "stall_cloth", "crate_apples", "logs", "washing", "cart"]
+const STANDING := ["anvil", "forge", "block", "tub", "bench", "table", "stool", "stall_bread", "stall_greens", "stall_pots", "stall_cloth", "crate_apples", "logs", "washing", "cart"] + HOUSEHOLD
+## What stands about by the houses (core/day_plan.gd sets it out).
+const HOUSEHOLD := ["barrel", "flowerpots", "sacks", "barrow", "skeps", "coop", "grindstone", "pumpkins", "hay", "woodstack", "lamp_post"]
+## The lamps on posts are lit at dusk (world/town_life.gd): their glass is one material.
+const LAMP_HOURS := [Vector2(16.8, 23.6), Vector2(5.4, 7.2)]
+static var lamp_glass: StandardMaterial3D
+
+static func lamps_lit(hour: float) -> bool:
+	return LAMP_HOURS.any(func(h): return hour >= h.x and hour < h.y)
 
 static func _mat(c: Color, rough := 0.9, metal := 0.0, glow := 0.0) -> StandardMaterial3D:
 	var id := [c, rough, metal, glow]
@@ -135,6 +144,23 @@ class Parts:
 		s.radial_segments = sides
 		s.rings = maxi(4, sides / 2)
 		put(s, m, Transform3D(Basis.from_scale(size), at))
+	## A round body turned from a profile of (radius, height), smooth, a little uneven, and squashed by `size`.
+	func turned(m: Material, at: Vector3, profile: Array, size: Vector3, lean: Vector3, seed_no: int, sides := 16) -> void:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var top: float = profile[-1].y
+		for q: Vector2 in profile:
+			for i in sides:
+				var a := TAU * i / sides
+				var r := q.x * (1.0 + 0.07 * sin(a * 3.0 + seed_no) + 0.04 * sin(a * 5.0 + q.y * 9.0 + seed_no * 2.0))
+				st.set_uv(Vector2(float(i) / sides, q.y))
+				st.add_vertex(at + Vector3(cos(a) * r, q.y, sin(a) * r) * size + lean * pow(q.y / top, 2.0))
+		for k in profile.size() - 1:
+			for i in sides:
+				var j := (i + 1) % sides
+				for v: int in [k * sides + i, k * sides + j, (k + 1) * sides + i, k * sides + j, (k + 1) * sides + j, (k + 1) * sides + i]:
+					st.add_index(v)
+		put(MeshKit.finish(st), m, Transform3D())
 	func done() -> ArrayMesh:
 		var out: ArrayMesh = null
 		for m: Material in by:
@@ -319,6 +345,140 @@ static func _shape(kind: String, p: Parts) -> void:
 			p.put(_box_mesh(Vector3(1.12, 0.3, 0.04)), old, Transform3D(tip, tip * Vector3(0, 0.9, -0.84)))
 			for i in 4:
 				p.ball(linen, tip * Vector3(-0.28 + 0.52 * (i % 2), 0.94, -0.45 + 0.6 * (i / 2)), Vector3(0.5, 0.42, 0.62), 10)
+		"barrel":        # a rain-butt under the eaves
+			for i in 6:
+				var y0 := i * 0.15
+				p.rod(old, Vector3(0, y0, 0), Vector3(0, y0 + 0.15, 0), 0.27 + 0.055 * sin(PI * i / 6.0), 0.27 + 0.055 * sin(PI * (i + 1) / 6.0), 16)
+			for y: float in [0.1, 0.3, 0.6, 0.8]:
+				p.rod(iron, Vector3(0, y - 0.02, 0), Vector3(0, y + 0.02, 0), 0.278 + 0.055 * sin(PI * y / 0.9), -1.0, 16)
+			p.rod(_mat(Color(0.1, 0.13, 0.13), 0.08), Vector3(0, 0.9, 0), Vector3(0, 0.903, 0), 0.245, 0.245, 16)
+		"flowerpots":
+			var clay := _mat(Color(0.5, 0.28, 0.17), 0.95)
+			for i in 3:
+				var at := Vector3((i - 1) * 0.42, 0, rng.randf_range(-0.06, 0.1))
+				var h := [0.28, 0.36, 0.22][i] as float
+				p.rod(clay, at, at + Vector3.UP * h, h * 0.42, h * 0.58, 14)
+				p.rod(clay, at + Vector3.UP * (h - 0.05), at + Vector3.UP * h, h * 0.62, h * 0.64, 14)
+				p.rod(_mat(Color(0.12, 0.09, 0.06)), at + Vector3.UP * h, at + Vector3.UP * (h + 0.004), h * 0.55, h * 0.55, 14)
+				var leaf := _mat([Color(0.2, 0.29, 0.1), Color(0.16, 0.25, 0.11), Color(0.26, 0.32, 0.14)][i])
+				var bloom := _mat([Color(0.78, 0.42, 0.08), Color(0.5, 0.34, 0.6), Color(0.72, 0.66, 0.5)][i], 0.8)
+				for k in 20:
+					var a := rng.randf() * TAU
+					var out_by := h * rng.randf_range(0.3, 0.85)
+					var tip := at + Vector3(cos(a) * out_by, h + rng.randf_range(0.08, 0.26), sin(a) * out_by)
+					p.rod(leaf, at + Vector3(cos(a) * 0.04, h, sin(a) * 0.04), tip, 0.004, 0.012, 4)
+					p.ball(leaf, tip.lerp(at + Vector3.UP * h, 0.3), Vector3(0.05, 0.02, 0.07), 5)
+					if k % 2 == 0:
+						p.ball(bloom, tip, Vector3(0.05, 0.03, 0.05), 5)
+		"sacks":
+			var hemp := _mat(Color(0.42, 0.34, 0.23), 1.0)
+			for i in 3:      # full and slumped, the necks tied and flopped over
+				var at: Vector3 = [Vector3(-0.27, 0, 0), Vector3(0.25, 0, 0.05), Vector3(0.0, 0, 0.4)][i]
+				var tall: float = [0.6, 0.68, 0.46][i]
+				var lean: float = [0.05, -0.04, 0.03][i]
+				var bag := [Vector2(0.14, 0.0), Vector2(0.21, 0.03), Vector2(0.25, 0.12), Vector2(0.255, 0.25), Vector2(0.235, 0.4), Vector2(0.2, 0.52), Vector2(0.13, 0.6), Vector2(0.06, 0.645), Vector2(0.055, 0.66), Vector2(0.09, 0.71), Vector2(0.085, 0.76), Vector2(0.02, 0.74)]
+				p.turned(hemp, at, bag, Vector3(1.0, tall / 0.68, 0.84), Vector3(lean * 2.4, 0, 0.04), i * 3 + 1)
+				p.rod(_mat(Color(0.2, 0.14, 0.08)), at + Vector3(lean * 1.7, tall * 0.945, 0.03), at + Vector3(lean * 1.7, tall * 0.975, 0.03), 0.066, 0.064, 10)
+		"barrow":        # a wheelbarrow with leaves in it, stood on its legs
+			var tray := Basis(Vector3.RIGHT, -0.1)
+			p.put(_box_mesh(Vector3(0.56, 0.03, 0.8)), wood, Transform3D(tray, Vector3(0, 0.4, 0)))
+			for side: float in [-1.0, 1.0]:
+				p.put(_box_mesh(Vector3(0.03, 0.26, 0.86)), old, Transform3D(tray * Basis(Vector3.BACK, -side * 0.22), Vector3(side * 0.31, 0.51, 0)))
+				p.rod(old, Vector3(side * 0.12, 0.27, 0.78), Vector3(side * 0.3, 0.52, -1.05), 0.026, 0.022)
+				p.rod(old, Vector3(side * 0.24, 0, -0.36), Vector3(side * 0.24, 0.42, -0.3), 0.024)
+			p.put(_box_mesh(Vector3(0.6, 0.26, 0.03)), old, Transform3D(tray * Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.56, 0.42)))
+			for j in 14:
+				var a := TAU * j / 14.0
+				var b := TAU * (j + 1) / 14.0
+				p.rod(old, Vector3(0, 0.22 + 0.2 * sin(a), 0.74 + 0.2 * cos(a)), Vector3(0, 0.22 + 0.2 * sin(b), 0.74 + 0.2 * cos(b)), 0.026, 0.026, 5)
+				if j % 3 == 0:
+					p.rod(old, Vector3(0, 0.22, 0.74), Vector3(0, 0.22 + 0.2 * sin(a), 0.74 + 0.2 * cos(a)), 0.014, 0.014, 5)
+			p.rod(iron, Vector3(-0.16, 0.22, 0.74), Vector3(0.16, 0.22, 0.74), 0.018)
+			for i in 90:
+				var at := Vector3(rng.randf_range(-0.24, 0.24), 0.46, rng.randf_range(-0.34, 0.34))
+				at.y += 0.14 * (1.0 - at.length_squared() * 1.2) * rng.randf()
+				p.box(_mat([Color(0.42, 0.24, 0.08), Color(0.5, 0.34, 0.1), Color(0.3, 0.19, 0.1)][i % 3]), at, Vector3(0.08, 0.004, 0.06), Vector3(rng.randf_range(-40, 40), rng.randf() * 360.0, rng.randf_range(-40, 40)))
+		"skeps":         # two straw beehives on a plank
+			p.box(wood, Vector3(0, 0.44, 0), Vector3(1.3, 0.05, 0.46))
+			for x: float in [-0.5, 0.5]:
+				for z: float in [-0.15, 0.15]:
+					p.rod(old, Vector3(x, 0, z), Vector3(x, 0.42, z), 0.035)
+			for x: float in [-0.32, 0.32]:
+				for i in 9:
+					var u := i / 9.0
+					var r := 0.21 * sqrt(1.0 - pow(u, 2.4)) + 0.015
+					p.rod(_mat(STRAW.darkened(0.2 + 0.1 * (i % 2))), Vector3(x, 0.465 + i * 0.045, 0), Vector3(x, 0.515 + i * 0.045, 0), r, r * 0.97, 16)
+				p.box(_mat(Color(0.05, 0.04, 0.03)), Vector3(x, 0.49, 0.215), Vector3(0.09, 0.035, 0.02))
+		"coop":          # a hen-coop: a slatted box under a little roof, and its plank to walk up
+			for i in 9:
+				p.box(old, Vector3(-0.52 + i * 0.13, 0.52, 0.34), Vector3(0.05, 0.5, 0.02))
+			p.box(old, Vector3(0, 0.52, -0.34), Vector3(1.1, 0.5, 0.025))
+			for x: float in [-0.55, 0.55]:
+				p.box(old, Vector3(x, 0.55, 0), Vector3(0.025, 0.58, 0.68))
+				for z: float in [-0.32, 0.32]:
+					p.box(old, Vector3(x, 0.4, z), Vector3(0.05, 0.8, 0.05))
+			p.box(wood, Vector3(0, 0.27, 0), Vector3(1.12, 0.03, 0.7))
+			for side: float in [-1.0, 1.0]:
+				for i in 3:
+					p.box(wood, Vector3(0, 0.98 - i * 0.085, side * (0.09 + i * 0.16)), Vector3(1.3, 0.025, 0.2), Vector3(side * 28.0, 0, 0))
+			p.box(straw, Vector3(0, 0.31, 0), Vector3(1.0, 0.06, 0.6))
+			p.box(wood, Vector3(0.36, 0.14, 0.66), Vector3(0.2, 0.025, 0.72), Vector3(24, 0, 0))
+			for i in 5:
+				p.box(old, Vector3(0.36, 0.05 + i * 0.05, 0.86 - i * 0.12), Vector3(0.2, 0.02, 0.025), Vector3(24, 0, 0))
+		"grindstone":
+			for x: float in [-0.17, 0.17]:
+				for z: float in [-1.0, 1.0]:
+					p.rod(old, Vector3(x, 0, z * 0.34), Vector3(x, 0.72, z * 0.05), 0.03)
+				p.box(old, Vector3(x, 0.3, 0), Vector3(0.05, 0.06, 0.52))
+			p.rod(_mat(Color(0.4, 0.38, 0.34)), Vector3(-0.055, 0.72, 0), Vector3(0.055, 0.72, 0), 0.31, 0.31, 28)
+			p.rod(iron, Vector3(-0.2, 0.72, 0), Vector3(0.3, 0.72, 0), 0.016)
+			p.rod(iron, Vector3(0.3, 0.72, 0), Vector3(0.3, 0.54, 0.02), 0.014)
+			p.rod(wood, Vector3(0.28, 0.54, 0.02), Vector3(0.42, 0.54, 0.02), 0.02)
+			p.box(old, Vector3(0, 0.38, 0), Vector3(0.24, 0.14, 0.5))
+		"pumpkins":
+			for i in 5:
+				var at: Vector3 = [Vector3(-0.3, 0, 0), Vector3(0.22, 0, 0.08), Vector3(-0.02, 0, 0.36), Vector3(0.62, 0, -0.08), Vector3(-0.05, 0.24, 0.1)][i]
+				var r: float = [0.2, 0.23, 0.15, 0.14, 0.13][i]
+				var skin := _mat([Color(0.62, 0.3, 0.07), Color(0.66, 0.36, 0.1), Color(0.42, 0.42, 0.2), Color(0.6, 0.42, 0.16), Color(0.6, 0.28, 0.06)][i], 0.6)
+				for k in 9:      # its ribs
+					var a := TAU * k / 9.0
+					p.ball(skin, at + Vector3(cos(a) * r * 0.5, r * 0.72, sin(a) * r * 0.5), Vector3(r * 1.05, r * 1.44, r * 1.05), 10)
+				p.rod(_mat(Color(0.24, 0.24, 0.12)), at + Vector3.UP * r * 1.3, at + Vector3(0.03, r * 1.75, 0.02), 0.022, 0.014, 6)
+		"hay":
+			var hay := Roofing.thatch(Roofing.NEW * 2.0, 0.9)      # (fresh hay is paler than any roof)
+			for i in 7:
+				p.ball(hay, Vector3([0.0, -0.42, 0.45, 0.12, -0.14, 0.62, -0.62][i], [0.24, 0.12, 0.14, 0.08, 0.1, 0.02, 0.03][i], [0.0, 0.1, -0.1, 0.42, -0.4, 0.2, -0.15][i]), Vector3(1.15, [0.95, 0.66, 0.62, 0.5, 0.5, 0.3, 0.3][i], 1.0), 14)
+			for i in 420:
+				var a := rng.randf() * TAU
+				var u := rng.randf()
+				var at := Vector3(cos(a) * 1.0 * sqrt(u), 0.7 * pow(1.0 - u, 0.8) + 0.02, sin(a) * 0.85 * sqrt(u))
+				var d := Vector3(cos(a) + rng.randf_range(-1, 1), rng.randf_range(-0.7, 0.4), sin(a) + rng.randf_range(-1, 1)).normalized() * 0.12
+				p.rod(_mat(STRAW.darkened(0.1 + 0.12 * (i % 3))), at - d, at + d, 0.005, 0.003, 3)
+			p.rod(wood, Vector3(0.3, 0.4, 0.1), Vector3(0.62, 1.55, 0.22), 0.016, 0.018)      # the fork left in it
+		"woodstack":     # split logs between two posts, a plank over them against the rain
+			for x: float in [-0.82, 0.82]:
+				p.rod(old, Vector3(x, 0, 0), Vector3(x, 1.1, 0), 0.035)
+			for r in 6:
+				for i in 11 - r % 2:
+					var x := (i - (10 - r % 2) * 0.5) * 0.142
+					var thick := rng.randf_range(0.062, 0.076)
+					var sticks := rng.randf_range(-0.03, 0.03)
+					p.rod(_mat(Color(0.36, 0.27, 0.19)), Vector3(x, 0.09 + r * 0.128, -0.2 + sticks), Vector3(x, 0.09 + r * 0.128, 0.2 + sticks), thick, -1.0, 6)
+					p.rod(_mat([Color(0.66, 0.5, 0.32), Color(0.58, 0.42, 0.26)][rng.randi() % 2]), Vector3(x, 0.09 + r * 0.128, -0.204 + sticks), Vector3(x, 0.09 + r * 0.128, 0.204 + sticks), thick * 0.86, -1.0, 6)
+			p.box(old, Vector3(0, 0.88, 0), Vector3(1.8, 0.03, 0.56), Vector3(7, 0, 0))
+		"lamp_post":     # a post with an arm, and a lantern of horn hung from it
+			p.box(old, Vector3(0, 1.2, 0), Vector3(0.12, 2.4, 0.12))
+			p.box(old, Vector3(0, 2.32, 0.24), Vector3(0.07, 0.08, 0.6))
+			p.rod(old, Vector3(0, 1.95, 0.05), Vector3(0, 2.29, 0.36), 0.026)
+			p.rod(iron, Vector3(0, 2.2, 0.42), Vector3(0, 2.29, 0.42), 0.006, -1.0, 5)
+			p.rod(iron, Vector3(0, 2.12, 0.42), Vector3(0, 2.2, 0.42), 0.12, 0.015, 6)
+			p.rod(iron, Vector3(0, 1.86, 0.42), Vector3(0, 1.89, 0.42), 0.105, 0.105, 6)
+			if lamp_glass == null:
+				lamp_glass = _mat(Color(1.0, 0.75, 0.42), 0.61, 0.0, 3.0)
+			p.rod(lamp_glass, Vector3(0, 1.89, 0.42), Vector3(0, 2.12, 0.42), 0.08, 0.08, 6)
+			for i in 6:
+				var a := TAU * i / 6.0 + PI / 6.0
+				p.rod(iron, Vector3(cos(a) * 0.092, 1.88, 0.42 + sin(a) * 0.092), Vector3(cos(a) * 0.092, 2.13, 0.42 + sin(a) * 0.092), 0.007, -1.0, 4)
 		_:
 			if kind.begins_with("stall_"):
 				_stall(kind.trim_prefix("stall_"), p, rng)

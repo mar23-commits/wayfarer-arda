@@ -29,6 +29,7 @@ var rng := RandomNumberGenerator.new()
 var _k: Dictionary
 var _player: AnimationPlayer
 var _model: Node3D
+var _look: CreatureModel     # the smaller beasts (Quarry.KINDS with a `look`)
 var _clip := ""
 var _speed := 0.0
 var _wander := Vector2.INF
@@ -54,10 +55,16 @@ func setup(beast_kind: String, heights: HeightMap, at: Vector2, seed_no: int, he
 	fighter.health_max = fighter.health
 	fighter.weapon_damage = float(_k.get("tusk", 0.0))
 	fighter.timing_table = {Fighter.Blow.QUICK: [0.25, 0.2, 0.6]}
-	_model = (load(_k.model) as PackedScene).instantiate() as Node3D
-	_model.rotation.y = PI          # the model faces +Z after export; the game's forward is -Z
-	_model.scale = Vector3.ONE * float(_k.scale) * rng.randf_range(0.9, 1.06)
-	add_child(_model)
+	if _k.has("look"):
+		_look = CreatureModel.new()
+		_model = _look
+		add_child(_look)
+		_look.setup(_k.look, rng)
+	else:
+		_model = (load(_k.model) as PackedScene).instantiate() as Node3D
+		_model.rotation.y = PI          # the model faces +Z after export; the game's forward is -Z
+		_model.scale = Vector3.ONE * float(_k.scale) * rng.randf_range(0.9, 1.06)
+		add_child(_model)
 	var found := _model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		_player = found[0]
@@ -78,7 +85,7 @@ func forward() -> Vector2:
 
 ## How big a mark it makes for an arrow: [height, radius].
 func body_size() -> Vector2:
-	return Vector2(1.5, 0.4) if kind == "deer" else Vector2(0.85, 0.35)
+	return _k.get("body", Vector2(1.5, 0.4) if kind == "deer" else Vector2(0.85, 0.35))
 
 func _play(clip: String, rate: float, blend := BLEND) -> void:
 	if _player == null or not _player.has_animation(clip):
@@ -111,8 +118,8 @@ func think(dt: float, hero: Node3D, sneaking: bool, quiet: float) -> void:
 			_wander_t -= dt
 			if _wander_t <= 0.0:
 				_wander_t = rng.randf_range(5.0, 12.0)
-				_wander = home + Vector2(rng.randf_range(-14, 14), rng.randf_range(-14, 14)) if rng.randf() < 0.45 else Vector2.INF
-				_graze_clip = "sniff" if kind == "boar" and rng.randf() < 0.5 else "idle"
+				_wander = home + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(_k.get("roam", 14.0)) if rng.randf() < 0.45 else Vector2.INF
+				_graze_clip = "sniff" if kind in ["boar", "badger", "otter"] and rng.randf() < 0.5 else "idle"
 			if _wander != Vector2.INF and _wander.distance_to(ground_pos()) > 0.6:
 				move = (_wander - ground_pos()).normalized()
 				want = float(_k.walk)
@@ -126,7 +133,7 @@ func think(dt: float, hero: Node3D, sneaking: bool, quiet: float) -> void:
 			want = float(_k.run)
 			if not spent and Quarry.turns_on_you(kind, hurt, dist):
 				mind = Mind.CHARGE
-			elif dist > Quarry.FLEE_UNTIL:
+			elif dist > float(_k.get("until", Quarry.FLEE_UNTIL)):
 				# Far enough: settle here and graze again, slowly forgetting you.
 				mind = Mind.GRAZE
 				alerted = false
@@ -157,6 +164,9 @@ func think(dt: float, hero: Node3D, sneaking: bool, quiet: float) -> void:
 	var step := move.normalized() * _speed * dt if move.length() > 0.05 else Vector2.ZERO
 	if (ground_pos() + step).distance_to(hp) < 0.9:
 		step = Vector2.ZERO
+	if kind != "otter" and step != Vector2.ZERO and Quarry.is_wet(ground_pos() + step * 8.0, 1.0) and not Quarry.is_wet(ground_pos(), 1.0):
+		step = Vector2.ZERO if mind == Mind.GRAZE else step.rotated(PI * 0.5 if step.cross(to_hero) > 0.0 else -PI * 0.5)      # (it turns along the bank)
+		_wander = Vector2.INF
 	position.x += step.x
 	position.z += step.y
 	position.y = hm.height(position.x, position.z)
@@ -168,6 +178,9 @@ func think(dt: float, hero: Node3D, sneaking: bool, quiet: float) -> void:
 	facing = HeroMotion.turn_toward(facing, heading, 7.0, dt)
 	rotation.y = facing
 	var v := step.length() / maxf(dt, 0.001)
+	if _look:
+		_look.go(v, v > float(_k.walk) * 2.2, dt)
+		_look.feed(1.0 if mind == Mind.GRAZE and v < 0.05 and _wander_t > 2.0 else 0.0, dt)
 	if v > float(_k.walk) * 2.2:
 		_play("run", clampf(v / float(_k.run), 0.6, 1.3))
 	elif v > 0.2:

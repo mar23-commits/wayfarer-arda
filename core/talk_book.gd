@@ -203,10 +203,60 @@ const TRADE_SAYS := {
 	"fisher": "Fishing. There's an old pike down there who knows me by name. I'll have him one of these years.",
 }
 
+## The children (core/day_plan.gd's "child"): quick, busy, and not much interested in you.
+const CHILD_TALKS := [
+	{
+		"hello": "You're it! ... Oh. You're not playing.",
+		"goodbye": "I have to go. They'll say I've stopped.",
+		"farewell": "Bye!",
+		"start": ["game", "often", "supper"],
+		"topics": {
+			"game": {"ask": "What are you playing?",
+				"say": "Wolves. One's the wolf and the rest are sheep, and if the wolf gets you, you're a wolf too. It ends when everybody's a wolf. Then we do it again."},
+			"often": {"ask": "Do you play here every day?",
+				"say": "When it's dry. When it's wet we play in the barn, till we're turned out of it."},
+			"supper": {"ask": "Shouldn't you be at home?",
+				"say": "Not till the lamps are lit. That's the rule. I can see the lamp from here and it isn't."},
+		},
+	},
+	{
+		"hello": "Are you a real traveller? You've got the boots.",
+		"goodbye": "It's my turn now.",
+		"farewell": "Mind the puddle!",
+		"start": ["far", "find", "chores"],
+		"topics": {
+			"far": {"ask": "How far have you been?",
+				"say": "To the end of the lane, and past it, twice. There's another lane. I haven't told anybody."},
+			"find": {"ask": "Found anything good today?",
+				"say": "A feather, a snail with nobody in it, and a nail. I gave the smith the nail and he said he was much obliged."},
+			"chores": {"ask": "No work to do?",
+				"say": "I've fed the hens. I've fed them twice, because they said I hadn't."},
+		},
+	},
+	{
+		"hello": "Shh. I'm hiding. Stand there, you're wide.",
+		"goodbye": "Don't look at me when you go. They'll see where you looked.",
+		"farewell": "You never saw me.",
+		"start": ["who", "animals", "grow"],
+		"topics": {
+			"who": {"ask": "Who are you hiding from?",
+				"say": "All of them. I've been hiding a long time. I think I'm winning, or else they've gone in."},
+			"animals": {"ask": "Seen any animals about?",
+				"say": "There's a hedgehog comes out after dark. You have to sit very still. I can do it for as long as you can count to ten, if you count fast."},
+			"grow": {"ask": "What will you be when you're grown?",
+				"say": "Tall, mostly. After that I'll see."},
+		},
+	},
+]
+
 ## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
 ## name that fits them filled in as `who`; past the end of the names, a given name from one and a
 ## family from another. Someone with a trade can be asked about it.
 static func for_person(i: int, kind: String, female := false, trade := "") -> Dictionary:
+	if trade == "child":
+		var c: Dictionary = CHILD_TALKS[i % CHILD_TALKS.size()].duplicate(true)
+		c["who"] = name_of(i, kind, female)
+		return c
 	var fits: Array = (TALKS + SHIRE_TALKS + ELF_TALKS).filter(func(t): return kind in t.get("kinds", []))
 	if fits.is_empty():
 		fits = TALKS

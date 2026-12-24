@@ -31,4 +31,4 @@ static func face_for_talk(speaker: Node3D, by: Node3D) -> void:
 	else:
 		speaker.rotation.y = yaw
 	if by.has_method("frame_talk"):
-		by.frame_talk(speaker.global_position + Vector3.UP * 1.6 * speaker.scale.y)
+		by.frame_talk(speaker.global_position + Vector3.UP * float(speaker.get_meta("face_height", 1.6)) * speaker.scale.y)
