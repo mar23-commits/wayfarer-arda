@@ -280,14 +280,25 @@ static func _face_water(p: Vector2) -> float:
 	var to := w - p
 	return atan2(to.x, to.y)
 
-static var _hole_cache: Array = []
+const HOLE_CELL := 64.0
+static var _hole_cells := {}      # Vector2i -> the holes near that square
 
 ## Whether p is on or just round a hobbit-hole's bank (no tree may grow out of a hole, wherever the
 ## hole is: a rule over every hole, not only those near a village's middle).
 static func near_hole(p: Vector2) -> bool:
-	if _hole_cache.is_empty():
-		_hole_cache = holes()
-	for h: Dictionary in _hole_cache:
+	if _hole_cells.is_empty():
+		var made := {}
+		for h: Dictionary in holes():
+			var reach := Vector2.ONE * (float(h.width) + 10.0)
+			var a := (((h.pos as Vector2) - reach) / HOLE_CELL).floor()
+			var b := (((h.pos as Vector2) + reach) / HOLE_CELL).floor()
+			for y in range(int(a.y), int(b.y) + 1):
+				for x in range(int(a.x), int(b.x) + 1):
+					if not made.has(Vector2i(x, y)):
+						made[Vector2i(x, y)] = []
+					made[Vector2i(x, y)].append(h)
+		_hole_cells = made
+	for h: Dictionary in _hole_cells.get(Vector2i((p / HOLE_CELL).floor()), []):
 		if p.distance_to(h.pos) < float(h.width) + 10.0:
 			return true
 	return false

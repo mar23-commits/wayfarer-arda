@@ -437,7 +437,11 @@ func lay_footings() -> void:
 			var front := 9.0
 			mid += fwd * (front - back) * 0.5
 			half = Vector2(h.size.x * 0.5 + 3.0, (h.size.y + front + back) * 0.5)
-		var entry := [mid, half, float(h.facing), height(before.x, before.y)]
+		var level := height(before.x, before.y)
+		if h.has("village"):      # on a village's slopes a house is set into the hill, not up on a mound
+			var here := height(h.pos.x, h.pos.y)
+			level = clampf(level, here - 1.6, here + 0.7)
+		var entry := [mid, half, float(h.facing), level]
 		var reach := half.length() + FOOTING_EASE
 		var a := ((mid - Vector2(reach, reach)) / FOOTING_CELL).floor()
 		var b := ((mid + Vector2(reach, reach)) / FOOTING_CELL).floor()
