@@ -1855,6 +1855,8 @@ func test_houses_are_of_stone_and_oak() -> void:
 				var arr := (c as MeshInstance3D).mesh.surface_get_arrays(i)
 				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	check(tris > 50000 and tris < 300000, "all of Bree's houses are %d triangles" % tris)
+	var hearths := bree.get_children().filter(func(c: Node) -> bool: return c is GPUParticles3D).size()
+	check(hearths > houses.size() * 0.4 and hearths < houses.size(), "most houses have a fire lit: %d of %d chimneys smoke" % [hearths, houses.size()])
 	check(bree._greens.size() == 2 and bree._yard_bodies.size() == 1, "greenery and yard things stand apart")
 	bree.set_quality(0)
 	check(bree._greens.all(func(g: GeometryInstance3D) -> bool: return not g.visible), "Low leaves them out")

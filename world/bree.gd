@@ -219,6 +219,7 @@ func _build(house_list: Array, town: bool) -> void:
 	mi.mesh = mesh
 	add_child(mi)
 	mi.create_trimesh_collision()   # walls and roofs are solid
+	Bree.add_smoke(self, smoke_points)
 	if _filled.has(greens):
 		var gm := MeshKit.finish(greens)
 		gm.surface_set_material(0, _ivy_material())
