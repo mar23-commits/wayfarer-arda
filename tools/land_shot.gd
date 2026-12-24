@@ -2,7 +2,7 @@
 ## how it looks: it loads far faster than the whole game.
 ## godot --path . --script res://tools/land_shot.gd -- views.txt out [quality 0-3] [day]
 ## views.txt is as for main.gd's --tour: "name x,z look_x,look_z height hour" on each line.
-## HOUSES=1 adds the houses of Bree and the villages. A view may then start from house number i of a
+## TREES=1 adds the trees; HOUSES=1 adds the houses of Bree and the villages. A view may then start from house number i of a
 ## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
@@ -39,6 +39,10 @@ func _init() -> void:
 		root.add_child(bree)
 		bree.setup(hm)
 		bree.set_quality(level)
+	if OS.get_environment("TREES") != "":
+		var flora := Flora.new()
+		root.add_child(flora)
+		flora.setup(hm, (load(GroundMask.PATH) as Texture2D).get_image())
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0

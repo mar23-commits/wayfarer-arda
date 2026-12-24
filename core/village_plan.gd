@@ -5,8 +5,8 @@ class_name VillagePlan
 extends RefCounted
 
 const VILLAGES := {
-	"archet": {"name": "Archet", "centre": Vector2(300.0, -620.0), "radius": 60.0, "houses": 9, "seed": 3019},
-	"staddle": {"name": "Staddle", "centre": Vector2(440.0, 160.0), "radius": 55.0, "houses": 8, "seed": 3020},
+	"archet": {"name": "Archet", "centre": Vector2(470.0, -830.0), "radius": 60.0, "houses": 9, "seed": 3019},
+	"staddle": {"name": "Staddle", "centre": Vector2(990.0, 215.0), "radius": 55.0, "houses": 8, "seed": 3020},
 	# Combe: in its deep valley east of Bree-hill (WorldLayout.COMBE shapes the valley).
 	"combe": {"name": "Combe", "centre": WorldLayout.COMBE + Vector2(0.0, 30.0), "radius": 42.0, "houses": 7, "seed": 3021},
 }
@@ -25,7 +25,7 @@ static func houses(hm: HeightMap, id: String) -> Array:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * float(v.radius)
 		var p: Vector2 = v.centre + Vector2(cos(a), sin(a)) * r
-		if WorldLayout.road_distance(p) < 14.0:
+		if WorldLayout.road_distance(p) < 14.0 or WorldLayout.street_distance(p) < 7.0:
 			continue
 		var size := Vector2(rng.randf_range(7.0, 10.5), rng.randf_range(5.0, 6.8))
 		# Face the village's middle, a little askew, as cottages round a green.

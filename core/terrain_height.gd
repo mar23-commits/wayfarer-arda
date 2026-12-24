@@ -37,16 +37,28 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	# The Shire's land is gentler: long low swells, farmed and lived-in.
 	var calm := 1.0 - 0.45 * WorldLayout.shire(p)
 	var h := 22.0 + _broad.get_noise_2d(x, z) * 26.0 * calm + _mid.get_noise_2d(x, z) * 7.0 * mid_amount * calm
-	# Bree-hill: a broad dome, steeper on the east and north than on the town's western side.
-	var d := p - WorldLayout.HILL_TOP
-	d.x *= 1.0 if d.x > 0.0 else 0.8
-	d.y *= 1.15 if d.y < 0.0 else 1.0
-	var r := d.length() / WorldLayout.HILL_RADIUS
-	h += WorldLayout.HILL_HEIGHT * exp(-r * r * 2.2)
+	h += hill_height(p)
 	h += _east_land(p)
 	h += _country(p)
 	h += _west_land(p)
 	return _far_west(p, h)
+
+## Bree-hill: a broad round hill, its sides the plan's contours (WorldLayout.HILL_CUT) run smoothly.
+static func hill_height(p: Vector2) -> float:
+	var d := p - WorldLayout.HILL_TOP
+	d.y /= 0.9
+	var r := d.length()
+	var cut := WorldLayout.HILL_CUT
+	if r >= (cut[-1] as Vector2).x:
+		return 0.0
+	for i in cut.size() - 1:
+		var a: Vector2 = cut[i]
+		var b: Vector2 = cut[i + 1]
+		if r <= b.x:
+			var before: Vector2 = cut[i - 1] if i > 0 else Vector2(-b.x, b.y)
+			var after: Vector2 = cut[i + 2] if i + 2 < cut.size() else Vector2(b.x * 2.0 - a.x, b.y)
+			return cubic_interpolate_in_time(a.y, b.y, before.y, after.y, (r - a.x) / (b.x - a.x), b.x - a.x, before.x - a.x, after.x - a.x)
+	return 0.0
 
 ## The far west: the Far Downs and the Tower Hills (rounded, grassy), the Havens' level shelf, and
 ## the land going down under the sea along the shore of the Gulf.
@@ -206,24 +218,150 @@ func height(x: float, z: float) -> float:
 	var te := WorldLayout.town_ellipse(p)
 	if te < 1.0:
 		h = lerpf(base + detail * 0.25, h, smoothstep(0.8, 1.0, te))
-	# The dike: a ditch just outside the hedge line.
-	var ditch := absf(te - 1.04) * WorldLayout.TOWN_RADII.y
-	if ditch < 4.0 and not WorldLayout.is_gate_gap(p, 10.0):
-		h -= (1.0 - ditch / 4.0) * 2.6
+	if te < 1.6:
+		h = _terraces(p, h)
+	# The dike: a deep ditch, with the earth out of it thrown up in a bank under the hedge.
+	if te > 0.9 and te < 1.1:
+		var dd := WorldLayout.dike_distance(p)
+		var gap := smoothstep(8.0, 14.0, minf(p.distance_to(WorldLayout.west_gate()), p.distance_to(WorldLayout.south_gate())))
+		h -= (1.0 - smoothstep(1.2, 5.0, dd)) * 3.4 * gap
+		if te < 1.0:
+			h += (1.0 - smoothstep(0.0, 7.0, absf(dd - 11.0))) * 0.9 * gap
+	if te < 1.0:
+		h = _footings(p, h)
 	# The Road: laid on the smooth land, with gentle verges.
 	var rc := WorldLayout.road_closest(p)
 	var rd: float = rc[0]
-	if rd < 4.5 + 14.0:
+	var verge := lerpf(12.0, 32.0, smoothstep(1.06, 0.98, te))   # (a town's main street has broad level sides)
+	if rd < 4.5 + 2.0 + verge:
 		var cp: Vector2 = rc[1]
 		var half_w := WorldLayout.road_half_width(cp)
-		# The Road keeps to the lie of the land: it rides over the long swells and dips, smoothing
-		# only the small bumps (an old road worn into the ground, not a levelled highway).
-		# Averaged over a few metres round about, so no short pitch is steeper than a cart can take.
-		var road_h := (smooth_height(cp.x, cp.y, 0.6) * 2.0 + smooth_height(cp.x + 26.0, cp.y, 0.6) + smooth_height(cp.x - 26.0, cp.y, 0.6)
-			+ smooth_height(cp.x, cp.y + 26.0, 0.6) + smooth_height(cp.x, cp.y - 26.0, 0.6)) / 6.0 + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
-		var k := 1.0 - smoothstep(half_w + 1.0, half_w + 12.0, rd)
-		h = lerpf(h, road_h, k)
+		var k := 1.0 - smoothstep(half_w + 1.0, half_w + verge, rd)
+		h = lerpf(h, _road_height(cp, rc), k)
 	return _dug(p, _wet_land(p, h))
+
+## The Road keeps to the lie of the land: it rides over the long swells and dips, smoothing only the
+## small bumps (an old road worn into the ground, not a levelled highway). Averaged over a few metres
+## round about, so no short pitch is steeper than a cart can take.
+func _road_height(cp: Vector2, rc: Array) -> float:
+	var own := _road_lie(cp)
+	var near := WorldLayout.town_ellipse(cp)
+	if near > 1.5:
+		return own
+	lay_street()
+	var at := (WorldLayout.road_along_at(rc) - _street_from) / STREET_STEP
+	if at < 0.0 or at >= _street.size() - 1:
+		return own
+	var ends := smoothstep(0.0, 14.0, minf(at, _street.size() - 1.0 - at))
+	return lerpf(own, lerpf(_street[int(at)], _street[int(at) + 1], at - floorf(at)), ends)
+
+func _road_lie(cp: Vector2) -> float:
+	return (smooth_height(cp.x, cp.y, 0.6) * 2.0 + smooth_height(cp.x + 26.0, cp.y, 0.6) + smooth_height(cp.x - 26.0, cp.y, 0.6)
+		+ smooth_height(cp.x, cp.y + 26.0, 0.6) + smooth_height(cp.x, cp.y - 26.0, 0.6)) / 6.0 + _fine.get_noise_2d(cp.x * 0.3, cp.y * 0.3) * 0.5 - 0.2
+
+## Through Bree the Road has been levelled by a thousand years of carts: its height there is the
+## land's averaged over a long stretch, so it climbs to the Pony at an easy slope.
+const STREET_STEP := 5.0
+const STREET_EASE := 70.0      # metres along the Road it is averaged over, either way
+var _street := PackedFloat32Array()
+var _street_from := 0.0
+
+func lay_street() -> void:
+	if not _street.is_empty():
+		return
+	_street_from = WorldLayout.road_along(WorldLayout.west_gate()) - 90.0
+	var n := int((WorldLayout.road_along(WorldLayout.south_gate()) + 90.0 - _street_from) / STREET_STEP)
+	var raw := PackedFloat32Array()
+	for i in n:
+		raw.append(_road_lie(WorldLayout.road_at(_street_from + i * STREET_STEP)))
+	var made := PackedFloat32Array()
+	var reach := int(STREET_EASE * 2.0 / STREET_STEP)
+	for i in n:
+		var sum := 0.0
+		var weights := 0.0
+		for k in range(-reach, reach + 1):
+			var w := exp(-0.5 * pow(k * STREET_STEP / STREET_EASE, 2.0))
+			sum += raw[clampi(i + k, 0, n - 1)] * w
+			weights += w
+		made.append(sum / weights)
+	_street = made
+
+## Bree's streets are cut into the hill: level across, with the ground eased up to them on both
+## sides, so the houses along them stand on terraces.
+const TERRACE := 13.0
+func _terraces(p: Vector2, h: float) -> float:
+	var most := 0.0
+	var sum := 0.0
+	var weights := 0.0
+	for s: Dictionary in WorldLayout.streets():
+		if not (s.box as Rect2).grow(TERRACE + 4.0).has_point(p):
+			continue
+		var c := WorldLayout.line_closest(s.pts, p)
+		var k := 1.0 - smoothstep(float(s.half) + 1.5, float(s.half) + TERRACE, c[0])
+		if k <= 0.0:
+			continue
+		var q: Vector2 = c[1]
+		var level := (smooth_height(q.x, q.y, 0.6) * 2.0 + smooth_height(q.x + 9.0, q.y, 0.6) + smooth_height(q.x - 9.0, q.y, 0.6)
+			+ smooth_height(q.x, q.y + 9.0, 0.6) + smooth_height(q.x, q.y - 9.0, 0.6)) / 6.0 - 0.1
+		most = maxf(most, k)
+		sum += level * k * k
+		weights += k * k
+	return lerpf(h, sum / weights, most) if weights > 0.0 else h
+
+## Every house in Bree stands on ground made level for it, at the height of the ground before its
+## door: the hill is cut back behind it and built up under its low side. The Pony's forecourt, arch
+## and yard are one such level, at the Road's height, so its wings run back into the hill.
+const FOOTING_EASE := 6.0      # metres over which the ground eases back to the land
+const FOOTING_CELL := 32.0
+var _footing_cells := {}       # Vector2i -> [[middle, half size, facing, level], ...]
+var _laying := false
+
+func lay_footings() -> void:
+	if not _footing_cells.is_empty() or _laying:
+		return
+	lay_street()
+	_laying = true             # (the levels are those of the land without any footing)
+	var made := {}
+	for h: Dictionary in TownPlan.houses():
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var before: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.8)
+		var mid: Vector2 = h.pos
+		var half: Vector2 = h.size * 0.5 + Vector2(1.2, 1.2)
+		if h.kind == "inn":
+			before = WorldLayout.road_closest(h.pos)[1]
+			var back := TownPlan.WING.y + 3.0
+			var front := 9.0
+			mid += fwd * (front - back) * 0.5
+			half = Vector2(h.size.x * 0.5 + 3.0, (h.size.y + front + back) * 0.5)
+		var entry := [mid, half, float(h.facing), height(before.x, before.y)]
+		var reach := half.length() + FOOTING_EASE
+		var a := ((mid - Vector2(reach, reach)) / FOOTING_CELL).floor()
+		var b := ((mid + Vector2(reach, reach)) / FOOTING_CELL).floor()
+		for j in range(int(a.y), int(b.y) + 1):
+			for i in range(int(a.x), int(b.x) + 1):
+				if not made.has(Vector2i(i, j)):
+					made[Vector2i(i, j)] = []
+				made[Vector2i(i, j)].append(entry)
+	_footing_cells = made
+	_laying = false
+
+func _footings(p: Vector2, h: float) -> float:
+	if _laying:
+		return h
+	if _footing_cells.is_empty():
+		lay_footings()
+	var most := 0.0
+	var sum := 0.0
+	var weights := 0.0
+	for e: Array in _footing_cells.get(Vector2i((p / FOOTING_CELL).floor()), []):
+		var q := (p - (e[0] as Vector2)).rotated(e[2]).abs() - (e[1] as Vector2)
+		var out := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+		var k := 1.0 - smoothstep(0.0, FOOTING_EASE, out)
+		if k > 0.0:
+			most = maxf(most, k)
+			sum += float(e[3]) * k * k * k
+			weights += k * k * k
+	return lerpf(h, sum / weights, most) if weights > 0.0 else h
 
 ## Hobbit-holes are dug into the land itself: a level yard before each door, and the bank the hole
 ## runs back into rising behind it as part of the ground (turfed by the grass), so every door sits

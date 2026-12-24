@@ -32,37 +32,21 @@ static func bake(th: TerrainHeight) -> Image:
 	for j in range(RES_Z):
 		for i in range(RES_X):
 			var p := px_to_world(i + 0.5, j + 0.5)
-			var te := WorldLayout.town_ellipse(p)
-			var town := 1.0 - smoothstep(0.85, 1.0, te)
-			img.set_pixel(i, j, Color(0.0, town, wood.get_pixel(i, j).r, 1.0))
-	# The Road, rasterised along its length: its width and wear change as it goes.
-	var fade := 3.0
-	var near := {}   # pixel -> distance to the nearest centre-line sample so far
-	var samples := WorldLayout.road_samples(1.0)
-	for k in samples.size():
-		var s := samples[k]
-		var dir := (samples[mini(k + 1, samples.size() - 1)] - samples[maxi(k - 1, 0)]).normalized()
-		var half_w := WorldLayout.road_half_width(s)
-		var wear := WorldLayout.road_wear(s)
-		var reach := int(ceil((half_w + fade) / PX)) + 1
-		var c := world_to_px(s)
-		for dj in range(-reach, reach + 1):
-			for di in range(-reach, reach + 1):
-				var i := int(c.x) + di
-				var j := int(c.y) + dj
-				if i < 0 or j < 0 or i >= RES_X or j >= RES_Z:
-					continue
-				var p := px_to_world(i + 0.5, j + 0.5)
-				var d := p.distance_to(s)
-				var key := j * RES_X + i
-				if near.has(key) and float(near[key]) <= d:
-					continue
-				near[key] = d
-				var v := (1.0 - smoothstep(half_w - 0.5, half_w + fade, d)) * wear
-				var col := img.get_pixel(i, j)
-				col.r = maxf(v, 0.0)
-				col.a = clampf(0.5 + dir.cross(p - s) / ACROSS, 0.02, 1.0)
-				img.set_pixel(i, j, col)
+			img.set_pixel(i, j, Color(0.0, 0.0, wood.get_pixel(i, j).r, 1.0))
+	_town(img)
+	# The Road, rasterised along its length: its width and wear change as it goes; then Bree's
+	# streets and lanes, worn bare, and the hobbits' path, half grown over.
+	var near := {}   # pixel -> how far inside the nearest way it lies (metres past its edge)
+	_way(img, near, WorldLayout.road_samples(1.0), 0.0, 0.0)
+	for s: Dictionary in WorldLayout.streets():
+		var pts := PackedVector2Array()
+		for i in s.pts.size() - 1:
+			var n := maxi(1, int(ceil(s.pts[i].distance_to(s.pts[i + 1]))))
+			for k in n:
+				pts.append(s.pts[i].lerp(s.pts[i + 1], float(k) / n))
+		pts.append(s.pts[-1])
+		var inside: bool = s.id != "R4"
+		_way(img, near, pts, float(s.half), {"street": 0.95, "lane": 0.9 if inside else 0.72, "path": 0.55}[s.kind])
 	# The Greenway: an old grass-grown road, two faint ruts and little bare earth.
 	var gs := PackedVector2Array()
 	for i in WorldLayout.GREENWAY.size() - 1:
@@ -90,3 +74,82 @@ static func bake(th: TerrainHeight) -> Image:
 					col.a = clampf(0.5 + dir.cross(p - s) / ACROSS, 0.02, 1.0)
 					img.set_pixel(i, j, col)
 	return img
+
+## Draws one way along points a metre apart: `half` its half width and `wear` how bare it is
+## (0 for the Road, whose own rules give both). Where ways meet, the one a point is deeper in wins.
+static func _way(img: Image, near: Dictionary, samples: PackedVector2Array, half: float, worn: float) -> void:
+	var fade := 3.0 if half <= 0.0 else 1.6
+	for k in samples.size():
+		var s := samples[k]
+		var dir := (samples[mini(k + 1, samples.size() - 1)] - samples[maxi(k - 1, 0)]).normalized()
+		var half_w := half if half > 0.0 else WorldLayout.road_half_width(s)
+		var wear := worn if worn > 0.0 else WorldLayout.road_wear(s)
+		var reach := int(ceil((half_w + fade) / PX)) + 1
+		var c := world_to_px(s)
+		for dj in range(-reach, reach + 1):
+			for di in range(-reach, reach + 1):
+				var i := int(c.x) + di
+				var j := int(c.y) + dj
+				if i < 0 or j < 0 or i >= RES_X or j >= RES_Z:
+					continue
+				var p := px_to_world(i + 0.5, j + 0.5)
+				var d := p.distance_to(s)
+				var key := j * RES_X + i
+				if near.has(key) and float(near[key]) <= d - half_w:
+					continue
+				near[key] = d - half_w
+				var v := (1.0 - smoothstep(half_w - 0.5, half_w + fade, d)) * wear
+				var col := img.get_pixel(i, j)
+				col.r = maxf(v, 0.0)
+				col.a = clampf(0.5 + dir.cross(p - s) / ACROSS, 0.02, 1.0)
+				img.set_pixel(i, j, col)
+
+## Bree's trodden ground: bare round every building, in the Pony's yard and the front of each plot,
+## worn along the streets' edges; the garths, orchards and the green stay grass.
+static func _town(img: Image) -> void:
+	for h: Dictionary in TownPlan.houses() + TownPlan.wings() + TownPlan.works():
+		_trodden(img, h.pos, h.size, h.facing, 1.0, 3.0)
+	# The Pony's forecourt, from its door to the Road.
+	var inn := TownPlan.inn()
+	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
+	_trodden(img, inn.pos + fwd * (float(inn.size.y) * 0.5 + 9.0), Vector2(float(inn.size.x) + 2.0, 18.0), inn.facing, 0.9, 5.0)
+	for p: Dictionary in TownPlan.plots():
+		_trodden(img, p.pos, p.size, p.facing, 0.55, 1.0)
+	# A path worn from each door to its street.
+	for h: Dictionary in TownPlan.houses():
+		var door := TownPlan.door_point(h)
+		var to: Vector2 = WorldLayout.nearest_way(door)
+		var n := int(door.distance_to(to) / 2.0)
+		for i in n + 1:
+			_trodden(img, door.lerp(to, float(i) / maxi(n, 1)), Vector2(1.2, 1.2), 0.0, 0.95, 1.4)
+	for a: PackedVector2Array in TownPlan.areas("yard"):
+		var box := Rect2(a[0], Vector2.ZERO)
+		for q: Vector2 in a:
+			box = box.expand(q)
+		_each(img, box.grow(2.0), func(p: Vector2) -> float: return 1.0 if Geometry2D.is_point_in_polygon(p, a) else 0.0)
+	for s: Dictionary in WorldLayout.streets():
+		if s.id == "R4":
+			continue
+		for i in s.pts.size() - 1:
+			var a: Vector2 = s.pts[i]
+			var b: Vector2 = s.pts[i + 1]
+			var box := Rect2(a, Vector2.ZERO).expand(b).grow(9.0)
+			_each(img, box, func(p: Vector2) -> float: return 0.8 * (1.0 - smoothstep(float(s.half) + 1.0, float(s.half) + 7.0, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)))))
+
+static func _trodden(img: Image, at: Vector2, size: Vector2, facing: float, much: float, out: float) -> void:
+	var r := size.length() * 0.5 + out
+	_each(img, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), func(p: Vector2) -> float:
+		var q := (p - at).rotated(facing).abs() - size * 0.5
+		return much * (1.0 - smoothstep(0.0, out, Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length())))
+
+## Raises the trodden share (G) of every pixel in `box` to what `much` gives for its middle.
+static func _each(img: Image, box: Rect2, much: Callable) -> void:
+	var a := world_to_px(box.position)
+	var b := world_to_px(box.end)
+	for j in range(maxi(0, int(a.y)), mini(RES_Z, int(b.y) + 1)):
+		for i in range(maxi(0, int(a.x)), mini(RES_X, int(b.x) + 1)):
+			var g: float = much.call(px_to_world(i + 0.5, j + 0.5))
+			var col := img.get_pixel(i, j)
+			if g > col.g:
+				col.g = g
+				img.set_pixel(i, j, col)

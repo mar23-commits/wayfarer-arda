@@ -1,65 +1,428 @@
-## The plan of Bree: where its houses, the inn, the gates and the lodge stand.
-## Bree has about a hundred houses of stone for the Big Folk, most of them up the hill from
-## the Road with windows looking west, and hobbit-holes higher up the slope (ShirePlan.BREE_HOLES).
+## The plan of Bree, built from Marcus's town plan (docs/town_plans/bree.md, core/bree_sketch.gd):
+## some hundred and twenty stone houses of the Big Folk in rows along the Road, Hill Street, Upper
+## Lane and the lanes between them, most of them uphill of the Road; the Pony at the bend; behind
+## the houses their plots, with walls, sheds, beds and a fruit tree or two; orchards and paddocks
+## inside the hedge; hobbit-holes higher up the slope (ShirePlan.holes).
 ## Deterministic and node-free, so the tests can check it.
 class_name TownPlan
 extends RefCounted
 
-## Each house: {pos: Vector2 (centre), size: Vector2 (width along facing, depth), facing: float
-## (radians, the way the front looks), storeys: int, roof: "thatch"|"slate", kind: "house"|"inn"|"lodge"}
-static func houses(hm: HeightMap) -> Array:
-	var out: Array = []
+const WAY_CLEAR := 0.6            # metres a building keeps off the edge of a street
+const HOUSE_GAP := 1.6            # and off the next house, so there is a way through to the yard
+const WIDEST := 14.5
+const WING := Vector2(11.0, 27.0) # the Pony's two wings, running back into the hill
+static var _houses: Array = []
+static var _works: Array = []
+static var _plots: Array = []
+
+## Each house: {pos: Vector2 (centre), size: Vector2 (width along the front, depth), facing: float
+## (radians, the way the front looks), storeys: int, roof: "thatch"|"slate", kind: "house"|"inn"|
+## "lodge", id: the plan's number or ""}. The inn comes first. The list is made once: do not change it.
+static func houses(_hm: HeightMap = null) -> Array:
+	if not _houses.is_empty():
+		return _houses
+	var out: Array = [inn()]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3018
-	# The inn: on the Road where it begins to bend, its front on the Road, wings running back
-	# into the rising ground.
-	out.append(inn())
-	# The gatekeeper's lodge, just inside the West-gate.
-	var wg := WorldLayout.west_gate()
-	out.append({"pos": wg + Vector2(16.0, -14.0), "size": Vector2(8.0, 6.0), "facing": PI * 0.5, "storeys": 1, "roof": "thatch", "kind": "lodge"})
-	var tries := 0
-	while out.size() < 95 and tries < 6000:
-		tries += 1
-		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * 0.9
-		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII * r
-		# Most houses up the hill from the Road (north and east of it).
-		var rc := WorldLayout.road_closest(p)
-		var rd: float = rc[0]
-		var cp: Vector2 = rc[1]
-		var uphill := (p - cp).dot((WorldLayout.HILL_TOP - cp).normalized()) > 0.0
-		if not uphill and rng.randf() < 0.8:
+	for b: Array in BreeSketch.BUILDINGS:
+		if not b[0] in ["stone_house", "lodge"]:
 			continue
-		if rd < 9.0:
+		var h := {"pos": WorldLayout.BREE + (b[2] as Vector2), "size": b[3], "facing": float(b[4]), "kind": "lodge" if b[0] == "lodge" else "house", "id": b[1]}
+		var on_road := WorldLayout.road_distance(h.pos) < 22.0
+		h["storeys"] = 1 if h.kind == "lodge" else (2 if rng.randf() < (0.85 if on_road else 0.65) else 1)
+		h["roof"] = "thatch" if h.kind == "lodge" or rng.randf() < (0.2 if on_road else 0.34) else "slate"
+		if _settle(h, out):
+			out.append(h)
+	_infill(out, rng)
+	# A row of houses, not a scatter: each is as broad as its place in the row allows.
+	for h: Dictionary in out:
+		if h.kind != "house" or h.id == "5":
 			continue
-		var size := Vector2(rng.randf_range(8.0, 13.0), rng.randf_range(6.0, 8.5))
-		# Face the Road when close to it, otherwise face west down the slope.
-		var facing := _facing_to(p, cp) if rd < 30.0 else PI * 0.5 + rng.randf_range(-0.35, 0.35)
-		var h := {"pos": p, "size": size, "facing": facing, "storeys": 2 if rng.randf() < 0.55 else 1, "roof": "slate" if rng.randf() < 0.45 else "thatch", "kind": "house"}
-		if _overlaps(h, out) or not _fits_inside(h):
-			continue
-		if ShirePlan.BREE_HOLES.any(func(v): return p.distance_to(v[0]) < 16.0 + size.length() * 0.5):
-			continue   # clear of the hobbits' holes up the hill
-		if hm and _slope_under(hm, h) > 7.0:
-			continue
-		out.append(h)
+		var narrow: Vector2 = h.size
+		for more: float in [4.0, 3.0, 2.0, 1.0]:
+			h.size = Vector2(minf(narrow.x + more, WIDEST), narrow.y)
+			if h.size.x > narrow.x and _off_ways(h) and not touches(h, out, HOUSE_GAP):
+				break
+			h.size = narrow
+	_houses = out
 	return out
 
-static func inn() -> Dictionary:
-	var a: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 1]
-	var b: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 2]
-	var cp := a.lerp(b, 0.45)
-	var along := (b - a).normalized()
-	var n := Vector2(along.y, -along.x)          # left of the Road's direction
-	if n.dot(WorldLayout.HILL_TOP - cp) < 0.0:
-		n = -n                                   # the uphill side
-	var size := Vector2(30.0, 14.0)
-	var pos := cp + n * (WorldLayout.ROAD_WIDTH * 0.5 + 3.0 + size.y * 0.5)
-	return {"pos": pos, "size": size, "facing": _facing_to(pos, cp), "storeys": 3, "roof": "slate", "kind": "inn"}
+const HOUSES := 125               # stone houses, as the plan has (the books: about a hundred)
+static var _more_plots: Array = []
+## Where the plan's rows cross a lane or each other a house has no room. As many are put back in the
+## gaps along the same streets, uphill side first, each with its plot behind it.
+static func _infill(out: Array, rng: RandomNumberGenerator) -> void:
+	var ways: Array = [[TownsfolkPlan.town_road(), WorldLayout.ROAD_WIDTH * 0.5]]
+	for id: String in ["R5", "R6", "R7", "R11"]:
+		for s: Dictionary in WorldLayout.streets():
+			if s.id == id:
+				ways.append([s.pts, s.half])
+	var taken := out.duplicate()
+	for p: Dictionary in _sketch_plots():
+		if out.any(func(h): return _near_box(p, h.pos) < 0.5):
+			taken.append(p)
+	for wing: Dictionary in wings():
+		taken.append(wing)
+	for way: Array in ways:
+		var pts: PackedVector2Array = way[0]
+		for i in pts.size() - 1:
+			var n := maxi(1, int(pts[i].distance_to(pts[i + 1]) / 3.0))
+			for k in n:
+				var q := pts[i].lerp(pts[i + 1], float(k) / n)
+				var dir := (pts[i + 1] - pts[i]).normalized()
+				var up := Vector2(-dir.y, dir.x)
+				if up.dot(WorldLayout.HILL_TOP - q) < 0.0:
+					up = -up
+				for side: Vector2 in [up, -up]:
+					if out.size() > HOUSES:
+						return
+					var size := Vector2(rng.randf_range(9.0, 12.0), rng.randf_range(6.4, 7.6))
+					var back: float = float(way[1]) + 4.2 + size.y * 0.5
+					var h := {"pos": q + side * back, "size": size, "facing": atan2(-side.x, -side.y), "kind": "house", "id": "", "storeys": 2 if rng.randf() < 0.6 else 1, "roof": "thatch" if rng.randf() < 0.3 else "slate"}
+					var plot := {"pos": q + side * (float(way[1]) + 1.5 + 12.0), "size": Vector2(size.x + 5.0, 24.0), "facing": h.facing}
+					if in_yard(h.pos) or in_yard(plot.pos) or not _off_ways(h) or not _fits_inside(h) or not _off_holes(plot) or touches(h, taken, HOUSE_GAP + 1.0):
+						continue
+					var gate_near := minf(q.distance_to(WorldLayout.west_gate()), q.distance_to(WorldLayout.south_gate()))
+					if gate_near < 34.0 or (inn().pos as Vector2).distance_to(h.pos) < 48.0:
+						continue
+					out.append(h)
+					taken.append(h)
+					_more_plots.append(plot)
 
-## Facing angle (rotation about +Y) so the front (local +Z) looks from p toward target.
-## A free building plot near `near`: not touching any house, inside the dike, off the Road, on
-## gentle ground. Searches outward in rings. Returns a house-like dict, facing the Road.
+## Moves a house back from the street until it stands clear of every way and every other house
+## (the plan's lanes meet at corners the rows run through); false if there is no room for it.
+static func _settle(h: Dictionary, others: Array) -> bool:
+	var fwd := Vector2(sin(h.facing), cos(h.facing))
+	var from: Vector2 = h.pos
+	for back in 13:
+		h.pos = from - fwd * back * 0.5
+		if _off_ways(h) and _fits_inside(h) and not touches(h, others, HOUSE_GAP) and _off_holes(h):
+			return true
+	return false
+
+static func _off_ways(h: Dictionary) -> bool:
+	for p: Vector2 in _rim(h):
+		if WorldLayout.street_distance(p, 8.0) < WAY_CLEAR or WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 1.0:
+			return false
+	return true
+
+static func _off_holes(h: Dictionary) -> bool:
+	for d: Vector2 in BreeSketch.HOLES:
+		if (h.pos as Vector2).distance_to(WorldLayout.BREE + d) < 9.0 + (h.size as Vector2).length() * 0.5:
+			return false
+	return true
+
+## A building's corners and the points half way between them.
+static func _rim(h: Dictionary) -> PackedVector2Array:
+	var c := corners(h)
+	var out := PackedVector2Array()
+	for i in 4:
+		out.append(c[i])
+		out.append(c[i].lerp(c[(i + 1) % 4], 0.5))
+	return out
+
+## The Prancing Pony, on the Road at the bend, its wings running back into the rising ground.
+static func inn() -> Dictionary:
+	for b: Array in BreeSketch.BUILDINGS:
+		if b[0] == "inn" and b[1] == "1":
+			return {"pos": WorldLayout.BREE + (b[2] as Vector2), "size": b[3], "facing": float(b[4]), "storeys": 3, "roof": "slate", "kind": "inn", "id": "1"}
+	return {}
+
+## The inn's two wings as house-like dicts, for keeping things clear of them.
+static func wings() -> Array:
+	var i := inn()
+	var fwd := Vector2(sin(i.facing), cos(i.facing))
+	var right := Vector2(fwd.y, -fwd.x)
+	var out: Array = []
+	for side: float in [-1.0, 1.0]:
+		out.append({"pos": i.pos - fwd * (float(i.size.y) + WING.y) * 0.5 + right * side * (float(i.size.x) - WING.x) * 0.5, "size": WING, "facing": i.facing, "kind": "wing"})
+	return out
+
+## Everything that is not a dwelling: the smithy, the Pony's stables, barns, and a shed or byre
+## behind most houses. {pos, size, facing, kind, id, roof}.
+static func works(_hm: HeightMap = null) -> Array:
+	if not _works.is_empty():
+		return _works
+	var out: Array = []
+	var solid: Array = houses() + wings()
+	for b: Array in BreeSketch.BUILDINGS:
+		if not b[0] in ["smithy", "stable", "barn", "shed"]:
+			continue
+		var w := {"pos": WorldLayout.BREE + (b[2] as Vector2), "size": b[3], "facing": float(b[4]), "kind": b[0], "id": b[1], "roof": "slate" if b[0] in ["smithy", "stable"] else "thatch", "storeys": 1}
+		if b[0] == "shed":
+			continue   # sheds stand in the plots, below
+		if _settle_near(w, solid + out):
+			out.append(w)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1420
+	for p: Dictionary in plots():
+		if rng.randf() < 0.18:
+			continue
+		# In a back corner of the plot, its door to the yard: a shed, or a byre where there is room.
+		var fwd := Vector2(sin(p.facing), cos(p.facing))
+		var right := Vector2(fwd.y, -fwd.x)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		for size: Vector2 in ([Vector2(7.0, 4.4), Vector2(4.4, 3.4)] if rng.randf() < 0.45 else [Vector2(4.4, 3.4), Vector2(3.2, 2.6)]):
+			var at: Vector2 = p.pos - fwd * (float(p.size.y) * 0.5 - size.y * 0.5 - 0.9) + right * side * (float(p.size.x) * 0.5 - size.x * 0.5 - 0.9)
+			var w := {"pos": at, "size": size, "facing": float(p.facing), "kind": "byre" if size.x > 6.0 else "shed", "id": "", "roof": "thatch" if rng.randf() < 0.6 else "slate", "storeys": 1}
+			if _off_ways(w) and _fits_inside(w) and _off_holes(w) and not touches(w, solid + out, 0.8):
+				out.append(w)
+				break
+	_works = out
+	return out
+
+static func _settle_near(w: Dictionary, others: Array) -> bool:
+	var from: Vector2 = w.pos
+	for ring in 10:
+		for k in maxi(1, ring * 6):
+			w.pos = from + Vector2.from_angle(TAU * k / maxi(1, ring * 6)) * ring * 1.5
+			if _off_ways(w) and _fits_inside(w) and not touches(w, others, 0.5):
+				return true
+	return false
+
+## Every building of Bree, with Brannock's stable.
+static func buildings(hm: HeightMap) -> Array:
+	return houses() + wings() + works() + [brannock_stable(hm)]
+
+static var _brannock := {}
+## Brannock's stable: a shed open to the lane, on a free plot between the Pony and the South-gate.
+static func brannock_stable(hm: HeightMap) -> Dictionary:
+	if _brannock.is_empty():
+		_brannock = free_spot(hm, (inn().pos as Vector2).lerp(WorldLayout.south_gate(), 0.45), Vector2(6.0, 4.0), houses() + wings() + works())
+	return _brannock
+
+## The plots behind the houses, as the plan has them, each with a house on it: {pos, size, facing}.
+static func plots() -> Array:
+	if _plots.is_empty():
+		var built := houses()
+		_plots = (_sketch_plots() + _more_plots).filter(func(p): return built.any(func(h): return _near_box(p, h.pos) < 1.5))
+	return _plots
+
+static func _sketch_plots() -> Array:
+	var out: Array = []
+	for p: Array in BreeSketch.PLOTS:
+		out.append({"pos": WorldLayout.BREE + (p[0] as Vector2), "size": p[1], "facing": float(p[2])})
+	return out
+
+## The plan's areas of one kind, in the world: orchards, garths ("pasture"), the green, the yard.
+static func areas(kind: String, inside_only := true) -> Array:
+	var out: Array = []
+	for a: Array in BreeSketch.AREAS:
+		if a[0] != kind:
+			continue
+		var pts := PackedVector2Array()
+		var mid := Vector2.ZERO
+		for p: Vector2 in a[1]:
+			pts.append(WorldLayout.BREE + p)
+			mid += (WorldLayout.BREE + p) / float(a[1].size())
+		if not inside_only or WorldLayout.is_inside_town(mid):
+			out.append(pts)
+	return out
+
+const FENCE_STEP := 2.4
+static var _fences: Array = []
+## The walls and fences of the town: [from, to, kind] for each short length, kind "stone" (a dry
+## stone wall round a plot) also round the garths) or "rails" (a post-and-rail fence round an orchard). Plots
+## are walled at the back and sides and, to one side of the house, along the street; the other
+## side is left open for the way in. Nothing crosses a street, a building or another wall.
+static func fences(hm: HeightMap) -> Array:
+	if not _fences.is_empty():
+		return _fences
+	var out: Array = []
+	var solid := buildings(hm)
+	var cells := {}       # Vector2i of 4 m -> middles of the lengths already standing there
+	var runs: Array = []
+	var k := 0
+	for p: Dictionary in plots():
+		var c := corners(p)     # back left, back right, front right, front left
+		var kind := "rails" if k % 4 == 3 else "stone"
+		var way_in := k % 2 == 0
+		runs.append([PackedVector2Array([c[3], c[0], c[1], c[2]]), kind, k])
+		var mid := c[2].lerp(c[3], 0.5)
+		runs.append([PackedVector2Array([mid, c[2] if way_in else c[3]]), kind, k])
+		k += 1
+	for kind: String in ["orchard", "pasture", "garden"]:
+		for a: PackedVector2Array in areas(kind):
+			var ring := a.duplicate()
+			ring.append(a[0])
+			runs.append([ring, "stone" if kind == "pasture" else "rails", -1])
+	for r: Array in runs:
+		var line: PackedVector2Array = r[0]
+		for i in line.size() - 1:
+			var n := maxi(1, int(round(line[i].distance_to(line[i + 1]) / FENCE_STEP)))
+			for j in n:
+				var a := line[i].lerp(line[i + 1], float(j) / n)
+				var b := line[i].lerp(line[i + 1], float(j + 1) / n)
+				var m := (a + b) * 0.5
+				if WorldLayout.town_ellipse(m) > 0.94 or WorldLayout.road_distance(m) < WorldLayout.ROAD_WIDTH * 0.5 + 1.6:
+					continue
+				if minf(minf(WorldLayout.street_distance(a, 4.0), WorldLayout.street_distance(b, 4.0)), WorldLayout.street_distance(m, 4.0)) < 0.5:
+					continue
+				if solid.any(func(h): return h.pos.distance_squared_to(m) < 1600.0 and (_near_box(h, m) < 0.9 or _near_box(h, a) < 0.35 or _near_box(h, b) < 0.35)):
+					continue
+				if not _off_holes({"pos": m, "size": Vector2.ZERO}) or _in_other_plot(m, r[2]) or in_yard(m):
+					continue
+				var cell := Vector2i(floori(m.x / 4.0), floori(m.y / 4.0))
+				var near := false
+				for cy in range(-1, 2):
+					for cx in range(-1, 2):
+						for q: Array in cells.get(cell + Vector2i(cx, cy), []):
+							if q[1] != r[2] and (q[0] as Vector2).distance_to(m) < 1.5:
+								near = true
+				if near:
+					continue
+				if not cells.has(cell):
+					cells[cell] = []
+				cells[cell].append([m, r[2]])
+				out.append([a, b, r[1]])
+	_fences = out
+	return out
+
+## Metres from p to a building's walls (0 inside it).
+static func _near_box(h: Dictionary, p: Vector2) -> float:
+	var q := (p - (h.pos as Vector2)).rotated(float(h.facing)).abs() - (h.size as Vector2) * 0.5
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+
+static func _in_other_plot(p: Vector2, own: int) -> bool:
+	for i in plots().size():
+		if i != own:
+			var o: Dictionary = plots()[i]
+			var q := (p - (o.pos as Vector2)).rotated(float(o.facing)).abs() - (o.size as Vector2) * 0.5
+			if q.x < -1.0 and q.y < -1.0:
+				return true
+	return false
+
+## The Pony's yard and the green are open ground.
+static func in_yard(p: Vector2) -> bool:
+	for kind: String in ["yard", "green"]:
+		for a: PackedVector2Array in areas(kind):
+			if Geometry2D.is_point_in_polygon(p, a):
+				return true
+	return false
+
+## The well on the green, as the plan has it.
+static func well() -> Vector2:
+	for b: Array in BreeSketch.BUILDINGS:
+		if b[0] == "well":
+			return WorldLayout.BREE + (b[2] as Vector2)
+	return Vector2.INF
+
+static var _trees: Array = []
+## Trees inside the hedge: {pos, size (metres tall), kind: "fruit"|"great"}: rows in the orchards,
+## one or two behind most houses, and the great tree on the green. Clear of ways, walls and buildings.
+static func trees(hm: HeightMap) -> Array:
+	if not _trees.is_empty():
+		return _trees
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var solid := buildings(hm)
+	var free := func(p: Vector2, room: float) -> bool:
+		if WorldLayout.town_ellipse(p) > 0.93 or WorldLayout.road_distance(p) < 7.0 or WorldLayout.street_distance(p, 8.0) < 2.4 or not _off_holes({"pos": p, "size": Vector2.ZERO}):
+			return false
+		return not solid.any(func(h): return h.pos.distance_squared_to(p) < 1600.0 and _near_box(h, p) < room) and not out.any(func(t): return t.pos.distance_squared_to(p) < 20.0)
+	var w := well()
+	out.append({"pos": w + Vector2(-20.0, 4.0), "size": 13.0, "kind": "great"})
+	for a: PackedVector2Array in areas("orchard"):
+		var box := Rect2(a[0], Vector2.ZERO)
+		for p: Vector2 in a:
+			box = box.expand(p)
+		for j in int(box.size.y / 8.0):
+			for i in int(box.size.x / 8.0):
+				var p := box.position + Vector2(i + 0.5, j + 0.5) * 8.0 + Vector2(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.2, 1.2))
+				var tall := rng.randf_range(3.6, 5.6)
+				if rng.randf() < 0.9 and Geometry2D.is_point_in_polygon(p, a) and free.call(p, 3.0):
+					out.append({"pos": p, "size": tall, "kind": "fruit"})
+	for pl: Dictionary in plots():
+		var fwd := Vector2(sin(pl.facing), cos(pl.facing))
+		var right := Vector2(fwd.y, -fwd.x)
+		for k in 2:
+			var p: Vector2 = pl.pos + right * rng.randf_range(-0.38, 0.38) * float(pl.size.x) - fwd * rng.randf_range(0.0, 0.4) * float(pl.size.y)
+			var tall := rng.randf_range(3.2, 6.2)
+			if rng.randf() < 0.6 and free.call(p, 2.2):
+				out.append({"pos": p, "size": tall, "kind": "fruit"})
+	# Hedgerow trees along the garths' walls and inside the town's hedge, and one here and there in
+	# the open ground, so no part of the town is bare grass.
+	for a: PackedVector2Array in areas("pasture") + areas("garden"):
+		for i in a.size():
+			var p := a[i].lerp(a[(i + 1) % a.size()], rng.randf()) + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+			if rng.randf() < 0.75 and free.call(p, 5.0):
+				out.append({"pos": p, "size": rng.randf_range(6.0, 11.0), "kind": "great"})
+	for k in 1200:
+		var p := WorldLayout.TOWN_CENTRE + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * WorldLayout.TOWN_RADII
+		if out.size() > 740 or not WorldLayout.is_inside_town(p) or in_yard(p):
+			continue
+		if areas("pasture").any(func(a): return Geometry2D.is_point_in_polygon(p, a)) and k % 6 != 0:
+			continue
+		if free.call(p, 6.0) and not out.any(func(t): return t.pos.distance_squared_to(p) < (900.0 if k < 700 else 100.0)):
+			out.append({"pos": p, "size": rng.randf_range(4.0, 10.5), "kind": "great" if k % 3 == 0 else "fruit"})
+	_trees = out
+	return out
+
+## Hayricks in the garths: {pos, size (metres across, metres tall)}.
+static func ricks(hm: HeightMap) -> Array:
+	var out: Array = []
+	var solid := buildings(hm)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 88
+	for a: PackedVector2Array in areas("pasture"):
+		var mid := Vector2.ZERO
+		for p: Vector2 in a:
+			mid += p / a.size()
+		for k in 7:
+			var p := mid.lerp(a[rng.randi() % a.size()], rng.randf_range(0.2, 0.8))
+			if WorldLayout.town_ellipse(p) < 0.9 and WorldLayout.street_distance(p, 8.0) > 7.0 and not solid.any(func(h): return _near_box(h, p) < 5.0) \
+					and not out.any(func(r): return r.pos.distance_to(p) < 9.0) and not trees(hm).any(func(t): return t.pos.distance_to(p) < 5.0):
+				out.append({"pos": p, "size": Vector2(rng.randf_range(3.2, 4.4), rng.randf_range(3.4, 4.6))})
+	return out
+
+## The vegetable beds behind the houses: {pos, size, facing}, long and narrow, in rows.
+static func beds(hm: HeightMap) -> Array:
+	var out: Array = []
+	var solid := buildings(hm)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 512
+	for pl: Dictionary in plots():
+		var rows := rng.randi_range(0, 4)
+		var fwd := Vector2(sin(pl.facing), cos(pl.facing))
+		var right := Vector2(fwd.y, -fwd.x)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var long := rng.randf_range(4.0, 6.5)
+		for k in rows:
+			var b := {"pos": pl.pos + right * side * (float(pl.size.x) * 0.5 - 1.8 - k * 1.7) - fwd * float(pl.size.y) * 0.08, "size": Vector2(1.0, long), "facing": pl.facing}
+			if _off_ways(b) and not touches(b, solid, 0.7) and not trees(hm).any(func(t): return _near_box(b, t.pos) < 0.8) and _off_holes(b):
+				out.append(b)
+	return out
+
+## True where two buildings (turned boxes on the ground) come within `gap` metres of each other.
+static func touches(h: Dictionary, others: Array, gap: float) -> bool:
+	var a := corners(h)
+	for o: Dictionary in others:
+		if o == h or (h.pos as Vector2).distance_to(o.pos) > ((h.size as Vector2).length() + (o.size as Vector2).length()) * 0.5 + gap:
+			continue
+		var b := corners(o)
+		var apart := false
+		for f: float in [h.facing, o.facing]:
+			for axis: Vector2 in [Vector2(sin(f), cos(f)), Vector2(cos(f), -sin(f))]:
+				var a0 := INF
+				var a1 := -INF
+				var b0 := INF
+				var b1 := -INF
+				for p in a:
+					a0 = minf(a0, p.dot(axis))
+					a1 = maxf(a1, p.dot(axis))
+				for p in b:
+					b0 = minf(b0, p.dot(axis))
+					b1 = maxf(b1, p.dot(axis))
+				if a0 - b1 >= gap or b0 - a1 >= gap:
+					apart = true
+		if not apart:
+			return true
+	return false
+
+## A free building plot near `near`: not touching any building, inside the dike, off the Road and
+## the streets, on gentle ground. Searches outward in rings. Returns a house-like dict, facing the
+## nearest way.
 static func free_spot(hm: HeightMap, near: Vector2, size: Vector2, others: Array, kind := "stable") -> Dictionary:
 	for ring in range(0, 40):
 		var r := ring * 3.0
@@ -69,13 +432,16 @@ static func free_spot(hm: HeightMap, near: Vector2, size: Vector2, others: Array
 			var p := near + Vector2(cos(a), sin(a)) * r
 			var cp: Vector2 = WorldLayout.road_closest(p)[1]
 			var h := {"pos": p, "size": size, "facing": _facing_to(p, cp), "storeys": 1, "roof": "thatch", "kind": kind}
-			if _overlaps(h, others) or not _fits_inside(h):
+			if not _off_ways(h) or not _fits_inside(h) or touches(h, others, 2.5) or p.distance_to(cp) > 30.0 or in_yard(p):
+				continue
+			if plots().any(func(o): return _near_box(o, p) < 3.0):
 				continue
 			if hm and _slope_under(hm, h) > 2.5:
 				continue
 			return h
 	return {}
 
+## Facing angle (rotation about +Y) so the front (local +Z) looks from p toward target.
 static func _facing_to(p: Vector2, target: Vector2) -> float:
 	var d := target - p
 	return atan2(d.x, d.y)
@@ -99,7 +465,7 @@ static func _overlaps(h: Dictionary, others: Array) -> bool:
 
 static func _fits_inside(h: Dictionary) -> bool:
 	for c in corners(h):
-		if WorldLayout.town_ellipse(c) > 0.93:
+		if WorldLayout.town_ellipse(c) > 0.95:
 			return false
 		if WorldLayout.road_distance(c) < WorldLayout.ROAD_WIDTH * 0.5 + 1.5:
 			return false

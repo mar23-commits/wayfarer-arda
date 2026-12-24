@@ -196,17 +196,12 @@ func _place_person(id: String, story: Dictionary, parent: Node3D, at: Vector3, f
 	_people[id] = p
 	return p
 
-## Bill Ferny's house: the one nearest the South-gate. By day he leans in his doorway; after dark
-## he is down at the bottom of his garden with the squint-eyed southerner, talking low.
+## Bill Ferny's house: number 5 of the plan, the last house before the South-gate. By day he leans in
+## his doorway; after dark he is down at the bottom of his garden with the squint-eyed southerner,
+## talking low.
 func _place_ferny(story: Dictionary) -> void:
-	var gate := WorldLayout.south_gate()
-	var best := INF
 	for h: Dictionary in TownPlan.houses(hm):
-		if h.get("kind", "") in ["inn", "lodge"] or int(h.storeys) > 2:
-			continue
-		var d: float = (h.pos as Vector2).distance_to(gate)
-		if d < best:
-			best = d
+		if h.get("id", "") == "5":
 			ferny_house = h
 	if ferny_house.is_empty():
 		return
@@ -247,8 +242,7 @@ func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 	board.add_child(read)
 	read.on_use = func(_by): _talk("pony_notice")
 	# Brannock's stable: a shed open to the lane, on a free plot towards the South-gate.
-	var near := (inn.pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
-	stable = TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), TownPlan.houses(hm))
+	stable = TownPlan.brannock_stable(hm)
 	if stable.is_empty():
 		return
 	var sf := Vector2(sin(stable.facing), cos(stable.facing))
@@ -365,8 +359,10 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 	var door := TownPlan.door_point(inn) + fwd * 3.0
 	_inn_door = door
 	_leave_path.append(door)
-	for i in range(WorldLayout.WEST_GATE_INDEX + 2, WorldLayout.WEST_GATE_INDEX + 8):
-		_leave_path.append(WorldLayout.ROAD[i])
+	var from := WorldLayout.road_along(door)
+	var to := WorldLayout.road_along(WorldLayout.south_gate()) + 600.0
+	for i in range(1, int((to - from) / 15.0)):
+		_leave_path.append(WorldLayout.road_at(from + i * 15.0))
 
 var _inn_door := Vector2.INF
 var marsh: Midgewater
@@ -715,10 +711,9 @@ var _at_gate := false
 
 ## Where Ferny's friends sit on a log: by the Road east of the South-gate, toward the Chetwood.
 func _ferny_road() -> Vector2:
-	var a: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 6]
-	var b: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 7]
-	var m := a.lerp(b, 0.5)
-	var n := (b - a).normalized()
+	var s := WorldLayout.road_along(WorldLayout.south_gate()) + 480.0
+	var m := WorldLayout.road_at(s)
+	var n := (WorldLayout.road_at(s + 4.0) - m).normalized()
 	return m + Vector2(n.y, -n.x) * 16.0
 
 ## Far down the Road west of the gate: a black horse that stands, and is gone.

@@ -100,7 +100,18 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 				item = Item.BOULDER
 			if item >= 0:
 				out.append({"kind": item, "variant": variant, "pos": Vector3(p.x, y, p.y), "rot": rot, "scale": scl})
+	out.append_array(town_trees(hm, c))
 	return out
+
+## Bree's own trees in this cell: small broad ones in the orchards and gardens, a great one on the green.
+static func town_trees(hm: HeightMap, c: Vector2i) -> Array:
+	var out: Array = []
+	for t: Dictionary in TownPlan.trees(hm):
+		if cell_of(t.pos) == c:
+			var turn := fposmod(t.pos.x * 12.9898 + t.pos.y * 78.233, TAU)
+			out.append({"kind": Item.OAK, "variant": int(turn * 10.0) % 3, "pos": Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y), t.pos.y), "rot": turn, "scale": float(t.size) / OAK_TALL})
+	return out
+const OAK_TALL := 10.5   # metres: the oak of tree_factory.gd at scale 1
 
 static func is_tree(kind: int) -> bool:
 	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE

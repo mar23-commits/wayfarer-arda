@@ -23,20 +23,52 @@ var _tint := Color.WHITE       # the vertex colour of what is being built
 var _planks := {}              # surfaces of planks: the grain runs along the longer side
 var _greens: Array[GeometryInstance3D] = []
 var _yard_bodies: Array[StaticBody3D] = []
+var _plain: Array = []         # what the far, plain mesh is made of: [surface, transform, foot, size, roof...]
+var _lit_glass: SurfaceTool    # the surface of the windows that light at dusk
+var _panes: Array = []         # its windows: [lit, transform, middle, size]
 
 func setup(heights: HeightMap) -> void:
 	hm = heights
 	_make_materials()
-	_build(TownPlan.houses(hm), true)
+	# Bree, a quarter at a time, so what is far off or behind the camera costs little.
+	for q: Dictionary in _quarters():
+		_build(q.houses, q.salt, q)
+	_hedge_and_gates()
 	# The villages of Bree-land (chapter 1): Archet by the Chetwood, Staddle on the hill's slope.
 	for id: String in VillagePlan.VILLAGES:
-		_build(VillagePlan.houses(hm, id), false)
+		_build(VillagePlan.houses(hm, id))
 	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
 	for id: String in ShirePlan.VILLAGES:
-		_build(ShirePlan.cottages(hm, id), false)
+		_build(ShirePlan.cottages(hm, id))
 
-## Builds one settlement's houses as one mesh (so each is culled on its own), solid to walk into.
-func _build(house_list: Array, town: bool) -> void:
+const QUARTER := 95.0          # metres of town in one mesh
+const NEAR_END := 120.0        # past this (and the mesh's own size) houses are drawn plain
+
+## The town cut into squares: [{houses, works, fences, beds, salt}].
+func _quarters() -> Array:
+	var cells := {}
+	var cell := func(p: Vector2) -> Dictionary:
+		var k := Vector2i(floori(p.x / QUARTER), floori(p.y / QUARTER))
+		if not cells.has(k):
+			cells[k] = {"houses": [], "works": [], "fences": [], "beds": [], "ricks": [], "salt": 1 + absi(k.x * 31 + k.y * 17)}
+		return cells[k]
+	for h: Dictionary in TownPlan.houses(hm):
+		cell.call(h.pos).houses.append(h)
+	for w: Dictionary in TownPlan.works(hm):
+		cell.call(w.pos).works.append(w)
+	for f: Array in TownPlan.fences(hm):
+		cell.call(f[0]).fences.append(f)
+	for r: Dictionary in TownPlan.ricks(hm):
+		cell.call(r.pos).ricks.append(r)
+	for b: Dictionary in TownPlan.beds(hm):
+		cell.call(b.pos).beds.append(b)
+	return cells.values()
+
+## Builds houses (a settlement, or a quarter of Bree with its sheds, walls and beds in `also`) as
+## one mesh, so each is culled on its own, with a plain one for far off, and solid to walk into.
+func _build(house_list: Array, salt := 0, also := {}) -> void:
+	_plain.clear()
+	_panes.clear()
 	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plaster := SurfaceTool.new(); plaster.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var thatch := SurfaceTool.new(); thatch.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -54,6 +86,7 @@ func _build(house_list: Array, town: bool) -> void:
 	var pot := SurfaceTool.new(); pot.begin(Mesh.PRIMITIVE_TRIANGLES)      # chimney pots: fired clay
 	var dressed := SurfaceTool.new(); dressed.begin(Mesh.PRIMITIVE_TRIANGLES)   # sills and lintels
 	var dark_glass := SurfaceTool.new(); dark_glass.begin(Mesh.PRIMITIVE_TRIANGLES)   # rooms nobody is in tonight
+	_lit_glass = glass
 	var smoke_points: Array = []
 	var greens := SurfaceTool.new(); greens.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var yard := SurfaceTool.new(); yard.begin(Mesh.PRIMITIVE_TRIANGLES)   # barrels, crates, firewood
@@ -63,10 +96,10 @@ func _build(house_list: Array, town: bool) -> void:
 		_planks[st] = true
 	_filled.clear()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 29
+	rng.seed = 29 + salt * 101
 	# Looks (stone, weather, plants) are drawn apart, so they never move a window or a door.
 	var look := RandomNumberGenerator.new()
-	look.seed = 41
+	look.seed = 41 + salt * 103
 	for h in house_list:
 		if h.kind == "crickhollow":
 			continue   # its own shape, built by world/shire.gd
@@ -91,11 +124,27 @@ func _build(house_list: Array, town: bool) -> void:
 		var wall_tint: Color = LIMES[look.randi() % LIMES.size()] if plastered else stone_tint
 		# Plinth down to the lowest ground, then the walls.
 		_tint = stone_tint * 0.72
-		_box(walls, xf, Vector3(0, -(floor_y - base + 0.6) * 0.5, 0), Vector3(w + 0.3, floor_y - base + 0.6, d + 0.3), 0.5)
+		if h.kind == "inn":   # (none across the arch)
+			for part: Vector2 in _beside_arch(w + 0.3):
+				_box(walls, xf, Vector3(part.x, -(floor_y - base + 0.6) * 0.5, 0), Vector3(part.y, floor_y - base + 0.6, d + 0.3), 0.5)
+		else:
+			_box(walls, xf, Vector3(0, -(floor_y - base + 0.6) * 0.5, 0), Vector3(w + 0.3, floor_y - base + 0.6, d + 0.3), 0.5)
 		# The Pony's top floor is timber and plaster, built out a little over the stone below.
 		var jetty := 0.22 if h.kind == "inn" else 0.0
 		var stone_h := wall_h - storey_h if jetty > 0.0 else wall_h
-		_walls(wall_st, xf, Vector3.ZERO, Vector3(w, stone_h, d), wall_tint, look)
+		var wall_key := "plaster" if plastered else "stone"
+		if h.kind == "inn":
+			# The ground floor stands either side of the arch; the floors above run over it.
+			for part: Vector2 in _beside_arch(w):
+				_walls(walls, xf, Vector3(part.x, 0, 0), Vector3(part.y, storey_h, d), wall_tint, look)
+				_plain.append([wall_key, xf, Vector3(part.x, base - floor_y - 0.4, 0), Vector3(part.y, storey_h - base + floor_y + 0.4, d), wall_tint])
+			_walls(walls, xf, Vector3(0, storey_h, 0), Vector3(w, stone_h - storey_h, d), wall_tint, look)
+			_plain.append([wall_key, xf, Vector3(0, storey_h, 0), Vector3(w, stone_h - storey_h, d), wall_tint])
+			_plain.append(["plaster", xf, Vector3(0, stone_h, 0), Vector3(w + 0.44, storey_h, d + 0.44), LIMES[1]])
+			_arch(walls, dressed, wood, xf, d, storey_h, stone_tint)
+		else:
+			_walls(wall_st, xf, Vector3.ZERO, Vector3(w, stone_h, d), wall_tint, look)
+			_plain.append([wall_key, xf, Vector3(0, base - floor_y - 0.4, 0), Vector3(w, stone_h - base + floor_y + 0.4, d), wall_tint])
 		_tint = stone_tint * 1.12
 		if plastered:
 			_timber_frame(wood, xf, w, d, wall_h, storey_h, int(h.storeys))
@@ -119,25 +168,32 @@ func _build(house_list: Array, town: bool) -> void:
 				_box(wood, xf, hood + Vector3(k * 1.05, 2.5, 0), Vector3(0.14, 0.16, 1.5), 1.0)
 			_gable_roof(slate, wood, plaster, xf, hood + Vector3(0, 2.55, 0), Vector3(2.2, 0, 1.4), 0.8, true, SLATE_T, SLATES[1], LIMES[1], look)
 			_tint = stone_tint * 1.12
+			var wing := TownPlan.WING
 			for side: float in [-1.0, 1.0]:   # windows along the wings' outer sides
-				var wxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(0, 0, -d * 0.5 - 9.0))
+				var wxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(0, 0, -d * 0.5 - wing.y * 0.5))
 				for s in int(h.storeys):
-					for k in 4:
-						var at := Vector3((k - 1.5) * 4.2, 1.6 + s * storey_h, w * 0.5)
+					for k in 6:
+						var at := Vector3((k - 2.5) * 4.2, 1.6 + s * storey_h, w * 0.5)
 						var spot := wxf * (at + Vector3(0, -0.6, 0.3))
 						if hm.height(spot.x, spot.z) < spot.y:   # none under the hill
 							_window(glass if look.randf() < 0.5 else dark_glass, wood, dressed, door, wxf, at, Vector2(0.85, 1.1), 1.0, look.randf() < 0.3)
 			# Two wings running back into the hill, with an arch between them to the yard.
-			_walls(walls, xf, Vector3(-w * 0.5 + 4.0, 0, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), wall_tint, look)
-			_walls(walls, xf, Vector3(w * 0.5 - 4.0, 0, -d * 0.5 - 9.0), Vector3(8.0, wall_h, 18.0), wall_tint, look)
-			_gable_roof(slate, wood, walls, xf, Vector3(-w * 0.5 + 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T, SLATES[0], wall_tint, look)
-			_gable_roof(slate, wood, walls, xf, Vector3(w * 0.5 - 4.0, wall_h, -d * 0.5 - 9.0), Vector3(8.0, 0, 18.0), 3.2, true, SLATE_T, SLATES[0], wall_tint, look)
+			for side: float in [-1.0, 1.0]:
+				var foot := Vector3(side * (w - wing.x) * 0.5, 0, -(d + wing.y) * 0.5)
+				_walls(walls, xf, foot - Vector3(0, 0.5, 0), Vector3(wing.x, wall_h + 0.5, wing.y), wall_tint, look)
+				_gable_roof(slate, wood, walls, xf, foot + Vector3(0, wall_h, 0), Vector3(wing.x, 0, wing.y), 3.6, true, SLATE_T, SLATES[0], wall_tint, look)
+				_plain.append(["stone", xf, foot - Vector3(0, 0.5, 0), Vector3(wing.x, wall_h + 0.5, wing.y), wall_tint, "slate", 3.6, SLATE_T, SLATES[0], true])
+				# Windows on the yard.
+				var yxf := xf * Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(foot.x, 0, foot.z))
+				for s in int(h.storeys):
+					for k in 5:
+						_window(glass if look.randf() < 0.5 else dark_glass, wood, dressed, door, yxf, Vector3((k - 2.0) * 4.6, 1.6 + s * storey_h, wing.x * 0.5), Vector2(0.85, 1.1), 1.0, look.randf() < 0.3)
 			# The lamp over the door and the sign on its bracket.
-			_box(wood, xf, Vector3(3.0, 3.6, d * 0.5 + 0.9), Vector3(0.12, 0.12, 1.8), 1.0)
-			_box(wood, xf, Vector3(3.0, 3.05, d * 0.5 + 0.12), Vector3(0.1, 1.2, 0.1), 1.0)
-			_box(door, xf, Vector3(3.0, 2.7, d * 0.5 + 1.6), Vector3(1.3, 1.0, 0.08), 1.0)
+			_box(wood, xf, Vector3(-3.4, 3.6, d * 0.5 + 0.9), Vector3(0.12, 0.12, 1.8), 1.0)
+			_box(wood, xf, Vector3(-3.4, 3.05, d * 0.5 + 0.12), Vector3(0.1, 1.2, 0.1), 1.0)
+			_box(door, xf, Vector3(-3.4, 2.7, d * 0.5 + 1.6), Vector3(1.3, 1.0, 0.08), 1.0)
 			for k: float in [-0.55, 0.55]:
-				_box(wood, xf, Vector3(3.0 + k, 3.35, d * 0.5 + 1.6), Vector3(0.03, 0.3, 0.03), 1.0)
+				_box(wood, xf, Vector3(-3.4 + k, 3.35, d * 0.5 + 1.6), Vector3(0.03, 0.3, 0.03), 1.0)
 		if h.kind == "inn_small":
 			# A Shire inn's sign, hanging from a bracket by the door.
 			_box(wood, xf, Vector3(2.4, 2.9, d * 0.5 + 0.8), Vector3(0.1, 0.1, 1.6), 1.0)
@@ -150,6 +206,7 @@ func _build(house_list: Array, town: bool) -> void:
 		var pitch := (3.4 if hob else 4.2) if thatched else 3.4
 		var roof_tint: Color = THATCHES[look.randi() % THATCHES.size()] if thatched else SLATES[look.randi() % SLATES.size()]
 		_gable_roof(roof_st, wood, wall_st, xf, Vector3(0, wall_h, 0), Vector3(w + jetty * 2.0, 0, d + jetty * 2.0), pitch, false, THATCH_T if thatched else SLATE_T, roof_tint, wall_tint, look)
+		_plain.append(["", xf, Vector3(0, wall_h, 0), Vector3(w + jetty * 2.0, 0, d + jetty * 2.0), wall_tint, ("straw" if hob else "thatch") if thatched else "slate", pitch, THATCH_T if thatched else SLATE_T, roof_tint, false, wall_key])
 		_tint = stone_tint
 		# A small window up in some gables, where someone sleeps under the roof.
 		for end: float in [-1.0, 1.0]:
@@ -167,6 +224,7 @@ func _build(house_list: Array, town: bool) -> void:
 		_box(walls, xf, Vector3(cx, ch_y, -d * 0.15), Vector3(1.0, ch_h, 1.0), 0.5)
 		var ch_top := ch_y + ch_h * 0.5
 		_box(walls, xf, Vector3(cx, ch_top + 0.06, -d * 0.15), Vector3(1.18, 0.12, 1.18), 0.5)
+		_plain.append(["stone", xf, Vector3(cx, ch_y - ch_h * 0.5, -d * 0.15), Vector3(1.0, ch_h, 1.0), stone_tint])
 		var pots := 1 if hob or rng.randf() < 0.5 else 2
 		for k in pots:
 			var px := cx + (0.0 if pots == 1 else (k - 0.5) * 0.45)
@@ -185,6 +243,7 @@ func _build(house_list: Array, town: bool) -> void:
 		# Steps down from the door where the ground falls away in front of it.
 		for st: Array in TownPlan.door_steps(hm, h):
 			_box(walls, xf, st[0], st[1], 0.5)
+			_plain.append(["stone", xf, st[0] - Vector3(0, st[1].y * 0.5, 0), st[1], stone_tint])
 		# Windows: glass behind a frame with a cross of glazing bars, a stone sill and lintel;
 		# shutters on some. On the front, and on the back where the ground is below them.
 		var win := Vector2(0.75, 0.9) if hob else Vector2(0.85, 1.1)
@@ -193,14 +252,18 @@ func _build(house_list: Array, town: bool) -> void:
 			var xs := TownPlan.window_xs(h, s)
 			for k in xs.size():
 				var x: float = xs[k]
+				if h.kind == "inn" and s == 0 and absf(x - ARCH_X) < ARCH_W * 0.5 + 0.8:
+					continue
 				_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, d * 0.5 + (jetty if y > stone_h else 0.0)), win, 1.0, rng.randf() < 0.3)
 				var back := xf * Vector3(x, y - 0.5, -d * 0.5 - 0.3)
 				if k % 2 == 0 and hm.height(back.x, back.z) < back.y:   # no windows under the hill
 					_window(glass if rng.randf() < 0.65 else dark_glass, wood, dressed, door, xf, Vector3(x, y, -d * 0.5 - (jetty if y > stone_h else 0.0)), win, -1.0, false)
 		_dress(greens, yard, yard_solids, h, xf, floor_y, Vector3(w, wall_h, d), pitch, look)
-	if town:
-		_tint = STONES[0]
-		_hedge_and_gates(wood, walls)
+	if not also.is_empty():
+		_works(also, walls, wood, thatch, slate, smoke_points, look)
+		_fences(also.fences, walls, wood)
+		_ricks(also.ricks, thatch, look)
+		_beds(also.beds, greens, look)
 	var mesh := ArrayMesh.new()
 	var pairs: Array = []
 	for k in PAINTS.size():
@@ -218,7 +281,24 @@ func _build(house_list: Array, town: bool) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
-	mi.create_trimesh_collision()   # walls and roofs are solid
+	# Far off, the same walls, roofs, chimneys and lit windows without the small work.
+	var far := MeshInstance3D.new()
+	far.mesh = _plain_mesh(also.get("fences", []), also.get("ricks", []))
+	var reach := NEAR_END + Vector2(mi.get_aabb().size.x, mi.get_aabb().size.z).length() * 0.5
+	mi.visibility_range_end = reach
+	far.visibility_range_begin = reach
+	# The two must change over at one distance, so both are measured from the same middle.
+	far.custom_aabb = mi.get_aabb()
+	add_child(far)
+	# Walls, roofs, steps and fences are solid.
+	var faces := far.mesh.get_faces()
+	for f: Array in also.get("fences", []):
+		if f[2] == "rails":
+			var a := Vector3(f[0].x, hm.height(f[0].x, f[0].y), f[0].y)
+			var b := Vector3(f[1].x, hm.height(f[1].x, f[1].y), f[1].y)
+			for v: Vector3 in [a, b, b + Vector3(0, 1.1, 0), a, b + Vector3(0, 1.1, 0), a + Vector3(0, 1.1, 0)]:
+				faces.append(v)
+	_solid(faces)
 	Bree.add_smoke(self, smoke_points)
 	if _filled.has(greens):
 		var gm := MeshKit.finish(greens)
@@ -265,6 +345,7 @@ func _make_materials() -> void:
 	for k in PAINTS.size():
 		_mats["paint_%d" % k] = _tex_mat("oak_wood_planks", 0.6)
 		(_mats["paint_%d" % k] as StandardMaterial3D).albedo_color = PAINTS[k]
+	_mats["earth"] = _tex_mat("brown_mud_02", 0.6)
 	_mats["yard"] = _tex_mat("oak_wood_planks", 0.6)
 	(_mats["yard"] as StandardMaterial3D).vertex_color_use_as_albedo = true
 	var clay := StandardMaterial3D.new()
@@ -655,6 +736,7 @@ func _window(glass: SurfaceTool, wood: SurfaceTool, stone: SurfaceTool, paint: S
 	var z := at.z + facing * 0.02
 	var fz := at.z + facing * 0.06
 	_box(glass, xf, Vector3(at.x, at.y, z), Vector3(size.x, size.y, 0.04), 1.0)
+	_panes.append([glass == _lit_glass, xf, at, size, facing])
 	var f := 0.09
 	_box(wood, xf, Vector3(at.x, at.y + size.y * 0.5 + f * 0.5, fz), Vector3(size.x + f * 2.0, f, 0.1), 1.0)
 	_box(wood, xf, Vector3(at.x, at.y - size.y * 0.5 - f * 0.5, fz), Vector3(size.x + f * 2.0, f, 0.1), 1.0)
@@ -701,18 +783,25 @@ func _quoins(stone: SurfaceTool, xf: Transform3D, w: float, d: float, wall_h: fl
 
 ## The thick hedge on the inner side of the dike, broken only at the two gates,
 ## with heavy wooden gates between stone posts.
-func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
-	# Points a metre apart round the ring, begun at the West-gate so no line is cut but at a gate.
+func _hedge_and_gates() -> void:
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tint = STONES[0]
 	var ring: Array = []
-	var a := (WorldLayout.west_gate() - WorldLayout.TOWN_CENTRE).angle()
-	var end := a + TAU
-	while a < end:
-		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII
+	var faces := PackedVector3Array()
+	for p: Vector2 in WorldLayout.hedge_line():
 		if not WorldLayout.is_gate_gap(p, 6.5):
 			ring.append(p)
-		a += 1.0 / (Vector2(-sin(a), cos(a)) * WorldLayout.TOWN_RADII).length()
 	for line: Array in Hedge.lines(ring):
 		Hedge.grow(self, hm, line, 2.9, 2.5, 7, "BreeHedge")
+		for i in range(0, line.size() - 3, 3):   # nobody pushes through it, or jumps over
+			var a := Vector3(line[i].x, hm.height(line[i].x, line[i].y) - 0.5, line[i].y)
+			var b := Vector3(line[i + 3].x, hm.height(line[i + 3].x, line[i + 3].y) - 0.5, line[i + 3].y)
+			var up := Vector3(0, 5.0, 0)
+			faces.append_array([a, b, b + up, a, b + up, a + up])
+	_solid(faces)
 	for g: Vector2 in [WorldLayout.west_gate(), WorldLayout.south_gate()]:
 		var idx: int = WorldLayout.ROAD.find(g)
 		var dir: Vector2 = ((WorldLayout.ROAD[idx + 1] as Vector2) - (WorldLayout.ROAD[idx - 1] as Vector2)).normalized()
@@ -725,6 +814,309 @@ func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
 			var leaf_xf := Transform3D(xf.basis * Basis(Vector3.UP, side * 1.4), xf * Vector3(side * 4.4, 0, 0))
 			_box(wood, leaf_xf, Vector3(-side * 2.1, 1.4, 0), Vector3(4.2, 2.8, 0.18), 1.0)
 		_box(wood, xf, Vector3(0, 3.8, 0), Vector3(11.0, 0.4, 0.5), 1.0)
+	var mesh := ArrayMesh.new()
+	for pair: Array in [[stone, "stone"], [wood, "wood"]]:
+		pair[0].generate_tangents()
+		MeshKit.finish(pair[0], mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[pair[1]])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	add_child(mi)
+	_solid(mesh.get_faces())
+	_well()
+
+func _solid(faces: PackedVector3Array) -> void:
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	var body := StaticBody3D.new()
+	body.add_child(cs)
+	add_child(body)
+
+## The well on the green, across the Road from the Pony: a ring of stone under a small slate roof,
+## and a bench beside it.
+func _well() -> void:
+	var c := TownPlan.well()
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var slate := SurfaceTool.new()
+	slate.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var xf := Transform3D(Basis(Vector3.UP, 0.3), Vector3(c.x, hm.height(c.x, c.y), c.y))
+	_tint = STONES[2]
+	for k in 12:
+		var a := TAU * k / 12
+		_box(stone, xf * Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * 1.0), Vector3(0, 0.25, 0), Vector3(0.56, 1.3, 0.34), 0.5)
+	_tint = Color(0.1, 0.1, 0.1)
+	_box(stone, xf, Vector3(0, 0.1, 0), Vector3(1.5, 0.1, 1.5), 0.5)   # dark water a long way down
+	_tint = Color.WHITE
+	for side: float in [-1.0, 1.0]:
+		_box(wood, xf, Vector3(side * 1.15, 1.2, 0), Vector3(0.16, 2.5, 0.16), 1.0)
+	_box(wood, xf, Vector3(0, 1.75, 0), Vector3(2.3, 0.2, 0.2), 1.0)          # the winding beam
+	_box(wood, xf, Vector3(0.2, 1.2, 0), Vector3(0.03, 1.0, 0.03), 1.0)
+	_box(wood, xf, Vector3(0.2, 0.75, 0), Vector3(0.34, 0.36, 0.34), 1.0)
+	_gable_roof(slate, wood, wood, xf, Vector3(0, 2.4, 0), Vector3(2.4, 0, 1.6), 0.8, false, SLATE_T, SLATES[3], Color.WHITE, rng)
+	var bench := xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-3.4, 0, 1.4))
+	bench.origin.y = hm.height(bench.origin.x, bench.origin.z)
+	_box(wood, bench, Vector3(0, 0.45, 0), Vector3(1.9, 0.08, 0.42), 1.0)
+	for side: float in [-1.0, 1.0]:
+		_box(wood, bench, Vector3(side * 0.75, 0.2, 0), Vector3(0.1, 0.5, 0.36), 1.0)
+	var mesh := ArrayMesh.new()
+	for pair: Array in [[stone, "stone"], [wood, "wood"], [slate, "slate"]]:
+		pair[0].generate_tangents()
+		MeshKit.finish(pair[0], mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[pair[1]])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.visibility_range_end = 220.0
+	add_child(mi)
+	_solid(mesh.get_faces())
+
+const ARCH_X := 4.0            # the Pony's arch to its yard: where along the front, and how wide
+const ARCH_W := 4.4
+## The two stretches of the inn's front either side of its arch: [middle, length].
+func _beside_arch(w: float) -> Array:
+	var a := ARCH_X - ARCH_W * 0.5
+	var b := ARCH_X + ARCH_W * 0.5
+	return [Vector2((a - w * 0.5) * 0.5, a + w * 0.5), Vector2((b + w * 0.5) * 0.5, w * 0.5 - b)]
+
+## The arch itself: a round head of dressed stones at each end, beams over the way through.
+func _arch(walls: SurfaceTool, dressed: SurfaceTool, wood: SurfaceTool, xf: Transform3D, d: float, height: float, tint: Color) -> void:
+	_tint = tint * 0.6
+	_box(walls, xf, Vector3(ARCH_X, height - 0.02, 0), Vector3(ARCH_W, 0.04, d), 0.5)
+	for z: float in [-1.0, 1.0]:
+		_tint = tint
+		var steps := 13
+		for k in steps:   # the stones over the round head, cut to a curve
+			var x := (float(k) + 0.5) / steps * 2.0 - 1.0
+			var under := 1.75 + 1.1 * sqrt(maxf(0.0, 1.0 - x * x))
+			_box(walls, xf, Vector3(ARCH_X + x * ARCH_W * 0.5, (under + height) * 0.5, z * (d * 0.5 - 0.25)), Vector3(ARCH_W / steps, height - under, 0.5), 0.5)
+		for k in 11:
+			var a := PI * (k + 0.5) / 11.0
+			var at := Vector3(ARCH_X + cos(a) * (ARCH_W * 0.5 + 0.12), 1.75 + sin(a) * 1.22, z * (d * 0.5 + 0.02))
+			_box(dressed, xf * Transform3D(Basis(Vector3.BACK, a - PI * 0.5), at), Vector3.ZERO, Vector3(0.6, 0.34, 0.14), 0.5)
+	for k in int(d / 1.6):
+		_box(wood, xf, Vector3(ARCH_X, height - 0.16, -d * 0.5 + 1.0 + k * 1.6), Vector3(ARCH_W, 0.22, 0.2), 1.0)
+
+## How tall each working building is to the eaves, and its roof's rise.
+const WORK_H := {"shed": Vector2(2.0, 1.2), "byre": Vector2(2.3, 1.9), "barn": Vector2(3.6, 3.8), "stable": Vector2(3.0, 2.8), "smithy": Vector2(2.8, 2.8)}
+
+## Sheds, byres, barns, the smithy and the Pony's stables: plain walls of planks or rough stone, a
+## wide plank door to the yard, no glass; only the smithy has a chimney.
+func _works(also: Dictionary, walls: SurfaceTool, wood: SurfaceTool, thatch: SurfaceTool, slate: SurfaceTool, smoke: Array, rng: RandomNumberGenerator) -> void:
+	for h: Dictionary in also.works:
+		var tall: Vector2 = WORK_H[h.kind]
+		var w: float = h.size.x
+		var d: float = h.size.y
+		var lo := INF
+		var hi := -INF
+		for c in TownPlan.corners(h):
+			lo = minf(lo, hm.height(c.x, c.y))
+			hi = maxf(hi, hm.height(c.x, c.y))
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var before: Vector2 = h.pos + fwd * (d * 0.5 + 0.3)
+		var floor_y := clampf(hm.height(before.x, before.y) + 0.05, hi - tall.x * 0.6, hi + 0.1)
+		var xf := Transform3D(Basis(Vector3.UP, h.facing), Vector3(h.pos.x, floor_y, h.pos.y))
+		var stone: bool = h.kind in ["stable", "smithy", "barn"] or rng.randf() < 0.45
+		var tint: Color = STONES[rng.randi() % STONES.size()]
+		_tint = tint * 0.75
+		var deep := floor_y - lo + 0.5
+		_box(walls, xf, Vector3(0, -deep * 0.5 + 0.12, 0), Vector3(w + 0.12, deep + 0.24, d + 0.12), 0.5)
+		if stone:
+			_walls(walls, xf, Vector3.ZERO, Vector3(w, tall.x, d), tint, rng)
+		else:
+			_board_walls(wood, xf, w, tall.x, d)
+		var key := "thatch" if h.roof == "thatch" else "slate"
+		var t := THATCH_T if key == "thatch" else SLATE_T
+		var roof_tint: Color = (THATCHES if key == "thatch" else SLATES)[rng.randi() % 4]
+		_gable_roof(thatch if key == "thatch" else slate, wood, walls if stone else wood, xf, Vector3(0, tall.x, 0), Vector3(w, 0, d), tall.y, false, t, roof_tint, tint, rng)
+		_plain.append(["stone" if stone else "wood", xf, Vector3(0, -deep, 0), Vector3(w, tall.x + deep, d), tint, key, tall.y, t, roof_tint, false])
+		var big: bool = h.kind in ["barn", "stable", "smithy"]
+		var door := Vector2(2.8, minf(2.7, tall.x - 0.3)) if big else Vector2(1.1, minf(1.8, tall.x - 0.12))
+		for k in (3 if h.kind == "stable" else 1):
+			var x := (k - 1) * w * 0.31 if h.kind == "stable" else 0.0
+			_box(wood, xf, Vector3(x, door.y * 0.5, d * 0.5 + 0.05), Vector3(door.x, door.y, 0.08), 1.0)
+			for side: float in [-1.0, 1.0]:
+				_box(wood, xf, Vector3(x + side * (door.x * 0.5 + 0.08), door.y * 0.5, d * 0.5 + 0.08), Vector3(0.16, door.y, 0.16), 1.0)
+			_box(wood, xf, Vector3(x, door.y + 0.1, d * 0.5 + 0.08), Vector3(door.x + 0.5, 0.2, 0.18), 1.0)
+		if h.kind == "smithy":
+			_tint = tint
+			_box(walls, xf, Vector3(w * 0.5 - 1.1, 3.6, -d * 0.2), Vector3(1.5, 7.2, 1.5), 0.5)
+			_plain.append(["stone", xf, Vector3(w * 0.5 - 1.1, 0, -d * 0.2), Vector3(1.5, 7.2, 1.5), tint])
+			smoke.append(xf * Vector3(w * 0.5 - 1.1, 7.5, -d * 0.2))
+	_tint = Color.WHITE
+
+## Four walls of upright boards.
+func _board_walls(wood: SurfaceTool, xf: Transform3D, w: float, h: float, d: float) -> void:
+	_box(wood, xf, Vector3(0, h * 0.5, 0), Vector3(w, h, d), 1.0)
+	for face: Array in [[Vector3(0, 0, 1), w, d], [Vector3(0, 0, -1), w, d], [Vector3(1, 0, 0), d, w], [Vector3(-1, 0, 0), d, w]]:
+		var n: Vector3 = face[0]
+		var along := Vector3(n.z, 0, -n.x)
+		var count := int(face[1] / 0.9)
+		for k in count + 1:   # a batten over every third joint
+			var at: Vector3 = n * (face[2] * 0.5 + 0.02) + along * ((float(k) / count - 0.5) * (face[1] - 0.08)) + Vector3(0, h * 0.5, 0)
+			_box(wood, xf, at, along.abs() * 0.08 + Vector3(0, h, 0) + n.abs() * 0.05, 1.0)
+
+## Dry stone walls and post-and-rail fences, following the ground.
+const STONE_WALL := Vector2(0.42, 1.15)    # thick, high
+func _fences(list: Array, walls: SurfaceTool, wood: SurfaceTool) -> void:
+	for f: Array in list:
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		if f[2] == "stone":
+			_stone_length(walls, a, b)
+			continue
+		var pa := Vector3(a.x, hm.height(a.x, a.y), a.y)
+		var pb := Vector3(b.x, hm.height(b.x, b.y), b.y)
+		_box(wood, Transform3D(Basis(Vector3.UP, a.angle_to_point(b)), pa), Vector3(0, 0.45, 0), Vector3(0.13, 1.4, 0.13), 1.0)
+		for y: float in [0.45, 0.92]:
+			var at := (pa + pb) * 0.5 + Vector3(0, y, 0)
+			_box(wood, Transform3D(Basis.looking_at(pb - pa), at), Vector3.ZERO, Vector3(0.05, 0.12, pa.distance_to(pb) + 0.1), 1.0)
+
+func _stone_length(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
+	_filled[st] = true
+	var dir := (b - a).normalized()
+	var side := Vector3(-dir.y, 0, dir.x)
+	var ends: Array = []
+	for p: Vector2 in [a, b]:
+		var y := hm.height(p.x, p.y)
+		# The top wanders with the place, so lengths meet.
+		var top := y + STONE_WALL.y + sin(p.x * 1.7 + p.y * 2.3) * 0.09
+		ends.append([Vector3(p.x, y - 0.5, p.y), Vector3(p.x, top, p.y)])
+	var thick := STONE_WALL.x * 0.5
+	var long := a.distance_to(b)
+	var from := a.x * dir.x + a.y * dir.y
+	var here := Transform3D()
+	_tint = STONES[absi(int(a.x * 0.09) + int(a.y * 0.07)) % STONES.size()] * 0.92
+	for s: float in [-1.0, 1.0]:
+		var foot := side * s * (thick + 0.08)
+		var head := side * s * (thick - 0.05)
+		var q := [ends[0][0] + foot, ends[1][0] + foot, ends[1][1] + head, ends[0][1] + head]
+		_quad(st, here, q, [Vector2(from, 1.65), Vector2(from + long, 1.65), Vector2(from + long, 0), Vector2(from, 0)], [0, 1, 2, 0, 2, 3] if s < 0.0 else [0, 2, 1, 0, 3, 2], side * s, 0.5)
+	_quad(st, here, [ends[0][1] - side * (thick - 0.05), ends[1][1] - side * (thick - 0.05), ends[1][1] + side * (thick - 0.05), ends[0][1] + side * (thick - 0.05)], [Vector2(from, 0), Vector2(from + long, 0), Vector2(from + long, 0.4), Vector2(from, 0.4)], [0, 1, 2, 0, 2, 3], Vector3.UP, 0.5)
+	for e: int in [0, 1]:
+		var n := Vector3(dir.x, 0, dir.y) * (1.0 if e == 1 else -1.0)
+		_quad(st, here, [ends[e][0] - side * thick, ends[e][0] + side * thick, ends[e][1] + side * thick, ends[e][1] - side * thick], [Vector2(0, 1.65), Vector2(0.4, 1.65), Vector2(0.4, 0), Vector2(0, 0)], [0, 1, 2, 0, 2, 3] if e == 0 else [0, 2, 1, 0, 3, 2], n, 0.5)
+
+## Round hayricks: straw sides bulging a little to the eaves, and a steep thatched cap.
+func _ricks(list: Array, st: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	if list.is_empty():
+		return
+	var sides := 14 if rng else 8
+	_filled[st] = true
+	for r: Dictionary in list:
+		var c := Vector3(r.pos.x, hm.height(r.pos.x, r.pos.y) - 0.2, r.pos.y)
+		var wide: float = r.size.x * 0.5
+		var tall: float = r.size.y
+		_tint = Color(1.0, 0.9, 0.62) * (0.8 + 0.2 * fposmod(r.pos.x, 1.0))
+		# [how far out, how high] of each ring, from the ground up
+		var rings := [Vector2(wide * 0.86, 0.0), Vector2(wide, tall * 0.5), Vector2(wide * 1.1, tall * 0.52), Vector2(wide * 0.62, tall * 0.8), Vector2(0.05, tall)]
+		for k in rings.size() - 1:
+			for i in sides:
+				var a0 := TAU * i / sides
+				var a1 := TAU * (i + 1) / sides
+				var d0 := Vector3(sin(a0), 0, cos(a0))
+				var d1 := Vector3(sin(a1), 0, cos(a1))
+				var lo: Vector2 = rings[k]
+				var hi: Vector2 = rings[k + 1]
+				var n := ((d0 + d1).normalized() * (hi.y - lo.y) + Vector3(0, lo.x - hi.x, 0)).normalized()
+				var u := TAU * wide / sides
+				_quad(st, Transform3D(Basis(), c), [d0 * lo.x + Vector3(0, lo.y, 0), d1 * lo.x + Vector3(0, lo.y, 0), d1 * hi.x + Vector3(0, hi.y, 0), d0 * hi.x + Vector3(0, hi.y, 0)],
+					[Vector2(u * i, tall - lo.y), Vector2(u * (i + 1), tall - lo.y), Vector2(u * (i + 1), tall - hi.y), Vector2(u * i, tall - hi.y)], [0, 2, 1, 0, 3, 2], n, 0.3)
+
+## Vegetable beds: ridges of dug earth with rows of leaves on them.
+func _beds(list: Array, greens: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	if list.is_empty():
+		return
+	var earth := SurfaceTool.new()
+	earth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_filled[greens] = true
+	for b: Dictionary in list:
+		var fwd := Vector2(sin(b.facing), cos(b.facing))
+		var long: float = b.size.y
+		var n := int(long / 1.1)
+		var from: Vector2 = b.pos - fwd * long * 0.5
+		for k in n:
+			var p := from + fwd * (float(k) + 0.5) / n * long
+			var y := hm.height(p.x, p.y)
+			_box(earth, Transform3D(Basis(Vector3.UP, b.facing), Vector3(p.x, y, p.y)), Vector3.ZERO, Vector3(b.size.x, 0.26, long / n + 0.02), 0.6)
+			for j in 3:
+				var at := Vector3(p.x, y + 0.24, p.y) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+				TreeFactory._card(greens, rng, at, rng.randf_range(0.28, 0.5), Vector3(rng.randf_range(-0.7, 0.7), 1.0, rng.randf_range(-0.7, 0.7)).normalized())
+	earth.generate_tangents()
+	var mesh := MeshKit.finish(earth)
+	mesh.surface_set_material(0, _mats["earth"])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = NEAR_END + 60.0
+	add_child(mi)
+
+## The plain mesh for far off (and for walking into): boxes for walls and chimneys, two slopes and
+## two gables for each roof, a pane for each window.
+func _plain_mesh(fences: Array, ricks: Array) -> ArrayMesh:
+	var sts := {}
+	var get_st := func(key: String) -> SurfaceTool:
+		if not sts.has(key):
+			sts[key] = SurfaceTool.new()
+			sts[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+		return sts[key]
+	for e: Array in _plain:
+		var xf: Transform3D = e[1]
+		var foot: Vector3 = e[2]
+		var size: Vector3 = e[3]
+		if e[0] != "":
+			_tint = e[4]
+			_box(get_st.call(e[0]), xf, foot + Vector3(0, size.y * 0.5, 0), size, 0.33)
+		if e.size() > 5:
+			var base := foot + Vector3(0, size.y, 0)
+			var along_z: bool = e[9]
+			var lx := Transform3D(xf.basis * (Basis(Vector3.UP, PI * 0.5) if along_z else Basis()), xf * base)
+			var w := size.z if along_z else size.x
+			var d := size.x if along_z else size.z
+			var pitch: float = e[6]
+			var t: float = e[7]
+			var over := 0.5 + t * 0.5
+			var hw := w * 0.5 + over * 0.6
+			var hd := d * 0.5 + over
+			var drop := over * pitch / (d * 0.5)
+			_tint = e[8]
+			var st: SurfaceTool = get_st.call(e[5])
+			for side: float in [-1.0, 1.0]:
+				var n := Vector3(0, hd, (pitch + drop) * side).normalized()
+				var up := Vector3(0, t, 0)
+				var q := [Vector3(-hw, -drop, hd * side) + up, Vector3(hw, -drop, hd * side) + up, Vector3(hw, pitch, 0) + up, Vector3(-hw, pitch, 0) + up]
+				var run := Vector2(hd, pitch + drop).length()
+				_quad(st, lx, q, [Vector2(0, run), Vector2(hw * 2.0, run), Vector2(hw * 2.0, 0), Vector2.ZERO], [0, 2, 1, 0, 3, 2] if side > 0 else [0, 1, 2, 0, 2, 3], n, 0.4)
+			_tint = e[4]
+			var wall: SurfaceTool = get_st.call(e[10] if e.size() > 10 else e[0])
+			for end: float in [-1.0, 1.0]:
+				var tri := [Vector3(w * 0.5 * end, 0, -d * 0.5), Vector3(w * 0.5 * end, 0, d * 0.5), Vector3(w * 0.5 * end, pitch + t, 0)]
+				_quad(wall, lx, tri, [Vector2(d * 0.5 * end, 0), Vector2(-d * 0.5 * end, 0), Vector2(0, -pitch)], [0, 1, 2] if end > 0 else [0, 2, 1], Vector3(end, 0, 0), 0.33)
+	_tint = Color.WHITE
+	for p: Array in _panes:
+		var at: Vector3 = p[2]
+		var hs: Vector2 = p[3] * 0.5
+		var f: float = p[4]
+		var z := at.z + f * 0.05
+		_quad(get_st.call("glass" if p[0] else "dark_glass"), p[1], [Vector3(at.x - hs.x, at.y - hs.y, z), Vector3(at.x + hs.x, at.y - hs.y, z), Vector3(at.x + hs.x, at.y + hs.y, z), Vector3(at.x - hs.x, at.y + hs.y, z)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)], [0, 2, 1, 0, 3, 2] if f > 0 else [0, 1, 2, 0, 2, 3], Vector3(0, 0, f), 1.0)
+	for f: Array in fences:
+		if f[2] == "stone":
+			_stone_length(get_st.call("stone"), f[0], f[1])
+	if not ricks.is_empty():
+		_ricks(ricks, get_st.call("straw"), null)
+	var mesh := ArrayMesh.new()
+	for key: String in sts:
+		MeshKit.finish(sts[key], mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _mats[key])
+	return mesh
 
 ## Chimney smoke rising from each point, added under `parent` (Bree's houses, the Shire's holes).
 ## `tint` and `size` make a mill's dark, heavy smoke.

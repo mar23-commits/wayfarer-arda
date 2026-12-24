@@ -1,5 +1,5 @@
-## Where the townsfolk of Bree are and what they do: some walk up and down the Road through the
-## town (keeping to one side), the rest stand about by the inn, the gate and house doors.
+## Where the townsfolk of Bree are and what they do: some walk up and down the Road and the lanes
+## (keeping to one side), the rest stand about by the inn, the gate and house doors.
 ## Deterministic and node-free, so the tests can check it.
 class_name TownsfolkPlan
 extends RefCounted
@@ -26,17 +26,57 @@ static func offset_path(path: PackedVector2Array, by: float) -> PackedVector2Arr
 		out.append(path[i] + Vector2(-d.y, d.x) * by)
 	return out
 
+## A bigger crowd from the people we have: the list, then the same people again in the clothes and
+## hair of another of their kind, a little taller or shorter, up to `count`.
+static func crowd(list: Array, count: int) -> Array:
+	var out := list.duplicate()
+	var i := 0
+	while out.size() < count and not list.is_empty():
+		var one: Dictionary = (list[i % list.size()] as Dictionary).duplicate(true)
+		var like := list.filter(func(e): return e.kind == one.kind and e.get("female", false) == one.get("female", false) and e.name != one.name)
+		if not like.is_empty():
+			var other: Dictionary = like[(i / list.size()) % like.size()]
+			for k: String in other.tints:
+				if one.tints.has(k):
+					one.tints[k] = other.tints[k]
+		one["name"] = "%s_%d" % [one.name, i / list.size() + 2]
+		one["scale"] = float(one.get("scale", 1.0)) * (0.965 if i % 2 == 0 else 1.03)
+		out.append(one)
+		i += 1
+	return out
+
+const BREE_FOLK := 28          # about in Bree by day
+const LANES := ["R5", "R6", "R7", "R11"]   # the streets people walk besides the Road (core/bree_sketch.gd)
+const LANE_SIDE := 1.0
+
+## The ways people walk in the town: [[points about 3 m apart, metres to keep from the middle], ...],
+## the Road first.
+static func walks() -> Array:
+	var out := [[town_road(), KEEP_SIDE]]
+	for s: Dictionary in WorldLayout.streets():
+		if s.id in LANES:
+			var pts := PackedVector2Array()
+			for i in s.pts.size() - 1:
+				var n := maxi(1, int(s.pts[i].distance_to(s.pts[i + 1]) / 3.0))
+				for k in n:
+					pts.append(s.pts[i].lerp(s.pts[i + 1], float(k) / n))
+			if pts.size() > 21:
+				out.append([pts, LANE_SIDE])
+	return out
+
 ## One entry per person (index into the townsfolk list):
 ## {person: int, mode: "walk"|"stand", path: PackedVector2Array (walkers), phase: float (0..1 along
 ##  the path and back), speed: float, pos: Vector2 and facing: float (standers)}
 static func plan(people: Array, houses: Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2941
-	var road := town_road()
+	var ways := walks()
 	var out: Array = []
 	# Spots to stand: before the inn, inside the West-gate, and at house doors near the Road.
 	var spots: Array = []
+	var n_house := -1
 	for h: Dictionary in houses:
+		n_house += 1
 		var fwd := Vector2(sin(h.facing), cos(h.facing))
 		var door: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.6)
 		if h.kind == "inn":
@@ -44,16 +84,18 @@ static func plan(people: Array, houses: Array) -> Array:
 			spots.push_front([door - Vector2(-fwd.y, fwd.x) * 2.0, h.facing])
 		elif h.kind == "lodge":
 			spots.push_front([door, h.facing])
-		elif WorldLayout.road_distance(h.pos) < 40.0:
+		elif WorldLayout.road_distance(h.pos) < 40.0 or n_house % 4 == 0:   # and by a door here and there up the lanes
 			spots.append([door, h.facing])
 	for i in people.size():
 		var hobbit: bool = people[i].get("kind", "") == "hobbit"
+		var way: Array = ways[0 if i % 4 == 0 else 1 + (i / 4) % (ways.size() - 1)] if ways.size() > 1 else ways[0]
+		var road: PackedVector2Array = way[0]
 		if i % 2 == 0 and road.size() > 20:
-			# Walk a stretch of the Road and back.
+			# Walk a stretch of the Road, or of a lane, and back.
 			var n := road.size()
 			var length := mini(n - 1, rng.randi_range(20, 50))
 			var start := rng.randi_range(0, n - 1 - length)
-			var side := KEEP_SIDE * (1.0 if rng.randf() < 0.5 else -1.0)
+			var side := float(way[1]) * (1.0 if rng.randf() < 0.5 else -1.0)
 			var path := offset_path(road.slice(start, start + length + 1), side)
 			out.append({"person": i, "mode": "walk", "path": path, "phase": rng.randf(),
 				"speed": (HOBBIT_WALK if hobbit else WALK_SPEED) * rng.randf_range(0.9, 1.1)})

@@ -21,6 +21,9 @@ func _init() -> void:
 		"test_road_is_an_old_cart_road",
 		"test_gates_lie_on_the_road",
 		"test_town_plan",
+		"test_bree_is_a_town_not_houses_in_a_field",
+		"test_bree_houses_stand_on_level_ground",
+		"test_bree_is_light_to_draw",
 		"test_nothing_grows_on_the_road_or_in_town",
 		"test_chetwood_has_trees",
 		"test_sun_and_clock",
@@ -160,9 +163,12 @@ func _init() -> void:
 		var n := String(m.name)
 		if n.begins_with("test_"):
 			check(n in tests, "%s is in the list of tests" % n)
-	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
+	var only := OS.get_environment("ONLY")   # ONLY=test_a,test_b runs just those
+	var part := OS.get_environment("PART").split("/", false)   # PART=2/4 runs the second of four parts, to run side by side
 	for t in tests:
-		if only != "" and t != only:
+		if only != "" and not t in only.split(","):
+			continue
+		if part.size() == 2 and tests.find(t) % int(part[1]) != int(part[0]) - 1:
 			continue
 		_current = t
 		call(t)
@@ -263,30 +269,133 @@ func test_town_plan() -> void:
 	var inns := houses.filter(func(h): return h.kind == "inn")
 	check(inns.size() == 1, "one inn")
 	if inns.size() == 1:
-		check(WorldLayout.road_distance(inns[0].pos) < 20.0, "the inn stands on the Road")
+		check(WorldLayout.road_distance(TownPlan.door_point(inns[0])) < 28.0, "the inn fronts the Road across its forecourt")
 	for h in houses:
 		for c in TownPlan.corners(h):
 			check(WorldLayout.is_inside_town(c), "house corner %s is inside the dike" % c)
 			check(WorldLayout.road_distance(c) > WorldLayout.ROAD_WIDTH * 0.5, "house corner %s is off the Road" % c)
-	for i in range(houses.size()):
-		for j in range(i + 1, houses.size()):
-			var a: Dictionary = houses[i]
-			var b: Dictionary = houses[j]
-			var min_gap := ((a.size as Vector2).length() + (b.size as Vector2).length()) * 0.5 - 3.0
-			check((a.pos as Vector2).distance_to(b.pos) >= min_gap - 0.01, "houses %d and %d do not overlap" % [i, j])
+	var all := TownPlan.buildings(heights())
+	for i in all.size():
+		check(all[i].kind == "wing" or not TownPlan.touches(all[i], all.slice(0, i), 0.0), "%s at %s touches no other building" % [all[i].kind, all[i].pos])
+
+## Bree is a town, laid out as Marcus's plan has it (docs/town_plans, core/bree_sketch.gd): houses in
+## rows along streets, each door toward its street, sheds and walls behind them, nothing dropped at
+## random in the grass, and as big across as the plan says.
+func test_bree_is_a_town_not_houses_in_a_field() -> void:
+	var hm := heights()
+	var houses := TownPlan.houses(hm)
+	check(houses.size() >= 110 and houses.size() <= 140, "about a hundred houses, as the book says (%d)" % houses.size())
+	var lone := 0
+	var farms := 0     # the plan's two farmhouses, out in the garths
+	for h: Dictionary in houses:
+		var door := TownPlan.door_point(h)
+		var way := minf(WorldLayout.street_distance(door, 60.0), WorldLayout.road_distance(door) - WorldLayout.ROAD_WIDTH * 0.5)
+		farms += int(way > 36.0)
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var on := door + fwd * 4.0
+		check(minf(WorldLayout.street_distance(on, 60.0), WorldLayout.road_distance(on) - WorldLayout.ROAD_WIDTH * 0.5) < way + 0.5, "the door at %s looks to its street" % door)
+		var near := houses.filter(func(o): return o != h and o.pos.distance_to(h.pos) < 45.0).size()
+		lone += int(near == 0)
+	check(farms <= 2, "houses stand on their streets (%d do not)" % farms)
+	check(lone <= 4, "houses have neighbours (%d stand alone)" % lone)
+	# Numbered places stand where the plan puts them.
+	for b: Array in BreeSketch.BUILDINGS:
+		if b[0] == "inn":
+			check(TownPlan.inn().pos.distance_to(WorldLayout.BREE + b[2]) < (1.0 if b[1] == "1" else 60.0), "the Pony stands where the plan has it")
+	var size := Rect2(WorldLayout.dike_line()[0], Vector2.ZERO)
+	for p: Vector2 in WorldLayout.dike_line():
+		size = size.expand(p)
+	check(size.size.x > 750.0 and size.size.y > 800.0, "the dike is as wide as the plan's (%s)" % size.size)
+	# The ground inside the dike is used: no place in it is far from a house, a tree, a wall or a rick.
+	var things: Array = houses.map(func(h): return h.pos) + TownPlan.works(hm).map(func(h): return h.pos) \
+		+ TownPlan.trees(hm).map(func(t): return t.pos) + TownPlan.fences(hm).map(func(f): return f[0]) + TownPlan.ricks(hm).map(func(r): return r.pos)
+	var bare := 0
+	for j in range(-10, 11):
+		for i in range(-10, 11):
+			var p := WorldLayout.TOWN_CENTRE + Vector2(i, j) * 40.0
+			if WorldLayout.town_ellipse(p) < 0.9 and not things.any(func(q): return q.distance_squared_to(p) < 1600.0):
+				bare += 1
+	check(bare <= 6, "no wide bare grass inside the hedge (%d spots)" % bare)
+	# Walls and fences leave the ways, doors and buildings free.
+	for f: Array in TownPlan.fences(hm):
+		var m: Vector2 = (f[0] + f[1]) * 0.5
+		check(WorldLayout.road_distance(m) > WorldLayout.ROAD_WIDTH * 0.5 and WorldLayout.street_distance(m, 4.0) >= 0.4, "the wall at %s is off the street" % m)
+	for h: Dictionary in houses:
+		var step := TownPlan.door_point(h) + Vector2(sin(h.facing), cos(h.facing)) * 1.2
+		check(not TownPlan.fences(hm).any(func(f): return Geometry2D.get_closest_point_to_segment(step, f[0], f[1]).distance_to(step) < 0.7), "no wall across the door at %s" % h.pos)
+
+## Every house and shed in Bree stands on ground level enough that no side is up in the air on a high
+## foundation, and the Pony's door, arch and yard are on a level with the Road.
+func test_bree_houses_stand_on_level_ground() -> void:
+	var hm := heights()
+	for h: Dictionary in TownPlan.houses(hm):
+		var lo := INF
+		var hi := -INF
+		for c: Vector2 in TownPlan.corners(h):
+			lo = minf(lo, hm.height(c.x, c.y))
+			hi = maxf(hi, hm.height(c.x, c.y))
+		check(hi - lo < 2.6, "the ground under the house at %s falls %.1f m" % [h.pos, hi - lo])
+	var inn := TownPlan.inn()
+	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
+	var right := Vector2(cos(inn.facing), -sin(inn.facing))
+	var road: Vector2 = WorldLayout.road_closest(inn.pos)[1]
+	for at: Vector2 in [Vector2(0, 9), Vector2(-15, 9), Vector2(15, 9), Vector2(4, 0), Vector2(0, -18)]:
+		var p: Vector2 = inn.pos + right * at.x + fwd * at.y
+		check(absf(hm.height(p.x, p.y) - hm.height(road.x, road.y)) < 1.2, "the Pony's ground at %s is level with the Road" % at)
+
+## Bree must stay light to draw: it is built a quarter at a time, each quarter with a plain mesh for
+## far off, and never both at once.
+func test_bree_is_light_to_draw() -> void:
+	var bree := Bree.new()
+	bree.hm = heights()
+	bree._make_materials()
+	var near := 0
+	var far := 0
+	var parts := 0
+	for q: Dictionary in bree._quarters():
+		bree._build(q.houses, q.salt, q)
+	for c in bree.get_children():
+		if not c is MeshInstance3D:
+			continue
+		var mi := c as MeshInstance3D
+		var tris := 0
+		for i in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(i)
+			tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		if mi.visibility_range_begin > 0.0:
+			far += tris
+			parts += 1
+			check(tris < 6000, "a quarter far off is plain (%d triangles)" % tris)
+		else:
+			near += tris
+			check(mi.visibility_range_end > 0.0 and mi.visibility_range_end < 300.0, "%s stops being drawn far off" % mi.name)
+	check(parts >= 20, "Bree is built in quarters (%d)" % parts)
+	check(far < 45000, "the whole town far off is %d triangles" % far)
+	check(near < 900000, "the whole town close up would be %d triangles" % near)
+	bree.free()
 
 func test_nothing_grows_on_the_road_or_in_town() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var planted := {}
+	for t: Dictionary in TownPlan.trees(hm):
+		planted[t.pos] = true
 	var n := Scatter.cell_count()
 	for cz in range(n.y):
 		for cx in range(n.x):
 			for pl in Scatter.cell(hm, mask, Vector2i(cx, cz)):
 				var p := Vector2(pl.pos.x, pl.pos.z)
-				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0 or WorldLayout.is_inside_town(p):
-					check(false, "item %d at %s is on the Road or in town" % [pl.kind, p])
+				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0:
+					check(false, "item %d at %s is on the Road" % [pl.kind, p])
 					return
-	check(true, "")
+				if WorldLayout.is_inside_town(p) and not planted.has(p):
+					check(false, "item %d at %s grows wild in town" % [pl.kind, p])
+					return
+	# Bree's own planted trees stand clear of its streets and buildings.
+	var solid := TownPlan.buildings(hm)
+	for p: Vector2 in planted:
+		check(WorldLayout.street_distance(p, 8.0) > 1.5, "the tree at %s is off the street" % p)
+		check(not solid.any(func(h): return h.pos.distance_squared_to(p) < 1600.0 and TownPlan._near_box(h, p) < 2.0), "and off the houses")
 
 func test_chetwood_has_trees() -> void:
 	var hm := heights()
@@ -725,6 +834,15 @@ func test_townsfolk_of_bree() -> void:
 			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
 			m.free()
 	var houses := TownPlan.houses(heights())
+	list = TownsfolkPlan.crowd(list, TownsfolkPlan.BREE_FOLK)
+	check(list.size() == TownsfolkPlan.BREE_FOLK, "a town's crowd (%d)" % list.size())
+	for i in list.size():
+		for j in i:
+			check(list[i].model != list[j].model or list[i].tints != list[j].tints, "no two look the same (%d and %d)" % [i, j])
+	for sort: Array in [["man", false], ["man", true], ["hobbit", false], ["hobbit", true]]:
+		var names: Array = TalkBook.NAMES[sort[0] + ("_f" if sort[1] else "")]
+		var many := list.filter(func(e): return e.kind == sort[0] and e.get("female", false) == sort[1]).size()
+		check(names.size() >= many, "%s: %d names for %d people" % [sort, names.size(), many])
 	var plan := TownsfolkPlan.plan(list, houses)
 	check(plan.size() == list.size(), "everyone has a place")
 	var spots: Array[Vector2] = []
@@ -736,7 +854,7 @@ func test_townsfolk_of_bree() -> void:
 			check(TownsfolkPlan.path_length(path) > 40.0, "a walk is a real stretch of the Road")
 			for q in path:
 				check(WorldLayout.is_inside_town(q), "walkers stay inside the town")
-				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5, "walkers keep to the Road")
+				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5 or WorldLayout.street_distance(q, 5.0) < 0.3, "walkers keep to the Road and the lanes")
 			var a: Vector2 = TownsfolkPlan.walk_at(path, 0.3)[0]
 			var b: Vector2 = TownsfolkPlan.walk_at(path, 0.3 + 0.2 / TownsfolkPlan.path_length(path))[0]
 			check(a.distance_to(b) < 0.5, "walking moves smoothly")
@@ -1333,8 +1451,7 @@ func test_ponies_off_the_tether() -> void:
 	# Brannock's stable stands on a free plot in Bree, touching no house and off the Road.
 	var hm := heights()
 	var houses := TownPlan.houses(hm)
-	var near := (TownPlan.inn().pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
-	var st2 := TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), houses)
+	var st2 := TownPlan.brannock_stable(hm)
 	check(not st2.is_empty(), "there is room for Brannock's stable")
 	check(not TownPlan._overlaps(st2, houses) and TownPlan._fits_inside(st2), "the stable touches no house and stays inside the dike, off the Road")
 	check(WorldLayout.is_inside_town(st2.pos), "the stable is in Bree")
@@ -1849,7 +1966,7 @@ func test_houses_are_of_stone_and_oak() -> void:
 	for k: String in ["stone", "plaster", "thatch", "straw", "slate", "yard"]:
 		check((bree._mats[k] as StandardMaterial3D).vertex_color_use_as_albedo, "%s shows each house's own shade" % k)
 	var houses := TownPlan.houses(heights())
-	bree._build(houses, false)
+	bree._build(houses)
 	var tris := 0
 	for c in bree.get_children():
 		if c is MeshInstance3D:
@@ -3104,7 +3221,7 @@ func test_the_road_is_never_indexed_by_number() -> void:
 			var src := FileAccess.get_file_as_string(dir + "/" + f)
 			check(re.search(src) == null, "%s indexes the Road by a bare number" % f)
 	check(WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX].distance_to(Vector2(-210.0, 32.0)) < 0.1, "the West-gate is where it was")
-	check(WorldLayout.ROAD[WorldLayout.SOUTH_GATE_INDEX].distance_to(Vector2(110.0, 210.0)) < 0.1, "the South-gate is where it was")
+	check(WorldLayout.ROAD[WorldLayout.SOUTH_GATE_INDEX].distance_to(Vector2(343.0, 396.0)) < 0.6, "the South-gate is where the plan has it")
 
 func test_rivendell() -> void:
 	var hm := heights()
@@ -4117,7 +4234,7 @@ func test_the_far_west() -> void:
 	var end: Vector2 = WorldLayout.ROAD[0]
 	check(end.distance_to(WorldLayout.MITHLOND) < 80.0, "the Road ends at the Havens")
 	check(WorldLayout.road_distance(HavensPlan.ride_end()) < 2.0 and HavensPlan.ride_end().distance_to(WorldLayout.MITHLOND) < HavensPlan.NEAR_HAVENS, "the ride ends on the Road by the Havens")
-	check(WorldLayout.west_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0 and WorldLayout.south_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0, "Bree's gates keep their places on the longer Road")
+	check(WorldLayout.west_gate().distance_to(WorldLayout.TOWN_CENTRE) < 450.0 and WorldLayout.south_gate().distance_to(WorldLayout.TOWN_CENTRE) < 450.0, "Bree's gates keep their places on the longer Road")
 	for z in range(-1800, 1900, 300):
 		var cx := WorldLayout.coast_x(z)
 		check(th.height(cx - 200.0, z) < WorldLayout.SEA_LEVEL - 1.0, "the sea lies west of the shore (z %d)" % z)
@@ -4379,15 +4496,11 @@ func test_hedges_are_solid() -> void:
 	var bree := Bree.new()
 	bree.hm = hm
 	bree._make_materials()
-	var wood := SurfaceTool.new()
-	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := SurfaceTool.new()
-	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
-	bree._hedge_and_gates(wood, stone)
+	bree._hedge_and_gates()
 	var tris := 0
 	var tops: Array = []
 	for mi in bree.get_children():
-		if not mi is MeshInstance3D:
+		if not mi is MeshInstance3D or not String(mi.name).contains("BreeHedge"):
 			continue
 		var m := (mi as MeshInstance3D).mesh
 		check(MeshKit.is_finished(m), "%s is finished" % mi.name)
@@ -4411,9 +4524,7 @@ func test_hedges_are_solid() -> void:
 					tops.append(Vector2(w.x, w.z))
 	check(tris > 20000 and tris < 60000, "Bree's whole hedge is %d triangles" % tris)
 	var open := 0
-	for k in 360:
-		var a := TAU * k / 360.0
-		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII
+	for p: Vector2 in WorldLayout.hedge_line():
 		if not WorldLayout.is_gate_gap(p, 9.0) and not tops.any(func(q: Vector2) -> bool: return q.distance_to(p) < 2.6):
 			open += 1
 	check(open == 0, "no gap in it but the gates (%d)" % open)

@@ -51,6 +51,9 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MAN
 	hm = heights
 	hero = the_hero
 	var list := read_list(list_path)
+	if list_path == MANIFEST:
+		list = TownsfolkPlan.crowd(list, TownsfolkPlan.BREE_FOLK)
+	var nth := {}   # how many of each kind so far, so no two of a crowd share a name
 	plan = TownsfolkPlan.with_hours(made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses))
 	for entry: Dictionary in plan:
 		var info: Dictionary = list[entry.person]
@@ -60,7 +63,9 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MAN
 		p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 		add_child(p)
 		people.append(p)
-		_make_talkable(p, TalkBook.for_person(entry.person, String(info.get("kind", "man")), bool(info.get("female", false))))
+		var sort := [info.get("kind", "man"), info.get("female", false)]
+		nth[sort] = int(nth.get(sort, -1)) + 1
+		_make_talkable(p, TalkBook.for_person(nth[sort], String(sort[0]), bool(sort[1])))
 		if entry.mode == "stand":
 			var pos: Vector2 = entry.pos
 			p.position = Vector3(pos.x, hm.height(pos.x, pos.y), pos.y)

@@ -113,14 +113,14 @@ static func holes() -> Array:
 	# Bree: the hobbits of Bree itself live up the hill above the Big Folk's houses, in holes
 	# looking west down the slope.
 	var br_cols := [Color(0.6, 0.45, 0.2), Color(0.25, 0.4, 0.3), Color(0.5, 0.2, 0.18), Color(0.35, 0.35, 0.5), Color(0.55, 0.5, 0.25)]
-	for k in BREE_HOLES.size():
-		var v: Array = BREE_HOLES[k]
-		out.append({"pos": v[0], "facing": float(v[1]), "width": 6.0, "door": br_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "bree"})
+	for k in BreeSketch.HOLES.size():
+		var door: Vector2 = WorldLayout.BREE + BreeSketch.HOLES[k]
+		var away := (door - WorldLayout.HILL_TOP).normalized()
+		out.append({"pos": door - away * BREE_HOLE_BACK, "facing": atan2(away.x, away.y), "width": 6.0, "door": br_cols[k % br_cols.size()], "kind": "hole", "doors": 1, "windows": 2, "village": "bree"})
 	return out
 
-## Bree's holes: [pos, facing], high on the hill's slope inside the dike, clear of the houses.
-const BREE_HOLES := [[Vector2(112.0, -155.0), -1.6], [Vector2(160.0, -82.0), -1.0], [Vector2(176.0, -98.0), -1.0],
-	[Vector2(194.0, -86.0), -0.6], [Vector2(204.0, -52.0), -0.85]]
+## Bree's holes stand along the path the plan draws above Upper Lane, this far back into the hill.
+const BREE_HOLE_BACK := 5.5
 
 ## Staddle's holes, from the village's middle: up the slope to its north-west (the hill rises that way).
 const STADDLE_HOLES := [Vector2(-38.0, -38.0), Vector2(-20.0, -52.0), Vector2(2.0, -56.0), Vector2(23.0, -50.0)]

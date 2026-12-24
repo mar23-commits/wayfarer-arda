@@ -7,10 +7,10 @@ extends RefCounted
 
 ## Given names and Bree family names for the townsfolk, by kind.
 const NAMES := {
-	"man": ["Hal Appledore", "Tobin Thistlewool", "Ned Heathertoes", "Oswin Ferny"],
-	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort"],
-	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver"],
-	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse"],
+	"man": ["Hal Appledore", "Tobin Thistlewool", "Ned Heathertoes", "Oswin Ferny", "Will Thornbush", "Rafe Mugwort", "Cuthbert Heathertoes", "Jem Pickthorn", "Alder Rushlight", "Harding Goatleaf", "Perkin Butterwick", "Ned Pickthorn", "Osgar Thistlewool"],
+	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort", "Hesper Thistlewool", "Joan Thornbush", "Tilda Heathertoes", "Avis Pickthorn", "Maud Butterwick", "Nell Rushlight", "Ada Goatleaf", "Kit Appledore", "Sorrel Pickthorn"],
+	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver", "Hob Underhill", "Largo Tunnelly", "Tolman Burrows", "Bunce Banks"],
+	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse", "Daisy Underhill", "Myrtle Sandheaver", "Pansy Burrows", "Ruby Banks"],
 	# The Shire's own hobbits (made-up folk of old Shire families, none from the books).
 	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower"],
 	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand"],
