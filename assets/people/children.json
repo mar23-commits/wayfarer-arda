@@ -5,7 +5,7 @@
   "female": false,
   "model": "res://assets/people/child_0.glb",
   "scale": 1.0,
-  "tall": 1.364,
+  "tall": 1.379,
   "tints": {
    "tunic": [
     0.5,
@@ -50,7 +50,7 @@
   "female": true,
   "model": "res://assets/people/child_1.glb",
   "scale": 1.0,
-  "tall": 1.221,
+  "tall": 1.229,
   "tints": {
    "tunic": [
     0.62,
@@ -95,7 +95,7 @@
   "female": false,
   "model": "res://assets/people/child_2.glb",
   "scale": 0.68,
-  "tall": 1.319,
+  "tall": 1.307,
   "tints": {
    "tunic": [
     0.36,
@@ -140,7 +140,7 @@
   "female": true,
   "model": "res://assets/people/child_3.glb",
   "scale": 0.68,
-  "tall": 1.268,
+  "tall": 1.274,
   "tints": {
    "tunic": [
     0.66,

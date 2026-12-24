@@ -61,7 +61,7 @@
   `test_birds_fly_up_and_settle`.
 - Yards, lamps and children (24 Dec): `DayPlan._dress_yards` (things: `WorkThings.HOUSEHOLD`; lamps lit in `LAMP_HOURS`),
   `DayPlan._children` (play, dinner, something to watch, home before dark), four bodies in `assets/people/children.json` made from
-  `tools/people/specs/child_*.json`, talk in `TalkBook.CHILD_TALKS`. A child is not a foe and has no part in fights.
+  `tools/people/specs/child_*.json` (written by `tools/people/make_children.py`), talk in `TalkBook.CHILD_TALKS`. A child is not a foe and has no part in fights.
   Tests `test_yards_and_lamps`, `test_the_children_play`.
 - Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
   stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
