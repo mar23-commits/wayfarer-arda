@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1hltvsd226jl"
-path.s3tc="res://.godot/imported/forest_ground_04_nor.jpg-61fed37ca152a0b59a8068d5566df069.s3tc.ctex"
+uid="uid://c61alri6m1b67"
+path.s3tc="res://.godot/imported/forrest_ground_01_nor.jpg-2a655eaabe32246b3d419f99cd568576.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/forest_ground_04/forest_ground_04_nor.jpg"
-dest_files=["res://.godot/imported/forest_ground_04_nor.jpg-61fed37ca152a0b59a8068d5566df069.s3tc.ctex"]
+source_file="res://assets/textures/forrest_ground_01/forrest_ground_01_nor.jpg"
+dest_files=["res://.godot/imported/forrest_ground_01_nor.jpg-2a655eaabe32246b3d419f99cd568576.s3tc.ctex"]
 
 [params]
 

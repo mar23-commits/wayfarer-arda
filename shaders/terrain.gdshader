@@ -9,6 +9,8 @@ uniform sampler2D grass_alb : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D forest_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D forest_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D moss_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D moss_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -84,9 +86,21 @@ void fragment() {
 	vec3 alb = ga.rgb; vec3 nrm = gn.rgb; float rough = 0.92;
 	float h;
 	if (forest_w > 0.0) {
-		vec4 fa = two_scale(forest_alb, p, far_w, gx, gz);
-		h = clamp(forest_w * 1.4 - (1.0 - dot(fa.rgb, vec3(0.33))) * 0.4, 0.0, 1.0);
-		alb = mix(alb, fa.rgb, h); nrm = mix(nrm, two_scale(forest_nrm, p, far_w, gx, gz).rgb, h);
+		// The woodland floor: fallen leaves, with moss, twigs and thin grass in patches among them.
+		vec2 q = p * 1.75;   // the pictures show about 2.3 m of ground
+		vec4 fa = two_scale(forest_alb, q, far_w, gx * 1.75, gz * 1.75);
+		vec3 fn = two_scale(forest_nrm, q, far_w, gx * 1.75, gz * 1.75).rgb;
+		float lum = dot(fa.rgb, vec3(0.33));
+		fa.rgb *= vec3(1.45, 1.28, 0.98) * (0.75 + 0.5 * n3);   // warm: under the trees only the blue sky lights it
+		float moss_w = smoothstep(0.5, 0.62, n2 * 0.55 + n3 * 0.45);
+		if (moss_w > 0.0) {
+			vec3 sa = two_scale(moss_alb, q, far_w, gx * 1.75, gz * 1.75).rgb;
+			h = clamp(moss_w * 1.5 - lum * 6.0, 0.0, 1.0);   // the lightest leaves lie on top of it
+			fa.rgb = mix(fa.rgb, sa * vec3(0.4, 0.4, 0.19), h);
+			fn = mix(fn, two_scale(moss_nrm, q, far_w, gx * 1.75, gz * 1.75).rgb, h);
+		}
+		h = clamp(forest_w * 1.7 - (1.0 - lum * 3.0) * 0.7 * (1.0 - forest_w), 0.0, 1.0);
+		alb = mix(alb, fa.rgb, h); nrm = mix(nrm, fn, h);
 	}
 	if (mud_w > 0.0) {
 		vec4 ma = two_scale(mud_alb, p, far_w, gx, gz);
@@ -116,5 +130,5 @@ void fragment() {
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = rough;
-	SPECULAR = 0.3;
+	SPECULAR = 0.3 * (1.0 - forest_w);   // leaf litter has no sheen: it mirrored the sky, blue
 }

@@ -419,6 +419,11 @@ What was decided and why. Newest first.
   limb; trees have four ages (`TreeFactory.Age`), young at a wood's edge, old in its heart, lone field
   trees mostly grown or old. The Chetwood's heart costs under half the triangles it did. Saplings can be
   walked through and are not drawn far off.
+- 24 Dec 2026 (forest floor; the coordinator's go-ahead, easy to change): the woods' ground is fallen
+  leaves with patches of moss, twigs and thin grass (Poly Haven forest_leaves_03, forrest_ground_01), not
+  gravel. Ferns are a field round the camera like the grass, in drifts, only drawn near a wood; hazel
+  bushes are made in code. Scanned stones, stumps and logs are always thinned before use: the Chetwood's
+  heart had 3.7 million triangles of them and of bushes, and now has 0.14 million.
 - 24 Dec 2026 (towns): Marcus found Bree "a couple of houses randomly placed on a grass-field", gave plans
   of eight towns to follow, scaled to the game, the largest to feel like those of Kingdom Come 2 and The
   Witcher 3. Bree first. Checked against the books: the plans agree with them. Decided while building:

@@ -7,10 +7,15 @@ extends Node3D
 const NEAR_HEIGHT := 0.25
 const FAR_HEIGHT := 0.28
 const FLOWER_HEIGHT := 0.27
+const FERN_HEIGHT := 0.5
+const FERN_FIELD := 84.0   # metres across
+const FERNS := -1   # as a field's number of blades
 const BLADE_MAX := 1.15     # the tallest blade in a clump (clump_mesh)
 const TALLEST := BLADE_MAX * 1.3     # times the tallest clump (0.7 + r * 0.6 in grass.gdshader)
 
 var _tone: Texture2D
+var _mask: Image       # the ground mask, to know when a wood is near
+var _ferns: MultiMeshInstance3D
 var _mats: Array[ShaderMaterial] = []
 var _fields: Array[MultiMeshInstance3D] = []
 
@@ -34,6 +39,9 @@ func set_blooms(on: bool) -> void:
 ## `tone` is the noise that varies the ground's colour (world/terrain.gd): the blades follow it.
 func setup(hm: HeightMap, mask: Texture2D, tone: Texture2D) -> void:
 	_tone = tone
+	_mask = mask.get_image()
+	if _mask.is_compressed():
+		_mask.decompress()
 	var img := Image.create_from_data(HeightMap.RES_X, HeightMap.RES_Z, false, Image.FORMAT_RF, hm.data.to_byte_array())
 	var htex := ImageTexture.create_from_image(img)
 	var wind := NoiseTexture2D.new()
@@ -47,10 +55,13 @@ func setup(hm: HeightMap, mask: Texture2D, tone: Texture2D) -> void:
 	_add_field(htex, mask, wind, 50.0, 0.25, 5, NEAR_HEIGHT, 3, 0.0)
 	_add_field(htex, mask, wind, 240.0, 1.45, 7, FAR_HEIGHT, 2, 14.0)
 	_add_field(htex, mask, wind, 70.0, 0.9, 0, FLOWER_HEIGHT, 0, 0.0)   # 0 blades: wild flowers
+	_add_field(htex, mask, wind, FERN_FIELD, 1.5, FERNS, FERN_HEIGHT, 0, 0.0)   # on the woodland floor
 
 func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, spacing: float, blades: int, height: float, segs: int, inner: float) -> void:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/grass.gdshader")
+	mat.shader = load("res://shaders/grass.gdshader") if blades != FERNS else _fern_shader()
+	if blades == FERNS:
+		mat.set_shader_parameter("frond", LeafAtlas.frond())
 	mat.set_shader_parameter("macro_noise", _tone)
 	mat.set_shader_parameter("height_map", htex)
 	mat.set_shader_parameter("ground_mask", mask)
@@ -91,7 +102,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	_mats.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = clump_mesh(blades, segs, 2.4 if inner > 0.0 else 1.0) if blades > 0 else flower_mesh()
+	mm.mesh = clump_mesh(blades, segs, 2.4 if inner > 0.0 else 1.0) if blades > 0 else (fern_mesh() if blades == FERNS else flower_mesh())
 	var n := int(size / spacing)
 	mm.instance_count = n * n
 	var rng := RandomNumberGenerator.new()
@@ -116,6 +127,8 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mmi.custom_aabb = AABB(Vector3(WorldLayout.MIN.x, -100, WorldLayout.MIN.y), Vector3(WorldLayout.EXTENT.x, 1200, WorldLayout.EXTENT.y))
 	add_child(mmi)
 	_fields.append(mmi)
+	if blades == FERNS:
+		_ferns = mmi
 
 ## A clump of tapered, gently curved blades. UV.y runs 0 at the root to 1 at the tip. Each blade is
 ## `segs` pieces ending in a point, with shared corners: the shader reads the land per corner, so
@@ -170,9 +183,64 @@ static func flower_mesh() -> ArrayMesh:
 				st.add_vertex(top + v)
 	return MeshKit.finish(st)
 
+## Whether any wood stands within the ferns' field round `p`: out in the open they cost nothing.
+static func wood_near(mask: Image, p: Vector2) -> bool:
+	const STEPS := 3
+	for j in range(-STEPS, STEPS + 1):
+		for i in range(-STEPS, STEPS + 1):
+			var px := GroundMask.world_to_px(p + Vector2(i, j) * FERN_FIELD * 0.5 / STEPS)
+			if mask.get_pixel(clampi(int(px.x), 0, mask.get_width() - 1), clampi(int(px.y), 0, mask.get_height() - 1)).b > 0.25:
+				return true
+	return false
+
+## The grass shader, told to stand ferns in the woods instead (its FERNS parts).
+static func _fern_shader() -> Shader:
+	var s := Shader.new()
+	s.code = (load("res://shaders/grass.gdshader") as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define FERNS")
+	return s
+
+## One fern, 1 high (the shader scales it): fronds rising from one root and arching over. UV.y runs
+## 0 at the root to 1 at the tip, as on the blades.
+static func fern_mesh() -> ArrayMesh:
+	const PIECES := 4
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var fronds: Array = []
+	var top := 0.0
+	for k in 10:
+		var ang := k * 2.39996 + rng.randf_range(-0.25, 0.25)
+		var dir := Vector3(cos(ang), 0, sin(ang))
+		var length := rng.randf_range(0.8, 1.15)
+		var from := rng.randf_range(0.95, 1.3)   # how steeply it rises, then falls (radians)
+		var to := rng.randf_range(-0.7, -0.1)
+		var line: Array = []
+		var p := dir * 0.03
+		for s in PIECES + 1:
+			var a := lerpf(from, to, float(s) / PIECES)
+			line.append([p, Vector3.UP * cos(a) - dir * sin(a)])
+			p += (dir * cos(a) + Vector3.UP * sin(a)) * length / PIECES
+			top = maxf(top, p.y)
+		fronds.append([line, Vector3(-dir.z, 0, dir.x) * length * 0.17])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in fronds.size():
+		var line: Array = fronds[f][0]
+		for s in PIECES + 1:
+			for k: float in [-1.0, 1.0]:
+				st.set_normal(line[s][1])
+				st.set_uv(Vector2(0.5 + 0.5 * k, float(s) / PIECES))
+				st.add_vertex(((line[s][0] as Vector3) + (fronds[f][1] as Vector3) * k) / top)
+			if s > 0:
+				var l := (f * (PIECES + 1) + s - 1) * 2
+				for i: int in [l, l + 1, l + 2, l + 1, l + 3, l + 2]:
+					st.add_index(i)
+	return MeshKit.finish(st)
+
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	var at := cam.global_position
+	_ferns.visible = wood_near(_mask, Vector2(at.x, at.z))
 	for m in _mats:
-		m.set_shader_parameter("centre", cam.global_position)
+		m.set_shader_parameter("centre", at)

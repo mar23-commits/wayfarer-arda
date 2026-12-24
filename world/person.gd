@@ -47,6 +47,23 @@ const EYE_UP := 0.085
 const EYE_FORWARD := 0.11
 const NECK_BEND := 0.2
 
+## A person is some 50,000 triangles: further off than this (a few pixels tall) none is drawn, and a
+## shadow is drawn only near by, since each is drawn again for every one of the sun's shadow maps.
+const SEEN_WITHIN := 220.0
+const SHADOW_WITHIN := 30.0
+var _casters: Array[GeometryInstance3D] = []
+var _casting := true
+
+func _cast_near() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var near := cam.global_position.distance_to(global_position) < SHADOW_WITHIN + (2.0 if _casting else 0.0)
+	if near != _casting:
+		_casting = near
+		for g in _casters:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _ready() -> void:
 	var scene := load(model_path) as PackedScene
 	var model := scene.instantiate() as Node3D
@@ -57,6 +74,11 @@ func _ready() -> void:
 	if not unknown.is_empty():
 		push_warning("Person %s: no material rule for %s" % [model_path, unknown])
 	speeds = read_speeds(model_path)
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_casters.append(g)
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		g.visibility_range_end = SEEN_WITHIN
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		_skel = sks[0]
@@ -240,6 +262,7 @@ func is_acting() -> bool:
 	return action != ""
 
 func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
+	_cast_near()
 	if _player == null:
 		return
 	_air = 0.0 if grounded else _air + dt

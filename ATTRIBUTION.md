@@ -5,13 +5,13 @@ credit, but we list them anyway so their sources are known.
 
 ## Poly Haven (CC0) — https://polyhaven.com
 
-Textures (`assets/textures/`): leafy_grass, forest_ground_04, rocky_terrain_02, brown_mud_02,
+Textures (`assets/textures/`): leafy_grass, forest_leaves_03, forrest_ground_01, rocky_terrain_02, brown_mud_02,
 muddy_tracks, stacked_stone_wall, thatch_roof_angled, roof_slates_02, plastered_wall_02,
 oak_wood_planks, pine_bark, bark_brown_02. (stacked_stone_wall and oak_wood_planks recoloured.)
 
-Models (`assets/models/`): shrub_02, shrub_03, shrub_04, fern_02, nettle_plant, boulder_01,
+Models (`assets/models/`): nettle_plant, boulder_01,
 rock_moss_set_01, rock_moss_set_02, tree_stump_01, dead_tree_trunk, wooden_barrels_01,
-barrel_03, wooden_crate_01, stone_fire_pit.
+barrel_03, wooden_crate_01, stone_fire_pit. (The stones, stump and log are thinned: `tools/bake_light_models.gd`.)
 
 Fabric and leather textures for clothes (`assets/textures/`): rough_linen, poly_wool_herringbone,
 wool_boucle, brown_leather, fabric_leather_02.

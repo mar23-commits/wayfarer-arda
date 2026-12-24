@@ -14,15 +14,35 @@ var _props := {}       # kind -> Mesh
 var solids := {}
 
 const PROP_MODELS := {
-	Scatter.Item.SHRUB: ["shrub_02", "shrub_03", "shrub_04"],
-	Scatter.Item.FERN: ["fern_02"],
 	Scatter.Item.BOULDER: ["boulder_01"],
 	Scatter.Item.MOSSY_ROCKS: ["rock_moss_set_01", "rock_moss_set_02"],
 	Scatter.Item.STUMP: ["tree_stump_01"],
 	Scatter.Item.DEAD_TRUNK: ["dead_tree_trunk"],
 }
 
+## A scanned stone, stump or log, thinned (tools/bake_light_models.gd): the scans themselves have up
+## to 100,000 triangles each.
 static func model_mesh(name: String) -> Mesh:
+	var whole := scanned_mesh(name)
+	if whole == null or not ResourceLoader.exists(light_path(name)):
+		return whole
+	var light: ArrayMesh = load(light_path(name))
+	for s in light.get_surface_count():
+		light.surface_set_material(s, whole.surface_get_material(s))
+	return light
+
+static func light_path(name: String) -> String:
+	return "res://assets/models/%s/%s_light.res" % [name, name]
+
+static func triangles(mesh: Mesh) -> int:
+	var n := 0
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var idx: Variant = a[Mesh.ARRAY_INDEX]
+		n += ((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() if idx == null or idx.is_empty() else idx.size()) / 3
+	return n
+
+static func scanned_mesh(name: String) -> Mesh:
 	var scene: PackedScene = load("res://assets/models/%s/%s.gltf" % [name, name])
 	if scene == null:
 		return null
@@ -51,6 +71,7 @@ func setup(hm: HeightMap, mask: Image) -> void:
 			if m:
 				meshes.append(m)
 		_props[item] = meshes
+	_props[Scatter.Item.SHRUB] = [TreeFactory.bush(41), TreeFactory.bush(42), TreeFactory.bush(43)]
 	var cc := Scatter.cell_count()
 	for cz in range(cc.y):
 		for cx in range(cc.x):

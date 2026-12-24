@@ -107,6 +107,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
 		"test_hedges_are_solid",
+		"test_the_woodland_floor",
 		"test_no_leaf_floats_beside_its_tree",
 		"test_cloaks_hang_behind",
 		"test_crickhollow_as_the_book_has_it",
@@ -1277,8 +1278,8 @@ func test_every_door_reaches_the_ground() -> void:
 func test_trees_and_rocks_are_solid() -> void:
 	for k in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE, Scatter.Item.BOULDER]:
 		check(Scatter.solid_radius(k, 1.0) > 0.25, "trunks and rocks block the way: %d" % k)
-	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
-		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
+	for k in [Scatter.Item.SHRUB]:
+		check(Scatter.solid_radius(k, 1.0) == 0.0, "shrubs can be walked through: %d" % k)
 	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")
 
 func test_brigands_kick_a_guard_open() -> void:
@@ -1917,7 +1918,11 @@ func test_grass_belongs_to_its_ground() -> void:
 	var field := GrassField.new()
 	field.setup(heights(), ImageTexture.create_from_image(hm), ImageTexture.create_from_image(hm))
 	var tris := 0
+	var ferns := field._ferns.multimesh
+	check(ferns.instance_count * ferns.mesh.surface_get_array_index_len(0) / 3 < 270000, "the ferns are light to draw")
 	for f in field._fields:
+		if f == field._ferns:   # drawn only when a wood is near
+			continue
 		tris += f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_index_len(0) / 3 if f.multimesh.mesh.surface_get_array_index_len(0) > 0 else f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_len(0) / 3
 	check(tris > 500000 and tris < 1700000, "all the grass and flowers are %d triangles" % tris)
 	field.set_blooms(false)
@@ -2872,7 +2877,7 @@ func test_every_script_loads() -> void:
 ## The game data must fit in a 500 MB zip (21 Dec 2026). Only the ground keeps 2048 normal maps
 ## (it is seen close everywhere); walls, roofs, wood and bark use 1024, teeth 512.
 func test_textures_keep_to_their_budget() -> void:
-	var ground := ["leafy_grass", "forest_ground_04", "rocky_terrain_02", "brown_mud_02", "muddy_tracks"]
+	var ground := ["leafy_grass", "forest_leaves_03", "forrest_ground_01", "rocky_terrain_02", "brown_mud_02", "muddy_tracks"]
 	for d: String in DirAccess.get_directories_at("res://assets/textures"):
 		var imp := "res://assets/textures/%s/%s_nor.jpg.import" % [d, d]
 		if not FileAccess.file_exists(imp) or d in ground:
@@ -4485,6 +4490,39 @@ func test_cloaks_hang_behind() -> void:
 ## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
 ## on the twig, every twig starts at the middle of the lower edge, and that edge is held on a limb
 ## of the tree. Trees come in four ages, none dearer to draw than the one size there was before.
+## The woods' floor: ferns in the woods, and nothing lying there that is too heavy to draw by the
+## hundred (the logs had 100,000 triangles each).
+func test_the_woodland_floor() -> void:
+	for n: String in ["boulder_01", "rock_moss_set_01", "rock_moss_set_02", "tree_stump_01", "dead_tree_trunk"]:
+		var light := Flora.model_mesh(n)
+		check(Flora.triangles(light) < 3000, "%s is light to draw (%d triangles)" % [n, Flora.triangles(light)])
+		var whole := Flora.scanned_mesh(n).get_aabb()
+		check(light.get_aabb().size.distance_to(whole.size) < whole.size.length() * 0.05, "%s keeps its size" % n)
+		for i in light.get_surface_count():
+			check(light.surface_get_material(i) != null, "%s keeps its picture" % n)
+	for list: Array in Flora.PROP_MODELS.values():
+		for n: String in list:
+			check(ResourceLoader.exists(Flora.light_path(n)), "%s has a thinned model (tools/bake_light_models.gd)" % n)
+	for k in 3:
+		var bush := TreeFactory.bush(41 + k)
+		check(Flora.triangles(bush) < 1500 and bush.get_aabb().size.y < 2.6 and bush.get_aabb().position.y > -0.1, "a bush is light and low (%d triangles, %.1f m)" % [Flora.triangles(bush), bush.get_aabb().size.y])
+		var shape := TreeFactory.grow_bush(41 + k)
+		for sp: Array in shape.sprays:
+			var near := INF
+			for limb: Array in shape.limbs:
+				for i in (limb[0] as Array).size() - 1:
+					near = minf(near, (sp[0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(sp[0], limb[0][i], limb[0][i + 1])))
+			check(near < 0.02, "a bush's leaves grow on its stems")
+	var fern := GrassField.fern_mesh().surface_get_arrays(0)
+	var top := 0.0
+	for v: Vector3 in fern[Mesh.ARRAY_VERTEX]:
+		top = maxf(top, v.y)
+	check(is_equal_approx(top, 1.0) and GrassField.FERN_HEIGHT * 1.3 < 0.7, "a fern reaches a Man's knee, no higher")
+	check((fern[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= 80, "and is light to draw")
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	check(GrassField.wood_near(mask, WorldLayout.CHETWOOD_CENTRE) and not GrassField.wood_near(mask, WorldLayout.BYWATER_POOL), "ferns are drawn in the woods, not out in the fields")
+	check(GrassField._fern_shader().code.contains("#define FERNS\n") and FileAccess.get_file_as_string("res://shaders/grass.gdshader").contains("#ifdef FERNS"), "the ferns share the grass's shader")
+
 func test_no_leaf_floats_beside_its_tree() -> void:
 	for tex: ImageTexture in [LeafAtlas.broad(), LeafAtlas.needles()]:
 		var img := tex.get_image()
