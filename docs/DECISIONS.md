@@ -411,3 +411,6 @@ What was decided and why. Newest first.
     are vertex colours. Ridges sag, thatch has a cut ridge, gables are built of the wall's stuff.
   - Ivy, weeds, barrels, crates and firewood are apart, drawn from near by and left out on Low.
   - The Prancing Pony has a jettied timber top floor and a hood over its door.
+- 23 Dec 2026 (hedges): every hedge (Bree's, the High Hay, the bounds, the Bywater lane, Ferny's garden)
+  is grown by `world/hedge.gd`: a solid leafy body with sprays on it, in 40 m lengths, the sprays
+  drawn to 170 m. Bree's hedge can still be walked through, as before; the High Hay cannot.

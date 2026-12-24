@@ -103,6 +103,7 @@ func _init() -> void:
 		"test_bows_for_bywater",
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
+		"test_hedges_are_solid",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
 		"test_bree_has_hobbit_holes",
@@ -4332,6 +4333,65 @@ func test_hedges_never_bare() -> void:
 		for block: String in src.split("\nfunc "):
 			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
 				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
+
+## A hedge is a thick, solid thing (Bree's was loose leaf cards one could see through, and they blew
+## off sideways on high ground): every hedge is grown by world/hedge.gd, a closed body with sprays
+## on it, unbroken from end to end but at its gates, in short lengths, standing on its ground.
+func test_hedges_are_solid() -> void:
+	var hm := heights()
+	for f in DirAccess.get_files_at("res://world"):
+		if not f.ends_with(".gd") or f in ["hedge.gd", "tree_factory.gd"]:
+			continue
+		for block: String in FileAccess.get_file_as_string("res://world/" + f).split("\nfunc "):
+			var by_hand := block.get_slice("(", 0).to_lower().contains("hedge") and (block.contains("_card(") or block.contains("BoxMesh.new()"))
+			check(not by_hand, "%s: %s grows its hedge with Hedge.grow" % [f, block.get_slice("(", 0)])
+	check((TreeFactory.hedge_material().get_shader_parameter("hedge") as float) == 1.0, "a hedge stirs alike on high ground and low")
+	check(not FileAccess.get_file_as_string("res://shaders/hedge.gdshader").contains("ALPHA"), "nothing shows through a hedge's body")
+	var bree := Bree.new()
+	bree.hm = hm
+	bree._make_materials()
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	bree._hedge_and_gates(wood, stone)
+	var tris := 0
+	var tops: Array = []
+	for mi in bree.get_children():
+		if not mi is MeshInstance3D:
+			continue
+		var m := (mi as MeshInstance3D).mesh
+		check(MeshKit.is_finished(m), "%s is finished" % mi.name)
+		check(m.get_aabb().size.length() < Hedge.LENGTH * 1.5, "%s is one short length" % mi.name)
+		var arr := m.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx = arr[Mesh.ARRAY_INDEX]
+		tris += (idx.size() if idx else v.size()) / 3
+		if not String(mi.name).contains("Sprays"):
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var wrong := 0
+			for i in range(0, idx.size(), 3):
+				var a: int = idx[i]
+				if (v[idx[i + 2]] - v[a]).cross(v[idx[i + 1]] - v[a]).dot(n[a] + n[idx[i + 1]] + n[idx[i + 2]]) < 0.0:
+					wrong += 1
+			check(wrong < idx.size() / 3 * 0.02, "%s faces outward (%d wrong)" % [mi.name, wrong])
+			for p in v:
+				var w: Vector3 = p + (mi as MeshInstance3D).position
+				var up := w.y - hm.height(w.x, w.z)
+				if up > 1.6:
+					tops.append(Vector2(w.x, w.z))
+	check(tris > 20000 and tris < 60000, "Bree's whole hedge is %d triangles" % tris)
+	var open := 0
+	for k in 360:
+		var a := TAU * k / 360.0
+		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII
+		if not WorldLayout.is_gate_gap(p, 9.0) and not tops.any(func(q: Vector2) -> bool: return q.distance_to(p) < 2.6):
+			open += 1
+	check(open == 0, "no gap in it but the gates (%d)" % open)
+	bree.free()
+	for line: Array in Hedge.lines(ShirePlan.lane_hedges(hm)):
+		for p: Vector2 in line:
+			check(ShirePlan.battle_archers().all(func(q: Vector2) -> bool: return q.distance_to(p) > 1.0), "no archer stands inside a lane hedge")
 
 ## Crickhollow as the book describes it: old-fashioned, wide and low, a turf roof, round windows and
 ## a big round door; built by world/shire.gd, never as an ordinary cottage.

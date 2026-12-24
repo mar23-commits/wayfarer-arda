@@ -20,9 +20,9 @@ func apply(day: int) -> void:
 		var m := TreeFactory.leaf_material(kind)
 		m.set_shader_parameter("autumn_amount", Season.leaves_turned(day))
 		m.set_shader_parameter("leaf_left", Season.leaves_left(day))
-	var h := TreeFactory.hedge_material()
-	h.set_shader_parameter("autumn_amount", Season.leaves_turned(day) * 0.6)
-	h.set_shader_parameter("leaf_left", Season.hedge_leaves(day))
+	for h: ShaderMaterial in [TreeFactory.hedge_material(), TreeFactory.hedge_body_material()]:
+		h.set_shader_parameter("autumn_amount", Season.leaves_turned(day) * 0.6)
+		h.set_shader_parameter("leaf_left", Season.hedge_leaves(day))
 	if grass:
 		grass.set_dryness(Season.grass_dryness(day))
 		grass.set_blooms(Season.blooms(day))

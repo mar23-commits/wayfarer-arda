@@ -59,10 +59,21 @@ static func hedge_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/leaves.gdshader")
 	m.set_shader_parameter("atlas", LeafAtlas.broad())
-	m.set_shader_parameter("leaf_a", Color(0.1, 0.18, 0.05))
-	m.set_shader_parameter("leaf_b", Color(0.22, 0.3, 0.09))
+	m.set_shader_parameter("leaf_a", Color(0.15, 0.24, 0.075))
+	m.set_shader_parameter("leaf_b", Color(0.3, 0.38, 0.13))
+	m.set_shader_parameter("hedge", 1.0)
 	_hedge_mat = m
 	return m
+
+## The solid body behind the sprays (world/hedge.gd), in the same leaves and colours.
+static var _hedge_body_mat: ShaderMaterial
+static func hedge_body_material() -> ShaderMaterial:
+	if _hedge_body_mat == null:
+		_hedge_body_mat = ShaderMaterial.new()
+		_hedge_body_mat.shader = load("res://shaders/hedge.gdshader")
+		for k: String in ["atlas", "leaf_a", "leaf_b"]:
+			_hedge_body_mat.set_shader_parameter(k, hedge_material().get_shader_parameter(k))
+	return _hedge_body_mat
 
 static var _cut_bark: StandardMaterial3D
 

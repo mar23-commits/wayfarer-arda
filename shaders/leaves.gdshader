@@ -11,6 +11,7 @@ uniform float autumn_amount = 0.07;   // late September: the first leaves turnin
 uniform float needles = 0.0;          // 1 for pine needles
 uniform float leaf_left = 1.0;        // share of broad leaves still on the tree (core/season.gd)
 uniform float wind_strength = 0.12;
+uniform float hedge = 0.0;            // 1 on a hedge: it stirs alike all over, however high its hill
 uniform float alpha_cut = 0.5;
 
 varying float v_rand;
@@ -20,7 +21,7 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	v_rand = fract(sin(dot(origin.xz + COLOR.rg * 13.0, vec2(12.9898, 78.233))) * 43758.5453);
 	v_quad = vec2(step(0.5, COLOR.r), step(0.5, COLOR.g)) * 0.5;
-	float h = max(VERTEX.y, 0.0);
+	float h = mix(max(VERTEX.y, 0.0), 1.5, hedge);
 	float sway = sin(TIME * 1.3 + origin.x * 0.2 + origin.z * 0.17) * 0.5 + sin(TIME * 2.9 + VERTEX.x * 1.7) * 0.25;
 	VERTEX.x += sway * wind_strength * h * 0.08;
 	VERTEX.z += sway * wind_strength * h * 0.05;

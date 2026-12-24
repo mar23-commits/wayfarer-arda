@@ -223,21 +223,10 @@ func _place_ferny(story: Dictionary) -> void:
 	_people["southerner"] = s2
 	_night_pair = [f2, s2]
 	# A thick hedge across the bottom of the garden: cover to crouch behind and listen.
-	var hedge := MeshInstance3D.new()
-	var hb := BoxMesh.new()
-	hb.size = Vector3(9.0, 1.7, 1.0)
-	hedge.mesh = hb
-	var leaf := StandardMaterial3D.new()
-	leaf.albedo_texture = load("res://assets/textures/leafy_grass/leafy_grass_diff.jpg")
-	leaf.albedo_color = Color(0.45, 0.6, 0.35)
-	leaf.uv1_triplanar = true
-	leaf.uv1_scale = Vector3.ONE * 0.8
-	leaf.roughness = 1.0
-	hedge.material_override = leaf
-	add_child(hedge)
-	var hp := _garden - fwd * 2.2
-	hedge.global_position = _ground(hp) + Vector3(0, 0.75, 0)
-	hedge.global_rotation.y = float(h.facing)
+	var hedge: Array = []
+	for i in 10:
+		hedge.append(_garden - fwd * 2.2 + right * (i - 4.5))
+	Hedge.grow(self, hm, hedge, 1.6, 1.2, 1418, "GardenHedge")
 
 ## Ponies off the Tether: a notice by the Pony's door, Brannock and his stable between the Pony
 ## and the South-gate with three clues round it, and the thieves' camp in the Chetwood with the

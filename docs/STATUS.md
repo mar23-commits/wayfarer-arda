@@ -12,6 +12,7 @@
 - Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
   `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
   `test_houses_are_of_stone_and_oak`.
+- Hedges: `Hedge.grow` (`world/hedge.gd`, `shaders/hedge.gdshader`) for every hedge. Test `test_hedges_are_solid`.
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.

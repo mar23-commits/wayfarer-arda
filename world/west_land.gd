@@ -125,34 +125,16 @@ func _build_bridge() -> void:
 ## The High Hay: a great hedge running south along Buckland's east side, tall and thick, with one
 ## gate where a path goes into the Old Forest. Unseen walls in it keep the hero to the gate.
 func _build_high_hay() -> void:
-	var hedge := SurfaceTool.new()
-	hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+	var points: Array = []
 	var z := WorldLayout.BUCKLAND_Z.x
-	var wall_from := z
 	while z < WorldLayout.BUCKLAND_Z.y:
-		var x := WorldLayout.high_hay_x(z)
-		var in_gate := absf(z - HAY_GATE_Z) < HAY_GATE_HALF
-		if in_gate:
-			if wall_from < z - 0.5:
-				_wall(wall_from, z)
-			wall_from = HAY_GATE_Z + HAY_GATE_HALF
-			z += 1.1
-			continue
-		var y := hm.height(x, z)
-		for k in range(6):
-			var centre := Vector3(x + rng.randf_range(-1.4, 1.4), y + rng.randf_range(0.6, HAY_HEIGHT - 0.8), z + rng.randf_range(-0.6, 0.6))
-			var out := Vector3(1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(-0.2, 0.5), rng.randf_range(-0.4, 0.4)).normalized()
-			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.4, 2.1), out)
+		if absf(z - HAY_GATE_Z) >= HAY_GATE_HALF:
+			points.append(Vector2(WorldLayout.high_hay_x(z), z))
 		z += 1.1
-	_wall(wall_from, WorldLayout.BUCKLAND_Z.y)
-	var m := MeshKit.finish(hedge)
-	m.surface_set_material(0, TreeFactory.hedge_material())
-	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.name = "HighHay"
-	add_child(mi)
+	for line: Array in Hedge.lines(points):
+		Hedge.grow(self, hm, line, HAY_HEIGHT, 3.6, 11, "HighHay")
+	_wall(WorldLayout.BUCKLAND_Z.x, HAY_GATE_Z - HAY_GATE_HALF)
+	_wall(HAY_GATE_Z + HAY_GATE_HALF, WorldLayout.BUCKLAND_Z.y)
 
 ## Unseen walls inside the Hay from z0 to z1, in short straight pieces along its line.
 func _wall(z0: float, z1: float) -> void:

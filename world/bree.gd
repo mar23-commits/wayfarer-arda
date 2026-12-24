@@ -702,29 +702,17 @@ func _quoins(stone: SurfaceTool, xf: Transform3D, w: float, d: float, wall_h: fl
 ## The thick hedge on the inner side of the dike, broken only at the two gates,
 ## with heavy wooden gates between stone posts.
 func _hedge_and_gates(wood: SurfaceTool, stone: SurfaceTool) -> void:
-	var hedge := SurfaceTool.new()
-	hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var steps := 900
-	for k in range(steps):
-		var a := TAU * k / steps
+	# Points a metre apart round the ring, begun at the West-gate so no line is cut but at a gate.
+	var ring: Array = []
+	var a := (WorldLayout.west_gate() - WorldLayout.TOWN_CENTRE).angle()
+	var end := a + TAU
+	while a < end:
 		var p := WorldLayout.TOWN_CENTRE + Vector2(cos(a), sin(a)) * WorldLayout.TOWN_RADII
-		if WorldLayout.is_gate_gap(p, 6.5):
-			continue
-		var y := hm.height(p.x, p.y)
-		for c in range(4):
-			var centre := Vector3(p.x, y, p.y) + Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(0.6, 2.8), rng.randf_range(-1.0, 1.0))
-			var out := Vector3(cos(a), 0.4, sin(a)).normalized()
-			if rng.randf() < 0.5:
-				out = -out
-				out.y = -out.y
-			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.3, 1.9), (out + Vector3(rng.randf_range(-0.5, 0.5), 0.3, rng.randf_range(-0.5, 0.5))).normalized())
-	var hm_mesh := MeshKit.finish(hedge)
-	hm_mesh.surface_set_material(0, TreeFactory.hedge_material())
-	var hmi := MeshInstance3D.new()
-	hmi.mesh = hm_mesh
-	add_child(hmi)
+		if not WorldLayout.is_gate_gap(p, 6.5):
+			ring.append(p)
+		a += 1.0 / (Vector2(-sin(a), cos(a)) * WorldLayout.TOWN_RADII).length()
+	for line: Array in Hedge.lines(ring):
+		Hedge.grow(self, hm, line, 2.9, 2.5, 7, "BreeHedge")
 	for g: Vector2 in [WorldLayout.west_gate(), WorldLayout.south_gate()]:
 		var idx: int = WorldLayout.ROAD.find(g)
 		var dir: Vector2 = ((WorldLayout.ROAD[idx + 1] as Vector2) - (WorldLayout.ROAD[idx - 1] as Vector2)).normalized()
