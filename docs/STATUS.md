@@ -20,6 +20,8 @@
 - Forest floor: `shaders/terrain.gdshader` (leaves, moss), ferns in `GrassField` (the grass shader with
   `FERNS`), bushes `TreeFactory.bush`. A new scanned model needs `tools/bake_light_models.gd`. Test
   `test_the_woodland_floor`.
+- Drawing the woods: `Flora.update_tiles` and `_draw_trees`. Test `test_woods_are_light_to_draw`; measure with
+  `TREES=1` and `tools/land_shot.gd` (view `deep 900,-700 870,-740 1.7 11`).
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.

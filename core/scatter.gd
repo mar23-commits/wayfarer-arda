@@ -67,12 +67,12 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 			var rot := rng.randf() * TAU
 			var scl := rng.randf_range(0.8, 1.25)
 			var variant := rng.randi() % 3
-			if is_kept_clear(p):
+			# Most rolls come to nothing whatever the land is like: they are dropped before the slow
+			# questions, or the whole land takes minutes to plant instead of seconds.
+			var wood := _mask_at(mask, p).b
+			if roll >= maxf(0.10, wood * 0.87):
 				continue
-			var nrm := hm.normal(p.x, p.y)
-			var steep := nrm.y < 0.86          # about 30 degrees
-			var m := _mask_at(mask, p)
-			var wood := m.b
+			var steep := hm.normal(p.x, p.y).y < 0.86          # about 30 degrees
 			var y := hm.height(p.x, p.y)
 			var item := -1
 			if steep:
@@ -100,7 +100,7 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 				item = Item.BOULDER
 			if is_tree(item):   # its variant is its age: one drawn shape for each kind and age
 				variant = age_at(wood, fposmod(rot * 57.3 + scl * 13.7, 1.0))
-			if item >= 0:
+			if item >= 0 and not is_kept_clear(p):
 				out.append({"kind": item, "variant": variant, "pos": Vector3(p.x, y, p.y), "rot": rot, "scale": scl})
 	return out
 

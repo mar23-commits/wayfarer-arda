@@ -118,6 +118,7 @@ const HABIT := {
 
 ## Returns an ArrayMesh with two surfaces: 0 bark, 1 leaves. `detail` 1 = near, 0 = far: the same
 ## tree with fewer, larger sprays and no fine twigs, so nothing jumps where one gives way to the other.
+## -1 = very far, and for the shadows of trees some way off: the trunk and a few great sprays.
 static func build(kind: int, seed_value: int, detail: int = 1, age: int = Age.GROWN) -> ArrayMesh:
 	return _draw(grow(kind, seed_value, age), kind, seed_value, detail)
 
@@ -138,13 +139,14 @@ static func grow_bush(seed_value: int) -> Dictionary:
 	return {"limbs": limbs, "sprays": sprays}
 
 static func _draw(tree: Dictionary, kind: int, seed_value: int, detail: int) -> ArrayMesh:
+	var way := clampi(detail, -1, 1) + 1
 	var bark := SurfaceTool.new()
 	bark.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for limb: Array in tree.limbs:
 		var level: int = limb[3]
-		if detail == 0 and level > 1:
+		if level > [0, 1, 9][way]:
 			continue
-		var sides: int = ([9, 6, 4, 3] if detail >= 1 else [5, 3])[level]
+		var sides: int = ([9, 6, 4, 3] if detail >= 1 else [5, 3] if detail == 0 else [3])[level]
 		_tube(bark, limb[0], limb[1], limb[2], sides, level == 0)
 	var leaves := SurfaceTool.new()
 	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -158,13 +160,15 @@ static func _draw(tree: Dictionary, kind: int, seed_value: int, detail: int) -> 
 	for sp: Array in tree.sprays:
 		far = maxf(far, crown.distance_to(sp[0]))
 	crown.y -= far * 0.2
+	var every: int = [14, 4, 1][way]
+	var grown: float = [3.0, 1.75, 1.0][way]
 	for i in tree.sprays.size():
-		if detail == 0 and i % 4 != 0:
+		if i % every != 0:
 			continue
 		var sp: Array = tree.sprays[i]
 		var out: Vector3 = (sp[0] + sp[1] * sp[2] * 0.6 - crown)
 		var deep := clampf(out.length() / far, 0.0, 1.0)   # leaves inside the crown stand in its shade
-		_spray(leaves, rng, sp[0], sp[1], float(sp[2]) * (1.0 if detail >= 1 else 1.75), (out.normalized() + sp[1] * 0.35).normalized(), deep)
+		_spray(leaves, rng, sp[0], sp[1], float(sp[2]) * grown, (out.normalized() + sp[1] * 0.35).normalized(), deep)
 	var mesh := MeshKit.finish(bark)
 	MeshKit.finish(leaves, mesh)
 	mesh.surface_set_material(0, bark_material(kind))

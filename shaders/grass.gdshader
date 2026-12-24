@@ -186,9 +186,9 @@ void fragment() {
 		NORMAL = -NORMAL;   // both sides of a blade are lit like the ground: turned over, they went dark
 	}
 	ROUGHNESS = 0.85;
+	SPECULAR = 0.0;   // blades and ferns mirrored the sky, and stood blue in the shade
 #ifdef FERNS
 	BACKLIGHT = c * 0.6;
-	SPECULAR = 0.0;   // they mirrored the sky, and stood blue in the shade
 #else
 	BACKLIGHT = vec3(0.25, 0.3, 0.1);
 #endif

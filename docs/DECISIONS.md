@@ -424,3 +424,8 @@ What was decided and why. Newest first.
   gravel. Ferns are a field round the camera like the grass, in drifts, only drawn near a wood; hazel
   bushes are made in code. Scanned stones, stumps and logs are always thinned before use: the Chetwood's
   heart had 3.7 million triangles of them and of bushes, and now has 0.14 million.
+- 24 Dec 2026 (light woods): trees are drawn in three ways (`world/flora.gd`): whole within 95 m, lighter
+  to 520 m, a trunk and a few sprays beyond, with shadows always from a lighter tree. Deep in the Chetwood
+  a view went from 47 to 9 million triangles and looks the same. The cells round the camera are drawn in
+  64 m tiles, made as one comes near. `Scatter.cell` asks its slow questions last: the land is planted
+  several times faster, with every tree where it was.
