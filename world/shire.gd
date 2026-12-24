@@ -224,7 +224,7 @@ func _build_hole(h: Dictionary) -> void:
 		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
 		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
 		for q in [[p0, n0, 0.0], [p1, n1, back], [p1, n1, 0.0], [p0, n0, 0.0], [p0, n0, back], [p1, n1, back]]:
-			hood.set_normal(q[1])
+			hood.set_normal((q[1] as Vector3).lerp(Vector3.UP, 0.75).normalized())   # lit as the grass round it is
 			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
 			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
 	_mesh(MeshKit.finish(hood), _mats["turf"], xf)
