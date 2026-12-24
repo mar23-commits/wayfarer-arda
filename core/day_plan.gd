@@ -12,7 +12,7 @@
 class_name DayPlan
 extends RefCounted
 
-const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury"]
+const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury", "rivendell"]
 const SEAT_TOP := 0.47        # metres: the top of a bench or stool
 
 static func path_of(id: String) -> String:
@@ -32,6 +32,8 @@ static func save_days(id: String, days: Dictionary) -> void:
 static func town(id: String, hm: HeightMap) -> Dictionary:
 	if id == "bree":
 		return _bree(hm)
+	if id == "rivendell":
+		return RivendellPlan.town(hm)
 	return _village(id, hm)
 
 static func _home(h: Dictionary, hm: HeightMap, hobbit: bool) -> Dictionary:
@@ -417,6 +419,12 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
 					one["who"] = who
 					folk.append(one)
 					break
+	if t.id == "rivendell":      # no pipe-weed for the Elves
+		for one: Dictionary in folk:
+			for slot: Dictionary in one.slots:
+				for stop: Dictionary in slot.stops:
+					if stop.do == "sit_pipe":
+						stop.do = "sit"
 	return {"things": set_out.things, "folk": folk}
 
 static func _pairs(meets: Array) -> Array:

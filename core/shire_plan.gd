@@ -57,7 +57,9 @@ static func party_tree() -> Vector2:
 	return VillagePlan.PARTY_TREE
 
 ## Brandy Hall has about a hundred windows, in three rows.
-const BRANDY_WINDOWS := 102
+const BRANDY_WINDOWS := 100
+## Its front steps up the hill: [width, height] of the stonework at each row, and how many windows in it.
+const BRANDY_TIERS := [[88.0, 2.95, 44], [62.0, 5.35, 36], [34.0, 7.8, 20]]
 ## Buck Hill: Brandy Hall's hill, just east of the Hall's front, which looks west to the river.
 const BUCK_HILL_HEIGHT := 17.0
 const BUCK_HILL_RADII := Vector2(66.0, 125.0)
@@ -87,7 +89,7 @@ static func holes() -> Array:
 		out.append({"pos": c + (v[1] as Vector2), "facing": float(v[2]), "width": 6.0, "door": Color(0.55, 0.4, 0.22), "kind": "hole", "doors": 1, "windows": 2, "village": v[0]})
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
-	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 80.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": BRANDY_WINDOWS, "village": "bucklebury"})
+	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 100.0, "cut": 14.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": BRANDY_WINDOWS, "village": "bucklebury"})
 	# The Great Smials: dug into the hillside above Tuckborough, looking south.
 	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
 	# The rows laid out from the plans (VillagePlan.holes): Bag End, Bagshot Row and the holes round
@@ -144,9 +146,12 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 	var ry: float = sh.ry
 	var big := is_big(h)
 	var rows: int = {"brandy_hall": 3, "great_smials": 2}.get(h.kind, 1)
-	var front_w := minf(float(h.width) * 0.86, rx * 1.5)
+	var tiers: Array = BRANDY_TIERS if h.kind == "brandy_hall" else []
+	var front_w: float = tiers[0][0] if not tiers.is_empty() else minf(float(h.width) * 0.86, rx * 1.5)
 	var front_h := minf(2.7, ry - 0.3) if not big else (0.3 + 2.4 * rows if rows > 1 else ry * 0.62)
-	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	if not tiers.is_empty():
+		front_h = tiers[-1][1]
+	var door_r := 1.05 if h.kind == "bag_end" else 1.2 if h.kind == "brandy_hall" else 0.95
 	var n_doors := int(h.doors)
 	var doors: Array = []
 	for k in n_doors:
@@ -168,7 +173,9 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 			continue
 		# A great front: the stretches of wall between the doors' rings (on the door row), the
 		# windows shared out over them by their length and spaced evenly along each.
-		var half := minf(front_w * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
+		if not tiers.is_empty():
+			per = tiers[row][2]
+		var half := minf(float(tiers[row][0] if not tiers.is_empty() else front_w) * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
 		var cuts: Array = [[-half, half]]
 		for dx: float in doors:
 			var reach := sqrt(maxf(0.0, pow(ring + WINDOW_R + 0.15, 2.0) - pow(y - (door_r + 0.05), 2.0)))
@@ -197,7 +204,7 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 			for k in n:
 				var x := lerpf(float(c[0]), float(c[1]), 0.5) if n == 1 else lerpf(float(c[0]), float(c[1]), float(k) / (n - 1))
 				windows.append(Vector2(x, y))
-	return {"front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
+	return {"tiers": tiers if not tiers.is_empty() else [[front_w, front_h]], "front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.

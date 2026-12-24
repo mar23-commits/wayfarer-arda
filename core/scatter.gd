@@ -44,7 +44,7 @@ static func is_kept_clear(p: Vector2) -> bool:
 			return true
 	if WildPlaces.on_site(p):   # ruins, huts and cairns in the wilds stand on their own ground
 		return true
-	if p.distance_to(WorldLayout.RIVENDELL_HOUSE) < WorldLayout.RIVENDELL_SHELF + 12.0:
+	if p.x > WorldLayout.RIVENDELL_HOUSE.x - 250.0 and (RivendellPlan.is_grounds(p) or RivendellPlan.path_distance(p) < 3.5):
 		return true
 	for c: Vector2 in WorldLayout.CAMPS.values():
 		if p.distance_to(c) < WorldLayout.CAMP_CLEARING:

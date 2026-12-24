@@ -265,7 +265,7 @@ func _build_hole(h: Dictionary) -> void:
 			face.add_vertex(v)
 	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
 		face.add_vertex(v)
-	_part(MeshKit.finish(face), _mats["earth"], xf)
+	_part(MeshKit.finish(face), _mats["turf" if big else "earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
 	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
 	var hood := SurfaceTool.new()
@@ -295,19 +295,28 @@ func _build_hole(h: Dictionary) -> void:
 	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
 	# its windows set straight into the earth of the face.
 	if big:
-		var front := BoxMesh.new()
-		front.size = Vector3(front_w, front_h, 0.5)
-		_part(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
 		# Dressed work on the long front: a plinth along its foot, a cornice under the turf, and
-		# pilasters at its ends, so it reads as built, not as a slab.
-		for band: Array in [[0.2, Vector3(front_w + 0.3, 0.4, 0.7)], [front_h - 0.12, Vector3(front_w + 0.5, 0.26, 0.8)]]:
-			var bm := BoxMesh.new()
-			bm.size = band[1]
-			_part(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
-		for px: float in [-front_w * 0.5 + 0.25, front_w * 0.5 - 0.25]:
-			var pm := BoxMesh.new()
-			pm.size = Vector3(0.5, front_h - 0.4, 0.66)
-			_part(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, front_h * 0.5, 0.25)))
+		# pilasters at its ends (and every bay of the longest), so it reads as built, not as a slab. A
+		# front that goes up the hill does so in steps (`tiers`).
+		var under := 0.0
+		for tier: Array in lay.tiers:
+			var tw := float(tier[0])
+			var th := float(tier[1])
+			var front := BoxMesh.new()
+			front.size = Vector3(tw, th - under, 0.5)
+			_part(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, (under + th) * 0.5, 0.2)))
+			var bands: Array = [[th - 0.12, Vector3(tw + 0.5, 0.26, 0.8)]]
+			if under == 0.0:
+				bands.append([0.2, Vector3(tw + 0.3, 0.4, 0.7)])
+			for band: Array in bands:
+				var bm := BoxMesh.new()
+				bm.size = band[1]
+				_part(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
+			for px: float in [-tw * 0.5 + 0.25, tw * 0.5 - 0.25]:
+				var pm := BoxMesh.new()
+				pm.size = Vector3(0.5, th - under - (0.4 if under == 0.0 else 0.0), 0.66)
+				_part(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, (under + th) * 0.5, 0.25)))
+			under = th
 	else:
 		_round(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
 	var win_z := 0.47 if big else 0.06

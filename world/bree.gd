@@ -44,6 +44,10 @@ func setup(heights: HeightMap) -> void:
 		if VillagePlan.well(id) != Vector2.INF:
 			_well(VillagePlan.well(id))
 		trees += VillagePlan.trees(id)
+	# Rivendell's gardens and orchard (core/rivendell_plan.gd; the house itself is world/rivendell.gd's).
+	for q: Dictionary in _quarters([], [], [], [], RivendellPlan.beds()):
+		_build(q.houses, q.salt, q)
+	trees += RivendellPlan.trees()
 	_town_trees(trees)
 	var water := VillageWater.new()
 	add_child(water)

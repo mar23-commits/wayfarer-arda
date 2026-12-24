@@ -33,6 +33,7 @@ func _init() -> void:
 	VillagePlan.near_village(Vector2.ZERO)
 	VillagePlan.water_distance(WorldLayout.COMBE)
 	_th.lay_lanes()
+	_th.path_levels()        # and the path down into Rivendell
 	_th.lay_footings()        # and the level ground under the houses
 	var mask := true
 	_out = PackedFloat32Array()

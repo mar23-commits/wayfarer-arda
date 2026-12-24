@@ -79,6 +79,8 @@ func _init() -> void:
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
+		"test_buckland_from_the_plan",
+		"test_rivendell_from_the_plan",
 		"test_people_textures_are_gpu_compressed",
 		"test_wolves_can_go_for_nat",
 		"test_hunting_and_the_hearth",
@@ -912,7 +914,7 @@ func test_work_moves() -> void:
 ## work, home at night, none through a wall or on top of another.
 func test_a_day_in_every_town() -> void:
 	var hm := heights()
-	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60, "bucklebury": 45}
+	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60, "bucklebury": 45, "rivendell": 18}
 	for id: String in DayPlan.PLACES:
 		var days := DayPlan.load_days(id)
 		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
@@ -1310,7 +1312,7 @@ func test_e_to_use() -> void:
 	check(UsePick.prompt(c[0]) == "E  Talk to Hal", "the prompt says what E will do")
 
 func test_talk_rules() -> void:
-	var book: Array = TalkBook.TALKS + TalkBook.SHIRE_TALKS
+	var book: Array = TalkBook.TALKS + TalkBook.SHIRE_TALKS + TalkBook.ELF_TALKS
 	check(book.size() >= 3, "the townsfolk have different things to say")
 	for d: Dictionary in book:
 		var topics: Dictionary = d.topics
@@ -1352,7 +1354,7 @@ func test_talk_rules() -> void:
 	check(TalkBook.for_person(0, "man").who != "" and TalkBook.for_person(5, "hobbit").who != "", "townsfolk have names")
 	check(TalkBook.for_person(1, "man", true).who in TalkBook.NAMES["man_f"], "a woman gets a woman's name")
 	check(TalkBook.for_person(1, "hobbit", false).who in TalkBook.NAMES["hobbit"], "a hobbit gets a hobbit's name")
-	for kind in ["man", "hobbit"]:
+	for kind in ["man", "hobbit", "elf"]:
 		for i in 12:
 			check(kind in TalkBook.for_person(i, kind).get("kinds", []), "a %s gets a talk meant for their kind" % kind)
 
@@ -1618,7 +1620,7 @@ func test_buckland_from_the_plan() -> void:
 	check(hm.height(top.x, top.y) > hm.height(hall.pos.x - 60.0, hall.pos.y) + 12.0, "Buck Hill stands above its gardens")
 	for h: Dictionary in VillagePlan.houses(hm, "bucklebury") + VillagePlan.holes().filter(func(o): return o.village == "bucklebury"):
 		check(WorldLayout.in_buckland(h.pos) and WorldLayout.high_hay_x(h.pos.y) - h.pos.x > 12.0, "every house lies between the river and the Hay")
-		check(h.pos.x > hall.pos.x, "Bucklebury lies behind the Hall")
+		check(h.pos.x > hall.pos.x - 15.0 and absf(h.pos.y - hall.pos.y) + maxf(0.0, h.pos.x - hall.pos.x) > 75.0, "Bucklebury lies round behind the Hall")
 	for p: Vector2 in [ShirePlan.ferry_east(), OldForest.gate(), ShirePlan.VILLAGES.crickhollow.centre]:
 		check(VillagePlan.way_distance(p) < 12.0, "a lane leads to the ferry, the gate in the Hay and Crickhollow (%.0f m)" % VillagePlan.way_distance(p))
 	check(VillagePlan.ways().any(func(w): return w.village == "bucklebury" and w.id == "R4" and (WorldLayout.road_distance(w.pts[0]) < 6.0 or WorldLayout.road_distance(w.pts[-1]) < 6.0)), "Buckland's road leaves the East Road")
@@ -3453,7 +3455,7 @@ func test_rivendell() -> void:
 	check(h.distance_to(WorldLayout.ford()) > 450.0 and h.y < WorldLayout.ford().y - 400.0, "up the river, north of the Ford, out of sight of the Road")
 	check(WorldLayout.rim_distance(h) > 80.0, "inside the land")
 	var floor_y := hm.height(h.x, h.y)
-	check(absf(floor_y - (WorldLayout.LOUDWATER_LEVEL + 7.0)) < 0.6, "the shelf is level, a little above the water (%.1f m)" % floor_y)
+	check(absf(floor_y - WorldLayout.RIVENDELL_FLOOR) < 0.6, "the shelf is level, a little above the water (%.1f m)" % floor_y)
 	var lo := INF
 	for k in 9:
 		var a := TAU * k / 9.0
@@ -3491,6 +3493,29 @@ func test_rivendell() -> void:
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	for id: String in ["elf_1", "elf_2", "elf_3"]:
 		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)
+
+## Rivendell from Marcus's plan: the house's parts and outbuildings stand on the level shelf, clear of
+## each other and the river; the path comes down the western side in turns a person can walk, from the
+## high moor to the bridge; the walks are level; and only Elves live there.
+func test_rivendell_from_the_plan() -> void:
+	var hm := heights()
+	for b: Dictionary in RivendellPlan.blocks():
+		for c: Vector2 in TownPlan.corners(b):
+			check(absf(hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR) < 1.0, "the %s stands on the shelf (%.1f)" % [b.kind, hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR])
+			check(WorldLayout.loudwater_distance(c) > WorldLayout.LOUDWATER_WIDTH * 0.5 + 8.0, "the %s is clear of the river" % b.kind)
+	var pts := RivendellPlan.path()
+	var worst := 0.0
+	for i in pts.size() - 1:
+		var n := int(pts[i].distance_to(pts[i + 1]) / 3.0)
+		for k in n:
+			var a := pts[i].lerp(pts[i + 1], float(k) / n)
+			var b := pts[i].lerp(pts[i + 1], float(k + 1) / n)
+			if not Company.on_bridge(a):      # (there one walks on the deck, over the bank)
+				worst = maxf(worst, absf(hm.height(a.x, a.y) - hm.height(b.x, b.y)) / a.distance_to(b))
+	check(worst < 0.5, "the path can be walked (steepest %.0f%%)" % (worst * 100.0))
+	check(hm.height(pts[-1].x, pts[-1].y) > WorldLayout.RIVENDELL_FLOOR + 50.0 and pts[0].distance_to(Company.bridge_west()) < 1.0, "from the high moor to the bridge")
+	for f: Dictionary in DayPlan.load_days("rivendell").folk:
+		check(f.who.kind == "elf", "the folk of the house are Elves")
 
 ## After Buckland's answer, Bywater's seed corn out of the Men's shed by the pool: lifted while the
 ## guard sleeps, bought, or fought for. The shed stands clear of the village and on level ground.

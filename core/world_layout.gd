@@ -234,7 +234,8 @@ const FORD_REACH := 26.0        # along the Road either side of the Ford, the ba
 ## Ford; the house of Elrond on a shelf above the east bank.
 const RIVENDELL_HIGH := Vector2(8010.0, -780.0)   # the middle of the high land round the valley
 const RIVENDELL_HOUSE := Vector2(8082.0, -590.0)
-const RIVENDELL_SHELF := 24.0                       # the shelf's radius
+const RIVENDELL_SHELF := 24.0                       # its middle, where the house itself stands
+const RIVENDELL_FLOOR := LOUDWATER_LEVEL + 12.0     # how high the house stands: terraces go down from it
 
 ## The Chetwood lies east and north-east of the hill.
 const CHETWOOD_CENTRE := Vector2(1200.0, -900.0)
@@ -664,7 +665,8 @@ static var _ford := Vector2.INF
 ## How much the valley is Rivendell's gorge here (0 down by the Ford, 1 among the high moors).
 ## Paved ground where no grass grows (x, z, radius): the house of Elrond, its porch and terraces.
 static func paved_spots() -> Array[Vector3]:
-	return [Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y, 30.0)]
+	return [Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y, 30.0),
+		Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y - 34.0, 13.0), Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y + 35.0, 13.0)]
 
 static func rivendell_gorge(p: Vector2) -> float:
 	return 1.0 - smoothstep(330.0, 650.0, p.distance_to(RIVENDELL_HIGH))
@@ -768,6 +770,6 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	if absf(p.x - high_hay_x(p.y)) < 8.0 and p.y > BUCKLAND_Z.x and p.y < BUCKLAND_Z.y:
 		dens = 0.0
-	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0:
+	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0 or p.x > RIVENDELL_HOUSE.x - 250.0 and (RivendellPlan.is_grounds(p) or RivendellPlan.path_distance(p) < 5.0):
 		dens = 0.0
 	return dens

@@ -32,6 +32,11 @@ var _clock := 0.0
 ## Those a town draws its folk from: the people we have, and more of them in each other's clothes.
 static func people_of(id: String) -> Array:
 	var list := Townsfolk.read_list(Townsfolk.MANIFEST)
+	if id == "rivendell":      # the three Elves of the house, in more colours
+		var elves := (JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json")) as Dictionary).values().filter(func(p): return p is Dictionary and String(p.get("name", "")).begins_with("elf_"))
+		for one: Dictionary in elves:
+			one.kind = "elf"
+		return TownsfolkPlan.crowd(elves, 24)
 	if not id in VillagePlan.SHIRE:
 		return TownsfolkPlan.crowd(list, 60)
 	# The Shire's own hobbits, and Bree's hobbits' faces under Shire names among them.

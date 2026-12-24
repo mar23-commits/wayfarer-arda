@@ -45,7 +45,7 @@ static func bake(th: TerrainHeight) -> Image:
 	# streets and lanes, worn bare, and the hobbits' path, half grown over.
 	var near := {}   # pixel -> how far inside the nearest way it lies (metres past its edge)
 	_way(img, near, WorldLayout.road_samples(1.0), 0.0, 0.0)
-	for s: Dictionary in WorldLayout.streets() + VillagePlan.ways():
+	for s: Dictionary in WorldLayout.streets() + VillagePlan.ways() + RivendellPlan.ways():
 		var pts := PackedVector2Array()
 		for i in s.pts.size() - 1:
 			var n := maxi(1, int(ceil(s.pts[i].distance_to(s.pts[i + 1]))))

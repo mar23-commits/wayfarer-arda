@@ -478,7 +478,7 @@ static func story_ground(id: String) -> Array:
 	if id == "bywater":
 		return [{"pos": SEED_SHED.pos, "size": Vector2(17.0, 17.0), "facing": SEED_SHED.facing}, {"pos": COTTON_FARM + Vector2(8.0, 8.0), "size": Vector2(48.0, 12.0), "facing": 0.0, "open": true}]
 	if id == "bucklebury":      # Brandy Hall in its hill, its gardens, which lie open to the river, and Crickhollow
-		return [{"pos": WorldLayout.BRANDY_HALL + Vector2(22.0, 0.0), "size": Vector2(108.0, 62.0), "facing": -PI * 0.5, "open": true},
+		return [{"pos": WorldLayout.BRANDY_HALL + Vector2(26.0, 0.0), "size": Vector2(136.0, 70.0), "facing": -PI * 0.5, "open": true},
 			{"pos": WorldLayout.BRANDY_HALL + Vector2(-46.0, 0.0), "size": Vector2(112.0, 74.0), "facing": -PI * 0.5, "open": true},
 			{"pos": ShirePlan.VILLAGES.crickhollow.centre, "size": Vector2(17.0, 13.0), "facing": 0.35}]
 	return []

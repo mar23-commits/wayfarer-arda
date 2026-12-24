@@ -647,7 +647,7 @@ func _wet_land(p: Vector2, h: float) -> float:
 		var at_ford := 1.0 - smoothstep(WorldLayout.FORD_REACH, WorldLayout.FORD_REACH + 140.0, p.distance_to(WorldLayout.ford()))
 		# Among the high moors the valley is a gorge: a narrow floor and steep sides.
 		var gorge := WorldLayout.rivendell_gorge(p)
-		var lside := WorldLayout.LOUDWATER_LEVEL + lerpf(6.0, 1.5, at_ford) + maxf(0.0, ld - lhalf - lerpf(10.0, 30.0, gorge)) * lerpf(0.07, 1.1, gorge)
+		var lside := WorldLayout.LOUDWATER_LEVEL + lerpf(6.0, 1.5, at_ford) + maxf(0.0, ld - lhalf - lerpf(10.0, 30.0, gorge) - RivendellPlan.widening(p)) * lerpf(0.07, 1.1, gorge)
 		var lkv := 1.0 - smoothstep(WorldLayout.LOUDWATER_VALLEY * 0.6, WorldLayout.LOUDWATER_VALLEY, ld)
 		h = lerpf(h, minf(h, lside), lkv)
 		var bank := lerpf(8.0, 30.0, at_ford)
@@ -656,11 +656,56 @@ func _wet_land(p: Vector2, h: float) -> float:
 			var lbed := WorldLayout.LOUDWATER_LEVEL - depth * (1.0 - smoothstep(0.0, lhalf, ld)) - 0.15
 			var lk := 1.0 - smoothstep(lhalf, lhalf + bank, ld)
 			h = lerpf(h, minf(h, lbed), lk)
-	# The shelf above the east bank where the house stands, level.
-	var hd := p.distance_to(WorldLayout.RIVENDELL_HOUSE)
-	if hd < WorldLayout.RIVENDELL_SHELF * 1.7:
-		h = lerpf(h, WorldLayout.LOUDWATER_LEVEL + 7.0, 1.0 - smoothstep(WorldLayout.RIVENDELL_SHELF, WorldLayout.RIVENDELL_SHELF * 1.7, hd))
+	# The shelf above the east bank where the house stands, level; and the winding path down the other side.
+	if absf(p.x - WorldLayout.RIVENDELL_HOUSE.x) < 300.0 and absf(p.y - WorldLayout.RIVENDELL_HOUSE.y) < 300.0:
+		h = lerpf(h, WorldLayout.RIVENDELL_FLOOR, RivendellPlan.shelf(p))
+		h = _valley_path(p, h)
 	return h
+
+## The path down into Rivendell, a level bench cut in the valley's side. Its height every PATH_STEP
+## metres is the land's own there, evened out, and never rises again on the way down.
+const PATH_STEP := 3.0
+var _path_levels := PackedFloat32Array()
+func path_levels() -> PackedFloat32Array:
+	if _path_levels.is_empty():
+		_path_levels = PackedFloat32Array([0.0])     # (while this holds one height, no path is cut)
+		var own := PackedFloat32Array()
+		var pts := RivendellPlan.path()
+		var along := 0.0
+		for i in pts.size() - 1:
+			var long := pts[i].distance_to(pts[i + 1])
+			while own.size() * PATH_STEP <= along + long:
+				var q := pts[i].lerp(pts[i + 1], (own.size() * PATH_STEP - along) / long)
+				own.append(height(q.x, q.y))
+			along += long
+		var made := PackedFloat32Array()
+		for i in own.size():
+			var sum := 0.0
+			for k in range(-3, 4):
+				sum += own[clampi(i + k, 0, own.size() - 1)] / 7.0
+			made.append(maxf(sum, made[-1]) if i > 0 and i * PATH_STEP < along - 120.0 else sum)
+		_path_levels = made
+	return _path_levels
+
+func _valley_path(p: Vector2, h: float) -> float:
+	if RivendellPlan.path_distance(p) > 5.0 or path_levels().size() < 2:
+		return h
+	var pts := RivendellPlan.path()
+	var most := 0.0
+	var sum := 0.0
+	var weights := 0.0
+	var along := 0.0
+	for i in pts.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1])
+		var k := 1.0 - smoothstep(1.6, 5.0, p.distance_to(q))
+		if k > 0.0:
+			var at := clampf((along + pts[i].distance_to(q)) / PATH_STEP, 0.0, _path_levels.size() - 1.001)
+			most = maxf(most, k)
+			sum += lerpf(_path_levels[int(at)], _path_levels[int(at) + 1], at - floorf(at)) * k * k
+			weights += k * k
+		along += pts[i].distance_to(pts[i + 1])
+	# (By the bridge the bank stays as it is.)
+	return lerpf(h, sum / weights, most * smoothstep(5.0, 7.0, WorldLayout.loudwater_distance(p) - WorldLayout.LOUDWATER_WIDTH * 0.5)) if weights > 0.0 else h
 
 ## Bywater's pool lies level with the Water where the stream passes it.
 func pool_level() -> float:
