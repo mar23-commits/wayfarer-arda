@@ -768,13 +768,17 @@ func _firewood(st: SurfaceTool, xf: Transform3D, side: float, rng: RandomNumberG
 
 ## Ivy and weeds: the hedges' leaves, green all year and hardly stirring.
 func _ivy_material() -> ShaderMaterial:
-	if not _mats.has("ivy"):
+	return weed_material()
+
+static var _weeds: ShaderMaterial
+static func weed_material() -> ShaderMaterial:
+	if _weeds == null:
 		var m: ShaderMaterial = TreeFactory.hedge_material().duplicate()
 		m.set_shader_parameter("autumn_amount", 0.03)
 		m.set_shader_parameter("leaf_left", 1.0)
 		m.set_shader_parameter("wind_strength", 0.0)
-		_mats["ivy"] = m
-	return _mats["ivy"]
+		_weeds = m
+	return _weeds
 
 ## A settlement's greenery or yard things: shown while the camera is near the settlement, not at Low.
 func _add_green(node: GeometryInstance3D) -> void:

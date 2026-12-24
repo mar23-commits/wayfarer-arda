@@ -65,6 +65,8 @@ static func kind_at(p: Vector2) -> String:
 		return ""
 	if WorldLayout.town_ellipse(p) < 1.8 or WorldLayout.road_distance(p) < 60.0:
 		return ""
+	if VillagePlan.near_village(p):
+		return ""
 	for v: Dictionary in VillagePlan.VILLAGES.values():
 		if p.distance_to(v.centre) < float(v.radius) + 80.0:
 			return ""

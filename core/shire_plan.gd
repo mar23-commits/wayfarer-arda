@@ -108,7 +108,7 @@ static func holes() -> Array:
 	var k_ := 0
 	for h: Dictionary in VillagePlan.holes():
 		var great: bool = h.id == "5"      # the Underhills' smial: wider, with a row of windows
-		out.append({"pos": h.pos, "facing": h.facing, "width": h.width, "door": st_cols[(k_ * 5) % st_cols.size()], "kind": "hole", "doors": 1, "windows": 4 if great else 2, "village": h.village})
+		out.append({"pos": h.pos, "facing": h.facing, "width": h.width, "door": st_cols[(k_ * 5) % st_cols.size()], "kind": "hole", "doors": 1, "windows": 4 if great else 2, "village": h.village, "cut": 5.0})
 		k_ += 1
 	# Bree: the hobbits of Bree itself live up the hill above the Big Folk's houses, in holes
 	# looking west down the slope.

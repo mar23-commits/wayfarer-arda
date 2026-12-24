@@ -208,9 +208,12 @@ static func brook_level(p: Vector2) -> float:
 ## The brook's bed, the mill-pond and the mere, dug under the floor of the dale.
 func _brook_bed(p: Vector2, h: float) -> float:
 	var d := VillagePlan.water_distance(p)
-	if d > 6.0:
+	if d > 40.0:
 		return h
 	var level := brook_level(p)
+	h = maxf(h, level + 0.5)      # no dry hollow by the banks lies under the water
+	if d > 6.0:
+		return h
 	if d > 0.0:
 		return lerpf(level + 0.1, h, smoothstep(0.0, 6.0, d))
 	var mere := maxf(VillagePlan.MERE_RADIUS - p.distance_to(VillagePlan.mere()), 0.0)
@@ -488,8 +491,9 @@ func hole_floors() -> PackedFloat32Array:
 					_hole_cells[Vector2i(x, y)] += PackedInt32Array([i])
 		var f := PackedFloat32Array()
 		for h: Dictionary in list:
-			var hp: Vector2 = h.pos
-			f.append(height_undug(hp.x, hp.y))
+			# A hole cut into a slope (Staddle's, Combe's) has its floor level with the path before it.
+			var hp: Vector2 = h.pos + Vector2(sin(h.facing), cos(h.facing)) * float(h.get("cut", 0.0))
+			f.append(height_undug(hp.x, hp.y) + (0.15 if h.has("cut") else 0.0))
 		_holes = list
 		_hole_floors = f
 	return _hole_floors
@@ -532,6 +536,10 @@ func _dug(p: Vector2, h: float) -> float:
 		# The bank: a half dome whose brow is ShirePlan.HOOD m behind the face (the face's turfed
 		# hood, drawn by world/shire.gd, covers the step between), so the ground just behind the
 		# face is never above the floor and no ground creeps over a door (samples are 2 m apart).
+		if lz < -2.0 and hole.has("cut") and absf(lx) < float(sh.rx) + 4.0:
+			# The hillside is cut back from the face, so none of it hangs over the door.
+			var cut := floor_y + (-2.0 - lz) * 1.5 + maxf(absf(lx) - float(sh.rx), 0.0) * 1.2
+			h = minf(h, cut)
 		if lz < -2.0:
 			var e := pow(lx / float(sh.rx), 2.0) + pow(minf(lz + ShirePlan.HOOD, 0.0) / float(sh.rz), 2.0)
 			if e < 1.0:

@@ -18,8 +18,15 @@
   Found while measuring: campfires a kilometre off drew their lights' shadows (24 of 35 million triangles
   by the Pony), and people were drawn at any distance; both stop near by now (`Fire`, `Person.SEEN_WITHIN`).
   Tests `test_bree_is_a_town_not_houses_in_a_field`, `test_bree_houses_stand_on_level_ground`,
-  `test_bree_is_light_to_draw`. Next, by the same tools: Staddle, Combe, Archet, Hobbiton and Bywater,
-  Michel Delving, Buckland, Rivendell. Run the tests side by side with `PART=1/4` to `4/4`.
+  `test_bree_is_light_to_draw`. Run the tests side by side with `PART=1/4` to `4/4`.
+- Staddle, Combe and Archet from the plans (24 Dec): `core/village_plan.gd` lays them out from
+  `core/*_sketch.gd`, using `TownPlan`'s walls, orchards, beds and ricks. To change their size or
+  fullness, edit `scale`, `gap` and `hole_gap` in `VillagePlan.VILLAGES`, then bake
+  (`--only=-400,-1010,1760,520`) and import. The lanes join each other, the Road and the Greenway
+  (`LINKS`). Land: `TerrainHeight._combe_dale`, `_brook_bed`, `_lanes`; water, bridge and mill-wheel:
+  `world/village_water.gd`, `world/mill_wheel.gd`; people: `VillagePlan.folk`. Tests
+  `test_villages_of_bree_land`, `test_village_lanes_and_combes_brook`, `test_staddle_has_hobbit_holes`.
+  Next, once Marcus has said how Bree feels: Hobbiton and Bywater, Michel Delving, Buckland, Rivendell.
 - Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
   `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
   `test_houses_are_of_stone_and_oak`.

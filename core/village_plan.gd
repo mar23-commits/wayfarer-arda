@@ -281,13 +281,19 @@ static func _lay(id: String) -> Dictionary:
 			works_.append(h)
 	if id == "archet":
 		_make_farm(houses_, works_, plots_)
+	# The gardens of the hobbit-holes, over the path from their doors.
+	for h: Dictionary in holes():
+		if h.village == id and rng.randf() < 0.85:
+			var down := Vector2(sin(h.facing), cos(h.facing))
+			var long := rng.randf_range(11.0, 17.0)
+			plots_.append({"pos": h.pos + down * (HOLE_BACK + 2.2 + long * 0.5), "size": Vector2(minf(float(v.hole_gap) - 3.0, 15.0), long), "facing": h.facing + PI, "garden": true})
 	# Two neighbours' plots do not lie on each other: the later one is narrowed, or goes without.
 	var clear: Array = []
 	for p: Dictionary in plots_:
 		for w: float in [1.0, 0.85, 0.7]:
 			var q := p.duplicate()
 			q.size = Vector2(p.size.x * w, p.size.y)
-			if not TownPlan.touches(q, clear, -0.4) and _clear_plot(q):
+			if not TownPlan.touches(q, clear, -0.4) and _clear_plot(q) and not (q.has("garden") and (TownPlan.touches(q, solid, 0.5) or not _off_holes(q, 1.0))):
 				clear.append(q)
 				break
 	# Behind most houses a shed or a byre, in a back corner of the plot.
@@ -297,9 +303,9 @@ static func _lay(id: String) -> Dictionary:
 	for p: Dictionary in clear:
 		var fwd := Vector2(sin(p.facing), cos(p.facing))
 		var right := Vector2(fwd.y, -fwd.x) * (1.0 if rng.randf() < 0.5 else -1.0)
-		if rng.randf() < 0.2:
+		if rng.randf() < (0.6 if p.has("garden") else 0.2):
 			continue
-		for size: Vector2 in [Vector2(6.0, 4.2), Vector2(4.5, 3.5), Vector2(3.2, 2.6)].slice(0 if rng.randf() < 0.4 else 1):
+		for size: Vector2 in [Vector2(6.0, 4.2), Vector2(4.5, 3.5), Vector2(3.2, 2.6)].slice(1 if p.has("garden") or rng.randf() > 0.4 else 0):
 			var w := {"pos": p.pos - fwd * (float(p.size.y) * 0.5 - size.y * 0.5 - 0.9) + right * (float(p.size.x) * 0.5 - size.x * 0.5 - 0.9), "size": size, "facing": float(p.facing), "kind": "byre" if size.x > 5.0 else "shed", "id": "", "roof": "thatch", "storeys": 1, "village": id}
 			if _off_ways(w) and _off_holes(w, 1.0) and not TownPlan.touches(w, solid, 0.8):
 				solid.append(w)
@@ -455,7 +461,7 @@ static func holes() -> Array:
 				run += gap
 				if w.id == "H" and absf(up.x) < 0.9:
 					continue      # (only where the path runs along the bank)
-				var h := {"pos": q + up * HOLE_BACK, "facing": atan2(-up.x, -up.y), "village": w.village, "id": "", "kind": "hole", "width": 5.6 + 0.3 * (out.size() % 4)}
+				var h := {"pos": q + up * HOLE_BACK, "facing": atan2(-up.x, -up.y), "village": w.village, "id": "", "kind": "hole", "width": 6.0 + 0.25 * (out.size() % 4)}
 				var others := ways().filter(func(o): return o != w)
 				if others.any(func(o): return (o.box as Rect2).grow(16.0).has_point(h.pos) and minf(WorldLayout.line_closest(o.pts, h.pos)[0], WorldLayout.line_closest(o.pts, h.pos + up * 7.0)[0]) < 10.0):
 					continue
@@ -482,10 +488,16 @@ static func areas(id: String, kind: String) -> Array:
 	var out: Array = []
 	for a: Array in sketch(id).AREAS:
 		if a[0] == kind:
-			var pts := PackedVector2Array()
-			for p: Vector2 in a[1]:
-				pts.append(at(id, p))
-			out.append(pts)
+			var w: Rect2 = WITHIN[id]
+			var frame := PackedVector2Array([w.position, Vector2(w.end.x, w.position.y), w.end, Vector2(w.position.x, w.end.y)])
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(PackedVector2Array(a[1]), frame):
+				var pts := PackedVector2Array()
+				var wide := Rect2(part[0], Vector2.ZERO)
+				for p: Vector2 in part:
+					pts.append(at(id, p))
+					wide = wide.expand(p)
+				if minf(wide.size.x, wide.size.y) > 60.0:      # (no slivers)
+					out.append(pts)
 	return out
 
 ## The well on a village's green, or INF.
@@ -554,6 +566,12 @@ static func trees(id: String) -> Array:
 				var p := a[i].lerp(a[(i + 1) % a.size()], rng.randf()) + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
 				if rng.randf() < 0.55 and free.call(p, 4.0):
 					out.append({"pos": p, "size": rng.randf_range(6.0, 11.0), "kind": "great"})
+	if id == "combe":      # willows and alders by the brook
+		var line := brook()
+		for i in line.size() - 1:
+			var p := line[i].lerp(line[i + 1], rng.randf()) + Vector2(rng.randf_range(4.8, 8.0) * (1.0 if i % 2 == 0 else -1.0), 0.0)
+			if free.call(p, 2.2) and p.distance_to(bridge()[0]) > 13.0:
+				out.append({"pos": p, "size": rng.randf_range(4.5, 9.0), "kind": "great"})
 	# Along the lanes, and among the holes: a tree here and there.
 	for w: Dictionary in ways():
 		if w.village != id:

@@ -56,7 +56,6 @@ func set_night(amount: float) -> void:
 	window_mat.emission_energy_multiplier = amount * 1.3   # warm, not a white blaze under the glow
 
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
-var _flower_mats := {}
 var _blooms: Array[Node3D] = []
 var _smoke: Array = []
 
@@ -65,10 +64,78 @@ func set_blooms(on: bool) -> void:
 	for b in _blooms:
 		b.visible = on
 
-func _flower_mat(c: Color) -> StandardMaterial3D:
-	if not _flower_mats.has(c):
-		_flower_mats[c] = _plain(c, 0.0, 0.8)
-	return _flower_mats[c]
+func _flower_mat() -> StandardMaterial3D:
+	if not _mats.has("flower"):
+		var m := _plain(Color.WHITE, 0.0, 0.85)
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats["flower"] = m
+	return _mats["flower"]
+
+const BED_KINDS := 6           # so many different flower beds, shared by all the holes
+var _shared := {}
+
+## The leaves in a flower bed: low clumps, denser in the middle.
+func _bed_leaves(kind: int) -> Mesh:
+	var key := ["leaves", kind]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 900 + kind
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 34:
+			var x := rng.randf_range(-0.68, 0.68)
+			var z := rng.randf_range(-0.46, 0.46)
+			TreeFactory._card(st, rng, Vector3(x, rng.randf_range(0.04, 0.2), z), rng.randf_range(0.2, 0.36), Vector3(rng.randf_range(-0.8, 0.8), 0.8, rng.randf_range(-0.8, 0.8)).normalized())
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
+
+## Its flowers: small five-petalled heads of two or three colours, standing a hand over the leaves.
+func _bed_flowers(kind: int) -> Mesh:
+	var key := ["flowers", kind]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 950 + kind
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var colours := [FLOWERS[kind % FLOWERS.size()], FLOWERS[(kind * 2 + 1) % FLOWERS.size()], FLOWERS[(kind + 3) % FLOWERS.size()]]
+		for k in 30:
+			var x := rng.randf_range(-0.66, 0.66)
+			var c: Color = colours[clampi(int((x + 0.66) / 0.45 + rng.randf_range(-0.4, 0.4)), 0, 2)]
+			var at := Vector3(x, rng.randf_range(0.2, 0.36), rng.randf_range(-0.46, 0.46))
+			var up := Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(-0.1, 0.8)).normalized()
+			var a := up.cross(Vector3.RIGHT).normalized()
+			var b := up.cross(a)
+			var r := rng.randf_range(0.035, 0.06)
+			st.set_normal(up)
+			for q in 5:
+				var t := TAU * q / 5.0
+				var side := (a * cos(t) + b * sin(t)) * r
+				var wide := (b * cos(t) - a * sin(t)) * r * 0.5
+				st.set_color(c * rng.randf_range(0.85, 1.05))
+				for v: Vector3 in [at, at + side + wide, at + side - wide]:
+					st.add_vertex(v)
+			st.set_color(Color(0.8, 0.6, 0.15))
+			for q in 3:
+				st.add_vertex(at + up * 0.01 + (a * cos(TAU * q / 3.0) + b * sin(TAU * q / 3.0)) * r * 0.35)
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
+
+## Weeds and long grass over a hole's hood, thickest along its brow.
+func _hood_greens(rx: float, ry: float) -> Mesh:
+	var key := ["hood", rx, ry]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 990
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in int(rx * 55.0):
+			var t := PI * rng.randf_range(0.02, 0.98)
+			var n := Vector3(cos(t) / rx, sin(t) / ry, 0.0).normalized()
+			var z := rng.randf_range(-0.1, 0.06) if k % 3 != 0 else -rng.randf() * ShirePlan.HOOD
+			TreeFactory._card(st, rng, Vector3(cos(t) * rx, sin(t) * ry, z) + n * 0.06, rng.randf_range(0.22, 0.42), (n + Vector3(rng.randf_range(-0.3, 0.3), 0.2, 0.5 if z > -0.15 else 0.0)).normalized())
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -161,6 +228,8 @@ func _build_hole(h: Dictionary) -> void:
 			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
 			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
 	_mesh(MeshKit.finish(hood), _mats["turf"], xf)
+	# Grass and weeds on it, hanging over the brow.
+	_mesh(_hood_greens(rx, ry), Bree.weed_material(), xf).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	# Where the front, doors and windows go: ShirePlan.hole_layout (tested).
 	var lay := ShirePlan.hole_layout(h)
@@ -222,16 +291,12 @@ func _build_hole(h: Dictionary) -> void:
 			var bed := BoxMesh.new()
 			bed.size = Vector3(1.5, 0.22, 1.1)
 			_mesh(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
-			var rng := RandomNumberGenerator.new()
-			rng.seed = int(p.x * 13.0 + p.y * 7.0 + side * 3.0)
-			for f in 9:
-				var bloom := SphereMesh.new()
-				bloom.radius = rng.randf_range(0.09, 0.15)
-				bloom.height = bloom.radius * 1.6
-				bloom.radial_segments = 6
-				bloom.rings = 3
-				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
-				_blooms.append(_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4)))))
+			var kind := posmod(int(p.x * 13.0 + p.y * 7.0 + side * 3.0), BED_KINDS)
+			var at := xf * Transform3D(Basis(), Vector3(side * bed_x, 0.17, 1.2))
+			_mesh(_bed_leaves(kind), Bree.weed_material(), at).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var blooms := _mesh(_bed_flowers(kind), _flower_mat(), at)
+			blooms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_blooms.append(blooms)
 		var sh2 := ShirePlan.hole_shape(h)
 		for k in int(float(sh2.yard) / 1.1):
 			var stone := CylinderMesh.new()

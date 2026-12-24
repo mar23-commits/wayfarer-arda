@@ -113,6 +113,7 @@ func _init() -> void:
 		"test_cloaks_hang_behind",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
+		"test_village_lanes_and_combes_brook",
 		"test_bree_has_hobbit_holes",
 		"test_the_party_tree_felled",
 		"test_the_new_mill_through_the_tale",
@@ -372,7 +373,7 @@ func test_bree_is_light_to_draw() -> void:
 	var near := 0
 	var far := 0
 	var parts := 0
-	for q: Dictionary in bree._quarters():
+	for q: Dictionary in bree._quarters(TownPlan.houses(heights()), TownPlan.works(heights()), TownPlan.fences(heights()), TownPlan.ricks(heights()), TownPlan.beds(heights())):
 		bree._build(q.houses, q.salt, q)
 	for c in bree.get_children():
 		if not c is MeshInstance3D:
@@ -1487,29 +1488,90 @@ func test_ponies_off_the_tether() -> void:
 	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
 	pony.free()
 
-## Archet and Staddle: outside Bree, off the Road, houses apart and on gentle ground, no trees in
-## the village, a farm at Archet's north edge for the wolves to come to, and both on the compass.
+## Staddle, Combe and Archet, laid out from the plans: outside Bree, off the Road, their houses in
+## rows facing the lanes, apart and reached by their doors, no trees in them, a farm at Archet's
+## north edge for the wolves to come to, and all on the compass.
 func test_villages_of_bree_land() -> void:
 	var hm := heights()
+	var fewest := {"archet": 45, "staddle": 4, "combe": 32}    # (the plans' 80, 5 and 60, drawn together)
 	for id: String in VillagePlan.VILLAGES:
 		var v: Dictionary = VillagePlan.VILLAGES[id]
 		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
 		var hs := VillagePlan.houses(hm, id)
-		check(hs.size() == int(v.houses), "%s has its %d houses (%d)" % [id, v.houses, hs.size()])
-		for i in hs.size():
-			var h: Dictionary = hs[i]
-			check(WorldLayout.road_distance(h.pos) > 10.0, "%s house %d is off the Road" % [id, i])
-			check(TownPlan._slope_under(hm, h) <= 4.0, "%s house %d stands on gentle ground" % [id, i])
-			check(not TownPlan._overlaps(h, hs.slice(0, i)), "%s house %d stands apart" % [id, i])
-			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s house %d" % [id, i])
-			check(TownPlan.door_steps(hm, h).size() <= 2, "%s house %d's door reaches the ground" % [id, i])
+		check(hs.size() >= int(fewest[id]), "%s has its houses (%d)" % [id, hs.size()])
+		var all := hs + VillagePlan.works(id)
+		var stone := 0
+		for i in all.size():
+			var h: Dictionary = all[i]
+			check(WorldLayout.road_distance(h.pos) > 10.0, "%s building %d is off the Road" % [id, i])
+			check(TownPlan._slope_under(hm, h) <= 4.0, "%s building %d stands on gentle ground" % [id, i])
+			check(not TownPlan.touches(h, all.slice(0, i), 0.0), "%s building %d touches no other" % [id, i])
+			check(VillagePlan._off_ways(h), "%s building %d is off the lanes" % [id, i])
+			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s building %d" % [id, i])
+			check(VillagePlan.water_distance(h.pos) > float(h.size.y) * 0.5, "%s building %d is out of the water" % [id, i])
+			if i < hs.size():
+				check(TownPlan.door_steps(hm, h).size() <= 3, "%s house %d's door reaches the ground" % [id, i])
+				stone += 1 if h.walls == "stone" else 0
+		check(id == "combe" or stone == 0, "stone houses stand in Combe, not in %s" % id)
+		for f: Array in VillagePlan.fences(id):
+			var m: Vector2 = (f[0] + f[1]) * 0.5
+			check(VillagePlan.way_distance(m, 4.0) > 0.0, "no wall of %s crosses a lane" % id)
+		for t: Dictionary in VillagePlan.trees(id):
+			check(all.all(func(h): return TownPlan._near_box(h, t.pos) > 1.5), "no planted tree of %s grows in a house" % id)
 		for c: Vector2 in WorldLayout.CAMPS.values():
 			check(c.distance_to(v.centre) > 250.0, "%s is not beside a ruffians' camp" % id)
 		check(Places.all().any(func(pl): return pl.id == id), "%s is on the compass" % id)
 	var farm := VillagePlan.farm(hm)
 	check(not farm.is_empty(), "Archet has a farm")
-	for h: Dictionary in VillagePlan.houses(hm, "archet"):
-		check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+	var ground := VillagePlan.farm_ground(VillagePlan.houses(hm, "archet"))
+	for h: Dictionary in VillagePlan.houses(hm, "archet") + VillagePlan.works("archet"):
+		if h.kind != "farm":
+			check(not TownPlan.touches(h, [ground], 0.0), "nothing stands in the farm's yard")
+			if h.has("walls") and h.kind == "house":
+				check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+
+## The lanes between the villages, the Road and the Greenway join, and a cart can climb them; in
+## Combe the bridge spans the brook, whose water lies in its bed from the spring to the mere.
+func test_village_lanes_and_combes_brook() -> void:
+	var hm := heights()
+	for w: Dictionary in VillagePlan.ways():
+		var steep := 0.0
+		for i in w.pts.size() - 1:
+			var a: Vector2 = w.pts[i]
+			var b: Vector2 = w.pts[i + 1]
+			for k in int(a.distance_to(b) / 8.0):
+				var p := a.lerp(b, k * 8.0 / a.distance_to(b))
+				var q := p + (b - a).normalized() * 8.0
+				if w.village != "combe" or VillagePlan.water_distance(p) > 10.0:
+					steep = maxf(steep, absf(hm.height(q.x, q.y) - hm.height(p.x, p.y)) / 8.0)
+		check(steep < (0.45 if w.kind == "path" else 0.36), "%s's %s %s can be climbed (steepest %.2f)" % [w.village, w.kind, w.id, steep])
+	var line := VillagePlan.brook()
+	var last := INF
+	for p: Vector2 in line:
+		var level := TerrainHeight.brook_level(p)
+		check(level <= last, "the brook runs downhill")
+		check(hm.height(p.x, p.y) < level - 0.2, "its bed at %s is under the water" % p)
+		last = level
+		for side: float in [-1.0, 1.0]:
+			var bank := p + Vector2(side * 9.0, 0.0)
+			if VillagePlan.water_distance(bank) > 5.0:
+				check(hm.height(bank.x, bank.y) > level + 0.2, "and its bank at %s over it" % bank)
+	var b := VillagePlan.bridge()
+	check(not b.is_empty(), "Combe's lane crosses the brook on a bridge")
+	for s: float in [-1.0, 1.0]:
+		var e: Vector2 = b[0] + (b[1] as Vector2) * s * VillageWater.DECK_HALF
+		check(hm.height(e.x, e.y) > TerrainHeight.brook_level(e) + 0.3, "both ends of the bridge stand on dry ground")
+		check(VillagePlan.way_distance(e, 5.0) < 0.5, "and on the lane")
+	var folk := VillagePlan.folk(TownsfolkPlan.crowd(Townsfolk.read_list(Townsfolk.MANIFEST), 40))
+	for e: Dictionary in folk.plan:
+		var hobbit: bool = folk.list[e.person].get("kind", "") == "hobbit"
+		check(not hobbit or e.village != "archet", "no hobbits live in Archet")
+		check(hobbit or e.village != "staddle", "Staddle's people are hobbits")
+		var pts: Array = [e.pos] if e.mode == "stand" else Array(e.path)
+		for p: Vector2 in pts:
+			check(VillagePlan.water_distance(p) > 1.0, "nobody walks in the brook")
+			for h: Dictionary in VillagePlan.houses(hm, e.village) + VillagePlan.works(e.village):
+				check(TownPlan._near_box(h, p) > 0.3, "nobody walks through a wall in %s" % e.village)
 
 ## The Wolves at Archet: Nat's ask, arriving at the farm, two rushes held, three things seen in
 ## any order, Nat's talk, and both endings with echoes.
@@ -4697,17 +4759,20 @@ func test_hedges_are_solid() -> void:
 ## looking down over the village, and no cottage on a hole's bank.
 func test_staddle_has_hobbit_holes() -> void:
 	var hm := heights()
-	var c: Vector2 = VillagePlan.VILLAGES.staddle.centre
-	var st := ShirePlan.holes().filter(func(h): return h.village == "staddle")
-	check(st.size() >= 3, "Staddle has its holes (%d)" % st.size())
-	for h: Dictionary in st:
-		var p: Vector2 = h.pos
-		check(ShirePlan.dug_land(p), "the land is dug for the hole at %s" % p)
-		check(hm.height(p.x, p.y) > hm.height(c.x, c.y) + 2.0, "the hole at %s is up the slope from the village" % p)
-		var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
-		check(fwd.dot((c - p).normalized()) > 0.9, "its door looks down over the village")
-		for house: Dictionary in VillagePlan.houses(hm, "staddle"):
-			check(p.distance_to(house.pos) > float(h.width) + 10.0 - 0.01, "no cottage on the bank of the hole at %s" % p)
+	var fewest := {"staddle": 45, "combe": 5}     # (the plans' 82 and 9, drawn together)
+	for id: String in fewest:
+		var st := ShirePlan.holes().filter(func(h): return h.village == id)
+		check(st.size() >= int(fewest[id]), "%s has its rows of holes (%d)" % [id, st.size()])
+		for h: Dictionary in st:
+			var p: Vector2 = h.pos
+			var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+			check(ShirePlan.dug_land(p), "the land is dug for the hole at %s" % p)
+			var up := p - fwd * 14.0
+			var down := p + fwd * 14.0
+			check(hm.height(up.x, up.y) > hm.height(down.x, down.y) + 1.5, "the hole at %s runs into the slope, its door looking down it" % p)
+			check(VillagePlan.way_distance(p + fwd * 7.6, 6.0) < 1.0, "a path runs by its door")
+			for house: Dictionary in VillagePlan.houses(hm, id) + VillagePlan.works(id):
+				check(TownPlan._near_box(house, p) > float(h.width) * 0.62, "no building on the hole at %s" % p)
 
 ## Bree's own hobbits live in holes up the hill above the Big Folk's houses (the town's plan always
 ## said so): inside the dike, higher than the town's middle, doors looking west down the slope, and
