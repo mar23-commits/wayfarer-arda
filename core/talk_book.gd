@@ -19,7 +19,7 @@ const NAMES := {
 const TALKS := [
 	{
 		"kinds": ["man"],
-		"hello": "Evening, stranger. You've the look of someone who walked the Road a long way.",
+		"hello": "Well now, a stranger. You've the look of someone who walked the Road a long way.",
 		"goodbye": "Good night to you.",
 		"farewell": "Mind how you go. Keep to the lit side of the street.",
 		"start": ["road", "town", "work"],
@@ -134,13 +134,52 @@ const SHIRE_TALKS := [
 	},
 ]
 
+## What each trade says when asked what they are about (core/day_plan.gd's trades).
+const TRADE_SAYS := {
+	"smith": "Shoeing-nails, today. A hundred of them, and every one goes to a horse that will throw it by Yule. Mind the sparks.",
+	"seller": "Selling, if you're buying. Up before the birds to lay it all out, and home when it's gone, or when my feet are.",
+	"gatekeeper": "Minding the gate. It wants minding more than it used to. In by day, whoever you are, but after dark I'll have your name and your business.",
+	"watchman": "Going my rounds. Gate to gate with a lantern till I'm relieved. Nothing ever happens, and I'd like it to stay that way.",
+	"woodcutter": "Splitting logs against the winter. Oak warms you twice, they say. I'm on the first time.",
+	"washer": "Washing. There's nine in our house and not one of them can walk round a puddle.",
+	"water": "Fetching water. Two pails up and two pails back, and then the pot's boiled dry and off I go again.",
+	"carrier": "Carrying. Flour, oats, turnips, whatever's in the sack. It all weighs the same by evening.",
+	"sweeper": "Keeping the step clean. The leaves come down faster than I can sweep, but you have to show them you're trying.",
+	"gardener": "Seeing to the beds. Last of the roots to lift, and then the ground wants turning before the frost has it.",
+	"picker": "Getting the apples in. Leave them a week and the wasps have had the best of them.",
+	"shopper": "Buying a few things in. Bread, greens, and all the news, which costs nothing and is worth about that.",
+	"old": "Sitting. I've done my share of the other thing. From here I see who goes by, and who with.",
+	"stroller": "Nothing much, and I'm nearly done with it. A turn about the place does you good.",
+	"piper": "Taking the air till evening. Then I play, by the door where folk sit. A copper's welcome, a kind word will do.",
+	"fisher": "Fishing. There's an old pike down there who knows me by name. I'll have him one of these years.",
+}
+
 ## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
-## name that fits them filled in as `who`.
-static func for_person(i: int, kind: String, female := false) -> Dictionary:
-	var names: Array = NAMES.get(kind + ("_f" if female else ""), NAMES["man"])
+## name that fits them filled in as `who`; past the end of the names, a given name from one and a
+## family from another. Someone with a trade can be asked about it.
+static func for_person(i: int, kind: String, female := false, trade := "") -> Dictionary:
 	var fits: Array = (TALKS + SHIRE_TALKS).filter(func(t): return kind in t.get("kinds", []))
 	if fits.is_empty():
 		fits = TALKS
 	var d: Dictionary = fits[i % fits.size()].duplicate(true)
-	d["who"] = names[i % names.size()]
+	d["who"] = name_of(i, kind, female)
+	if TRADE_SAYS.has(trade):
+		d.topics["trade"] = {"ask": "What are you about?", "say": TRADE_SAYS[trade]}
+		d.start = ["trade"] + d.start.filter(func(q): return q != "work")
 	return d
+
+static var _names := {}
+static func name_of(i: int, kind: String, female := false) -> String:
+	var key := kind + ("_f" if female else "")
+	if not NAMES.has(key):
+		key = "man"
+	if not _names.has(key):
+		var all: Array = NAMES[key].duplicate()
+		var n := all.size()
+		for off in range(1, n):
+			for k in n:
+				var mixed := "%s %s" % [String(all[k]).get_slice(" ", 0), String(all[(k + off) % n]).get_slice(" ", 1)]
+				if not mixed in all:
+					all.append(mixed)
+		_names[key] = all
+	return _names[key][i % _names[key].size()]

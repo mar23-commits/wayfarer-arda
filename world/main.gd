@@ -12,9 +12,8 @@ var wilds: Wilds
 var shire: Shire
 var marsh: Midgewater
 var horizon: Horizon
-var townsfolk: Townsfolk
+var townsfolk: TownLife
 var shirefolk: Townsfolk
-var villagers: Townsfolk
 const SHIREFOLK := "res://assets/people/shirefolk.json"
 var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
@@ -92,19 +91,15 @@ func _ready() -> void:
 	solids.flora = flora
 	solids.focus = walker
 	add_child(solids)
-	townsfolk = Townsfolk.new()
+	# The folk of Bree and its villages, each with a home, a trade and a day of their own.
+	townsfolk = TownLife.new()
 	add_child(townsfolk)
-	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	townsfolk.setup(heights, walker, DayPlan.PLACES)
 	# The hobbits who live in the Shire's villages: the same crowd code, their own list and places.
 	shirefolk = Townsfolk.new()
 	add_child(shirefolk)
 	var shire_list := Townsfolk.read_list(SHIREFOLK)
-	shirefolk.setup(heights, [], walker, SHIREFOLK, ShirePlan.folk_plan(heights, shire_list.size()))
-	# And those of Staddle, Combe and Archet, drawn from Bree-land's own people.
-	villagers = Townsfolk.new()
-	add_child(villagers)
-	var folk := VillagePlan.folk(TownsfolkPlan.crowd(Townsfolk.read_list(Townsfolk.MANIFEST), 40))
-	villagers.setup(heights, [], walker, Townsfolk.MANIFEST, folk.plan, folk.list)
+	shirefolk.setup(heights, walker, SHIREFOLK, ShirePlan.folk_plan(heights, shire_list.size()))
 	# Stage 3: a band of brigands lying in wait by the Road west of Bree.
 	fights = FightDirector.new()
 	add_child(fights)
@@ -133,7 +128,10 @@ func _ready() -> void:
 	var travellers := RoadTravellers.new()
 	add_child(travellers)
 	travellers.setup(heights, story)
-	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, villagers, shire, east, horizon, wilds]   # (the marsh is added once built)
+	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon, wilds]   # (the marsh is added once built)
+	var guests := InnGuests.new()
+	add_child(guests)
+	guests.setup(story.pony, townsfolk, "bree")
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -143,7 +141,7 @@ func _ready() -> void:
 	# Stage 5: E on a townsperson opens the talk page; time stops while you talk.
 	talk_page = TalkPage.new()
 	add_child(talk_page)
-	for crowd: Townsfolk in [townsfolk, shirefolk, villagers]:
+	for crowd: Node3D in [townsfolk, shirefolk]:
 		crowd.talk_requested.connect(func(t: Talk):
 			hud.visible = false     # a page hides the HUD
 			talk_page.open(t))
@@ -292,6 +290,14 @@ func _ready() -> void:
 	_maybe_screenshot()
 
 ## For checking the look without a person at the keys:
+## Someone of Bree or its villages, wherever this hour has them (--folk=i).
+func _townsperson(i: int) -> Node3D:
+	var one: Dictionary = townsfolk.folk[i]
+	walker.position = Vector3(one.pos.x, heights.height(one.pos.x, one.pos.y) + 1.0, one.pos.y + 3.0)
+	while one.body == null:
+		await get_tree().physics_frame
+	return one.body
+
 ## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame] [--folk=i] [--e=frame] [--flash]
 func _maybe_screenshot() -> void:
 	var args := {}
@@ -387,7 +393,7 @@ func _maybe_screenshot() -> void:
 	if args.has("health"):   # --health=n: start hurt, to see the bars
 		walker.fighter.health = float(args.health)
 	if args.has("folk") or args.has("person"):   # --folk=i or --person=barliman: stand in front of them
-		var p: Node3D = townsfolk.people[int(args.folk)] if args.has("folk") else story._people[args.person]
+		var p: Node3D = await _townsperson(int(args.folk)) if args.has("folk") else story._people[args.person]
 		if p.get_parent() == story.pony:
 			story.pony.set_in(true)
 		var fwd := -p.global_transform.basis.z
@@ -494,7 +500,6 @@ func _process(_dt: float) -> void:
 		wilds.set_night(night)
 	townsfolk.hour = sky.clock.hour
 	shirefolk.hour = sky.clock.hour
-	villagers.hour = sky.clock.hour
 	if _show_stats:
 		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),

@@ -613,54 +613,6 @@ static func beds(id: String) -> Array:
 	return TownPlan.lay_beds(plots(id), int(VILLAGES[id].seed) + 9, func(b: Dictionary) -> bool:
 		return _off_ways(b) and _off_holes(b, 1.0) and _free(id, b.pos, 1.2, 0.5) and not TownPlan.touches(b, _lay(id).houses + _lay(id).works, 0.7) and not trees(id).any(func(t): return TownPlan._near_box(b, t.pos) < 0.8))
 
-## About in each village by day: Men in Archet, hobbits in Staddle, both in Combe.
-const FOLK := {"archet": 9, "staddle": 9, "combe": 9}
-## Who they are and what they do: {list: people (drawn from `people`, TownsfolkPlan.crowd's kind of
-## list), plan: TownsfolkPlan.plan's entries, plus their village}. Half of them walk a stretch of
-## their lane and back, the rest stand by a door.
-static func folk(people: Array) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2942
-	var list: Array = []
-	var plan: Array = []
-	var big := people.filter(func(p): return p.get("kind", "") != "hobbit")
-	var small := people.filter(func(p): return p.get("kind", "") == "hobbit")
-	for id: String in VILLAGES:
-		var lanes := ways().filter(func(w): return w.village == id and (id == "staddle" or w.kind != "path"))
-		var doors: Array = []
-		for h: Dictionary in houses(null, id):
-			if h.kind != "farm":
-				doors.append([TownPlan.door_point(h) + Vector2(sin(h.facing), cos(h.facing)) * 1.5, h.facing])
-		for h: Dictionary in holes():
-			if h.village == id:
-				doors.append([h.pos + Vector2(sin(h.facing), cos(h.facing)) * 2.6, h.facing])
-		for i in int(FOLK[id]):
-			var hobbit: bool = id == "staddle" or (id == "combe" and i % 3 == 2)
-			var from := small if hobbit else big
-			if from.is_empty():
-				continue
-			list.append(from[(i * 5 + rng.randi() % from.size()) % from.size()])
-			var e := {"person": list.size() - 1, "village": id}
-			var walk := PackedVector2Array()
-			if i % 2 == 0:
-				var w: Dictionary = lanes[(i / 2) % lanes.size()]
-				for q: Vector2 in TownsfolkPlan.offset_path(w.pts, 0.9 if i % 4 == 0 else -0.9):
-					# Within the village, and in Combe on their own side of the bridge.
-					if q.distance_to(VILLAGES[id].centre) < float(VILLAGES[id].radius) and (id != "combe" or water_distance(q) > 9.0) \
-							and TownsfolkPlan.path_length(walk) < 110.0:
-						walk.append(q)
-					elif TownsfolkPlan.path_length(walk) < 40.0:
-						walk = PackedVector2Array()
-					else:
-						break
-			if TownsfolkPlan.path_length(walk) > 40.0:
-				e.merge({"mode": "walk", "path": walk, "phase": rng.randf(), "speed": (TownsfolkPlan.HOBBIT_WALK if hobbit else TownsfolkPlan.WALK_SPEED) * rng.randf_range(0.9, 1.1)})
-			else:
-				var d: Array = doors[rng.randi() % doors.size()]
-				e.merge({"mode": "stand", "pos": d[0], "facing": float(d[1]) + rng.randf_range(-0.5, 0.5)})
-			plan.append(e)
-	return {"list": list, "plan": plan}
-
 static var _lived := {}
 const LIVED_CELL := 8.0
 ## Whether p is in or close round a village: on its lanes, by its houses and holes, in its fields,

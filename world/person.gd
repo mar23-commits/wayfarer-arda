@@ -277,6 +277,9 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if stance == "ride":   # on horseback: the seat, rocking with the horse's stride (speed: its rate)
 		_play("ride", BLEND, maxf(speed, 0.05))
 		return
+	if work != "" and WorkMoves.is_walk(work) == (speed > 0.1):
+		_play_work(speed)
+		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
 	if stance == "guard" and c == "idle":
 		_play("guard", BLEND, 1.0)
@@ -285,6 +288,35 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 		_play("bow_hold", BLEND, 1.0)
 		return
 	_play(c, BLEND, Gait.rate(c, speed, speeds))
+
+## Daily work (WorkMoves): "hoe", "sit_drink"... plays while standing still, "carry_pails" and the
+## like while walking. What is held for it is in `holding` (WorkThings).
+var work := "":
+	set(v):
+		if v != work:
+			work = v
+			choice = ""
+			WorkThings.put_down(self)
+
+const WORK := "work"
+
+func _play_work(speed: float) -> void:
+	var walk := WorkMoves.is_walk(work)
+	var key := WORK + "/" + work
+	if not _player.has_animation(key):
+		if not _player.has_animation_library(WORK):
+			_player.add_animation_library(WORK, AnimationLibrary.new())
+		_player.get_animation_library(WORK).add_animation(work, WorkMoves.make(work, model_path, _skel, _player.get_animation(_anim_key("walk" if walk else "idle"))))
+	if _player.current_animation != key:
+		_player.play(key, 0.45)
+		WorkThings.hold(self, work, WorkMoves.grip(work, model_path))
+		if not walk:      # no two people hoe in step
+			_player.seek(fposmod(float(get_instance_id() % 977) * 0.37, _player.get_animation(key).length), true)
+	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else 1.0
+	choice = work
+
+func skeleton() -> Skeleton3D:
+	return _skel
 
 ## The sword: in the hand when drawn, at the left hip when sheathed.
 var sword: Node3D

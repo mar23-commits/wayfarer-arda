@@ -45,6 +45,14 @@ static func pony() -> Dictionary:
 		"things": things,
 		"fire": Vector2(-3.0, -4.75),
 		"lamps": [Vector2(-4.6, 2.4), Vector2(1.4, -2.6), Vector2(4.6, -0.6), Vector2(-0.4, 1.6)],
+		# Where the evening's guests sit, or stand at the bar (world/inn_guests.gd), filled from the first.
+		"seats": [
+			{"at": Vector2(-0.8, 2.55), "facing": PI, "seat": 0.45}, {"at": Vector2(-0.8, 0.65), "facing": 0.0, "seat": 0.45},
+			{"at": Vector2(-5.0, 3.35), "facing": PI, "seat": 0.45}, {"at": Vector2(0.0, 2.55), "facing": PI, "seat": 0.45},
+			{"at": Vector2(-4.1, 3.35), "facing": PI, "seat": 0.45}, {"at": Vector2(3.7, 0.5), "facing": PI * 0.5},
+			{"at": Vector2(0.0, 0.65), "facing": 0.0, "seat": 0.45}, {"at": Vector2(3.7, -1.3), "facing": PI * 0.6},
+			{"at": Vector2(-5.4, 1.45), "facing": 0.0, "seat": 0.45},
+		],
 		# Where the story's people stand, and the way they face (toward +Z is 0, as house facing).
 		"people": {
 			"barliman": {"at": Vector2(5.8, -0.6), "facing": -PI * 0.5},   # behind the bar, facing the room

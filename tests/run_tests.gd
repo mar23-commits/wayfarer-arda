@@ -43,6 +43,9 @@ func _init() -> void:
 		"test_hud_lines_never_run_off_the_screen",
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
+		"test_work_moves",
+		"test_a_day_in_every_town",
+		"test_the_day_is_lived",
 		"test_folk_go_home_at_night",
 		"test_the_fallen_door_stone",
 		"test_the_bonfire_glade",
@@ -786,15 +789,13 @@ func test_first_person_sees_from_the_eyes() -> void:
 	check(not p._hider.active, "third person shows the head")
 	holder.free()
 
-## Out by day, home by night, in every crowd (Bree's and the Shire's): nobody about at 3 in the
+## Out by day, home by night, in the Shire's crowd (Bree-land's: test_a_day_in_every_town): nobody about at 3 in the
 ## morning, nearly everyone at noon, a few night owls (never walkers) still out at 22.30, and the
 ## crowd node really hides those at home.
 func test_folk_go_home_at_night() -> void:
 	var hm := heights()
-	var bree_list := Townsfolk.read_manifest()
 	var shire_list := Townsfolk.read_list("res://assets/people/shirefolk.json")
 	var crowds := {
-		"Bree": TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))),
 		"the Shire": TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size())),
 	}
 	var owls := 0
@@ -810,19 +811,21 @@ func test_folk_go_home_at_night() -> void:
 				owls += 1
 				check(e.mode == "stand", "%s: only those who stand about stay out late" % where)
 		check(noon == plan.size(), "%s: everyone is about at noon" % where)
-		var again := TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))) if where == "Bree" else TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
+		var again := TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
 		check(again.map(func(e): return e.out) == plan.map(func(e): return e.out), "%s: the hours are the same every run" % where)
 	check(owls >= 1, "a night owl or two (%d)" % owls)
 	# The crowd node: at 2 in the morning, everyone is hidden; at noon, the near ones show.
 	var hero := Node3D.new()
 	get_root().add_child(hero)
-	hero.position = Vector3(WorldLayout.TOWN_CENTRE.x, 0.0, WorldLayout.TOWN_CENTRE.y)
+	var plan_: Array = crowds["the Shire"]
+	var near: Vector2 = plan_[0].pos if plan_[0].mode == "stand" else plan_[0].path[0]
+	hero.position = Vector3(near.x, 0.0, near.y)
 	var t := Townsfolk.new()
 	get_root().add_child(t)
-	t.setup(hm, TownPlan.houses(hm), hero)
+	t.setup(hm, hero, "res://assets/people/shirefolk.json", plan_)
 	t.hour = 2.0
 	t._physics_process(0.016)
-	check(t.people.all(func(p): return not p.visible), "at 2 in the morning Bree's lanes are empty")
+	check(t.people.all(func(p): return not p.visible), "at 2 in the morning the lanes are empty")
 	t._settle_all = true
 	t.hour = 12.0
 	t._physics_process(0.016)
@@ -830,8 +833,7 @@ func test_folk_go_home_at_night() -> void:
 	t.free()
 	hero.free()
 
-## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
-## where there is room (never inside a house, never two on one spot).
+## The townsfolk: Men and hobbits, all different.
 func test_townsfolk_of_bree() -> void:
 	var list := Townsfolk.read_manifest()
 	check(list.size() >= 12, "at least 12 townsfolk (%d)" % list.size())
@@ -856,44 +858,156 @@ func test_townsfolk_of_bree() -> void:
 			var hair := Person.spring_chains(sk).filter(func(c): return c[0] == "Hair")
 			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
 			m.free()
-	var houses := TownPlan.houses(heights())
-	list = TownsfolkPlan.crowd(list, TownsfolkPlan.BREE_FOLK)
-	check(list.size() == TownsfolkPlan.BREE_FOLK, "a town's crowd (%d)" % list.size())
+	list = TownsfolkPlan.crowd(list, 60)
+	check(list.size() == 60, "a town's crowd (%d)" % list.size())
 	for i in list.size():
 		for j in i:
 			check(list[i].model != list[j].model or list[i].tints != list[j].tints, "no two look the same (%d and %d)" % [i, j])
 	for sort: Array in [["man", false], ["man", true], ["hobbit", false], ["hobbit", true]]:
-		var names: Array = TalkBook.NAMES[sort[0] + ("_f" if sort[1] else "")]
-		var many := list.filter(func(e): return e.kind == sort[0] and e.get("female", false) == sort[1]).size()
-		check(names.size() >= many, "%s: %d names for %d people" % [sort, names.size(), many])
-	var plan := TownsfolkPlan.plan(list, houses)
-	check(plan.size() == list.size(), "everyone has a place")
-	var spots: Array[Vector2] = []
-	var walkers := 0
-	for e: Dictionary in plan:
-		if e.mode == "walk":
-			walkers += 1
-			var path: PackedVector2Array = e.path
-			check(TownsfolkPlan.path_length(path) > 40.0, "a walk is a real stretch of the Road")
-			for q in path:
-				check(WorldLayout.is_inside_town(q), "walkers stay inside the town")
-				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5 or WorldLayout.street_distance(q, 5.0) < 0.3, "walkers keep to the Road and the lanes")
-			var a: Vector2 = TownsfolkPlan.walk_at(path, 0.3)[0]
-			var b: Vector2 = TownsfolkPlan.walk_at(path, 0.3 + 0.2 / TownsfolkPlan.path_length(path))[0]
-			check(a.distance_to(b) < 0.5, "walking moves smoothly")
-			var end_out: Vector2 = TownsfolkPlan.walk_at(path, 0.999)[0]
-			var end_back: Vector2 = TownsfolkPlan.walk_at(path, 1.001)[0]
-			check(end_out.distance_to(end_back) < 0.2, "walkers turn round at the end, no jump")
-		else:
-			var p: Vector2 = e.pos
-			check(WorldLayout.is_inside_town(p), "standers are in the town")
-			for h: Dictionary in houses:
-				var local := (p - (h.pos as Vector2)).rotated(float(h.facing))
-				check(absf(local.x) > h.size.x * 0.5 or absf(local.y) > h.size.y * 0.5, "nobody stands inside a house")
-			for o in spots:
-				check(o.distance_to(p) > 0.8, "two people never share a spot")
-			spots.append(p)
-	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")
+		var names := {}
+		for i in 40:
+			names[TalkBook.name_of(i, sort[0], sort[1])] = true
+		check(names.size() >= 38, "%s: 40 people, %d names" % [sort, names.size()])
+
+## The moves of daily work (WorkMoves), on a Man, a woman and hobbits: every joint bends as a joint
+## can, feet stay on the ground, hands reach what they work at, and a tool lies in the hand.
+func test_work_moves() -> void:
+	for m: String in ["townsfolk_00", "townsfolk_05", "townsfolk_08", "shirefolk_01"]:
+		var path := "res://assets/people/%s.glb" % m
+		var model := (load(path) as PackedScene).instantiate()
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		var tables := Anatomy.tables_for(sk)
+		var s := PoseSampler.new(sk)
+		var k := sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y / WorkMoves.HIPS
+		for move: String in WorkMoves.MOVES:
+			var base := ap.get_animation("walk" if WorkMoves.is_walk(move) else "idle")
+			var a := WorkMoves.make(move, path, sk, base)
+			var bad := []
+			for i in 13:
+				for r: Array in s.check(a, a.length * i / 12.0, tables[0], tables[1]):
+					if not r[2] and bad.size() < 3:
+						bad.append("%s at %.2f: %s" % [r[0][1], a.length * i / 12.0, r[1]])
+			check(bad.is_empty(), "%s %s: joints bend anatomically %s" % [m, move, bad])
+			if WorkMoves.is_walk(move):
+				continue
+			for i in 5:
+				var t := a.length * i / 5.0
+				var local := WorkMoves.pose_at(WorkMoves.MOVES[move], sk, base, t, a.length)
+				var v := WorkMoves._values(WorkMoves.MOVES[move], t / a.length)
+				for side: String in ["L", "R"]:
+					var foot := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.LEGS[side][2])).origin
+					check(foot.y > -0.02 and foot.y < 0.17, "%s %s: feet on the ground (%.2f)" % [m, move, foot.y])
+					if v.has(side):
+						var hand := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.HANDS[side][2])).origin
+						check(hand.distance_to((v[side] as Vector3) * k) < 0.17, "%s %s: the %s hand gets where it works (%.2f off)" % [m, move, side, hand.distance_to((v[side] as Vector3) * k)])
+		model.free()
+	for move: String in WorkThings.HELD:
+		check(WorkMoves.has(move), "%s is a move" % move)
+		for h: Array in WorkThings.HELD[move]:
+			check(WorkThings.mesh(h[0]) != null, "%s is made" % h[0])
+
+## Marcus, 24 Dec: towns must not seem empty, and their folk have days of their own and are seen
+## doing different things. In every town: enough people, up by morning, at many different kinds of
+## work, home at night, none through a wall or on top of another.
+func test_a_day_in_every_town() -> void:
+	var hm := heights()
+	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24}
+	for id: String in DayPlan.PLACES:
+		var days := DayPlan.load_days(id)
+		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
+		if days.is_empty():
+			continue
+		var folk: Array = days.folk
+		check(folk.size() >= int(least.get(id, 20)), "%s: people enough (%d)" % [id, folk.size()])
+		var t := DayPlan.town(id, hm)
+		var solid: Array = t.blocks
+		var at_ten := {}
+		var night := 0
+		var noon := 0
+		for f: Dictionary in folk:
+			for i in range(1, f.slots.size()):
+				check(f.slots[i].from > f.slots[i - 1].from, "%s: the day goes forward" % id)
+			var home := false
+			var spots: Array = []
+			for s: Dictionary in f.slots:
+				check(s.enter.all(func(w): return not w.is_empty()), "%s: the %s can get to each part of the day" % [id, f.trade])
+				for q: Dictionary in s.stops:
+					check(q.do == "inside" or WorkMoves.has(q.do), "%s is a known move" % q.do)
+					check(q.by == "" or WorkMoves.is_walk(q.by), "%s is a way to walk" % q.by)
+					check(not q.way.is_empty(), "%s: the %s's walks are laid" % [id, f.trade])
+					if q.do == "inside":
+						home = home or t.homes.any(func(h): return h.door.distance_to(q.pos) < 1.0)
+					else:
+						spots.append(q.pos)
+						for p: Vector2 in q.way:
+							if p != q.pos:
+								spots.append(p)
+			check(home, "%s: the %s has a home in the town as it stands (else bake the days again)" % [id, f.trade])
+			var inside_walls := 0
+			for p: Vector2 in spots:
+				for b: Dictionary in solid:
+					if b.pos.distance_squared_to(p) < 900.0 and TownPlan._near_box(b, p) < 0.05 and not f.slots.any(func(s): return s.stops.any(func(q): return q.do == "inside" and q.pos.distance_to(p) < 0.1)):
+						inside_walls += 1
+			check(inside_walls == 0, "%s: the %s walks through no wall (%d points)" % [id, f.trade, inside_walls])
+			night += int(DayPlan.is_out(f.slots[DayPlan.slot_at(f, 3.0)]))
+			noon += int(DayPlan.is_out(f.slots[DayPlan.slot_at(f, 12.7)]))
+			for q: Dictionary in f.slots[DayPlan.slot_at(f, 10.0)].stops:
+				at_ten[q.do] = true
+		check(night <= 2, "%s sleeps at three in the morning (%d about)" % [id, night])
+		check(noon > folk.size() * 0.55, "%s is out at noon (%d of %d)" % [id, noon, folk.size()])
+		check(at_ten.size() >= 9, "%s: many kinds of work at ten (%s)" % [id, at_ten.keys()])
+		for hour: float in [10.0, 12.8, 19.0]:      # no two in one place
+			var at: Array = []
+			var twice := []
+			for f: Dictionary in folk:
+				var stops: Array = f.slots[DayPlan.slot_at(f, hour)].stops
+				if stops.size() == 1 and stops[0].do != "inside" or stops[-1].pos == stops[0].pos and stops.size() > 1:
+					for q: Array in at:
+						if q[0].distance_to(stops[0].pos) < 0.45:
+							twice.append("%s %s and %s %s" % [f.trade, stops[0].do, q[1], q[2]])
+					at.append([stops[0].pos, f.trade, stops[0].do])
+			check(twice.is_empty(), "%s at %.1f: no two people in one place %s" % [id, hour, twice])
+
+## The same day lived through (TownLife): nobody jumps from place to place, everyone keeps to the
+## plan, a body is made only for those near, and a night slept away puts all where they should be.
+func test_the_day_is_lived() -> void:
+	var hero := Node3D.new()
+	get_root().add_child(hero)
+	hero.position = Vector3(0, 0, 9000)
+	var life := TownLife.new()
+	get_root().add_child(life)
+	life.set_physics_process(false)
+	life.setup(heights(), hero, ["archet"])
+	var was: Array = []
+	var jumps := 0
+	var dt := 0.1
+	life.hour = 5.0
+	var seen := {}
+	while life.hour < 23.6:
+		life.step(dt)
+		for i in life.folk.size():
+			var one: Dictionary = life.folk[i]
+			if was.size() == life.folk.size() and was[i].distance_to(one.pos) > float(one.speed) * dt * TownLife.FAR_TICKS + 1.2:
+				jumps += 1
+			seen[one.slots[one.slot].stops[one.stop].do] = true
+		was = life.folk.map(func(o): return o.pos)
+		life.hour += dt / 75.0
+	check(jumps == 0, "nobody jumps (%d)" % jumps)
+	check(seen.size() >= 10, "many things are done in a day (%s)" % [seen.keys()])
+	check(life.folk.all(func(o): return o.body == null), "no one far from the hero has a body")
+	check(life.out_now().size() <= 3, "nearly all are in bed by half past eleven (%d out)" % life.out_now().size())
+	life.hour = 10.0
+	var one: Dictionary = life.folk[0]
+	hero.position = Vector3(one.pos.x, 0.0, one.pos.y)
+	life.step(dt)
+	check(life.out_now().size() > life.folk.size() / 2, "slept till ten: the village is at work")
+	var near := life.folk.filter(func(o): return o.body != null)
+	check(near.size() >= 5, "those near the hero are there in the flesh (%d)" % near.size())
+	for o: Dictionary in near:
+		check(o.body.position.distance_to(Vector3(o.pos.x, o.body.position.y, o.pos.y)) < 0.1, "standing where the plan has them")
+	life.free()
+	hero.free()
 
 func _run(f: Fighter, secs: float) -> void:
 	var k := 0.0
@@ -1563,16 +1677,15 @@ func test_village_lanes_and_combes_brook() -> void:
 		var e: Vector2 = b[0] + (b[1] as Vector2) * s * VillageWater.DECK_HALF
 		check(hm.height(e.x, e.y) > TerrainHeight.brook_level(e) + 0.3, "both ends of the bridge stand on dry ground")
 		check(VillagePlan.way_distance(e, 5.0) < 0.5, "and on the lane")
-	var folk := VillagePlan.folk(TownsfolkPlan.crowd(Townsfolk.read_list(Townsfolk.MANIFEST), 40))
-	for e: Dictionary in folk.plan:
-		var hobbit: bool = folk.list[e.person].get("kind", "") == "hobbit"
-		check(not hobbit or e.village != "archet", "no hobbits live in Archet")
-		check(hobbit or e.village != "staddle", "Staddle's people are hobbits")
-		var pts: Array = [e.pos] if e.mode == "stand" else Array(e.path)
-		for p: Vector2 in pts:
-			check(VillagePlan.water_distance(p) > 1.0, "nobody walks in the brook")
-			for h: Dictionary in VillagePlan.houses(hm, e.village) + VillagePlan.works(e.village):
-				check(TownPlan._near_box(h, p) > 0.3, "nobody walks through a wall in %s" % e.village)
+	for id: String in VillagePlan.VILLAGES:
+		for f: Dictionary in DayPlan.load_days(id).get("folk", []):
+			var hobbit: bool = f.who.get("kind", "") == "hobbit"
+			check(not hobbit or id != "archet", "no hobbits live in Archet")
+			check(hobbit or id != "staddle", "Staddle's people are hobbits")
+			for s: Dictionary in f.slots:
+				for q: Dictionary in s.stops:
+					for p: Vector2 in q.way:
+						check(id != "combe" or VillagePlan.water_distance(p) > 0.3 or p.distance_to(b[0]) < 6.0, "nobody walks in the brook")
 
 ## The Wolves at Archet: Nat's ask, arriving at the farm, two rushes held, three things seen in
 ## any order, Nat's talk, and both endings with echoes.

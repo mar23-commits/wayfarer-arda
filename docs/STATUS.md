@@ -24,9 +24,17 @@
   fullness, edit `scale`, `gap` and `hole_gap` in `VillagePlan.VILLAGES`, then bake
   (`--only=-400,-1010,1760,520`) and import. The lanes join each other, the Road and the Greenway
   (`LINKS`). Land: `TerrainHeight._combe_dale`, `_brook_bed`, `_lanes`; water, bridge and mill-wheel:
-  `world/village_water.gd`, `world/mill_wheel.gd`; people: `VillagePlan.folk`. Tests
+  `world/village_water.gd`, `world/mill_wheel.gd`; people: `core/day_plan.gd`. Tests
   `test_villages_of_bree_land`, `test_village_lanes_and_combes_brook`, `test_staddle_has_hobbit_holes`.
-  Next, once Marcus has said how Bree feels: Hobbiton and Bywater, Michel Delving, Buckland, Rivendell.
+  Marcus (24 Dec): they look good. Next: Hobbiton and Bywater, Michel Delving, Buckland, Rivendell.
+- Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
+  stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
+  `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).
+  `world/town_life.gd` plays it, `world/work_moves.gd` makes the moves, `world/work_things.gd` the tools and
+  stalls, `world/inn_guests.gd` seats the evening's guests in the Pony. How many of each trade: `trades` in
+  `DayPlan._bree` and `_village`. A new town needs only a dictionary like theirs and its name in `PLACES`.
+  By eye: `tools/work_shot.gd` (the moves), `FOLK=1` with `tools/land_shot.gd`, `tools/days_map.py` (the walks).
+  Tests `test_work_moves`, `test_a_day_in_every_town`, `test_the_day_is_lived`.
 - Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
   `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
   `test_houses_are_of_stone_and_oak`.

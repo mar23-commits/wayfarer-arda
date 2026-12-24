@@ -4,6 +4,8 @@
 ## views.txt is as for main.gd's --tour: "name x,z look_x,look_z height hour" on each line.
 ## TREES=1 adds the trees; HOUSES=1 adds the houses of Bree and the villages, and the hobbit-holes. A view may then start from house number i of a
 ## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
+## FOLK=1 adds the townsfolk (TownLife) as they are at each view's hour; a view may then start from one of
+## them: "name folk:town:trade[:number] metres,degrees 1.5 hour" stands that far off, that much round from their front.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
 
@@ -46,6 +48,14 @@ func _init() -> void:
 		var flora := Flora.new()
 		root.add_child(flora)
 		flora.setup(hm, (load(GroundMask.PATH) as Texture2D).get_image())
+	var life: TownLife = null
+	var hero := Node3D.new()
+	root.add_child(hero)
+	if OS.get_environment("FOLK") != "":
+		life = TownLife.new()
+		root.add_child(life)
+		life.setup(hm, hero, DayPlan.PLACES)
+		life.set_physics_process(false)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
@@ -57,7 +67,22 @@ func _init() -> void:
 			continue
 		var to := w[2].split_floats(",")
 		var at: PackedFloat64Array
-		if w[1].contains(":"):
+		sky.clock.hour = float(w[4])
+		var who: Dictionary = {}
+		if w[1].begins_with("folk:") and life:
+			life.hour = float(w[4])
+			life.step(0.0)
+			var bits := w[1].split(":")
+			var fits := life.folk.filter(func(o): return o.town == bits[1] and o.trade == bits[2] and not life._indoors(o))
+			if fits.is_empty():
+				print(w[0], ": no ", w[1], " about")
+				continue
+			who = fits[int(bits[3]) % fits.size() if bits.size() > 3 else 0]
+			var way := Vector2(-sin(float(who.face)), -cos(float(who.face))).rotated(deg_to_rad(to[1]))
+			var eye: Vector2 = who.pos + way * to[0]
+			at = PackedFloat64Array([eye.x, eye.y])
+			to = PackedFloat64Array([who.pos.x, who.pos.y])
+		elif w[1].contains(":"):
 			var id := w[1].get_slice(":", 0)
 			var list: Array = TownPlan.houses(hm) if id == "bree" else VillagePlan.houses(hm, id) if id in VillagePlan.VILLAGES else ShirePlan.cottages(hm, id)
 			var h: Dictionary = list[int(w[1].get_slice(":", 1))]
@@ -68,12 +93,17 @@ func _init() -> void:
 			print(w[0], " ", h.kind, " ", h.roof, " ", h.size, " storeys ", h.storeys)
 		else:
 			at = w[1].split_floats(",")
-		sky.clock.hour = float(w[4])
 		cam.position = Vector3(at[0], hm.height(at[0], at[1]) + float(w[3]), at[1])
-		cam.look_at(Vector3(to[0], hm.height(to[0], to[1]) + 2.0, to[1]))
+		cam.look_at(Vector3(to[0], hm.height(to[0], to[1]) + (2.0 if who.is_empty() else 0.9), to[1]))
+		hero.position = cam.position
 		land.focus = cam.position
 		while not land.near_ready():
 			await process_frame
+		if life:      # the folk about at that hour, some seconds into what they do
+			life.hour = float(w[4])
+			life._last_hour = -1.0
+			for i in 30:
+				life.step(1.0 / 30.0)
 		for i in 8:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])

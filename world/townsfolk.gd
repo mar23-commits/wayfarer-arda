@@ -1,4 +1,5 @@
-## The people of Bree, placed and moved by core/townsfolk_plan.gd. Each is a Person (a realistic
+## A simple crowd (the Shire's hobbits), placed by a plan and moved by core/townsfolk_plan.gd; Bree-land's
+## people live whole days instead (world/town_life.gd). Each is a Person (a realistic
 ## MakeHuman model with motion capture) with its own colours from assets/people/townsfolk.json.
 class_name Townsfolk
 extends Node3D
@@ -45,18 +46,13 @@ static func to_tints(raw: Dictionary) -> Dictionary:
 		out[k] = Color(c[0], c[1], c[2])
 	return out
 
-## `list_path` and `made_plan` let the same crowd code serve another place (the Shire's hobbits:
-## assets/people/shirefolk.json placed by ShirePlan.folk_plan).
-func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MANIFEST, made_plan: Array = [], made_list: Array = []) -> void:
+## `list_path`: who they are (assets/people/shirefolk.json); `made_plan`: ShirePlan.folk_plan.
+func setup(heights: HeightMap, the_hero: Node3D, list_path: String, made_plan: Array) -> void:
 	hm = heights
 	hero = the_hero
 	var list := read_list(list_path)
-	if not made_list.is_empty():
-		list = made_list
-	elif list_path == MANIFEST:
-		list = TownsfolkPlan.crowd(list, TownsfolkPlan.BREE_FOLK)
 	var nth := {}   # how many of each kind so far, so no two of a crowd share a name
-	plan = TownsfolkPlan.with_hours(made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses))
+	plan = TownsfolkPlan.with_hours(made_plan)
 	for entry: Dictionary in plan:
 		var info: Dictionary = list[entry.person]
 		var p := Person.new()

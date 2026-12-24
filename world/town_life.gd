@@ -1,0 +1,250 @@
+## The folk of a town going about their day, as core/day_plan.gd laid it out (world/data/days_*.bin):
+## they come out in the morning, work, eat, talk, sit at the inn and go home to bed. Someone far off
+## is only a place on a path; within MADE_WITHIN of the hero a Person is made for them, a few in each
+## frame, so a town of seventy costs no more than those one can see. The things they work with stand
+## here too, solid.
+class_name TownLife
+extends Node3D
+
+const MADE_WITHIN := 170.0
+const DROPPED_BEYOND := 200.0
+const MAKE_ROOM := 1.4         # a walker stops when the hero is this close in front
+const TURN_RATE := 6.0
+const SEEN_WITHIN := 45.0      # metres: a sudden change (a night slept away) shows no one move this near
+const FAR_TICKS := 20          # those with no body are moved every so many ticks
+const KEEP_RIGHT := 0.45       # metres to the right of the path, so those who meet pass each other
+const WALK := 1.25
+const HOBBIT_WALK := 1.0
+const DOOR_SLOPE := 0.625      # doorsteps: rise over run (TownPlan.STEP_RISE, STEP_TREAD)
+
+signal talk_requested(talk: Talk)
+
+## The hour of day (set by main every frame).
+var hour := 12.0
+var hm: HeightMap
+var hero: Node3D
+var folk: Array = []
+var _models := {}
+var _tick := 0
+var _last_hour := -1.0
+var _clock := 0.0
+
+## Those a town draws its folk from: the people we have, and more of them in each other's clothes.
+static func people_of(_id: String) -> Array:
+	return TownsfolkPlan.crowd(Townsfolk.read_list(Townsfolk.MANIFEST), 60)
+
+func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
+	hm = heights
+	hero = the_hero
+	for id: String in places:
+		var days := DayPlan.load_days(id)
+		_stand(days.get("things", []))
+		var nth := {}   # how many of each kind so far, so no two of a town share a name
+		for one: Dictionary in days.get("folk", []):
+			if not _models.has(one.who.model):      # read now, so meeting someone never halts the game
+				_models[one.who.model] = load(one.who.model)
+			var sort := [one.who.get("kind", "man"), one.who.get("female", false)]
+			nth[sort] = int(nth.get(sort, -1)) + 1
+			var r := RandomNumberGenerator.new()
+			r.seed = folk.size() * 7919 + 13
+			one.merge({"town": id, "nth": nth[sort], "body": null, "slot": -1, "stop": 0, "way": PackedVector2Array(), "along": 0.0, "wait": 0.0, "leg": 0,
+				"pos": Vector2.ZERO, "face": 0.0, "speed": (HOBBIT_WALK if sort[0] == "hobbit" else WALK) * r.randf_range(0.9, 1.1), "since": 0.0})
+			folk.append(one)
+
+## The stalls, anvils, benches: each a mesh and a plain solid box.
+func _stand(things: Array) -> void:
+	var body := StaticBody3D.new()
+	add_child(body)
+	for t: Dictionary in things:
+		var n := WorkThings.thing_node(t.kind)
+		n.position = Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y) - 0.02, t.pos.y)
+		n.rotation.y = t.facing
+		n.scale = Vector3.ONE * float(t.scale)
+		add_child(n)
+		var bounds := WorkThings.mesh(t.kind).get_aabb()
+		var shape := BoxShape3D.new()
+		# (a stall's roof is over one's head: only its board is solid)
+		shape.size = Vector3(bounds.size.x, minf(bounds.size.y, 1.0), minf(bounds.size.z, 1.0)) * float(t.scale)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position = n.position + Vector3.UP * shape.size.y * 0.5
+		cs.rotation.y = t.facing
+		body.add_child(cs)
+
+func _hero_at() -> Vector3:
+	return (hero.global_position if hero.is_inside_tree() else hero.position) if hero else Vector3(INF, 0, INF)
+
+func _physics_process(dt: float) -> void:
+	step(dt)
+
+func step(dt: float) -> void:
+	_tick += 1
+	_clock += dt
+	var hp := _hero_at()
+	var here := Vector2(hp.x, hp.z)
+	# The hour has jumped (the first tick, a night's sleep, a loaded game): everyone is set where
+	# they would be by now.
+	var jump := _last_hour < 0.0 or absf(wrapf(hour - _last_hour, -12.0, 12.0)) > 0.25
+	_last_hour = hour
+	var makes := 2 if not jump else 1000
+	for i in folk.size():
+		var one: Dictionary = folk[i]
+		if jump:
+			_settle(one)
+		elif one.body == null and (i + _tick) % FAR_TICKS != 0:
+			continue
+		if not jump:
+			_live(one, dt if one.body else dt * FAR_TICKS, here)
+		var d := here.distance_to(one.pos)
+		var indoors: bool = _indoors(one)
+		if one.body == null and d < MADE_WITHIN and not indoors and makes > 0:
+			makes -= 1
+			_embody(one)
+		elif one.body and (d > DROPPED_BEYOND or indoors and d > 12.0):
+			one.body.queue_free()
+			one.body = null
+		if one.body:
+			_show(one, dt, here, indoors)
+
+func _indoors(one: Dictionary) -> bool:
+	return one.way.is_empty() and one.slots[one.slot].stops[one.stop].do == "inside"
+
+## Straight to where this hour has them, in the midst of what they do.
+func _settle(one: Dictionary) -> void:
+	one.slot = DayPlan.slot_at(one, hour)
+	var stops: Array = one.slots[one.slot].stops
+	one.stop = int(one.nth * 7 + hour * 3.0) % stops.size()
+	_arrive(one)
+	one.wait = float(stops[one.stop].secs) * fposmod(one.nth * 0.37, 1.0)
+	one.face = float(stops[one.stop].facing) + PI
+
+func _arrive(one: Dictionary) -> void:
+	var s: Dictionary = one.slots[one.slot].stops[one.stop]
+	one.way = PackedVector2Array()
+	one.pos = s.pos
+	one.wait = s.secs
+
+func _set_off(one: Dictionary, way: PackedVector2Array, to: int) -> void:
+	one.stop = to
+	if way.size() < 2:
+		_arrive(one)
+		return
+	one.way = way
+	one.leg = 0
+	one.along = 0.0
+
+func _live(one: Dictionary, dt: float, here: Vector2) -> void:
+	var slot := DayPlan.slot_at(one, hour)
+	if not one.way.is_empty():
+		_walk(one, dt, here)
+		return
+	if slot != one.slot:
+		# One slot at a time: each walk was laid from the stops of the slot before.
+		var next: int = (one.slot + 1) % one.slots.size()
+		var way: PackedVector2Array = one.slots[next].enter[one.stop]
+		one.slot = next
+		_set_off(one, way, 0)
+		return
+	var stops: Array = one.slots[one.slot].stops
+	if stops.size() < 2:
+		return
+	if _all_here(stops):       # a talk: they take turns by the one clock, so one speaks as the others listen
+		one.stop = int(_clock / float(stops[0].secs)) % stops.size()
+		return
+	one.wait -= dt
+	if one.wait <= 0.0:
+		_set_off(one, stops[one.stop].way, (one.stop + 1) % stops.size())
+
+func _all_here(stops: Array) -> bool:
+	return stops[-1].pos == stops[0].pos and stops[1].pos == stops[0].pos
+
+func _walk(one: Dictionary, dt: float, here: Vector2) -> void:
+	var way: PackedVector2Array = one.way
+	var go := float(one.speed) * dt
+	one.halted = false
+	if one.body:
+		var ahead := (way[one.leg + 1] - way[one.leg]).normalized()
+		var to_hero: Vector2 = here - one.pos
+		if to_hero.length() < MAKE_ROOM and to_hero.normalized().dot(ahead) > 0.3:
+			one.halted = true
+			return
+	while go > 0.0:
+		var long := way[one.leg].distance_to(way[one.leg + 1])
+		if one.along + go < long:
+			one.along += go
+			break
+		go -= long - float(one.along)
+		one.along = 0.0
+		one.leg += 1
+		if one.leg >= way.size() - 1:
+			_arrive(one)
+			return
+	var a := way[one.leg]
+	var b := way[one.leg + 1]
+	var dir := (b - a).normalized()
+	# To the right of the line, but back on it at either end and at each corner.
+	var near_end := minf(one.along if one.leg == 0 else INF, a.distance_to(b) - one.along if one.leg == way.size() - 2 else INF)
+	one.pos = a + dir * one.along + Vector2(-dir.y, dir.x) * KEEP_RIGHT * clampf(near_end / 2.0, 0.0, 1.0)
+	one.face = atan2(-dir.x, -dir.y)
+
+func _embody(one: Dictionary) -> void:
+	var p := make_person(one, self)
+	one.body = p
+	one.halted = false
+	p.rotation.y = one.face
+	p.position = Vector3(one.pos.x, hm.height(one.pos.x, one.pos.y), one.pos.y)
+
+## The person themself, in their own clothes, who can be talked to.
+func make_person(one: Dictionary, under: Node3D) -> Person:
+	var p := Person.new()
+	p.model_path = one.who.model
+	p.tints = Townsfolk.to_tints(one.who.tints)
+	p.scale = Vector3.ONE * float(one.who.get("scale", 1.0))
+	under.add_child(p)
+	var talk_data := TalkBook.for_person(one.nth, String(one.who.get("kind", "man")), bool(one.who.get("female", false)), one.trade)
+	var u := Usable.new()
+	u.verb = "Talk to"
+	u.label = String(talk_data.who)
+	u.position.y = 1.45
+	u.on_use = func(by: Node3D) -> void:
+		if not WorkMoves.is_seated(p.work):
+			Usable.face_for_talk(p, by)
+		elif by.has_method("frame_talk"):      # one who sits stays sitting
+			by.frame_talk(p.global_position + Vector3.UP * 1.1 * p.scale.y)
+		talk_requested.emit(Talk.new(talk_data))
+	p.add_child(u)
+	return p
+
+## Those of a town who are in its inn now.
+func at_inn(town: String) -> Array:
+	return folk.filter(func(o): return o.town == town and o.slot >= 0 and _indoors(o) and o.slots[o.slot].inn)
+
+func _show(one: Dictionary, dt: float, here: Vector2, indoors: bool) -> void:
+	var p: Person = one.body
+	p.visible = not indoors
+	if indoors:
+		return
+	var stops: Array = one.slots[one.slot].stops
+	var s: Dictionary = stops[one.stop]
+	var walking: bool = not one.way.is_empty()
+	var speed: float = float(one.speed) if walking and not one.get("halted", false) else 0.0
+	var move: String = s.by if walking else s.do
+	if p.work != move:
+		p.work = move
+	var y := hm.height(one.pos.x, one.pos.y)
+	# Up the doorsteps, over the sill.
+	for q: Dictionary in ([s] if s.do == "inside" else []) + ([stops[(one.stop - 1 + stops.size()) % stops.size()]] if walking else []):
+		if q.has("step"):
+			var out_by: float = (one.pos as Vector2).distance_to(q.pos) - 0.95
+			if out_by < 4.0:
+				y = maxf(y, float(q.floor) - maxf(out_by, 0.0) * DOOR_SLOPE)
+	if not walking and float(s.seat) > 0.0:
+		y += float(s.seat) - WorkMoves.seat_of(p)
+	p.position = p.position.lerp(Vector3(one.pos.x, y, one.pos.y), 1.0 if dt <= 0.0 or p.position.distance_to(Vector3(one.pos.x, y, one.pos.y)) > 1.5 else 1.0 - exp(-9.0 * dt))
+	var want: float = one.face if walking else float(s.facing) + PI
+	p.rotation.y = HeroMotion.turn_toward(p.rotation.y, want, TURN_RATE, dt) if dt > 0.0 else want
+	p.animate(dt, speed / p.scale.x, false, true)
+
+## Who is out of doors now, and where: for the tests and the pictures.
+func out_now() -> Array:
+	return folk.filter(func(o): return not _indoors(o))

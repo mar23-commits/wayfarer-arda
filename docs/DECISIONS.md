@@ -446,3 +446,9 @@ What was decided and why. Newest first.
   a view went from 47 to 9 million triangles and looks the same. The cells round the camera are drawn in
   64 m tiles, made as one comes near. `Scatter.cell` asks its slow questions last: the land is planted
   several times faster, with every tree where it was.
+
+## 24 December 2026 (living towns)
+- Marcus: Bree, Staddle, Combe and Archet look good; build the rest. "Make sure the cities doesn't seem empty. NPCs should have a schedule and be seen doing different things."
+- Everyone has a home, a trade near it, a meal at noon, an evening (the inn, a bench, a talk) and a bed. The days are worked out ahead (baked), walks and all, so playing costs little: only those within 170 m are there in the flesh.
+- The moves of work are made in code over each person's own idle and walk (no new captures, no new model files, so the people pack is unchanged). They must pass the same joint rules as all moves.
+- Outdoor evenings end by about eight: it is dark by seven in the story's autumn.
