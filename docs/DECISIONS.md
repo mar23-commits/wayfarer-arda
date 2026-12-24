@@ -441,3 +441,8 @@ What was decided and why. Newest first.
   - Staddle has some more cottages round its green (`round_green`), which the plan leaves open: the green was a bare field.
   - Archet's palisade is on the plan but in no book, and the plan says to ask: left out until Marcus says.
   - Combe's lane to the Road, and the lanes from Staddle to Combe and from Archet to the Greenway, are ours.
+- 24 Dec 2026 (light woods): trees are drawn in three ways (`world/flora.gd`): whole within 95 m, lighter
+  to 520 m, a trunk and a few sprays beyond, with shadows always from a lighter tree. Deep in the Chetwood
+  a view went from 47 to 9 million triangles and looks the same. The cells round the camera are drawn in
+  64 m tiles, made as one comes near. `Scatter.cell` asks its slow questions last: the land is planted
+  several times faster, with every tree where it was.

@@ -108,6 +108,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
 		"test_hedges_are_solid",
+		"test_woods_are_light_to_draw",
 		"test_the_woodland_floor",
 		"test_no_leaf_floats_beside_its_tree",
 		"test_cloaks_hang_behind",
@@ -4570,6 +4571,58 @@ func test_cloaks_hang_behind() -> void:
 ## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
 ## on the twig, every twig starts at the middle of the lower edge, and that edge is held on a limb
 ## of the tree. Trees come in four ages, none dearer to draw than the one size there was before.
+## Deep in the Chetwood the trees once came to 47 million triangles. A tree is now whole only close
+## by; and however it is drawn, no tree is ever missing or drawn twice.
+func test_woods_are_light_to_draw() -> void:
+	var c := Scatter.cell_of(WorldLayout.CHETWOOD_CENTRE)
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var flora := Flora.new()
+	flora.make_models()
+	flora._build_cell(heights(), mask, c)
+	var wanted := {}
+	for pl: Dictionary in Scatter.cell(heights(), mask, c):
+		if Scatter.is_tree(pl.kind) and pl.variant != TreeFactory.Age.SAPLING:
+			wanted[[pl.kind, pl.variant]] = wanted.get([pl.kind, pl.variant], 0) + 1
+	var trees := 0
+	for n: int in wanted.values():
+		trees += n
+	check(trees > 300, "a wood of %d trees" % trees)
+	var eye := WorldLayout.MIN + (Vector2(c) + Vector2(0.5, 0.5)) * Scatter.CELL
+	check(Flora.cell_distance(eye, c) == 0.0 and is_equal_approx(Flora.cell_distance(eye + Vector2(Scatter.CELL, 0), c), Scatter.CELL * 0.5), "distance to a cell")
+	flora.update_tiles(eye)
+	var tiles: Node3D = flora._tiles[c].root
+	var whole: Node3D = flora._whole[c]
+	check(tiles.visible and not whole.visible, "the cell one stands in is drawn in tiles")
+	check((flora._tiles[c].left as Array).is_empty(), "and all of them at once after a leap")
+	for part: Array in [[tiles, [10.0, 94.0, 96.0, 400.0]], [whole, [120.0, 519.0, 521.0, 1200.0]]]:
+		for d: float in part[1]:
+			var seen := 0
+			var shade := 0
+			for mmi: MultiMeshInstance3D in (part[0] as Node3D).get_children():
+				if mmi.visibility_range_end == Flora.SAPLING_END or d < mmi.visibility_range_begin or d >= mmi.visibility_range_end:
+					continue
+				if mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+					shade += mmi.multimesh.instance_count
+				else:
+					seen += mmi.multimesh.instance_count
+			check(seen == trees, "at %d m every tree is drawn once (%d of %d)" % [d, seen, trees])
+			check(shade == (trees if d < Flora.TREE_MID else 0), "and casts one shadow, but not from very far (%d)" % shade)
+	check(Flora.triangles(TreeFactory.build(TreeFactory.Kind.OAK, 3018, 2)) == Flora.triangles(TreeFactory.build(TreeFactory.Kind.OAK, 3018, 1)), "a tree asked for in more detail than there is comes whole (the Party Tree)")
+	for key: Array in flora._tree_far:
+		var near := Flora.triangles(flora._tree_near[key])
+		var far := Flora.triangles(flora._tree_far[key])
+		var faint := Flora.triangles(flora._tree_faint[key])
+		check(far < near * 0.5 and faint < far * 0.55, "each way of drawing a tree is much lighter than the last (%d, %d, %d)" % [near, far, faint])
+	# Walking off: whole again. A walk toward it: tiles are ready before they are needed.
+	flora.update_tiles(eye + Vector2(Scatter.CELL * 0.5 + Flora.TILES_FROM + 5.0, 0))
+	check(whole.visible and not tiles.visible, "farther off the cell is drawn whole")
+	flora.update_tiles(eye + Vector2(3000, 0))
+	check(not flora._tiles.has(c) and whole.visible, "and its tiles are given back")
+	for k in 16:
+		flora.update_tiles(eye + Vector2(Scatter.CELL * 0.5 + Flora.TILES_READY - 5.0 - k * 5.0, 0))
+	check(whole.visible and (flora._tiles[c].left as Array).is_empty(), "its tiles are made while one is still coming")
+	flora.free()
+
 ## The woods' floor: ferns in the woods, and nothing lying there that is too heavy to draw by the
 ## hundred (the logs had 100,000 triangles each).
 func test_the_woodland_floor() -> void:
