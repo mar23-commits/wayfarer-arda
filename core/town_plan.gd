@@ -219,6 +219,35 @@ static func areas(kind: String, inside_only := true) -> Array:
 			out.append(pts)
 	return out
 
+static var _crofts: Array = []
+## The crofts: strips of the townsfolk's own ground behind their plots, as long as there is room:
+## {pos, size, facing, of: the plot's number}.
+static func crofts(hm: HeightMap) -> Array:
+	if not _crofts.is_empty():
+		return _crofts
+	var out: Array = []
+	var solid := buildings(hm)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	for i in plots().size():
+		var p: Dictionary = plots()[i]
+		var fwd := Vector2(sin(p.facing), cos(p.facing))
+		var right := Vector2(fwd.y, -fwd.x)
+		var long := rng.randf_range(24.0, 44.0)
+		while long >= 12.0:
+			var c := {"pos": p.pos - fwd * (float(p.size.y) + long) * 0.5, "size": Vector2(p.size.x, long), "facing": p.facing, "of": i}
+			var clear := not touches(c, out, -0.6) and not touches(c, plots().slice(0, i) + plots().slice(i + 1), -0.6) and not touches(c, solid, 0.0)
+			for j in 6:
+				for side: float in [-0.5, 0.0, 0.5]:
+					var q: Vector2 = c.pos + fwd * (j / 5.0 - 0.5) * long + right * side * float(p.size.x)
+					clear = clear and WorldLayout.town_ellipse(q) < 0.9 and WorldLayout.street_distance(q, 6.0) > 3.0 and WorldLayout.road_distance(q) > 9.0 and _off_holes({"pos": q, "size": Vector2.ZERO}) and not in_yard(q)
+			if clear:
+				out.append(c)
+				break
+			long -= 4.0
+	_crofts = out
+	return out
+
 const FENCE_STEP := 2.4
 static var _fences: Array = []
 ## The walls and fences of the town: [from, to, kind] for each short length, kind "stone" (a dry
@@ -241,6 +270,12 @@ static func fences(hm: HeightMap) -> Array:
 		var mid := c[2].lerp(c[3], 0.5)
 		runs.append([PackedVector2Array([mid, c[2] if way_in else c[3]]), kind, k])
 		k += 1
+	# Behind each plot its croft: a long narrow walled strip running back, with a gap to go through.
+	for c: Dictionary in crofts(hm):
+		var q := corners(c)     # back left, back right, front right, front left
+		var kind := "stone" if int(c.of) % 3 != 1 else "rails"
+		runs.append([PackedVector2Array([q[3], q[0], q[0].lerp(q[1], 0.35)]), kind, int(c.of)])
+		runs.append([PackedVector2Array([q[0].lerp(q[1], 0.65), q[1], q[2]]), kind, int(c.of)])
 	for kind: String in ["orchard", "pasture", "garden"]:
 		for a: PackedVector2Array in areas(kind):
 			var ring := a.duplicate()

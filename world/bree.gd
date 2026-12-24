@@ -1105,7 +1105,13 @@ func _beds(list: Array, greens: SurfaceTool, rng: RandomNumberGenerator) -> void
 		for k in n:
 			var p := from + fwd * (float(k) + 0.5) / n * long
 			var y := hm.height(p.x, p.y)
-			_box(earth, Transform3D(Basis(Vector3.UP, b.facing), Vector3(p.x, y, p.y)), Vector3.ZERO, Vector3(b.size.x, 0.26, long / n + 0.02), 0.6)
+			var ahead := p + fwd * 0.5
+			var behind := p - fwd * 0.5
+			var side := Vector2(fwd.y, -fwd.x) * 0.5
+			var along := Vector3(fwd.x, hm.height(ahead.x, ahead.y) - hm.height(behind.x, behind.y), fwd.y).normalized()
+			var across := Vector3(side.x * 2.0, hm.height(p.x + side.x, p.y + side.y) - hm.height(p.x - side.x, p.y - side.y), side.y * 2.0)
+			var up := along.cross(across).normalized()   # the ridge lies on the slope
+			_box(earth, Transform3D(Basis(up.cross(along).normalized(), up, along), Vector3(p.x, y, p.y)), Vector3.ZERO, Vector3(b.size.x, 0.28, long / n + 0.05), 0.6)
 			for j in 3:
 				var at := Vector3(p.x, y + 0.24, p.y) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
 				TreeFactory._card(greens, rng, at, rng.randf_range(0.28, 0.5), Vector3(rng.randf_range(-0.7, 0.7), 1.0, rng.randf_range(-0.7, 0.7)).normalized())
