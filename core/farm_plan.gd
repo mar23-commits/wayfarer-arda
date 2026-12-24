@@ -70,6 +70,20 @@ const LONE := [
 const FARM_FOLK := {"gardener": 2, "washer": 1, "water": 1, "woodcutter": 1}
 const FOLK_OF := {"farm": FARM_FOLK, "shepherd": {"woodcutter": 1}, "charcoal": {"woodcutter": 2}, "lodge": {"sweeper": 1, "woodcutter": 1}, "inn": {"old": 2, "sweeper": 1, "water": 1, "woodcutter": 1, "washer": 1, "piper": 1}, "hay_barn": {}}
 
+## The High Hay's north end: from the hedge's corner to the Brandywine, with Buckland's gate where the
+## lane goes through (built by world/west_land.gd).
+const HAY_NORTH_Z := 172.0
+const HAY_NORTH_X := Vector2(-1613.0, -1224.4)
+const HAY_NORTH_GATE := Vector2(-1284.25, HAY_NORTH_Z)
+const HAY_NORTH_GAP := 4.2       # metres of hedge left out on either side of the gate's middle
+const HAY_THICK := 3.6
+
+static func hay_boxes() -> Array:
+	var out: Array = []
+	for e: Vector2 in [Vector2(HAY_NORTH_X.x, HAY_NORTH_GATE.x - HAY_NORTH_GAP), Vector2(HAY_NORTH_GATE.x + HAY_NORTH_GAP, HAY_NORTH_X.y)]:
+		out.append({"pos": Vector2((e.x + e.y) * 0.5, HAY_NORTH_Z), "size": Vector2(e.y - e.x, HAY_THICK), "facing": 0.0, "kind": "hay"})
+	return out
+
 const EDGE := 1.0      # metres a building keeps off a track's edge
 
 static var _all: Array = []
@@ -272,8 +286,6 @@ static func _grow(p: Dictionary) -> void:
 		runs.append([ring, p.yard[1], -1])
 	if p.has("fold"):
 		runs.append([p.fold, "stone", -1])
-	if p.id == "hay_gate":      # the Hay's end, down to the lane and on beyond it: Buckland's gate
-		runs.append([PackedVector2Array([Vector2(WorldLayout.high_hay_x(170.0), 171.0), Vector2(-1250.0, 172.0), Vector2(-1285.0, 172.0), Vector2(-1335.0, 170.0)]), "hedge", -1])
 	var gates := PackedVector2Array()      # each field's way in, on the side nearest a track
 	for f: Array in p.fields:
 		gates.append(_field_gate(f[1], p.ways))
@@ -336,6 +348,10 @@ static func lived_ground() -> Array:
 		for w: Dictionary in p.ways:
 			for q: Vector2 in w.pts:
 				spots.append([q, 6.0])
+	var x := HAY_NORTH_X.x
+	while x < HAY_NORTH_X.y:      # (nothing wild grows through the High Hay)
+		spots.append([Vector2(x, HAY_NORTH_Z), 7.0])
+		x += 5.0
 	return [spots, rings]
 
 ## A place as DayPlan.town wants it.
@@ -385,7 +401,7 @@ static func town(id: String, hm: HeightMap) -> Dictionary:
 	var kept: Array = []
 	for s: Array in story_spots(id):
 		kept.append({"pos": s[0], "size": Vector2.ONE * float(s[1]) * 2.0, "facing": 0.0, "open": true})
-	return {"id": id, "box": box, "ways": ways_, "homes": homes, "blocks": p.houses + p.works, "holes": holes, "fences": p.fences, "beds": p.beds, "trees": p.trees, "ricks": p.ricks, "pastures": p.fields.filter(func(f): return f[0] == "pasture").map(func(f): return f[1]) + ([p.fold] if p.has("fold") else []),
+	return {"id": id, "box": box, "ways": ways_, "homes": homes, "blocks": p.houses + p.works + (hay_boxes() if id == "hay_gate" else []), "holes": holes, "fences": p.fences, "beds": p.beds, "trees": p.trees, "ricks": p.ricks, "pastures": p.fields.filter(func(f): return f[0] == "pasture").map(func(f): return f[1]) + ([p.fold] if p.has("fold") else []),
 		"wet": func(q: Vector2) -> bool: return WorldLayout.brandywine_distance(q) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 2.0 or WorldLayout.water_closest(q).x < 6.0,
 		"kept": kept, "green": p.well if p.well != Vector2.INF else ways_[0].pts[0], "well": p.well, "inn": inn, "gates": [], "smithy": smithy,
 		"barns": p.works.filter(func(w): return w.kind in ["barn", "stable", "byre"]), "fish": [], "wares": ["greens"] if p.folk.has("seller") else [],

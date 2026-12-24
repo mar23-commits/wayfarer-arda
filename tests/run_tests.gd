@@ -929,6 +929,10 @@ func test_a_day_in_every_town() -> void:
 		for trade: String in t.trades:
 			planned += int(t.trades[trade])
 		check(folk.size() >= planned * 0.85, "%s: hardly anyone is without a way to their work (%d of %d)" % [id, folk.size(), planned])
+		var in_way: Array = days.things.filter(func(q): return t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, q.pos)[0]) < float(w.half) - 0.4))
+		check(in_way.is_empty(), "%s: nothing is left standing in a street %s" % [id, in_way.map(func(q): return [q.kind, q.pos])])
+		if not t.inn.is_empty():
+			check(days.things.any(func(q): return q.kind == "table" and q.pos.distance_to(t.inn.door) < 24.0), "%s: a table before the inn" % id)
 		var solid: Array = t.blocks
 		var at_ten := {}
 		var night := 0
@@ -1026,13 +1030,25 @@ func test_farms_between_the_towns() -> void:
 				check(not all.any(func(h): return TownPlan._near_box(h, q) < 0.2), "%s: the wall at %s runs through no building" % [id, q])
 		for s: Array in FarmPlan.story_spots(id):
 			check(not p.works.any(func(h): return TownPlan._near_box(h, s[0]) < float(s[1])) and not p.trees.any(func(t): return t.pos.distance_to(s[0]) < float(s[1])), "%s: the tale's ground at %s is open" % [id, s[0]])
+	# Buckland's gate: the Hay runs from its corner to the river, and only the lane goes through.
+	check(absf(FarmPlan.HAY_NORTH_X.y - WorldLayout.high_hay_x(WorldLayout.BUCKLAND_Z.x)) < 3.0, "the Hay's two sides meet")
+	check(WorldLayout.brandywine_distance(Vector2(FarmPlan.HAY_NORTH_X.x, FarmPlan.HAY_NORTH_Z)) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 1.0, "it ends in the river")
+	for b: Dictionary in FarmPlan.hay_boxes():
+		for w: Dictionary in VillagePlan.ways() + FarmPlan.ways():
+			for i in w.pts.size() - 1:
+				for k in 4:
+					check(TownPlan._near_box(b, (w.pts[i] as Vector2).lerp(w.pts[i + 1], k / 4.0)) > float(w.half) - 0.6, "no way runs into the Hay at %s" % w.pts[i])
+		for h: Dictionary in others + before:
+			check(TownPlan._near_box(b, h.pos) > 6.0, "no building stands in the Hay")
+	check(VillagePlan.way_distance(FarmPlan.HAY_NORTH_GATE, 8.0) <= 0.0, "the lane goes through the gate")
 	check(FarmPlan.bridge_inn_up(0), "the Bridge Inn stands when the tale opens")
 
 ## Hens, dogs and cats by the houses, sheep and cows in the pastures: on free ground, not in a wall or
 ## a way, and not so many that they weigh.
 func test_animals_of_the_towns() -> void:
 	var hm := heights()
-	for id: String in DayPlan.TOWNS:
+	var kinds_all := {}
+	for id: String in DayPlan.places():
 		var days := DayPlan.load_days(id)
 		var beasts: Array = days.get("animals", [])
 		var t := DayPlan.town(id, hm)
@@ -1046,13 +1062,17 @@ func test_animals_of_the_towns() -> void:
 			check(FarmAnimal.KINDS.has(a.kind), "%s is a beast we have" % a.kind)
 			if t.blocks.any(func(b): return b.pos.distance_squared_to(a.pos) < 900.0 and TownPlan._near_box(b, a.pos) < 0.3):
 				wrong.append(a)
-			elif t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half) - 0.4):      # (the ground is known to half a metre)
+			elif t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half) - 0.4):      # (the ground is known to the metre)
 				wrong.append(a)
 			var crowd := beasts.filter(func(o): return o.pos.distance_squared_to(a.pos) < 2500.0).size()
 			check(crowd <= 26, "%s: not too many beasts in one place (%d)" % [id, crowd])
 		check(wrong.is_empty(), "%s: no beast in a wall or on a street %s" % [id, wrong])
+		kinds_all.merge(kinds)
+		if not t.pastures.is_empty():
+			check(kinds.has("sheep") or kinds.has("cow"), "%s: beasts in the pasture" % id)
 		if t.homes.size() > 8:
 			check(kinds.has("hen") and kinds.has("dog"), "%s has hens and a dog (%s)" % [id, kinds])
+	check(kinds_all.size() == 5, "every kind of beast is somewhere (%s)" % [kinds_all.keys()])
 	var budget := {"hen": 12000, "cat": 8000, "dog": 9500, "sheep": 6000, "cow": 7000}
 	for kind: String in FarmAnimal.KINDS:
 		var one := FarmAnimal.new()

@@ -34,6 +34,17 @@ static func save_days(id: String, days: Dictionary) -> void:
 
 ## What a town is to those who live in it. `trades`: how many of each (see _trade).
 static func town(id: String, hm: HeightMap) -> Dictionary:
+	var t := _town(id, hm)
+	if id != "bree" and not t.is_empty():      # the great Road is a street too, where it passes a place
+		var on := PackedVector2Array()
+		for p: Vector2 in WorldLayout.road_samples(6.0):
+			if t.box.has_point(p):
+				on.append(p)
+		if on.size() > 1:
+			t.ways = t.ways + [{"pts": on, "half": WorldLayout.ROAD_WIDTH * 0.5}]
+	return t
+
+static func _town(id: String, hm: HeightMap) -> Dictionary:
 	if id == "bree":
 		return _bree(hm)
 	if id == "rivendell":
@@ -222,7 +233,8 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 			var a: Vector2 = line[(i * 5 + tries * 3) % line.size()]
 			var n: Vector2 = (line[mini(line.find(a) + 1, line.size() - 1)] - line[maxi(line.find(a) - 1, 0)]).normalized().orthogonal() * (1.0 if (i + tries) % 2 == 0 else -1.0)
 			var p := a + n * (float(road.half) + 1.5)
-			if g.clear(p, 1.5 * k, TownGround.SOLID | TownGround.THING) and g.is_level(p, 1.5, 0.16) and not things.any(func(q): return q.pos.distance_to(p) < 5.0):
+			if g.clear(p, 1.5 * k, TownGround.SOLID | TownGround.THING) and g.is_level(p, 1.5, 0.16) and not things.any(func(q): return q.pos.distance_to(p) < 5.0) \
+					and not t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, p)[0]) < float(w.half) + 0.9):
 				best = p
 				mid = a
 				break
@@ -238,6 +250,9 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 	if not t.smithy.is_empty():
 		var f: float = t.smithy.facing
 		var p: Vector2 = g.find(_off(t.smithy.pos, f, 0.0, float(t.smithy.size.y) * 0.5 + 2.6), 1.3, 9.0, TownGround.SOLID | TownGround.THING)
+		if p != Vector2.INF and t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, p)[0]) < float(w.half) + 1.3):
+			var off := g.find(p, 1.6, 12.0, TownGround.SOLID | TownGround.THING | TownGround.WAY)
+			p = off if off != Vector2.INF else p
 		if p != Vector2.INF:
 			var fp := _off(p, f, 1.5 * k, 0.0)
 			g.add_disc(p, 1.6, TownGround.KEPT)
@@ -250,7 +265,7 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 			out.anvils.append({"pos": p, "facing": f, "forge": fp if forge else Vector2.INF})
 	# Tables and benches before the inn (or on the green), benches here and there along the ways.
 	var sit := func(at: Vector2, facing: float, table: bool, reach: float) -> void:
-		var p := g.find(at, (1.9 if table else 1.5) * k, reach, TownGround.SOLID | TownGround.THING | TownGround.BED | TownGround.KEPT | (0 if table else TownGround.WAY))
+		var p := g.find(at, (1.9 if table else 1.5) * k, reach, TownGround.SOLID | TownGround.THING | TownGround.BED | TownGround.KEPT | TownGround.WAY)
 		if p == Vector2.INF:
 			return
 		if table:
@@ -267,7 +282,7 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 			g.add_box({"pos": p, "size": Vector2(1.7, 0.4) * k, "facing": facing}, TownGround.THING, 0.0)
 	if not t.inn.is_empty():
 		for x: float in [-6.0, 6.0, 10.5]:
-			sit.call(_off(t.inn.door, t.inn.facing, x, 2.6), t.inn.facing, true, 5.0)
+			sit.call(_off(t.inn.door, t.inn.facing, x, 2.6), t.inn.facing, true, 9.0)
 	else:
 		sit.call(t.green + Vector2(4.5, 2.0), rng.randf() * TAU, true, 9.0)
 	for a: float in [0.6, 2.7, 4.6]:
@@ -474,7 +489,9 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 		var box := Rect2(ring[0], Vector2.ZERO)
 		for q: Vector2 in ring:
 			box = box.expand(q)
-		var kind := "cow" if k % 3 == 2 else "sheep"
+		var kind := "cow" if (k + int(t.seed)) % 5 in [1, 3] and not String(t.id).begins_with("hut") else "sheep"
+		var edge := ring.duplicate()
+		edge.append(ring[0])
 		var want := rng.randi_range(3, 5) if kind == "cow" else rng.randi_range(5, 9)
 		var mid := box.position + box.size * Vector2(rng.randf_range(0.35, 0.65), rng.randf_range(0.35, 0.65))
 		for tries in 60:
@@ -482,7 +499,13 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 				break
 			var p := mid + Vector2.from_angle(rng.randf() * TAU) * (3.0 + 16.0 * rng.randf())
 			var r := 1.5 if kind == "cow" else 0.9
-			if not Geometry2D.is_point_in_polygon(p, ring) or not g.clear(p, r) or not g.is_level(p, r, 0.5):
+			if not Geometry2D.is_point_in_polygon(p, ring) or float(WorldLayout.line_closest(edge, p)[0]) < r + 0.6 or not g.is_level(p, r, 0.5):
+				continue
+			if t.box.grow(-3.0).has_point(p):
+				if not g.clear(p, r):
+					continue
+			elif out.any(func(o): return o.pos.distance_to(p) < r * 2.0) or t.trees.any(func(q): return q.pos.distance_to(p) < r + 1.0) or t.ricks.any(func(q): return q.pos.distance_to(p) < r + 3.0) \
+					or t.blocks.any(func(b): return TownPlan._near_box(b, p) < r) or VillagePlan.way_distance(p, 8.0) < r:      # (a pasture beyond the ground known to the walkers)
 				continue
 			out.append({"kind": kind, "pos": p, "reach": 0.0, "facing": rng.randf() * TAU})
 			g.add_disc(p, r, TownGround.THING)
