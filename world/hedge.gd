@@ -9,7 +9,7 @@ extends RefCounted
 const LENGTH := 40.0         # metres of hedge in one mesh
 const SPRAYS_END := 170.0    # the sprays are drawn to about this far
 const FOOT := 0.35           # the body starts this far under the ground
-const SPRAYS := 0.95         # sprays to a square metre of hedge
+const SPRAYS := 1.3         # sprays to a square metre of hedge
 # The cut across a hedge: x in half widths, y in heights, from the left foot over the top.
 const CUT := [Vector2(-0.8, 0.0), Vector2(-1.0, 0.3), Vector2(-0.9, 0.68), Vector2(-0.45, 0.95),
 		Vector2(0.45, 0.95), Vector2(0.9, 0.68), Vector2(1.0, 0.3), Vector2(0.8, 0.0)]
@@ -124,7 +124,7 @@ static func _sprays(st: SurfaceTool, r0: PackedVector3Array, r1: PackedVector3Ar
 	var want := out.length() * SPRAYS * (1.35 if float(CUT[j].y) > 0.6 else 1.0)   # thickest along the top
 	out = out.normalized()
 	for k in int(want) + (1 if rng.randf() < fposmod(want, 1.0) else 0):
-		var size := rng.randf_range(0.75, 1.15) * clampf(height / 2.4, 0.75, 1.3)
-		var c := r0[j] + u * rng.randf() + v * rng.randf() + out * rng.randf_range(0.0, 0.16)
-		var lean := Vector3(rng.randf_range(-0.55, 0.55), rng.randf_range(-0.1, 0.7), rng.randf_range(-0.55, 0.55))
-		TreeFactory._card(st, rng, c - origin, size, (out + lean).normalized())
+		var size := rng.randf_range(0.65, 0.95) * clampf(height / 2.4, 0.7, 1.2)
+		var c := r0[j] + u * rng.randf() + v * rng.randf() - out * 0.08   # its twig comes out of the body
+		var lean := Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.1, 0.8), rng.randf_range(-0.9, 0.9))
+		TreeFactory._spray(st, rng, c - origin, (out * 0.6 + lean).normalized(), size, (out + lean * 0.3).normalized())

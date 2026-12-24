@@ -1,4 +1,4 @@
-// The body of a hedge (world/hedge.gd): solid, painted with two layers of the leaf atlas over the
+// The body of a hedge (world/hedge.gd): solid, painted with two layers of close leaves (LeafAtlas.dense) over the
 // dark inside, so it reads as leaves and nothing shows through it.
 shader_type spatial;
 render_mode diffuse_burley;
@@ -16,8 +16,8 @@ vec3 leaf(vec4 t) {
 }
 
 void fragment() {
-	vec4 deep = texture(atlas, UV * 0.62 + vec2(0.37, 0.21));
-	vec4 near = texture(atlas, vec2(UV.y, UV.x) * 0.47);
+	vec4 deep = texture(atlas, UV * 0.95 + vec2(0.37, 0.21));
+	vec4 near = texture(atlas, vec2(UV.y, UV.x) * 0.77);
 	vec3 inside = mix(twigs, leaf_a, leaf_left) * 0.5;
 	vec3 c = mix(inside, leaf(deep) * 0.8, deep.a * leaf_left);
 	c = mix(c, leaf(near) * 1.1, near.a * leaf_left);

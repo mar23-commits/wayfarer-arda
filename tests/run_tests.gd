@@ -107,6 +107,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
 		"test_hedges_are_solid",
+		"test_no_leaf_floats_beside_its_tree",
 		"test_cloaks_hang_behind",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
@@ -4479,6 +4480,105 @@ func test_cloaks_hang_behind() -> void:
 	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP:\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
 	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
 		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
+
+## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
+## on the twig, every twig starts at the middle of the lower edge, and that edge is held on a limb
+## of the tree. Trees come in four ages, none dearer to draw than the one size there was before.
+func test_no_leaf_floats_beside_its_tree() -> void:
+	for tex: ImageTexture in [LeafAtlas.broad(), LeafAtlas.needles()]:
+		var img := tex.get_image()
+		var half := LeafAtlas.SIZE / 2
+		for q in 4:
+			var ox := (q % 2) * half
+			var oy := (q / 2) * half
+			var seen := PackedByteArray()
+			seen.resize(half * half)
+			var all := 0
+			for y in half:
+				for x in half:
+					if img.get_pixel(ox + x, oy + y).a > 0.5:
+						seen[y * half + x] = 1
+						all += 1
+			var stack := PackedInt32Array()
+			for x in range(int(half * 0.46), int(half * 0.54)):
+				if seen[(half - 2) * half + x] == 1:
+					stack.append((half - 2) * half + x)
+			var held := 0
+			while not stack.is_empty():
+				var i := stack[-1]
+				stack.remove_at(stack.size() - 1)
+				if seen[i] != 1:
+					continue
+				seen[i] = 2
+				held += 1
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var x: int = i % half + dx
+						var y: int = i / half + dy
+						if x >= 0 and y >= 0 and x < half and y < half and seen[y * half + x] == 1:
+							stack.append(y * half + x)
+			check(all > half * half * 0.12 and held > all * 0.995, "spray %d: all its leaves hang on the twig (%d of %d dots)" % [q, held, all])
+	for kind: int in TreeFactory.Kind.values():
+		var tall := 0.0
+		for age: int in TreeFactory.Age.values():
+			var who := "kind %d age %d" % [kind, age]
+			var tree := TreeFactory.grow(kind, 100 * kind + age, age)
+			var worst := 0.0
+			for sp: Array in tree.sprays:
+				var near := INF
+				for limb: Array in tree.limbs:
+					var pts: Array = limb[0]
+					for i in pts.size() - 1:
+						near = minf(near, (sp[0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(sp[0], pts[i], pts[i + 1])))
+				worst = maxf(worst, near)
+			check(worst < 0.01, "%s: every spray is held on a limb (%.3f m off)" % [who, worst])
+			var trunk: Array = tree.limbs[0][0]
+			for limb: Array in tree.limbs.slice(1):
+				var near := INF
+				for other: Array in tree.limbs:
+					if int(other[3]) == int(limb[3]) - 1:
+						for i in (other[0] as Array).size() - 1:
+							near = minf(near, (limb[0][0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(limb[0][0], other[0][i], other[0][i + 1])))
+				if near > 0.01:
+					check(false, "%s: a limb hangs loose" % who)
+					break
+			if age >= TreeFactory.Age.GROWN:
+				var lowest := INF
+				var leaves := TreeFactory.build(kind, 100 * kind + age, 1, age).surface_get_arrays(1)
+				for v: Vector3 in leaves[Mesh.ARRAY_VERTEX]:
+					lowest = minf(lowest, v.y)
+				check(lowest * 0.8 > 2.0, "%s: one can walk under it (lowest leaf %.1f m)" % [who, lowest])
+			check((trunk[-1] as Vector3).y > tall, "%s is taller than the younger ones" % who)
+			tall = (trunk[-1] as Vector3).y
+			for detail in 2:
+				var m := TreeFactory.build(kind, 100 * kind + age, detail, age)
+				var tris := 0
+				for s in m.get_surface_count():
+					var arr := m.surface_get_arrays(s)
+					var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+					var idx = arr[Mesh.ARRAY_INDEX]
+					var order: PackedInt32Array = idx if idx else PackedInt32Array(range(v.size()))
+					tris += order.size() / 3
+					if s == 0:
+						var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+						var wrong := 0
+						for i in range(0, order.size(), 3):
+							var a := order[i]
+							if (v[order[i + 2]] - v[a]).cross(v[order[i + 1]] - v[a]).dot(n[a] + n[order[i + 1]] + n[order[i + 2]]) < -1e-9:
+								wrong += 1
+						check(wrong < order.size() / 3 * 0.02, "%s: the bark shows its outside (%d wrong)" % [who, wrong])
+				check(tris < (9000 if detail == 1 else 1600), "%s detail %d is cheap (%d triangles)" % [who, detail, tris])
+	# Every age is about in a wood, and a sapling can be walked through.
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var ages := [0, 0, 0, 0]
+	for pl in Scatter.cell(heights(), mask, Scatter.cell_of(WorldLayout.CHETWOOD_CENTRE)):
+		if Scatter.is_tree(pl.kind):
+			ages[pl.variant] += 1
+	check(ages.all(func(n: int) -> bool: return n > 25), "the Chetwood has trees of every age %s" % [ages])
+	check(Scatter.solid_radius(Scatter.Item.OAK, 1.0, 0) == 0.0 and Scatter.solid_radius(Scatter.Item.OAK, 1.0, 3) > Scatter.solid_radius(Scatter.Item.OAK, 1.0, 1), "an old trunk is wider than a young one")
+	for item: int in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE]:
+		for age in [1, 2, 3]:
+			check(absf(float(Scatter.TRUNKS[item][age]) - float(TreeFactory.HABIT[item][age][2]) * 1.25) < 0.08, "the solid trunk is as wide as the drawn one (%d, %d)" % [item, age])
 
 ## A hedge is a thick, solid thing (Bree's was loose leaf cards one could see through, and they blew
 ## off sideways on high ground): every hedge is grown by world/hedge.gd, a closed body with sprays

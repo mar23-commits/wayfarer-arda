@@ -2152,9 +2152,6 @@ func _build_stumps() -> void:
 	var cut := StandardMaterial3D.new()
 	cut.albedo_color = Color(0.78, 0.66, 0.48)
 	cut.roughness = 1.0
-	var leaf := TreeFactory.leaf_material(TreeFactory.Kind.OAK)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1420
 	var stumps := ShirePlan.lane_stumps()
 	for i in stumps.size():
 		var p: Vector2 = stumps[i]
@@ -2174,25 +2171,13 @@ func _build_stumps() -> void:
 		top.height = 0.02
 		top.radial_segments = 10
 		_part(stump, top, cut, Vector3(0, 0.555, 0))
-		# The young tree beside it: a thin stem and a few leaf cards.
+		# The young tree beside it.
 		var sapling := Node3D.new()
 		add_child(sapling)
 		sapling.position = Vector3(p.x + 0.7, hm.height(p.x + 0.7, p.y), p.y)
-		var stem := CylinderMesh.new()
-		stem.top_radius = 0.02
-		stem.bottom_radius = 0.035
-		stem.height = 1.6
-		stem.radial_segments = 6
-		_part(sapling, stem, bark, Vector3(0, 0.8, 0))
-		var crown := SurfaceTool.new()
-		crown.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for k in 5:
-			var c := Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(1.2, 1.7), rng.randf_range(-0.2, 0.2))
-			TreeFactory._card(crown, rng, c, rng.randf_range(0.5, 0.7), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
-		var cmesh := MeshKit.finish(crown)
-		cmesh.surface_set_material(0, leaf)
 		var mi := MeshInstance3D.new()
-		mi.mesh = cmesh
+		mi.mesh = TreeFactory.build(TreeFactory.Kind.OAK, 1420 + i, 1, TreeFactory.Age.SAPLING)
+		mi.rotation.y = i * 1.3
 		sapling.add_child(mi)
 		var key := "sapling_%d" % (i + 1)
 		var u := Usable.new()
@@ -2299,9 +2284,11 @@ func _build_party_field() -> void:
 	rng.seed = 3020
 	var crown := SurfaceTool.new()
 	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 18:
-		var c := Vector3(rng.randf_range(-0.55, 0.55), rng.randf_range(1.2, 2.7), rng.randf_range(-0.55, 0.55))
-		TreeFactory._card(crown, rng, c, rng.randf_range(0.75, 1.05), Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized())
+	for k in 40:   # sprays all up the stem, longest in the middle
+		var a := k * 2.4
+		var t := k / 39.0
+		var dir := Vector3(cos(a), 0.35 + t * 1.6, sin(a)).normalized()
+		TreeFactory._spray(crown, rng, Vector3(0, lerpf(1.1, 2.58, t), 0), dir, rng.randf_range(0.8, 1.0) * (1.1 - absf(t - 0.35) * 0.7), dir)
 	# A few slim limbs out from the stem under the crown.
 	for k in 4:
 		var limb := CylinderMesh.new()
