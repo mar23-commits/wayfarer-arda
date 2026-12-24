@@ -48,14 +48,36 @@ func setup(heights: HeightMap) -> void:
 	for q: Dictionary in _quarters([], [], [], [], RivendellPlan.beds()):
 		_build(q.houses, q.salt, q)
 	trees += RivendellPlan.trees()
+	# The farms, huts and hamlets between the towns (core/farm_plan.gd).
+	for p: Dictionary in FarmPlan.places():
+		var n0 := get_child_count()
+		for q: Dictionary in _quarters(p.houses, p.works, p.fences, p.ricks, p.beds):
+			_build(q.houses, q.salt, q)
+		if p.well != Vector2.INF:
+			_well(p.well)
+		if p.id == "bridge_inn":      # the Chief's Men pull it down (set_bridge_inn)
+			for i in range(n0, get_child_count()):
+				_bridge_inn.append(get_child(i))
+		trees += p.trees
 	_town_trees(trees)
 	var water := VillageWater.new()
 	add_child(water)
 	water.setup(hm, _mats["stone"], _mats["dressed"], _mats["wood"])
 	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
 	for id: String in ShirePlan.VILLAGES:
-		if not VillagePlan.VILLAGES.has(id):
+		if not VillagePlan.VILLAGES.has(id) and not FarmPlan.has(id):
 			_build(ShirePlan.cottages(hm, id))
+
+var _bridge_inn: Array[Node] = []
+var _bridge_inn_up := true
+## Shows the Bridge Inn, or takes it away: the hobbits find it gone when they come home (FarmPlan.bridge_inn_up).
+func set_bridge_inn(up: bool) -> void:
+	if up == _bridge_inn_up:
+		return
+	_bridge_inn_up = up
+	for n: Node in _bridge_inn:
+		n.visible = up
+		n.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED
 
 ## The town's planted trees: young oaks for the small broad trees of the orchards and gardens, grown
 ## ones by the garths, an old one on the green. Drawn a quarter at a time like the houses, the full

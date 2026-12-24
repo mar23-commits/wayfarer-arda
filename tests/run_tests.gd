@@ -45,6 +45,8 @@ func _init() -> void:
 		"test_townsfolk_of_bree",
 		"test_work_moves",
 		"test_a_day_in_every_town",
+		"test_farms_between_the_towns",
+		"test_animals_of_the_towns",
 		"test_the_day_is_lived",
 		"test_folk_go_home_at_night",
 		"test_the_fallen_door_stone",
@@ -915,7 +917,7 @@ func test_work_moves() -> void:
 func test_a_day_in_every_town() -> void:
 	var hm := heights()
 	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60, "bucklebury": 45, "rivendell": 18}
-	for id: String in DayPlan.PLACES:
+	for id: String in DayPlan.TOWNS:
 		var days := DayPlan.load_days(id)
 		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
 		if days.is_empty():
@@ -974,6 +976,94 @@ func test_a_day_in_every_town() -> void:
 							twice.append("%s %s and %s %s" % [f.trade, stops[0].do, q[1], q[2]])
 					at.append([stops[0].pos, f.trade, stops[0].do])
 			check(twice.is_empty(), "%s at %.1f: no two people in one place %s" % [id, hour, twice])
+
+## The farms, barns and huts between the towns and the hamlets without a plan (core/farm_plan.gd):
+## off the roads and out of the water, touching nothing, on level ground, joined to a road by a track.
+func test_farms_between_the_towns() -> void:
+	var hm := heights()
+	var others := TownPlan.buildings(hm)
+	for id: String in VillagePlan.VILLAGES:
+		others += VillagePlan.houses(hm, id) + VillagePlan.works(id)
+	var before: Array = []
+	var roads: Array = [WorldLayout.road_path()] + VillagePlan.ways().map(func(w): return w.pts)
+	check(FarmPlan.places().filter(func(p): return p.kind == "farm").size() >= 10, "ten farms and more")
+	for id: String in ["stock", "frogmorton", "tuckborough"]:      # (these come from the Road: seen to below)
+		roads += FarmPlan.place(id).ways.filter(func(w): return w.kind == "lane").map(func(w): return w.pts)
+	for id: String in ["stock", "tuckborough"]:
+		check(FarmPlan.place(id).ways.any(func(w): return WorldLayout.road_distance(w.pts[0]) < 6.0), "%s's lane comes from the Road" % id)
+	check(FarmPlan.LONE.all(func(l): return l[1] in ["farm", "hay_barn", "shepherd", "charcoal", "inn", "lodge"]), "only such places stand alone as Marcus's plans allow")
+	for p: Dictionary in FarmPlan.places():
+		var id: String = p.id
+		var all: Array = p.houses + p.works
+		for i in all.size():
+			var h: Dictionary = all[i]
+			var what := "%s: the %s at %s" % [id, h.kind, h.pos]
+			for c: Vector2 in TownPlan.corners(h):
+				check(WorldLayout.road_distance(c) > WorldLayout.ROAD_WIDTH * 0.5 + 0.5, "%s is off the Road (%.1f)" % [what, WorldLayout.road_distance(c)])
+				check(VillagePlan.way_distance(c, 6.0) > 0.2, "%s is off the lanes" % what)
+				for w: Dictionary in p.ways:
+					check(float(WorldLayout.line_closest(w.pts, c)[0]) > float(w.half), "%s is off its own track" % what)
+				check(WorldLayout.water_closest(c).x > 4.0, "%s is out of the water" % what)
+			check(not TownPlan.touches(h, all.slice(0, i) + before + others.filter(func(o): return o.pos.distance_squared_to(h.pos) < 2500.0), 0.0), "%s touches no other" % what)
+			check(TownPlan._slope_under(hm, h) <= 1.0, "%s stands level (%.1f)" % [what, TownPlan._slope_under(hm, h)])
+			check(Scatter.is_kept_clear(h.pos), "%s: no wild tree grows in it" % what)
+		before += all
+		# From a road to the yard on foot.
+		var joined: Array = []
+		var left: Array = p.ways.duplicate()
+		for turn in 6:
+			for w: Dictionary in left.duplicate():
+				if (roads + joined).any(func(r): return minf(WorldLayout.line_closest(r, w.pts[0])[0], WorldLayout.line_closest(r, w.pts[-1])[0]) < 6.0):
+					joined.append(w.pts)
+					left.erase(w)
+		check(left.is_empty(), "%s: every track leads to a road (%d do not)" % [id, left.size()])
+		for h: Dictionary in p.houses:
+			var step := TownPlan.door_point(h) + Vector2(sin(h.facing), cos(h.facing)) * 1.2
+			check(not p.fences.any(func(f): return Geometry2D.get_closest_point_to_segment(step, f[0], f[1]).distance_to(step) < 0.7), "%s: no wall across the door at %s" % [id, h.pos])
+		for f: Array in p.fences:
+			for q: Vector2 in [f[0], f[1], (f[0] + f[1]) * 0.5]:
+				check(WorldLayout.road_distance(q) > WorldLayout.ROAD_WIDTH * 0.5, "%s: the wall at %s is off the Road" % [id, q])
+				check(not all.any(func(h): return TownPlan._near_box(h, q) < 0.2), "%s: the wall at %s runs through no building" % [id, q])
+		for s: Array in FarmPlan.story_spots(id):
+			check(not p.works.any(func(h): return TownPlan._near_box(h, s[0]) < float(s[1])) and not p.trees.any(func(t): return t.pos.distance_to(s[0]) < float(s[1])), "%s: the tale's ground at %s is open" % [id, s[0]])
+	check(FarmPlan.bridge_inn_up(0), "the Bridge Inn stands when the tale opens")
+
+## Hens, dogs and cats by the houses, sheep and cows in the pastures: on free ground, not in a wall or
+## a way, and not so many that they weigh.
+func test_animals_of_the_towns() -> void:
+	var hm := heights()
+	for id: String in DayPlan.TOWNS:
+		var days := DayPlan.load_days(id)
+		var beasts: Array = days.get("animals", [])
+		var t := DayPlan.town(id, hm)
+		if id == "rivendell":
+			check(beasts.is_empty(), "no farm beasts in the hidden valley")
+			continue
+		var kinds := {}
+		var wrong: Array = []
+		for a: Dictionary in beasts:
+			kinds[a.kind] = int(kinds.get(a.kind, 0)) + 1
+			check(FarmAnimal.KINDS.has(a.kind), "%s is a beast we have" % a.kind)
+			if t.blocks.any(func(b): return b.pos.distance_squared_to(a.pos) < 900.0 and TownPlan._near_box(b, a.pos) < 0.3):
+				wrong.append(a)
+			elif t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half) - 0.4):      # (the ground is known to half a metre)
+				wrong.append(a)
+			var crowd := beasts.filter(func(o): return o.pos.distance_squared_to(a.pos) < 2500.0).size()
+			check(crowd <= 26, "%s: not too many beasts in one place (%d)" % [id, crowd])
+		check(wrong.is_empty(), "%s: no beast in a wall or on a street %s" % [id, wrong])
+		if t.homes.size() > 8:
+			check(kinds.has("hen") and kinds.has("dog"), "%s has hens and a dog (%s)" % [id, kinds])
+	var budget := {"hen": 12000, "cat": 8000, "dog": 9500, "sheep": 6000, "cow": 7000}
+	for kind: String in FarmAnimal.KINDS:
+		var one := FarmAnimal.new()
+		get_root().add_child(one)
+		one.setup(kind, 5)
+		var n := 0
+		for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			for s in m.mesh.get_surface_count():
+				n += m.mesh.surface_get_array_index_len(s) / 3
+		check(n > 500 and n <= int(budget[kind]), "a %s is light to draw (%d triangles)" % [kind, n])
+		one.free()
 
 ## The same day lived through (TownLife): nobody jumps from place to place, everyone keeps to the
 ## plan, a body is made only for those near, and a night slept away puts all where they should be.
@@ -1717,7 +1807,7 @@ func test_village_lanes_and_combes_brook() -> void:
 			var kind: String = f.who.get("kind", "")
 			check(kind != "hobbit" or id != "archet", "no hobbits live in Archet")
 			check(kind == "hobbit" or id != "staddle", "Staddle's people are hobbits")
-			check((kind == "shire") == (id in VillagePlan.SHIRE), "and the Shire's are the Shire's own")
+			check((kind == "shire") == (id in VillagePlan.SHIRE or FarmPlan.is_hobbits(id)), "and the Shire's are the Shire's own")
 			for s: Dictionary in f.slots:
 				for q: Dictionary in s.stops:
 					for p: Vector2 in q.way:

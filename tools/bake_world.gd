@@ -6,18 +6,18 @@
 ## Run: godot --headless --path . --script res://tools/bake_world.gd
 ## After a change that touches only part of the land, `-- --only=x0,z0,x1,z1` bakes the heights in
 ## that rectangle again and keeps the rest (and the horizon), and the whole ground mask; add
-## --nomask to leave the mask. The tests check that the baked heights match the rules.
+## --nomask to leave the mask, and --farms for the ground under core/farm_plan.gd's places. The tests check that the baked heights match the rules.
 extends SceneTree
 
 var _th: TerrainHeight
 var _out: PackedFloat32Array
-var _only := Rect2(WorldLayout.MIN, WorldLayout.EXTENT)
+var _only: Array[Rect2] = []      # (empty: the whole land)
 
 func _row(j: int) -> void:
 	var res := HeightMap.RES_X
 	for i in range(res):
 		var w := HeightMap.grid_to_world(i, j)
-		if _only.size != WorldLayout.EXTENT and not _only.has_point(w):
+		if not _only.is_empty() and not _only.any(func(r): return r.has_point(w)):
 			continue
 		_out[j * res + i] = _th.height(w.x, w.y)
 
@@ -41,15 +41,22 @@ func _init() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			var v := a.trim_prefix("--only=").split_floats(",")
-			_only = Rect2(v[0], v[1], v[2] - v[0], v[3] - v[1])
-			var before := HeightMap.new()
-			if not before.load_baked():
-				push_error("nothing baked to keep")
-				quit(1)
-				return
-			_out = before.data
+			_only.append(Rect2(v[0], v[1], v[2] - v[0], v[3] - v[1]))
+		elif a == "--farms":
+			for p: Dictionary in FarmPlan.places():
+				var r := Rect2(p.pos, Vector2.ZERO)
+				for h: Dictionary in p.houses + p.works:
+					r = r.expand(h.pos)
+				_only.append(r.grow(30.0))
 		elif a == "--nomask":
 			mask = false
+	if not _only.is_empty():
+		var before := HeightMap.new()
+		if not before.load_baked():
+			push_error("nothing baked to keep")
+			quit(1)
+			return
+		_out = before.data
 	var task := WorkerThreadPool.add_group_task(_row, HeightMap.RES_Z, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var hm := HeightMap.new()
@@ -61,7 +68,7 @@ func _init() -> void:
 		var img := GroundMask.bake(_th)
 		img.save_png(ProjectSettings.globalize_path(GroundMask.PATH))
 		print("ground mask in %d ms" % [Time.get_ticks_msec() - t0])
-	if _only.size != WorldLayout.EXTENT:
+	if not _only.is_empty():
 		quit()
 		return
 	t0 = Time.get_ticks_msec()

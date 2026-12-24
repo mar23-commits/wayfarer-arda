@@ -899,6 +899,18 @@ static func _mark_lived() -> Dictionary:
 			var n := maxi(1, int(w.pts[i].distance_to(w.pts[i + 1]) / 6.0))
 			for k in n:
 				mark.call(w.pts[i].lerp(w.pts[i + 1], float(k) / n), 7.0)
+	var farms := FarmPlan.lived_ground()      # the farms, huts and hamlets between
+	for q: Array in farms[0]:
+		mark.call(q[0], q[1])
+	for a: PackedVector2Array in farms[1]:
+		var box := Rect2(a[0], Vector2.ZERO)
+		for p: Vector2 in a:
+			box = box.expand(p)
+		for j in int(box.size.y / 4.0) + 1:
+			for i in int(box.size.x / 4.0) + 1:
+				var p := box.position + Vector2(i, j) * 4.0
+				if Geometry2D.is_point_in_polygon(p, a):
+					lived[Vector2i((p / LIVED_CELL).floor())] = true
 	for p: Vector2 in brook():
 		mark.call(p, 9.0)
 	mark.call(mere(), MERE_RADIUS + 8.0)

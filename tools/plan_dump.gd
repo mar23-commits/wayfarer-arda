@@ -8,9 +8,31 @@ func _init() -> void:
 	var xy := func(p: Vector2) -> Array: return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
 	var box := func(h: Dictionary, what: String) -> void:
 		out.boxes.append([what, xy.call(h.pos), xy.call(h.size), h.facing])
-	for w: Dictionary in VillagePlan.ways():
+	for w: Dictionary in VillagePlan.ways() + FarmPlan.ways():
 		out.ways.append([w.kind, w.half, Array(w.pts).map(xy)])
 	for id: String in args.slice(1):
+		if FarmPlan.has(id):
+			var f := FarmPlan.place(id)
+			for q: Dictionary in f.plots:
+				box.call(q, "plot")
+			for q: Dictionary in f.houses:
+				box.call(q, q.kind)
+			for q: Dictionary in f.works:
+				box.call(q, "work")
+			for q: Dictionary in f.beds:
+				box.call(q, "bed")
+			for q: Array in f.fences:
+				out.fences.append([q[2], xy.call(q[0]), xy.call(q[1])])
+			for q: Dictionary in f.trees:
+				out.trees.append([xy.call(q.pos), q.size])
+			for q: Array in f.fields:
+				out.areas.append([q[0], Array(q[1]).map(xy)])
+			for q: Dictionary in ShirePlan.holes():
+				if q.village == id:
+					box.call(FarmPlan._mound(q), "hole")
+			for q: Array in FarmPlan.story_spots(id):
+				box.call({"pos": q[0], "size": Vector2.ONE * float(q[1]) * 2.0, "facing": 0.0}, "story")
+			continue
 		for p: Dictionary in VillagePlan.plots(id):
 			box.call(p, "plot")
 		for h: Dictionary in VillagePlan.houses(null, id):

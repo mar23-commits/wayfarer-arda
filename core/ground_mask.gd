@@ -45,7 +45,7 @@ static func bake(th: TerrainHeight) -> Image:
 	# streets and lanes, worn bare, and the hobbits' path, half grown over.
 	var near := {}   # pixel -> how far inside the nearest way it lies (metres past its edge)
 	_way(img, near, WorldLayout.road_samples(1.0), 0.0, 0.0)
-	for s: Dictionary in WorldLayout.streets() + VillagePlan.ways() + RivendellPlan.ways():
+	for s: Dictionary in WorldLayout.streets() + VillagePlan.ways() + FarmPlan.ways() + RivendellPlan.ways():
 		var pts := PackedVector2Array()
 		for i in s.pts.size() - 1:
 			var n := maxi(1, int(ceil(s.pts[i].distance_to(s.pts[i + 1]))))
@@ -145,6 +145,8 @@ static func _town(img: Image) -> void:
 
 	for id: String in VillagePlan.VILLAGES:
 		_village(img, id)
+	for p: Dictionary in FarmPlan.places():
+		_farm(img, p)
 
 ## A village's trodden ground, more lightly worn than the town's: round its buildings, before its
 ## doors, in its plots, by the hobbit-holes' doors, round the well, and along the lanes' edges.
@@ -181,6 +183,42 @@ static func _village(img: Image, id: String) -> void:
 			if not VillagePlan.houses(null, id).any(func(h): return h.pos.distance_to(a) < 40.0):
 				continue      # out between the fields only the wheels' way is bare
 			_each(img, Rect2(a, Vector2.ZERO).expand(b).grow(7.0), func(p: Vector2) -> float: return 0.7 * (1.0 - smoothstep(float(s.half) + 0.5, float(s.half) + 5.0, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)))))
+
+## A farm's or hamlet's: bare round the buildings and in the yard, a path from each door to the track,
+## and the plough's strips over its field.
+static func _farm(img: Image, p: Dictionary) -> void:
+	for h: Dictionary in p.houses + p.works:
+		_trodden(img, h.pos, h.size, h.facing, 1.0, 2.8)
+	for h: Dictionary in p.houses:
+		var door := TownPlan.door_point(h)
+		var to := door
+		var best := 24.0
+		for w: Dictionary in p.ways:
+			var c := WorldLayout.line_closest(w.pts, door)
+			if float(c[0]) < best:
+				best = c[0]
+				to = c[1]
+		var n := int(door.distance_to(to) / 2.0)
+		for i in n + 1:
+			_trodden(img, door.lerp(to, float(i) / maxi(n, 1)), Vector2(1.2, 1.2), 0.0, 0.9, 1.4)
+	for q: Dictionary in p.plots:
+		_trodden(img, q.pos, q.size, q.facing, 0.45, 1.0)
+	if p.has("yard"):
+		var fwd := Vector2(0.0, 1.0).rotated(Vector2(p.yard[0][0]).angle_to_point(p.yard[0][1]))
+		_trodden(img, p.pos + fwd * 3.0, Vector2(20.0, 15.0), 0.0, 0.85, 5.0)
+	if p.well != Vector2.INF:
+		_trodden(img, p.well, Vector2(3.0, 3.0), 0.0, 1.0, 4.0)
+	for f: Array in p.fields:
+		if f[0] == "field":
+			var a: PackedVector2Array = f[1]
+			var across := (a[1] - a[0]).normalized()
+			var ring := a.duplicate()
+			ring.append(a[0])
+			_each(img, _around(a), func(q: Vector2) -> float:
+				if not Geometry2D.is_point_in_polygon(q, a):
+					return 0.0
+				var strip := absf(fposmod((q - a[0]).dot(across) / 9.0, 1.0) - 0.5) * 2.0
+				return 0.75 * smoothstep(0.12, 0.35, strip) * smoothstep(1.0, 3.0, WorldLayout.line_closest(ring, q)[0]))
 
 static func _trodden(img: Image, at: Vector2, size: Vector2, facing: float, much: float, out: float) -> void:
 	var r := size.length() * 0.5 + out

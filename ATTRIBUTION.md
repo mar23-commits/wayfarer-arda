@@ -51,6 +51,13 @@ own skeleton and moves (idle, walk, canter, run, jump). Like the wolf, Grab3D sa
 AI-assisted (image-to-3D, then cleaned up in Blender), so this asset counts as AI-assisted too. We
 thinned it to 30k triangles and scaled it to a pony (`tools/creatures/make_pony.py`, `world/pony.gd`).
 
+## Grab3D (CC0) — https://grab3d.com/models/animals/ (chicken, sheep, cow, labrador-retriever, maine-coon-cat)
+
+The hens, sheep, cows, dogs and cats of the towns and farms (`assets/creatures/hen.glb`, `sheep.glb`,
+`cow.glb`, `dog.glb`, `cat.glb`) are Grab3D's models, CC0 1.0, given here with thanks. Grab3D says its
+models are AI-assisted. Made lighter with `tools/creatures/make_still.py` and `make_beast.py`; their
+coats' colours are tinted in the game.
+
 ## Grab3D (CC0) — https://grab3d.com/models/animals/red-deer-stag/ and https://grab3d.com/models/animals/wild-boar/
 
 The deer (`assets/creatures/deer.glb`) and the boar (`assets/creatures/boar.glb`) are Grab3D's

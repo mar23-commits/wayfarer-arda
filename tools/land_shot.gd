@@ -63,7 +63,7 @@ func _init() -> void:
 	if OS.get_environment("FOLK") != "":
 		life = TownLife.new()
 		root.add_child(life)
-		life.setup(hm, hero, DayPlan.PLACES)
+		life.setup(hm, hero, DayPlan.places())
 		life.set_physics_process(false)
 	var cam := Camera3D.new()
 	cam.far = 6000.0

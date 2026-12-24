@@ -474,3 +474,12 @@ What was decided and why. Newest first.
   scenes are set there; ranges, wings, a second porch, stables, a smithy, a guest-house and a store stand round it.
 - The winding path comes down the western side from the moor in seven turns. The way along the valley's floor from the Ford stays.
 - 24 Elves live there by day and night. They smoke no pipes, and go by one (made-up) name.
+
+## 24 December 2026 (between the towns)
+- Ten lone farms on tracks off the Road, three hay barns, a shepherd's hut on the White Downs and a charcoal-burner's hut in the
+  Chetwood stand where a search found level, open land. Hobbits keep those of the Shire.
+- Frogmorton, Stock, Tuckborough and Bamfurlong have no plan of Marcus's: their cottages stay where the tale has them, and lanes,
+  gardens, barns and fields were laid round them.
+- The Bridge Inn is pulled down while the Chief's Men hold the Shire, and stands again when it is put right, as in the book.
+- Hens, dogs, cats, sheep and cows live in the towns and on the farms, but not in Rivendell. They are made only near the player.
+- No children yet: the people models are grown folk, and shrunk ones would look wrong.

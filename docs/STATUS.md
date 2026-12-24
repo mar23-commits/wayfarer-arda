@@ -36,16 +36,23 @@
   south). `HIGH_HAY_OFF` moved the Hay 200 m east and the Old Forest with it. Buck Hill: `TerrainHeight.buck_hill`. Brandy Hall:
   `ShirePlan.hole_layout` (`BRANDY_WINDOWS`). Test `test_buckland_from_the_plan`.
 - Rivendell from the plan (24 Dec): `core/rivendell_plan.gd` (in the house's own frame), built by `world/rivendell.gd` (`_build_wings`,
-  merged by material), its beds and trees by `world/bree.gd`, its folk by `DayPlan` (`rivendell` in `PLACES`, elf_1 to 3 in other
+  merged by material), its beds and trees by `world/bree.gd`, its folk by `DayPlan` (`rivendell` in `TOWNS`, elf_1 to 3 in other
   colours), their talk in `TalkBook.ELF_TALKS`. Land: `RivendellPlan.shelf`, `widening`, `TerrainHeight._valley_path`. The great hall
   and its porch stay as they were: the Council, the feast and the Company's leaving are set by its frame. Test
   `test_rivendell_from_the_plan`. All eight plans are now built.
+- Between the towns (24 Dec): `core/farm_plan.gd`: `LONE` (ten farms, hay barns, a shepherd's and a charcoal-burner's hut, the
+  Bridge Inn, the lodge at the Hay Gate) and `HAMLETS` (lanes, plots, sheds and fields for Frogmorton, Stock, Bamfurlong and
+  Tuckborough round their old cottages). Built by `world/bree.gd`, lived in by `DayPlan.places()` (= `TOWNS` + `FarmPlan.lived_in()`).
+  The Bridge Inn is gone while the Shire is held (`Bree.set_bridge_inn`). Test `test_farms_between_the_towns`.
+- Farm animals (24 Dec): `DayPlan._animals` sets out hens, dogs and cats by the homes and sheep and cows in the pastures (baked
+  with the days); `world/town_life.gd` makes them only near the hero; `world/farm_animal.gd` moves them (hens, sheep and cows are
+  still models that bend their necks in `shaders/farm_animal.gdshader`). By eye: `tools/creature_shot.gd`. Test `test_animals_of_the_towns`.
 - Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
   stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
   `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).
   `world/town_life.gd` plays it, `world/work_moves.gd` makes the moves, `world/work_things.gd` the tools and
   stalls, `world/inn_guests.gd` seats the evening's guests in the Pony. How many of each trade: `trades` in
-  `DayPlan._bree` and `_village`. A new town needs only a dictionary like theirs and its name in `PLACES`.
+  `DayPlan._bree` and `_village`. A new town needs only a dictionary like theirs and its name in `TOWNS`.
   By eye: `tools/work_shot.gd` (the moves), `FOLK=1` with `tools/land_shot.gd`, `tools/days_map.py` (the walks).
   Tests `test_work_moves`, `test_a_day_in_every_town`, `test_the_day_is_lived`.
 - Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,

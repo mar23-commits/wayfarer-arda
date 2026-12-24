@@ -12,7 +12,11 @@
 class_name DayPlan
 extends RefCounted
 
-const PLACES := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury", "rivendell"]
+## The towns, and with them the farms and hamlets between (`places`).
+const TOWNS := ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury", "rivendell"]
+static func places() -> Array:
+	return TOWNS + FarmPlan.lived_in()
+
 const SEAT_TOP := 0.47        # metres: the top of a bench or stool
 
 static func path_of(id: String) -> String:
@@ -34,6 +38,8 @@ static func town(id: String, hm: HeightMap) -> Dictionary:
 		return _bree(hm)
 	if id == "rivendell":
 		return RivendellPlan.town(hm)
+	if FarmPlan.has(id):
+		return FarmPlan.town(id, hm)
 	return _village(id, hm)
 
 static func _home(h: Dictionary, hm: HeightMap, hobbit: bool) -> Dictionary:
@@ -77,7 +83,7 @@ static func _bree(hm: HeightMap) -> Dictionary:
 			barns.append(w)
 	var inn: Dictionary = _home(TownPlan.inn(), hm, false)
 	return {"id": "bree", "box": Rect2(WorldLayout.BREE - Vector2(470, 470), Vector2(940, 960)), "ways": ways, "homes": homes,
-		"blocks": TownPlan.buildings(hm), "holes": holes, "fences": TownPlan.fences(hm), "beds": TownPlan.beds(hm), "trees": TownPlan.trees(hm), "ricks": TownPlan.ricks(hm),
+		"blocks": TownPlan.buildings(hm), "holes": holes, "fences": TownPlan.fences(hm), "beds": TownPlan.beds(hm), "trees": TownPlan.trees(hm), "ricks": TownPlan.ricks(hm), "pastures": TownPlan.areas("pasture"),
 		"out": func(p: Vector2) -> bool: return WorldLayout.town_ellipse(p) > 0.93 and WorldLayout.road_distance(p) > 3.5,
 		"green": TownPlan.well(), "well": TownPlan.well(), "inn": inn, "gates": gates, "smithy": smithy, "barns": barns, "fish": [],
 		"wares": ["bread", "greens", "pots", "cloth", "greens"], "scale": 1.0,
@@ -137,7 +143,7 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 	var fish: Array = [VillagePlan.mere()] if id == "combe" else [WorldLayout.BYWATER_POOL] if id == "bywater" else [Vector2(-3160.0, -335.5)] if id == "hobbiton" else [Vector2(WorldLayout.brandywine_x(715.0) + 4.0, 715.0)] if id == "bucklebury" else []
 	return {"id": id, "box": Rect2(v.centre - Vector2.ONE * (float(v.radius) + 40.0), Vector2.ONE * (float(v.radius) + 40.0) * 2.0), "ways": ways, "homes": homes,
 		"blocks": VillagePlan.houses(hm, id) + VillagePlan.works(id), "holes": holes, "fences": VillagePlan.fences(id), "beds": VillagePlan.beds(id),
-		"trees": VillagePlan.trees(id), "ricks": VillagePlan.ricks(id),
+		"trees": VillagePlan.trees(id), "ricks": VillagePlan.ricks(id), "pastures": VillagePlan.areas(id, "pasture"),
 		"wet": wet, "kept": VillagePlan.story_ground(id),
 		"green": green, "well": well, "inn": inn, "gates": [], "smithy": smithy, "barns": barns,
 		"fish": fish,
@@ -281,8 +287,8 @@ static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -
 		var was: int = order[i]
 		order[i] = order[j]
 		order[j] = was
-	for n in order.size():
-		var h: Dictionary = t.homes[order[n]]
+	for n in maxi(order.size(), 4):      # (a lone farm has them all at its one house)
+		var h: Dictionary = t.homes[order[n % order.size()]]
 		if n % 5 == 0 and out.blocks.size() < int(t.trades.get("woodcutter", 0)) + 3:
 			var p: Vector2 = put.call("block", _off(h.door, h.facing, 5.0, 0.0), rng.randf() * TAU, 1.2, 7.0)
 			if p != Vector2.INF:
@@ -425,7 +431,63 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array) -> Dictionary:
 				for stop: Dictionary in slot.stops:
 					if stop.do == "sit_pipe":
 						stop.do = "sit"
-	return {"things": set_out.things, "folk": folk}
+	return {"things": set_out.things, "folk": folk, "animals": _animals(t, g, int(t.seed) * 11 + 5)}
+
+## The hens by the houses, a dog or a cat here and there, and the beasts in the pastures: [{kind, pos,
+## reach (how far round it the ground is free), facing}]. Played by world/town_life.gd (FarmAnimal).
+static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
+	var out: Array = []
+	if t.id == "rivendell":
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_no
+	const TAKEN := TownGround.SOLID | TownGround.THING | TownGround.WAY | TownGround.BED | TownGround.KEPT
+	var put := func(kind: String, near: Vector2, room: float, search: float) -> Vector2:
+		var p := g.find(near, room, search, TAKEN)
+		if p == Vector2.INF or not g.is_level(p, minf(room, 1.5), 0.4):
+			return Vector2.INF
+		out.append({"kind": kind, "pos": p, "reach": room, "facing": rng.randf() * TAU})
+		return p
+	var homes: Array = t.homes
+	var n := homes.size()
+	for i in n:
+		var h: Dictionary = homes[i]
+		if i % 6 == 0:
+			var p: Vector2 = put.call("hen", _off(h.door, h.facing, rng.randf_range(-6.0, 6.0), rng.randf_range(2.0, 5.0)), 2.2, 9.0)
+			if p != Vector2.INF:
+				for k in rng.randi_range(2, 4):      # a flock keeps to one ground
+					out.append({"kind": "hen", "pos": p + Vector2.from_angle(TAU * k / 5.0) * 0.8, "reach": 1.4, "facing": rng.randf() * TAU})
+				g.add_disc(p, 2.0, TownGround.THING)
+		elif i % 9 == 1:
+			var p: Vector2 = put.call("dog", _off(h.door, h.facing, 2.5, 2.0), 1.4, 6.0)
+			if p != Vector2.INF:
+				g.add_disc(p, 1.2, TownGround.THING)
+		elif i % 9 == 5:
+			var p: Vector2 = put.call("cat", _off(h.door, h.facing, -1.8, 0.8), 0.7, 4.0)
+			if p != Vector2.INF:
+				g.add_disc(p, 0.6, TownGround.THING)
+	if n < 3 and n > 0:      # every farm has its hens and its dog
+		put.call("dog", _off(homes[0].door, homes[0].facing, 3.0, 3.0), 1.4, 7.0)
+	var pastures: Array = t.get("pastures", [])
+	for k in pastures.size():
+		var ring: PackedVector2Array = pastures[k]
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for q: Vector2 in ring:
+			box = box.expand(q)
+		var kind := "cow" if k % 3 == 2 else "sheep"
+		var want := rng.randi_range(3, 5) if kind == "cow" else rng.randi_range(5, 9)
+		var mid := box.position + box.size * Vector2(rng.randf_range(0.35, 0.65), rng.randf_range(0.35, 0.65))
+		for tries in 60:
+			if want == 0:
+				break
+			var p := mid + Vector2.from_angle(rng.randf() * TAU) * (3.0 + 16.0 * rng.randf())
+			var r := 1.5 if kind == "cow" else 0.9
+			if not Geometry2D.is_point_in_polygon(p, ring) or not g.clear(p, r) or not g.is_level(p, r, 0.5):
+				continue
+			out.append({"kind": kind, "pos": p, "reach": 0.0, "facing": rng.randf() * TAU})
+			g.add_disc(p, r, TownGround.THING)
+			want -= 1
+	return out
 
 static func _pairs(meets: Array) -> Array:
 	var out: Array = []

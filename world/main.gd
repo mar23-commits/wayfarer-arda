@@ -94,7 +94,7 @@ func _ready() -> void:
 	# The folk of Bree and its villages, each with a home, a trade and a day of their own.
 	townsfolk = TownLife.new()
 	add_child(townsfolk)
-	townsfolk.setup(heights, walker, DayPlan.PLACES)
+	townsfolk.setup(heights, walker, DayPlan.places())
 	# The hobbits who live in the Shire's villages: the same crowd code, their own list and places.
 	shirefolk = Townsfolk.new()
 	add_child(shirefolk)
@@ -500,6 +500,9 @@ func _process(_dt: float) -> void:
 		wilds.set_night(night)
 	townsfolk.hour = sky.clock.hour
 	shirefolk.hour = sky.clock.hour
+	var inn := FarmPlan.bridge_inn_up(Tale.beat(story.state))
+	bree.set_bridge_inn(inn)
+	townsfolk.gone = [] if inn else ["bridge_inn"]
 	if _show_stats:
 		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),

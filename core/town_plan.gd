@@ -560,7 +560,7 @@ static func floor_height(hm: HeightMap, h: Dictionary) -> float:
 ## village in Bree-land). Archet's and Combe's folk, like Bree's, are mostly Men.
 static func hobbit_built(h: Dictionary) -> bool:
 	var v := String(h.get("village", ""))
-	return v != "" and (ShirePlan.VILLAGES.has(v) or v == "staddle")
+	return v != "" and (ShirePlan.VILLAGES.has(v) or v == "staddle" or FarmPlan.is_hobbits(v))
 
 ## A house's storey height and door height (hobbits' are lower).
 static func storey_height(h: Dictionary) -> float:

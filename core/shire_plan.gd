@@ -209,9 +209,16 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
 const CRICKHOLLOW_SIZE := Vector2(13.0, 7.5)
-static func cottages(hm: HeightMap, id: String) -> Array:
+## (Their ground is levelled for them, core/terrain_height.gd, so they need no look at the land.)
+static var _cottages := {}
+static func cottages(_hm: HeightMap, id: String) -> Array:
 	if VillagePlan.VILLAGES.has(id):      # laid out from Marcus's plans
-		return VillagePlan.houses(hm, id)
+		return VillagePlan.houses(null, id)
+	if not _cottages.has(id):
+		_cottages[id] = _make_cottages(id)
+	return _cottages[id]
+
+static func _make_cottages(id: String) -> Array:
 	var v: Dictionary = VILLAGES[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(v.seed)
@@ -238,8 +245,6 @@ static func cottages(hm: HeightMap, id: String) -> Array:
 		var facing := atan2(to.x, to.y) + rng.randf_range(-0.5, 0.5)
 		var h := {"pos": p, "size": size, "facing": facing, "storeys": 1, "roof": "thatch", "kind": "house", "village": id}
 		if TownPlan._overlaps(h, out):
-			continue
-		if hm and TownPlan._slope_under(hm, h) > 3.5:
 			continue
 		out.append(h)
 	return out
@@ -342,6 +347,12 @@ static func clear_walk(hm: HeightMap, id: String, a: Vector2, b: Vector2) -> boo
 	for c: Dictionary in cottages(hm, id):
 		var sz: Vector2 = c.size
 		boxes.append([c.pos, float(c.facing), sz.x * 0.5 + 0.5, -sz.y * 0.5 - 0.5, sz.y * 0.5 + 0.5])
+	var place := FarmPlan.place(id)      # and its barns, hedges and walls
+	for c: Dictionary in place.get("works", []):
+		boxes.append([c.pos, float(c.facing), c.size.x * 0.5 + 0.5, -c.size.y * 0.5 - 0.5, c.size.y * 0.5 + 0.5])
+	for f: Array in place.get("fences", []):
+		if Geometry2D.segment_intersects_segment(a, b, f[0], f[1]) != null:
+			return false
 	for k in range(0, n + 1):
 		var p := a.lerp(b, float(k) / n)
 		if WorldLayout.water_closest(p).x < 6.0 or WorldLayout.brandywine_distance(p) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 2.0:

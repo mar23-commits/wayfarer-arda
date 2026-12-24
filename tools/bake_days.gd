@@ -7,7 +7,7 @@ func _init() -> void:
 	var hm := HeightMap.new()
 	hm.load_baked()
 	var a := OS.get_cmdline_user_args()
-	for id: String in (a[0].split(",") if a.size() > 0 else PackedStringArray(DayPlan.PLACES)):
+	for id: String in (a[0].split(",") if a.size() > 0 else PackedStringArray(DayPlan.places())):
 		var t0 := Time.get_ticks_msec()
 		var days := DayPlan.make(id, hm, TownLife.people_of(id))
 		DayPlan.save_days(id, days)

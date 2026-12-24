@@ -24,6 +24,10 @@ var hour := 12.0
 var hm: HeightMap
 var hero: Node3D
 var folk: Array = []
+var gone: Array = []           # places that are not there now, nor their people (the Bridge Inn, for a while)
+var animals: Array = []        # {kind, pos, reach, facing, town, body} (core/day_plan.gd)
+const ANIMAL_WITHIN := {"hen": 45.0, "cat": 50.0, "dog": 70.0, "sheep": 110.0, "cow": 140.0}
+const HENS_OUT := Vector2(6.0, 18.5)      # they roost at dusk
 var _models := {}
 var _tick := 0
 var _last_hour := -1.0
@@ -37,7 +41,7 @@ static func people_of(id: String) -> Array:
 		for one: Dictionary in elves:
 			one.kind = "elf"
 		return TownsfolkPlan.crowd(elves, 24)
-	if not id in VillagePlan.SHIRE:
+	if not (id in VillagePlan.SHIRE or FarmPlan.is_hobbits(id)):
 		return TownsfolkPlan.crowd(list, 60)
 	# The Shire's own hobbits, and Bree's hobbits' faces under Shire names among them.
 	var shire := Townsfolk.read_list("res://assets/people/shirefolk.json")
@@ -64,6 +68,8 @@ func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 			one.merge({"town": id, "nth": nth[sort], "body": null, "slot": -1, "stop": 0, "way": PackedVector2Array(), "along": 0.0, "wait": 0.0, "leg": 0,
 				"pos": Vector2.ZERO, "face": 0.0, "speed": (HOBBIT_WALK if sort[0] in ["hobbit", "shire"] else WALK) * r.randf_range(0.9, 1.1), "since": 0.0})
 			folk.append(one)
+		for a: Dictionary in days.get("animals", []):
+			animals.append(a.merged({"town": id, "body": null}))
 
 ## The stalls, anvils, benches: each a mesh and a plain solid box.
 func _stand(things: Array) -> void:
@@ -101,6 +107,7 @@ func step(dt: float) -> void:
 	var jump := _last_hour < 0.0 or absf(wrapf(hour - _last_hour, -12.0, 12.0)) > 0.25
 	_last_hour = hour
 	var makes := 2 if not jump else 1000
+	_animals_live(dt, here, jump)
 	for i in folk.size():
 		var one: Dictionary = folk[i]
 		if jump:
@@ -110,7 +117,7 @@ func step(dt: float) -> void:
 		if not jump:
 			_live(one, dt if one.body else dt * FAR_TICKS, here)
 		var d := here.distance_to(one.pos)
-		var indoors: bool = _indoors(one)
+		var indoors: bool = _indoors(one) or one.town in gone
 		if one.body == null and d < MADE_WITHIN and not indoors and makes > 0:
 			makes -= 1
 			_embody(one)
@@ -119,6 +126,28 @@ func step(dt: float) -> void:
 			one.body = null
 		if one.body:
 			_show(one, dt, here, indoors)
+
+## Hens, dogs, cats and the beasts at pasture, only while you are near enough to see them.
+func _animals_live(dt: float, here: Vector2, at_once: bool) -> void:
+	for i in animals.size():
+		var a: Dictionary = animals[i]
+		if a.body == null and not at_once and (i + _tick) % FAR_TICKS != 0:
+			continue
+		var d := here.distance_to(a.pos)
+		var out: bool = (a.kind != "hen" or hour > HENS_OUT.x and hour < HENS_OUT.y) and not a.town in gone
+		var within: float = ANIMAL_WITHIN[a.kind]
+		if a.body == null and out and d < within:
+			var one := FarmAnimal.new()
+			add_child(one)
+			one.setup(a.kind, i * 131 + 7)
+			one.reach = a.reach
+			one.stand_at(a.pos, a.facing, hm)
+			a.body = one
+		elif a.body and (d > within + 12.0 or not out and d > 15.0):
+			a.body.queue_free()
+			a.body = null
+		if a.body:
+			a.body.live(dt, here)
 
 func _indoors(one: Dictionary) -> bool:
 	return one.way.is_empty() and one.slots[one.slot].stops[one.stop].do == "inside"

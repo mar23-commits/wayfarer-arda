@@ -435,6 +435,7 @@ func lay_footings() -> void:
 		built += VillagePlan.houses(null, id) + VillagePlan.works(id)
 		if id == "archet":
 			built.append(VillagePlan.farm_ground(VillagePlan.houses(null, id)))
+	built += FarmPlan.buildings()
 	for h: Dictionary in built:
 		var fwd := Vector2(sin(h.facing), cos(h.facing))
 		var before: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.8)

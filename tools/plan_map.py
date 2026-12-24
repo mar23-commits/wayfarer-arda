@@ -18,7 +18,7 @@ for p, r in d["round"]:
     g.ellipse([x - r * s, y - r * s, x + r * s, y + r * s], fill=(80, 120, 150))
 for kind, half, line in d["ways"]:
     g.line([at(p) for p in line], fill=(205, 190, 150) if kind != "path" else (190, 175, 130), width=max(1, int(half * 2 * s)))
-BOX = {"plot": (145, 175, 100), "work": (110, 85, 60), "story": (220, 120, 200), "hole": (60, 110, 60), "inn_small": (170, 50, 40), "mill": (60, 60, 160), "bridge": (90, 90, 90), "house": (150, 95, 60)}
+BOX = {"bed": (90, 70, 45), "plot": (145, 175, 100), "work": (110, 85, 60), "story": (220, 120, 200), "hole": (60, 110, 60), "inn_small": (170, 50, 40), "mill": (60, 60, 160), "bridge": (90, 90, 90), "house": (150, 95, 60)}
 for kind, p, size, f in sorted(d["boxes"], key=lambda b: b[0] != "plot"):
     fx, fz = math.sin(f), math.cos(f)
     pts = []
