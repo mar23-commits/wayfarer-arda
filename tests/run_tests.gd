@@ -104,6 +104,7 @@ func _init() -> void:
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
 		"test_hedges_are_solid",
+		"test_cloaks_hang_behind",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
 		"test_bree_has_hobbit_holes",
@@ -4333,6 +4334,34 @@ func test_hedges_never_bare() -> void:
 		for block: String in src.split("\nfunc "):
 			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
 				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
+
+## The tunic never shows through the back of a cloak: cloth settles at once when its wearer is set
+## down somewhere else, and hangs with the body while they step backwards (a drawn sword faces its
+## foe), also on a screen faster than the physics ticks.
+func test_cloaks_hang_behind() -> void:
+	var p := Person.new()
+	var sim := SpringBoneSimulator3D.new()
+	p.add_child(sim)
+	p._springs = sim
+	sim.setting_count = 1
+	var still := SpringBoneSimulator3D.CENTER_FROM_NODE
+	var at := Vector3.ZERO
+	for way: Array in [["forwards", -4.5, false], ["backwards", 1.6, true], ["standing", 0.0, false]]:
+		var flips := 0
+		var last := sim.get_center_from(0)
+		for i in 144:   # a second at 144 pictures, 60 moves
+			if (i + 1) * 60 / 144 > i * 60 / 144:
+				at.z += float(way[1]) / 60.0
+			p._settle_cloth(at, Vector3.BACK, 1.0 / 144.0)
+			if sim.get_center_from(0) != last:
+				last = sim.get_center_from(0)
+				flips += 1
+		check((sim.get_center_from(0) == still) == way[2], "%s: the cloak %s" % [way[0], "hangs with the body" if way[2] else "swings free"])
+		check(flips <= 1, "%s: and never flickers between the two (%d)" % [way[0], flips])
+	p.free()
+	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP:\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
+	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
+		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
 
 ## A hedge is a thick, solid thing (Bree's was loose leaf cards one could see through, and they blew
 ## off sideways on high ground): every hedge is grown by world/hedge.gd, a closed body with sprays

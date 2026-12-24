@@ -45,7 +45,7 @@ void fragment() {
 		NORMAL = -NORMAL;   // cards seen from behind keep the crown's light: turned over, they went dark
 	}
 	ROUGHNESS = 0.7;
-	SPECULAR = 0.25;
+	SPECULAR = 0.0;   // no sky glare: on the leaves turned away it made pale grey patches
 	BACKLIGHT = c * 0.5;
 	AO = 0.85;
 }

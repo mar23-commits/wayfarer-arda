@@ -101,6 +101,32 @@ static func spring_chains(sk: Skeleton3D) -> Array:
 				out.append([prefix, n, last])
 	return out
 
+## Set down somewhere else (a long journey, a new day's place), cloth and hair hang at once as they
+## should: else the cloak flew after its wearer and showed the tunic through its back.
+const JUMP := 3.0   # metres in one frame: no one walks, rides or falls so fast
+var _springs: SpringBoneSimulator3D
+var _was := Vector3.INF
+
+var _backing := false
+var _backward := 0.0     # speed backwards, evened out (bodies move on physics ticks, not on every frame)
+
+func _settle_cloth(now: Vector3, behind: Vector3, dt: float) -> void:
+	if _was != Vector3.INF and now.distance_squared_to(_was) > JUMP * JUMP:
+		_springs.reset()
+		_backward = 0.0
+	elif _was != Vector3.INF and dt > 0.0:
+		# Stepping backwards (a drawn sword faces its foe), cloth left behind would be pushed into the
+		# back: it hangs with the body then, as if standing.
+		_backward = lerpf(_backward, (now - _was).dot(behind) / dt, 1.0 - exp(-10.0 * dt))
+		var backing := _backward > (0.15 if _backing else 0.4)
+		if backing != _backing:
+			_backing = backing
+			for i in _springs.setting_count:
+				_springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE if backing else SpringBoneSimulator3D.CENTER_FROM_WORLD_ORIGIN)
+				if backing:
+					_springs.set_center_node(i, _springs.get_path_to(self))
+	_was = now
+
 func _add_springs(sk: Skeleton3D) -> void:
 	var chains := spring_chains(sk)
 	if chains.is_empty():
@@ -108,6 +134,7 @@ func _add_springs(sk: Skeleton3D) -> void:
 	var sim := SpringBoneSimulator3D.new()
 	sim.name = "Springs"
 	sk.add_child(sim)
+	_springs = sim
 	sim.setting_count = chains.size()
 	var has_skirt := false
 	for i in chains.size():
@@ -380,7 +407,9 @@ func string_hand() -> Vector3:
 func bow_grip() -> Vector3:
 	return bow.global_position if bow else global_position + Vector3(0, 1.4, 0)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _springs:
+		_settle_cloth(global_position, global_transform.basis.z.normalized(), dt)   # people face -z
 	if bow == null:
 		return
 	var up := bow.global_transform * WeaponFactory.bow_tip(true)

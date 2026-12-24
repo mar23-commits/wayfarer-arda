@@ -24,7 +24,7 @@ void fragment() {
 	float high = clamp(COLOR.g, 0.0, 1.0);
 	ALBEDO = c * mix(0.7, 1.1, high);   // darker down by the ground
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.2;
+	SPECULAR = 0.0;
 	AO = mix(0.6, 1.0, high);
 	BACKLIGHT = c * 0.4;
 }

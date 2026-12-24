@@ -13,6 +13,8 @@
   `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
   `test_houses_are_of_stone_and_oak`.
 - Hedges: `Hedge.grow` (`world/hedge.gd`, `shaders/hedge.gdshader`) for every hedge. Test `test_hedges_are_solid`.
+- Cloaks, skirts and long hair settle at once after a jump and hang with the body in backward steps
+  (`Person._settle_cloth`). Still open: an elbow can show through the cloak at a run.
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
