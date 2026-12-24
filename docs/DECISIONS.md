@@ -437,6 +437,7 @@ What was decided and why. Newest first.
   - 28 people are about in Bree by day (the 12 models in each other's clothes), on the lanes too.
   - Staddle, Combe and Archet are drawn together to 0.6 of the plans' length, because the villages lie nearer
     each other in the game; houses, plots and lanes keep their true size, so the rows are as close as drawn.
-    Archet has 60 timber houses, Combe 40 of stone and thatch, Staddle 65 hobbit-holes and five cottages.
+    Archet has 60 timber houses, Combe 40 of stone and thatch, Staddle 65 hobbit-holes and the plan's five cottages.
+  - Staddle has some more cottages round its green (`round_green`), which the plan leaves open: the green was a bare field.
   - Archet's palisade is on the plan but in no book, and the plan says to ask: left out until Marcus says.
   - Combe's lane to the Road, and the lanes from Staddle to Combe and from Archet to the Greenway, are ours.

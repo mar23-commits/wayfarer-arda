@@ -10,9 +10,10 @@ extends RefCounted
 
 ## To make a village larger, raise `scale`; to make it fuller or emptier, change `gap` (metres
 ## between neighbours) and `hole_gap` (metres from one hobbit-hole's door to the next).
+## `round_green`: cottages put round the green besides the plan's own, so it is no bare field.
 const VILLAGES := {
 	"archet": {"name": "Archet", "centre": Vector2(470.0, -830.0), "radius": 190.0, "scale": 0.6, "gap": 2.4, "hole_gap": 0.0, "seed": 3019},
-	"staddle": {"name": "Staddle", "centre": Vector2(990.0, 215.0), "radius": 250.0, "scale": 0.6, "gap": 3.0, "hole_gap": 19.0, "seed": 3020},
+	"staddle": {"name": "Staddle", "centre": Vector2(990.0, 215.0), "radius": 250.0, "scale": 0.6, "gap": 3.0, "hole_gap": 19.0, "round_green": 9, "seed": 3020},
 	"combe": {"name": "Combe", "centre": WorldLayout.COMBE, "radius": 200.0, "scale": 0.6, "gap": 2.4, "hole_gap": 17.0, "seed": 3021},
 }
 ## The plan draws a palisade on Archet's wood side, but no book tells of one: left out.
@@ -279,6 +280,21 @@ static func _lay(id: String) -> Dictionary:
 				plots_.append(_plot(h, plan_plot))
 		else:
 			works_.append(h)
+	for g: PackedVector2Array in areas(id, "green"):
+		var mid := Vector2.ZERO
+		for p: Vector2 in g:
+			mid += p / g.size()
+		var count := int(v.get("round_green", 0))
+		for k in count:
+			var out := Vector2.from_angle(TAU * (k + 0.5) / count)
+			var edge := mid
+			while Geometry2D.is_point_in_polygon(edge, g):
+				edge += out
+			var h := {"pos": edge + out * 4.0, "size": Vector2(rng.randf_range(8.0, 10.0), 5.6), "facing": atan2(-out.x, -out.y), "storeys": 1, "roof": "thatch", "kind": "house", "village": id, "id": "", "walls": "lime"}
+			if _settle(h, solid, 4.0):
+				solid.append(h)
+				houses_.append(h)
+				plots_.append(_plot(h, Vector2(14.0, 18.0)))
 	if id == "archet":
 		_make_farm(houses_, works_, plots_)
 	# The gardens of the hobbit-holes, over the path from their doors.

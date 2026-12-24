@@ -257,6 +257,8 @@ func height(x: float, z: float) -> float:
 		if te < 1.0:
 			h += (1.0 - smoothstep(0.0, 7.0, absf(dd - 11.0))) * 0.9 * gap
 	h = _footings(p, h)
+	if te > 1.6 and VillagePlan.near_village(p):
+		h = _lanes(p, h, 0.9)      # (a house's level ground stops at the lane's edge)
 	# The Road: laid on the smooth land, with gentle verges.
 	var rc := WorldLayout.road_closest(p)
 	var rd: float = rc[0]
@@ -372,7 +374,7 @@ func lay_lanes() -> void:
 		made.append(out)
 	_lane_levels = made
 
-func _lanes(p: Vector2, h: float) -> float:
+func _lanes(p: Vector2, h: float, only := 0.0) -> float:
 	lay_lanes()
 	var most := 0.0
 	var sum := 0.0
@@ -380,7 +382,7 @@ func _lanes(p: Vector2, h: float) -> float:
 	var ways := VillagePlan.ways()
 	for i in ways.size():
 		var w: Dictionary = ways[i]
-		var broad := 5.0 if w.kind == "path" else 9.0
+		var broad := only if only > 0.0 else 5.0 if w.kind == "path" else 9.0
 		if not (w.box as Rect2).grow(broad + 4.0).has_point(p):
 			continue
 		var best := INF
@@ -395,7 +397,7 @@ func _lanes(p: Vector2, h: float) -> float:
 				best = d
 				along = run + pts[k].distance_to(q)
 			run += long
-		var k := 1.0 - smoothstep(float(w.half) + 0.8, float(w.half) + broad, sqrt(best))
+		var k := 1.0 - smoothstep(float(w.half) + minf(0.8, broad - 0.9), float(w.half) + broad, sqrt(best))
 		if k <= 0.0:
 			continue
 		var levels: PackedFloat32Array = _lane_levels[i]

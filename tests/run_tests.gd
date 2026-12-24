@@ -1493,7 +1493,7 @@ func test_ponies_off_the_tether() -> void:
 ## north edge for the wolves to come to, and all on the compass.
 func test_villages_of_bree_land() -> void:
 	var hm := heights()
-	var fewest := {"archet": 45, "staddle": 4, "combe": 32}    # (the plans' 80, 5 and 60, drawn together)
+	var fewest := {"archet": 45, "staddle": 10, "combe": 32}    # (the plans' 80, 5 and 60, drawn together)
 	for id: String in VillagePlan.VILLAGES:
 		var v: Dictionary = VillagePlan.VILLAGES[id]
 		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
