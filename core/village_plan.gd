@@ -671,7 +671,7 @@ static func areas(id: String, kind: String) -> Array:
 	var out: Array = []
 	for a: Array in sketch(id).AREAS:
 		if a[0] == kind:
-			if id in SHIRE and kind != "green" and _way_through(id, a[1]):
+			if id in SHIRE and not kind in ["green", "square"] and _way_through(id, a[1]):
 				continue
 			var w: Rect2 = FIELDS.get(id, WITHIN[id])
 			var frame := PackedVector2Array([w.position, Vector2(w.end.x, w.position.y), w.end, Vector2(w.position.x, w.end.y)])
@@ -790,7 +790,7 @@ static func trees(id: String) -> Array:
 					out.append({"pos": p, "size": rng.randf_range(5.0, 10.0), "kind": "great"})
 		for k in 260:          # and single trees over the slopes and the meadows, as the plan has them
 			var p := frame.position + frame.size * Vector2(rng.randf(), rng.randf())
-			if not areas(id, "green").any(func(g): return Geometry2D.is_point_in_polygon(p, g)) and p.distance_to(WorldLayout.BAG_END) > 45.0 and way_distance(p, 12.0) > 6.0 and free.call(p, 5.0):
+			if not (areas(id, "green") + areas(id, "square")).any(func(g): return Geometry2D.is_point_in_polygon(p, g)) and p.distance_to(WorldLayout.BAG_END) > 45.0 and way_distance(p, 12.0) > 6.0 and free.call(p, 5.0):
 				out.append({"pos": p, "size": rng.randf_range(4.5, 13.0), "kind": "great" if k % 4 != 0 else "fruit"})
 		if id == "bywater":
 			for k in 16:

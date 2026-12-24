@@ -452,3 +452,10 @@ What was decided and why. Newest first.
 - Everyone has a home, a trade near it, a meal at noon, an evening (the inn, a bench, a talk) and a bed. The days are worked out ahead (baked), walks and all, so playing costs little: only those within 170 m are there in the flesh.
 - The moves of work are made in code over each person's own idle and walk (no new captures, no new model files, so the people pack is unchanged). They must pass the same joint rules as all moves.
 - Outdoor evenings end by about eight: it is dark by seven in the story's autumn.
+
+## 24 December 2026 (Hobbiton, Bywater, Michel Delving)
+- Drawn together to 0.62 of the plans; the half mile of fields between Hobbiton and Bywater is left out.
+- Bagshot Row is three holes, as the plan has it (it was four). The Old Grange, the new mill, the seed shed and Farmer Cotton's
+  stand at fixed places so the tale of the Scouring still fits.
+- The plan asks whether the Mathom-house is a hall or a hole: built as a long timber hall until Marcus says otherwise.
+- Hobbit houses have round windows, and the Shire's gardens and fields have hedges where Bree-land has walls and rails.

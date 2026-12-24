@@ -26,7 +26,12 @@
   (`LINKS`). Land: `TerrainHeight._combe_dale`, `_brook_bed`, `_lanes`; water, bridge and mill-wheel:
   `world/village_water.gd`, `world/mill_wheel.gd`; people: `core/day_plan.gd`. Tests
   `test_villages_of_bree_land`, `test_village_lanes_and_combes_brook`, `test_staddle_has_hobbit_holes`.
-  Marcus (24 Dec): they look good. Next: Hobbiton and Bywater, Michel Delving, Buckland, Rivendell.
+  Marcus (24 Dec): they look good.
+- Hobbiton, Bywater and Michel Delving from the plans (24 Dec): also in `VillagePlan` (`SHIRE`, `origin` = the plan's point at
+  `centre`; `_shire_places` the named buildings; `story_ground` the tale's own ground). `ShirePlan` takes its holes and cottages
+  from there. All bridges come from `VillagePlan.bridges()`; stand on them with `stand_height`. The Water, the Hill, the Pool's
+  bank and the scarp over Michel Delving are in `core/terrain_height.gd`. To see a plan from above: `tools/plan_dump.gd`, then
+  `tools/plan_map.py`. Next: Buckland, Rivendell.
 - Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
   stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
   `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).
