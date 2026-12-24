@@ -30,7 +30,10 @@ func _init() -> void:
 	WorldLayout.town_ellipse(Vector2.ZERO)
 	WorldLayout.dike_line()
 	WorldLayout.streets()
-	_th.lay_footings()        # and the level ground under Bree's houses
+	VillagePlan.near_village(Vector2.ZERO)
+	VillagePlan.water_distance(WorldLayout.COMBE)
+	_th.lay_lanes()
+	_th.lay_footings()        # and the level ground under the houses
 	var mask := true
 	_out = PackedFloat32Array()
 	_out.resize(HeightMap.RES_X * HeightMap.RES_Z)

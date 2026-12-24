@@ -96,7 +96,7 @@ const TROLLSHAWS_END := 7600.0
 const TROLL_CLEARING := Vector2(6480.0, -560.0)
 const TROLL_CLEARING_RADIUS := 26.0
 ## Combe: the village in a deep valley east of Bree-hill.
-const COMBE := Vector2(1420.0, -230.0)
+const COMBE := Vector2(1420.0, -160.0)   # the bridge over Combe's brook, in the dale's middle
 ## The Greenway: the old North-South Road, grass-grown, crossing the East Road just west of Bree.
 const GREENWAY := [Vector2(-640.0, -2300.0), Vector2(-470.0, -1300.0), Vector2(-360.0, -500.0), Vector2(-380.0, 46.0), Vector2(-420.0, 700.0), Vector2(-620.0, 1500.0), Vector2(-900.0, 2300.0)]
 
@@ -751,7 +751,7 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	dens = maxf(dens, old_forest(p) * (0.85 + noise * 0.15))
 	# Rivendell's valley sides are wooded (pines and birches on the slopes).
 	dens = maxf(dens, rivendell_gorge(p) * smoothstep(0.2, 0.55, noise + 0.2) * 0.75)
-	if greenway_distance(p) < 6.0 or p.distance_to(COMBE) < 90.0:
+	if greenway_distance(p) < 6.0 or VillagePlan.near_village(p):
 		dens = 0.0
 	if road_distance(p) < 14.0:
 		dens = 0.0

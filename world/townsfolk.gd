@@ -47,11 +47,13 @@ static func to_tints(raw: Dictionary) -> Dictionary:
 
 ## `list_path` and `made_plan` let the same crowd code serve another place (the Shire's hobbits:
 ## assets/people/shirefolk.json placed by ShirePlan.folk_plan).
-func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MANIFEST, made_plan: Array = []) -> void:
+func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MANIFEST, made_plan: Array = [], made_list: Array = []) -> void:
 	hm = heights
 	hero = the_hero
 	var list := read_list(list_path)
-	if list_path == MANIFEST:
+	if not made_list.is_empty():
+		list = made_list
+	elif list_path == MANIFEST:
 		list = TownsfolkPlan.crowd(list, TownsfolkPlan.BREE_FOLK)
 	var nth := {}   # how many of each kind so far, so no two of a crowd share a name
 	plan = TownsfolkPlan.with_hours(made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses))

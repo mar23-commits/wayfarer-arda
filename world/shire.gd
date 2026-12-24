@@ -33,6 +33,10 @@ func setup(heights: HeightMap) -> void:
 		var n0 := get_child_count()
 		var s0 := _smoke.size()
 		_build_hole(h)
+		for i in range(n0, get_child_count()):   # knobs, panes and flowers are not drawn from afar
+			var part := get_child(i) as GeometryInstance3D
+			if part:
+				part.visibility_range_end = 140.0 if part.get_aabb().get_longest_axis_size() * part.scale.x < 1.2 else 900.0
 		if ShirePlan.in_bagshot_row(h):
 			for i in range(n0, get_child_count()):
 				get_child(i).add_to_group("bagshot_row")
@@ -265,63 +269,8 @@ func _build_mill_wheel() -> void:
 		var water_y := hm.height(w.x, w.y) + 0.95   # the stream's surface over its bed
 		var r := 2.3
 		var hub_y := water_y + r - 0.55              # the lowest paddles dip in the water
-		var side := Vector2(dir.y, -dir.x)
-		# Local frame (right-handed): Z along the axle (out from the wall), X along the stream.
-		var bs := Basis(Vector3(side.x, 0, side.y), Vector3.UP, Vector3(dir.x, 0, dir.y))
-		var frame := Node3D.new()
-		frame.transform = Transform3D(bs, Vector3(at.x, hub_y, at.y))
-		add_child(frame)
-		var wood: Material = _mats["wood"]
-		# The axle, from the wall through the hub.
-		var axle_len := wheel_out - wall + 0.6
-		var axle := CylinderMesh.new()
-		axle.top_radius = 0.16
-		axle.bottom_radius = 0.16
-		axle.height = axle_len
-		_part(frame, axle, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -axle_len * 0.5 + 0.6)))
-		# A bearing block on the wall and a post holding the axle's outer end.
-		var block := BoxMesh.new()
-		block.size = Vector3(0.6, 0.6, 0.4)
-		_part(frame, block, wood, Transform3D(Basis(), Vector3(0, 0, -(wheel_out - wall) + 0.2)))
-		var post := BoxMesh.new()
-		post.size = Vector3(0.3, hub_y - water_y + 1.4, 0.3)
-		_part(frame, post, wood, Transform3D(Basis(), Vector3(0, -post.size.y * 0.5 + 0.15, 0.75)))
-		# The turning wheel.
-		var spin := Node3D.new()
-		frame.add_child(spin)
-		var hub := CylinderMesh.new()
-		hub.top_radius = 0.38
-		hub.bottom_radius = 0.38
-		hub.height = 0.95
-		_part(spin, hub, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-		for z: float in [-0.4, 0.4]:
-			var rim := TorusMesh.new()
-			rim.inner_radius = r - 0.16
-			rim.outer_radius = r
-			rim.rings = 32
-			rim.ring_segments = 6
-			_part(spin, rim, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, z)))
-			for k in 8:   # spokes, one set to each rim
-				var a := TAU * float(k) / 8.0
-				var spoke := BoxMesh.new()
-				spoke.size = Vector3(0.12, r - 0.3, 0.1)
-				_part(spin, spoke, wood, Transform3D(Basis(Vector3.BACK, a), Vector3(0, 0, z)).translated_local(Vector3(0, (r - 0.3) * 0.5 + 0.2, 0)))
-		for k in 16:   # paddles between the rims, standing out past them
-			var a := TAU * (float(k) + 0.5) / 16.0
-			var paddle := BoxMesh.new()
-			paddle.size = Vector3(0.07, 0.55, 0.95)
-			_part(spin, paddle, wood, Transform3D(Basis(Vector3.BACK, a), Vector3.ZERO).translated_local(Vector3(0, r - 0.05, 0)))
-		# The current pushes the low paddles downstream; the wheel turns once in about fourteen seconds.
-		var down := WorldLayout.water_closest(at + side * 5.0).y > WorldLayout.water_closest(at).y
-		var tw := spin.create_tween().set_loops()
-		tw.tween_property(spin, "rotation:z", TAU * (1.0 if down else -1.0), 14.0).from(0.0)
-
-func _part(parent: Node3D, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.transform = xf
-	parent.add_child(mi)
+		var down := WorldLayout.water_closest(at + Vector2(dir.y, -dir.x) * 5.0).y > WorldLayout.water_closest(at).y
+		MillWheel.build(self, at, dir, hub_y, wheel_out - wall, hub_y - water_y, down, _mats["wood"])
 
 ## The Party Tree: a great old tree alone in the Party Field.
 func _build_party_tree() -> void:

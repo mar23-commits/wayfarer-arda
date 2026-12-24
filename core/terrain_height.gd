@@ -40,6 +40,7 @@ func smooth_height(x: float, z: float, mid_amount: float = 1.0) -> float:
 	h += hill_height(p)
 	h += _east_land(p)
 	h += _country(p)
+	h = _combe_dale(p, h)
 	h += _west_land(p)
 	return _far_west(p, h)
 
@@ -184,13 +185,36 @@ func _country(p: Vector2) -> float:
 	if tc < WorldLayout.TROLL_CLEARING_RADIUS * 3.0:
 		var floor_k := 1.0 - smoothstep(WorldLayout.TROLL_CLEARING_RADIUS * 0.8, WorldLayout.TROLL_CLEARING_RADIUS * 2.6, tc)
 		add = lerpf(add, _clearing_floor(), floor_k)
-	# Combe's valley, opening south toward the Road.
-	var c := p - WorldLayout.COMBE
-	var dv := Vector2(c.x / 70.0, c.y / (150.0 if c.y < 0.0 else 260.0)).length()
-	if dv < 1.6:
-		# A level floor for the village, steep sides up to the land round about.
-		add -= 16.0 * (1.0 - smoothstep(0.55, 1.4, dv))
 	return add
+
+## Combe's deep narrow dale, east of the hill: a level floor for its two streets, falling gently
+## south with the brook, steep banks on both sides and at both ends.
+const DALE_HALF := 50.0        # half the floor's width
+const DALE_BANK := 58.0        # and how broad the banks are
+static func _combe_dale(p: Vector2, h: float) -> float:
+	var c := p - WorldLayout.COMBE
+	if absf(c.x) > 120.0 or c.y < -310.0 or c.y > 330.0:
+		return h
+	var out := Vector2(maxf(absf(c.x) - DALE_HALF, 0.0) / DALE_BANK, maxf(maxf(-215.0 - c.y, c.y - 235.0), 0.0) / 75.0).length()
+	return lerpf(minf(h, dale_floor(c.y) + absf(c.x) * 0.02), h, smoothstep(0.0, 1.0, out))
+
+static func dale_floor(south: float) -> float:
+	return lerpf(8.5, 4.5, clampf((south + 260.0) / 480.0, 0.0, 1.0))
+
+## The brook's surface at p: a little under the dale's floor.
+static func brook_level(p: Vector2) -> float:
+	return dale_floor(p.y - WorldLayout.COMBE.y) - 0.75
+
+## The brook's bed, the mill-pond and the mere, dug under the floor of the dale.
+func _brook_bed(p: Vector2, h: float) -> float:
+	var d := VillagePlan.water_distance(p)
+	if d > 6.0:
+		return h
+	var level := brook_level(p)
+	if d > 0.0:
+		return lerpf(level + 0.1, h, smoothstep(0.0, 6.0, d))
+	var mere := maxf(VillagePlan.MERE_RADIUS - p.distance_to(VillagePlan.mere()), 0.0)
+	return level - 0.5 - minf(mere, 5.0) * 0.12
 
 ## The Trollshaws' hills: steep but rounded, close-set, with wooded valleys between (no crags).
 func _troll_hills(p: Vector2) -> float:
@@ -220,6 +244,8 @@ func height(x: float, z: float) -> float:
 		h = lerpf(base + detail * 0.25, h, smoothstep(0.8, 1.0, te))
 	if te < 1.6:
 		h = _terraces(p, h)
+	elif VillagePlan.near_village(p):
+		h = _lanes(p, h)
 	# The dike: a deep ditch, with the earth out of it thrown up in a bank under the hedge.
 	if te > 0.9 and te < 1.1:
 		var dd := WorldLayout.dike_distance(p)
@@ -227,8 +253,7 @@ func height(x: float, z: float) -> float:
 		h -= (1.0 - smoothstep(1.2, 5.0, dd)) * 3.4 * gap
 		if te < 1.0:
 			h += (1.0 - smoothstep(0.0, 7.0, absf(dd - 11.0))) * 0.9 * gap
-	if te < 1.0:
-		h = _footings(p, h)
+	h = _footings(p, h)
 	# The Road: laid on the smooth land, with gentle verges.
 	var rc := WorldLayout.road_closest(p)
 	var rd: float = rc[0]
@@ -238,7 +263,7 @@ func height(x: float, z: float) -> float:
 		var half_w := WorldLayout.road_half_width(cp)
 		var k := 1.0 - smoothstep(half_w + 1.0, half_w + verge, rd)
 		h = lerpf(h, _road_height(cp, rc), k)
-	return _dug(p, _wet_land(p, h))
+	return _dug(p, _brook_bed(p, _wet_land(p, h)))
 
 ## The Road keeps to the lie of the land: it rides over the long swells and dips, smoothing only the
 ## small bumps (an old road worn into the ground, not a levelled highway). Averaged over a few metres
@@ -308,7 +333,76 @@ func _terraces(p: Vector2, h: float) -> float:
 		weights += k * k
 	return lerpf(h, sum / weights, most) if weights > 0.0 else h
 
-## Every house in Bree stands on ground made level for it, at the height of the ground before its
+## The villages' lanes: worn into the slope, level across and eased along their length, so they climb
+## a bank evenly; the ground beside them is eased up to them.
+const LANE_STEP := 5.0
+const LANE_EASE := 16.0
+var _lane_levels: Array = []   # for each of VillagePlan.ways(), its height every LANE_STEP metres
+
+func lay_lanes() -> void:
+	if not _lane_levels.is_empty():
+		return
+	var made: Array = []
+	for w: Dictionary in VillagePlan.ways():
+		var raw := PackedFloat32Array()
+		var pts: PackedVector2Array = w.pts
+		var run := 0.0
+		for i in pts.size() - 1:
+			var long := pts[i].distance_to(pts[i + 1])
+			while run <= long:
+				var q := pts[i].lerp(pts[i + 1], run / maxf(long, 0.01))
+				raw.append(smooth_height(q.x, q.y, 0.8))
+				run += LANE_STEP
+			run -= long
+		raw.append(smooth_height(pts[-1].x, pts[-1].y, 0.8))
+		var out := PackedFloat32Array()
+		var reach := int(LANE_EASE * 2.0 / LANE_STEP)
+		for i in raw.size():
+			var near := mini(reach, mini(i, raw.size() - 1 - i))   # the ends stay on the land they meet
+			var sum := 0.0
+			var weights := 0.0
+			for k in range(-near, near + 1):
+				var g := exp(-0.5 * pow(k * LANE_STEP / LANE_EASE, 2.0))
+				sum += raw[i + k] * g
+				weights += g
+			out.append(sum / weights)
+		made.append(out)
+	_lane_levels = made
+
+func _lanes(p: Vector2, h: float) -> float:
+	lay_lanes()
+	var most := 0.0
+	var sum := 0.0
+	var weights := 0.0
+	var ways := VillagePlan.ways()
+	for i in ways.size():
+		var w: Dictionary = ways[i]
+		var broad := 5.0 if w.kind == "path" else 9.0
+		if not (w.box as Rect2).grow(broad + 4.0).has_point(p):
+			continue
+		var best := INF
+		var along := 0.0
+		var run := 0.0
+		var pts: PackedVector2Array = w.pts
+		for k in pts.size() - 1:
+			var long := pts[k].distance_to(pts[k + 1])
+			var q := Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])
+			var d := p.distance_squared_to(q)
+			if d < best:
+				best = d
+				along = run + pts[k].distance_to(q)
+			run += long
+		var k := 1.0 - smoothstep(float(w.half) + 0.8, float(w.half) + broad, sqrt(best))
+		if k <= 0.0:
+			continue
+		var levels: PackedFloat32Array = _lane_levels[i]
+		var f := clampf(along / LANE_STEP, 0.0, levels.size() - 1.001)
+		most = maxf(most, k)
+		sum += lerpf(levels[int(f)], levels[mini(int(f) + 1, levels.size() - 1)], f - floorf(f)) * k * k
+		weights += k * k
+	return lerpf(h, sum / weights, most) if weights > 0.0 else h
+
+## Every house in Bree, Staddle, Combe and Archet stands on ground made level for it, at the height of the ground before its
 ## door: the hill is cut back behind it and built up under its low side. The Pony's forecourt, arch
 ## and yard are one such level, at the Road's height, so its wings run back into the hill.
 const FOOTING_EASE := 6.0      # metres over which the ground eases back to the land
@@ -322,7 +416,12 @@ func lay_footings() -> void:
 	lay_street()
 	_laying = true             # (the levels are those of the land without any footing)
 	var made := {}
-	for h: Dictionary in TownPlan.houses():
+	var built := TownPlan.houses().duplicate()
+	for id: String in VillagePlan.VILLAGES:
+		built += VillagePlan.houses(null, id) + VillagePlan.works(id)
+		if id == "archet":
+			built.append(VillagePlan.farm_ground(VillagePlan.houses(null, id)))
+	for h: Dictionary in built:
 		var fwd := Vector2(sin(h.facing), cos(h.facing))
 		var before: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.8)
 		var mid: Vector2 = h.pos
@@ -350,10 +449,13 @@ func _footings(p: Vector2, h: float) -> float:
 		return h
 	if _footing_cells.is_empty():
 		lay_footings()
+	var here: Array = _footing_cells.get(Vector2i((p / FOOTING_CELL).floor()), [])
+	if here.is_empty():
+		return h
 	var most := 0.0
 	var sum := 0.0
 	var weights := 0.0
-	for e: Array in _footing_cells.get(Vector2i((p / FOOTING_CELL).floor()), []):
+	for e: Array in here:
 		var q := (p - (e[0] as Vector2)).rotated(e[2]).abs() - (e[1] as Vector2)
 		var out := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
 		var k := 1.0 - smoothstep(0.0, FOOTING_EASE, out)
@@ -369,10 +471,21 @@ func _footings(p: Vector2, h: float) -> float:
 ## (tools/bake_world.gd fills the cache before its threads start).
 var _hole_floors := PackedFloat32Array()
 var _holes: Array = []
+const HOLE_CELL := 64.0
+var _hole_cells := {}          # Vector2i -> the numbers of the holes that reach into it, in order
 
 func hole_floors() -> PackedFloat32Array:
 	if _hole_floors.is_empty():
 		var list := ShirePlan.holes()
+		for i in list.size():
+			var reach := float(list[i].width) * 1.6 + 16.0
+			var a := (((list[i].pos as Vector2) - Vector2(reach, reach)) / HOLE_CELL).floor()
+			var b := (((list[i].pos as Vector2) + Vector2(reach, reach)) / HOLE_CELL).floor()
+			for y in range(int(a.y), int(b.y) + 1):
+				for x in range(int(a.x), int(b.x) + 1):
+					if not _hole_cells.has(Vector2i(x, y)):
+						_hole_cells[Vector2i(x, y)] = PackedInt32Array()
+					_hole_cells[Vector2i(x, y)] += PackedInt32Array([i])
 		var f := PackedFloat32Array()
 		for h: Dictionary in list:
 			var hp: Vector2 = h.pos
@@ -396,7 +509,9 @@ func _dug(p: Vector2, h: float) -> float:
 	if not ShirePlan.dug_land(p):
 		return h
 	var floors := hole_floors()
-	for i in _holes.size():
+	if _holes.is_empty():
+		return h
+	for i: int in _hole_cells.get(Vector2i((p / HOLE_CELL).floor()), PackedInt32Array()):
 		var hole: Dictionary = _holes[i]
 		var hp: Vector2 = hole.pos
 		if p.distance_to(hp) > float(hole.width) * 1.6 + 16.0:

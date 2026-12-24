@@ -257,18 +257,11 @@ static var _fences: Array = []
 static func fences(hm: HeightMap) -> Array:
 	if not _fences.is_empty():
 		return _fences
-	var out: Array = []
 	var solid := buildings(hm)
-	var cells := {}       # Vector2i of 4 m -> middles of the lengths already standing there
 	var runs: Array = []
 	var k := 0
 	for p: Dictionary in plots():
-		var c := corners(p)     # back left, back right, front right, front left
-		var kind := "rails" if k % 4 == 3 else "stone"
-		var way_in := k % 2 == 0
-		runs.append([PackedVector2Array([c[3], c[0], c[1], c[2]]), kind, k])
-		var mid := c[2].lerp(c[3], 0.5)
-		runs.append([PackedVector2Array([mid, c[2] if way_in else c[3]]), kind, k])
+		runs.append_array(plot_runs(p, "rails" if k % 4 == 3 else "stone", k))
 		k += 1
 	# Behind each plot its croft: a long narrow walled strip running back, with a gap to go through.
 	for c: Dictionary in crofts(hm):
@@ -281,6 +274,28 @@ static func fences(hm: HeightMap) -> Array:
 			var ring := a.duplicate()
 			ring.append(a[0])
 			runs.append([ring, "stone" if kind == "pasture" else "rails", -1])
+	_fences = lay_fences(runs, plots(), func(a: Vector2, b: Vector2) -> bool:
+		var m := (a + b) * 0.5
+		if WorldLayout.town_ellipse(m) > 0.94 or WorldLayout.road_distance(m) < WorldLayout.ROAD_WIDTH * 0.5 + 1.6:
+			return false
+		if minf(minf(WorldLayout.street_distance(a, 4.0), WorldLayout.street_distance(b, 4.0)), WorldLayout.street_distance(m, 4.0)) < 0.5:
+			return false
+		if solid.any(func(h): return h.pos.distance_squared_to(m) < 1600.0 and (_near_box(h, m) < 0.9 or _near_box(h, a) < 0.35 or _near_box(h, b) < 0.35)):
+			return false
+		return _off_holes({"pos": m, "size": Vector2.ZERO}) and not in_yard(m))
+	return _fences
+
+## The lines a plot is fenced along: its back and sides, and half its front, for lay_fences.
+static func plot_runs(p: Dictionary, kind: String, own: int) -> Array:
+	var c := corners(p)     # back left, back right, front right, front left
+	return [[PackedVector2Array([c[3], c[0], c[1], c[2]]), kind, own],
+		[PackedVector2Array([c[2].lerp(c[3], 0.5), c[2] if own % 2 == 0 else c[3]]), kind, own]]
+
+## Cuts lines ([points, kind, the plot it is round or -1]) into lengths of wall or fence, leaving out
+## those where `free` (from, to) says something stands, in another plot, or beside another's wall.
+static func lay_fences(runs: Array, plots_: Array, free: Callable) -> Array:
+	var out: Array = []
+	var cells := {}       # Vector2i of 4 m -> middles of the lengths already standing there
 	for r: Array in runs:
 		var line: PackedVector2Array = r[0]
 		for i in line.size() - 1:
@@ -289,13 +304,7 @@ static func fences(hm: HeightMap) -> Array:
 				var a := line[i].lerp(line[i + 1], float(j) / n)
 				var b := line[i].lerp(line[i + 1], float(j + 1) / n)
 				var m := (a + b) * 0.5
-				if WorldLayout.town_ellipse(m) > 0.94 or WorldLayout.road_distance(m) < WorldLayout.ROAD_WIDTH * 0.5 + 1.6:
-					continue
-				if minf(minf(WorldLayout.street_distance(a, 4.0), WorldLayout.street_distance(b, 4.0)), WorldLayout.street_distance(m, 4.0)) < 0.5:
-					continue
-				if solid.any(func(h): return h.pos.distance_squared_to(m) < 1600.0 and (_near_box(h, m) < 0.9 or _near_box(h, a) < 0.35 or _near_box(h, b) < 0.35)):
-					continue
-				if not _off_holes({"pos": m, "size": Vector2.ZERO}) or _in_other_plot(m, r[2]) or in_yard(m):
+				if _in_other_plot(m, r[2], plots_) or not free.call(a, b):
 					continue
 				var cell := Vector2i(floori(m.x / 4.0), floori(m.y / 4.0))
 				var near := false
@@ -310,7 +319,6 @@ static func fences(hm: HeightMap) -> Array:
 					cells[cell] = []
 				cells[cell].append([m, r[2]])
 				out.append([a, b, r[1]])
-	_fences = out
 	return out
 
 ## Metres from p to a building's walls (0 inside it).
@@ -318,10 +326,10 @@ static func _near_box(h: Dictionary, p: Vector2) -> float:
 	var q := (p - (h.pos as Vector2)).rotated(float(h.facing)).abs() - (h.size as Vector2) * 0.5
 	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
 
-static func _in_other_plot(p: Vector2, own: int) -> bool:
-	for i in plots().size():
-		if i != own:
-			var o: Dictionary = plots()[i]
+static func _in_other_plot(p: Vector2, own: int, plots_: Array) -> bool:
+	for i in plots_.size():
+		if i != own and p.distance_squared_to(plots_[i].pos) < 2500.0:
+			var o: Dictionary = plots_[i]
 			var q := (p - (o.pos as Vector2)).rotated(float(o.facing)).abs() - (o.size as Vector2) * 0.5
 			if q.x < -1.0 and q.y < -1.0:
 				return true
@@ -359,23 +367,8 @@ static func trees(hm: HeightMap) -> Array:
 	var w := well()
 	out.append({"pos": w + Vector2(-20.0, 4.0), "size": 13.0, "kind": "great"})
 	for a: PackedVector2Array in areas("orchard"):
-		var box := Rect2(a[0], Vector2.ZERO)
-		for p: Vector2 in a:
-			box = box.expand(p)
-		for j in int(box.size.y / 8.0):
-			for i in int(box.size.x / 8.0):
-				var p := box.position + Vector2(i + 0.5, j + 0.5) * 8.0 + Vector2(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.2, 1.2))
-				var tall := rng.randf_range(3.6, 5.6)
-				if rng.randf() < 0.9 and Geometry2D.is_point_in_polygon(p, a) and free.call(p, 3.0):
-					out.append({"pos": p, "size": tall, "kind": "fruit"})
-	for pl: Dictionary in plots():
-		var fwd := Vector2(sin(pl.facing), cos(pl.facing))
-		var right := Vector2(fwd.y, -fwd.x)
-		for k in 2:
-			var p: Vector2 = pl.pos + right * rng.randf_range(-0.38, 0.38) * float(pl.size.x) - fwd * rng.randf_range(0.0, 0.4) * float(pl.size.y)
-			var tall := rng.randf_range(3.2, 6.2)
-			if rng.randf() < 0.6 and free.call(p, 2.2):
-				out.append({"pos": p, "size": tall, "kind": "fruit"})
+		plant_orchard(a, rng, free, out)
+	plant_plots(plots(), rng, free, out)
 	# Hedgerow trees along the garths' walls and inside the town's hedge, and one here and there in
 	# the open ground, so no part of the town is bare grass.
 	for a: PackedVector2Array in areas("pasture") + areas("garden"):
@@ -394,6 +387,29 @@ static func trees(hm: HeightMap) -> Array:
 	_trees = out
 	return out
 
+## Fruit trees in rows over an orchard, where `free` (point, room) allows.
+static func plant_orchard(a: PackedVector2Array, rng: RandomNumberGenerator, free: Callable, out: Array) -> void:
+	var box := Rect2(a[0], Vector2.ZERO)
+	for p: Vector2 in a:
+		box = box.expand(p)
+	for j in int(box.size.y / 8.0):
+		for i in int(box.size.x / 8.0):
+			var p := box.position + Vector2(i + 0.5, j + 0.5) * 8.0 + Vector2(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.2, 1.2))
+			var tall := rng.randf_range(3.6, 5.6)
+			if rng.randf() < 0.9 and Geometry2D.is_point_in_polygon(p, a) and free.call(p, 3.0):
+				out.append({"pos": p, "size": tall, "kind": "fruit"})
+
+## A fruit tree or two behind each house.
+static func plant_plots(plots_: Array, rng: RandomNumberGenerator, free: Callable, out: Array) -> void:
+	for pl: Dictionary in plots_:
+		var fwd := Vector2(sin(pl.facing), cos(pl.facing))
+		var right := Vector2(fwd.y, -fwd.x)
+		for k in 2:
+			var p: Vector2 = pl.pos + right * rng.randf_range(-0.38, 0.38) * float(pl.size.x) - fwd * rng.randf_range(0.0, 0.4) * float(pl.size.y)
+			var tall := rng.randf_range(3.2, 6.2)
+			if rng.randf() < 0.6 and free.call(p, 2.2):
+				out.append({"pos": p, "size": tall, "kind": "fruit"})
+
 ## Hayricks in the garths: {pos, size (metres across, metres tall)}.
 static func ricks(hm: HeightMap) -> Array:
 	var out: Array = []
@@ -401,23 +417,33 @@ static func ricks(hm: HeightMap) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 88
 	for a: PackedVector2Array in areas("pasture"):
-		var mid := Vector2.ZERO
-		for p: Vector2 in a:
-			mid += p / a.size()
-		for k in 7:
-			var p := mid.lerp(a[rng.randi() % a.size()], rng.randf_range(0.2, 0.8))
-			if WorldLayout.town_ellipse(p) < 0.9 and WorldLayout.street_distance(p, 8.0) > 7.0 and not solid.any(func(h): return _near_box(h, p) < 5.0) \
-					and not out.any(func(r): return r.pos.distance_to(p) < 9.0) and not trees(hm).any(func(t): return t.pos.distance_to(p) < 5.0):
-				out.append({"pos": p, "size": Vector2(rng.randf_range(3.2, 4.4), rng.randf_range(3.4, 4.6))})
+		stack_ricks(a, 7, rng, func(p: Vector2) -> bool:
+			return WorldLayout.town_ellipse(p) < 0.9 and WorldLayout.street_distance(p, 8.0) > 7.0 and not solid.any(func(h): return _near_box(h, p) < 5.0) \
+				and not trees(hm).any(func(t): return t.pos.distance_to(p) < 5.0), out)
 	return out
+
+## Up to `count` hayricks in a field, where `free` (point) allows.
+static func stack_ricks(a: PackedVector2Array, count: int, rng: RandomNumberGenerator, free: Callable, out: Array) -> void:
+	var mid := Vector2.ZERO
+	for p: Vector2 in a:
+		mid += p / a.size()
+	for k in count:
+		var p := mid.lerp(a[rng.randi() % a.size()], rng.randf_range(0.2, 0.8))
+		if free.call(p) and not out.any(func(r): return r.pos.distance_to(p) < 9.0):
+			out.append({"pos": p, "size": Vector2(rng.randf_range(3.2, 4.4), rng.randf_range(3.4, 4.6))})
 
 ## The vegetable beds behind the houses: {pos, size, facing}, long and narrow, in rows.
 static func beds(hm: HeightMap) -> Array:
-	var out: Array = []
 	var solid := buildings(hm)
+	return lay_beds(plots(), 512, func(b: Dictionary) -> bool:
+		return _off_ways(b) and not touches(b, solid, 0.7) and not trees(hm).any(func(t): return _near_box(b, t.pos) < 0.8) and _off_holes(b))
+
+## Rows of beds down one side of each plot, those for which `free` (bed) holds.
+static func lay_beds(plots_: Array, seed_: int, free: Callable) -> Array:
+	var out: Array = []
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 512
-	for pl: Dictionary in plots():
+	rng.seed = seed_
+	for pl: Dictionary in plots_:
 		var rows := rng.randi_range(0, 4)
 		var fwd := Vector2(sin(pl.facing), cos(pl.facing))
 		var right := Vector2(fwd.y, -fwd.x)
@@ -425,7 +451,7 @@ static func beds(hm: HeightMap) -> Array:
 		var long := rng.randf_range(4.0, 6.5)
 		for k in rows:
 			var b := {"pos": pl.pos + right * side * (float(pl.size.x) * 0.5 - 1.8 - k * 1.7) - fwd * float(pl.size.y) * 0.08, "size": Vector2(1.0, long), "facing": pl.facing}
-			if _off_ways(b) and not touches(b, solid, 0.7) and not trees(hm).any(func(t): return _near_box(b, t.pos) < 0.8) and _off_holes(b):
+			if free.call(b):
 				out.append(b)
 	return out
 

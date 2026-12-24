@@ -32,13 +32,22 @@ func setup(heights: HeightMap) -> void:
 	hm = heights
 	_make_materials()
 	# Bree, a quarter at a time, so what is far off or behind the camera costs little.
-	for q: Dictionary in _quarters():
+	for q: Dictionary in _quarters(TownPlan.houses(hm), TownPlan.works(hm), TownPlan.fences(hm), TownPlan.ricks(hm), TownPlan.beds(hm)):
 		_build(q.houses, q.salt, q)
 	_hedge_and_gates()
-	_town_trees()
-	# The villages of Bree-land (chapter 1): Archet by the Chetwood, Staddle on the hill's slope.
+	var trees := TownPlan.trees(hm).duplicate()
+	# The villages of Bree-land, built the same way: Archet by the Chetwood, Staddle on the hill's
+	# slope, Combe in its dale (core/village_plan.gd).
 	for id: String in VillagePlan.VILLAGES:
-		_build(VillagePlan.houses(hm, id))
+		for q: Dictionary in _quarters(VillagePlan.houses(hm, id), VillagePlan.works(id), VillagePlan.fences(id), VillagePlan.ricks(id), VillagePlan.beds(id)):
+			_build(q.houses, q.salt, q)
+		if VillagePlan.well(id) != Vector2.INF:
+			_well(VillagePlan.well(id))
+		trees += VillagePlan.trees(id)
+	_town_trees(trees)
+	var water := VillageWater.new()
+	add_child(water)
+	water.setup(hm, _mats["stone"], _mats["dressed"], _mats["wood"])
 	# The Shire's and Buckland's cottages, inns and the mill (core/shire_plan.gd).
 	for id: String in ShirePlan.VILLAGES:
 		_build(ShirePlan.cottages(hm, id))
@@ -51,9 +60,9 @@ const TREE_FAR := 900.0
 const OAK_TALL := [1.8, 5.2, 10.5, 13.5]   # metres at scale 1, by age (TreeFactory.HABIT)
 var tree_solids := {}          # Scatter cell -> [[pos, radius]]
 
-func _town_trees() -> void:
+func _town_trees(trees: Array) -> void:
 	var groups := {}
-	for t: Dictionary in TownPlan.trees(hm):
+	for t: Dictionary in trees:
 		var age := 1 if t.size < 8.0 else 2 if t.size < 12.0 else 3
 		var scl: float = t.size / OAK_TALL[age]
 		var turn := fposmod(t.pos.x * 12.9898 + t.pos.y * 78.233, TAU)
@@ -91,23 +100,23 @@ func _town_trees() -> void:
 const QUARTER := 95.0          # metres of town in one mesh
 const NEAR_END := 120.0        # past this (and the mesh's own size) houses are drawn plain
 
-## The town cut into squares: [{houses, works, fences, beds, salt}].
-func _quarters() -> Array:
+## A town or village cut into squares: [{houses, works, fences, ricks, beds, salt}].
+func _quarters(houses: Array, works: Array, fences: Array, ricks: Array, beds: Array) -> Array:
 	var cells := {}
 	var cell := func(p: Vector2) -> Dictionary:
 		var k := Vector2i(floori(p.x / QUARTER), floori(p.y / QUARTER))
 		if not cells.has(k):
 			cells[k] = {"houses": [], "works": [], "fences": [], "beds": [], "ricks": [], "salt": 1 + absi(k.x * 31 + k.y * 17)}
 		return cells[k]
-	for h: Dictionary in TownPlan.houses(hm):
+	for h: Dictionary in houses:
 		cell.call(h.pos).houses.append(h)
-	for w: Dictionary in TownPlan.works(hm):
+	for w: Dictionary in works:
 		cell.call(w.pos).works.append(w)
-	for f: Array in TownPlan.fences(hm):
+	for f: Array in fences:
 		cell.call(f[0]).fences.append(f)
-	for r: Dictionary in TownPlan.ricks(hm):
+	for r: Dictionary in ricks:
 		cell.call(r.pos).ricks.append(r)
-	for b: Dictionary in TownPlan.beds(hm):
+	for b: Dictionary in beds:
 		cell.call(b.pos).beds.append(b)
 	return cells.values()
 
@@ -165,6 +174,9 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 		var w: float = h.size.x
 		var d: float = h.size.y
 		var plastered: bool = h.kind == "house" and rng.randf() < 0.25
+		if h.has("walls"):      # a village built of its own stuff: timber frames, limed cob or stone
+			plastered = h.walls != "stone"
+		var framed: bool = plastered and h.get("walls", "timber") == "timber"
 		door = paints[rng.randi() % PAINTS.size()]
 		var wall_st := plaster if plastered else walls
 		var stone_tint: Color = STONES[look.randi() % STONES.size()]
@@ -193,9 +205,9 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 			_walls(wall_st, xf, Vector3.ZERO, Vector3(w, stone_h, d), wall_tint, look)
 			_plain.append([wall_key, xf, Vector3(0, base - floor_y - 0.4, 0), Vector3(w, stone_h - base + floor_y + 0.4, d), wall_tint])
 		_tint = stone_tint * 1.12
-		if plastered:
+		if framed:
 			_timber_frame(wood, xf, w, d, wall_h, storey_h, int(h.storeys))
-		else:
+		elif not plastered:
 			_quoins(walls, xf, w, d, stone_h)
 		if h.kind == "inn":
 			var up := xf * Transform3D(Basis(), Vector3(0, stone_h, 0))
@@ -260,7 +272,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 			if look.randf() < 0.55:
 				var gxf := xf * Transform3D(Basis(Vector3.UP, end * PI * 0.5), Vector3.ZERO)
 				_window(glass if look.randf() < 0.4 else dark_glass, wood, dressed, door, gxf, Vector3(0, wall_h + pitch * 0.32, w * 0.5 + jetty), Vector2(0.55, 0.65), 1.0, false)
-			if plastered:   # the framing goes on up into the gable
+			if framed:   # the framing goes on up into the gable
 				for side: float in [-1.0, 1.0]:
 					_box(wood, xf, Vector3(end * (w * 0.5 + 0.03), wall_h + pitch * 0.28, side * d * 0.24), Vector3(0.08, pitch * 0.56, 0.16), 1.0)
 				_box(wood, xf, Vector3(end * (w * 0.5 + 0.03), wall_h + pitch * 0.62, 0), Vector3(0.08, 0.18, d * 0.42), 1.0)
@@ -882,7 +894,7 @@ func _hedge_and_gates() -> void:
 	mi.mesh = mesh
 	add_child(mi)
 	_solid(mesh.get_faces())
-	_well()
+	_well(TownPlan.well())
 
 func _solid(faces: PackedVector3Array) -> void:
 	if faces.is_empty():
@@ -898,8 +910,7 @@ func _solid(faces: PackedVector3Array) -> void:
 
 ## The well on the green, across the Road from the Pony: a ring of stone under a small slate roof,
 ## and a bench beside it.
-func _well() -> void:
-	var c := TownPlan.well()
+func _well(c: Vector2) -> void:
 	var stone := SurfaceTool.new()
 	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wood := SurfaceTool.new()
@@ -965,7 +976,7 @@ func _arch(walls: SurfaceTool, dressed: SurfaceTool, wood: SurfaceTool, xf: Tran
 		_box(wood, xf, Vector3(ARCH_X, height - 0.16, -d * 0.5 + 1.0 + k * 1.6), Vector3(ARCH_W, 0.22, 0.2), 1.0)
 
 ## How tall each working building is to the eaves, and its roof's rise.
-const WORK_H := {"shed": Vector2(2.0, 1.2), "byre": Vector2(2.3, 1.9), "barn": Vector2(3.6, 3.8), "stable": Vector2(3.0, 2.8), "smithy": Vector2(2.8, 2.8)}
+const WORK_H := {"shed": Vector2(2.0, 1.2), "byre": Vector2(2.3, 1.9), "barn": Vector2(3.6, 3.8), "stable": Vector2(3.0, 2.8), "smithy": Vector2(2.8, 2.8), "woodyard": Vector2(3.2, 3.0)}
 
 ## Sheds, byres, barns, the smithy and the Pony's stables: plain walls of planks or rough stone, a
 ## wide plank door to the yard, no glass; only the smithy has a chimney.
@@ -979,6 +990,9 @@ func _works(also: Dictionary, walls: SurfaceTool, wood: SurfaceTool, thatch: Sur
 		for c in TownPlan.corners(h):
 			lo = minf(lo, hm.height(c.x, c.y))
 			hi = maxf(hi, hm.height(c.x, c.y))
+		if h.kind == "woodyard":
+			_woodyard(h, wood, thatch, rng)
+			continue
 		var fwd := Vector2(sin(h.facing), cos(h.facing))
 		var before: Vector2 = h.pos + fwd * (d * 0.5 + 0.3)
 		var floor_y := clampf(hm.height(before.x, before.y) + 0.05, hi - tall.x * 0.6, hi + 0.1)
@@ -1010,6 +1024,54 @@ func _works(also: Dictionary, walls: SurfaceTool, wood: SurfaceTool, thatch: Sur
 			_box(walls, xf, Vector3(w * 0.5 - 1.1, 3.6, -d * 0.2), Vector3(1.5, 7.2, 1.5), 0.5)
 			_plain.append(["stone", xf, Vector3(w * 0.5 - 1.1, 0, -d * 0.2), Vector3(1.5, 7.2, 1.5), tint])
 			smoke.append(xf * Vector3(w * 0.5 - 1.1, 7.5, -d * 0.2))
+	_tint = Color.WHITE
+
+## Archet's woodyard: a long open shed on posts over stacks of sawn planks, and piles of oak and
+## beech trunks before it, waiting for the saw.
+func _woodyard(h: Dictionary, wood: SurfaceTool, thatch: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	var tall: Vector2 = WORK_H.woodyard
+	var w: float = h.size.x
+	var d: float = h.size.y
+	var y := hm.height(h.pos.x, h.pos.y)
+	var xf := Transform3D(Basis(Vector3.UP, h.facing), Vector3(h.pos.x, y, h.pos.y))
+	_tint = Color.WHITE
+	for i in 5:
+		for side: float in [-1.0, 1.0]:
+			_box(wood, xf, Vector3((i / 4.0 - 0.5) * (w - 0.4), tall.x * 0.5 - 0.3, side * (d * 0.5 - 0.2)), Vector3(0.26, tall.x + 0.6, 0.26), 1.0)
+	for side: float in [-1.0, 1.0]:
+		_box(wood, xf, Vector3(0, tall.x - 0.12, side * (d * 0.5 - 0.2)), Vector3(w, 0.26, 0.22), 1.0)
+	_gable_roof(thatch, wood, wood, xf, Vector3(0, tall.x, 0), Vector3(w, 0, d), tall.y, false, THATCH_T, THATCHES[2], Color.WHITE, rng)
+	_plain.append(["", xf, Vector3(0, tall.x, 0), Vector3(w, 0, d), Color.WHITE, "thatch", tall.y, THATCH_T, THATCHES[2], false, "wood"])
+	for k in 4:   # sawn planks, stacked to dry
+		var at := Vector3((k - 1.5) * w * 0.23, 0, -d * 0.12)
+		for row in 5:
+			_box(wood, xf, at + Vector3(0, 0.2 + row * 0.24, 0), Vector3(3.8, 0.16, 1.5), 1.0)
+		_plain.append(["wood", xf, at, Vector3(3.8, 1.3, 1.5), Color.WHITE])
+	for pile: float in [-0.28, 0.24]:
+		for row in 3:
+			for i in 4 - row:
+				var r := rng.randf_range(0.3, 0.36)
+				var at := Vector3(pile * w, 0.32 + row * 0.56, d * 0.5 + 3.4 + (i + row * 0.5) * 0.66)
+				var g := xf * at
+				_log(wood, xf * Transform3D(Basis(), at + Vector3(0, hm.height(g.x, g.z) - y, 0)), r, rng.randf_range(5.6, 7.0))
+		var foot := Vector3(pile * w, 0, d * 0.5 + 4.4)
+		_plain.append(["wood", xf, foot, Vector3(6.0, 1.6, 2.6), Color(0.7, 0.62, 0.55)])
+
+## A felled trunk lying along x, its sawn ends pale.
+func _log(st: SurfaceTool, xf: Transform3D, r: float, long: float) -> void:
+	_filled[st] = true
+	var n := 8
+	for k in n:
+		var a := TAU * k / n
+		var b := TAU * (k + 1) / n
+		var pa := Vector3(0, sin(a), cos(a)) * r
+		var pb := Vector3(0, sin(b), cos(b)) * r
+		var h := Vector3(long * 0.5, 0, 0)
+		_tint = Color(0.62, 0.54, 0.46)
+		_quad(st, xf, [pa - h, pb - h, pb + h, pa + h], [Vector2(0, k * 0.3), Vector2(0, k * 0.3 + 0.3), Vector2(long, k * 0.3 + 0.3), Vector2(long, k * 0.3)], [0, 2, 1, 0, 3, 2], (pa + pb).normalized(), 1.0)
+		_tint = Color(1.5, 1.35, 1.1)
+		for e: float in [-1.0, 1.0]:
+			_quad(st, xf, [h * e, pa + h * e, pb + h * e], [Vector2.ZERO, Vector2(pa.y, pa.z), Vector2(pb.y, pb.z)], [0, 2, 1] if e > 0.0 else [0, 1, 2], Vector3(e, 0, 0), 1.0)
 	_tint = Color.WHITE
 
 ## Four walls of upright boards.
