@@ -138,8 +138,8 @@ class Parts:
 	func done() -> ArrayMesh:
 		var out: ArrayMesh = null
 		for m: Material in by:
-			(by[m] as SurfaceTool).set_material(m)
-			out = (by[m] as SurfaceTool).commit(out)
+			out = MeshKit.finish(by[m], out)
+			out.surface_set_material(out.get_surface_count() - 1, m)
 		return out
 
 static func mesh(kind: String) -> ArrayMesh:

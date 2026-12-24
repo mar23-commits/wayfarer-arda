@@ -43,7 +43,6 @@ static func lay(parent: Node3D, hm: HeightMap, beds: Array, earth: Material, ear
 				var p: Vector2 = b.pos + side * (x + rng.randf_range(-0.03, 0.03)) + fwd * ((i + 0.5) / n - 0.5) * (long - 0.4)
 				var size := rng.randf_range(0.75, 1.15)
 				plants[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, hm.height(p.x, p.y) + RIDGE * 0.85, p.y) - middle))
-	st.generate_tangents()
 	var ground := MeshInstance3D.new()
 	ground.mesh = MeshKit.finish(st)
 	ground.mesh.surface_set_material(0, earth)
@@ -132,7 +131,7 @@ static func mesh(kind: String) -> ArrayMesh:
 					var out := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
 					var s := rng.randf_range(0.07, 0.11)
 					_leaf(st, [at, at + out * s * 0.8 + Vector3.UP * 0.02, at + out * s * 1.5 - Vector3.UP * 0.02, at + out * s * 2.0 - Vector3.UP * 0.07], [0.004, s * 0.62, s * 0.5, 0.003], Color(0.26, 0.4, 0.17).lerp(Color(0.5, 0.48, 0.2), rng.randf() * 0.35))
-	var out_mesh := st.commit()
+	var out_mesh := MeshKit.finish(st)
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
