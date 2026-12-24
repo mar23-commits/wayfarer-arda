@@ -322,7 +322,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 		_works(also, walls, wood, thatch, slate, smoke_points, look)
 		_fences(also.fences, walls, wood)
 		_ricks(also.ricks, thatch, look)
-		_beds(also.beds, greens, look)
+		Crops.lay(self, hm, also.beds, _mats["earth"], NEAR_END + 60.0, look)
 	var mesh := ArrayMesh.new()
 	var pairs: Array = []
 	for k in PAINTS.size():
@@ -1155,40 +1155,6 @@ func _ricks(list: Array, st: SurfaceTool, rng: RandomNumberGenerator) -> void:
 				var u := TAU * wide / sides
 				_quad(st, Transform3D(Basis(), c), [d0 * lo.x + Vector3(0, lo.y, 0), d1 * lo.x + Vector3(0, lo.y, 0), d1 * hi.x + Vector3(0, hi.y, 0), d0 * hi.x + Vector3(0, hi.y, 0)],
 					[Vector2(u * i, tall - lo.y), Vector2(u * (i + 1), tall - lo.y), Vector2(u * (i + 1), tall - hi.y), Vector2(u * i, tall - hi.y)], [0, 2, 1, 0, 3, 2], n, 0.3)
-
-## Vegetable beds: ridges of dug earth with rows of leaves on them.
-func _beds(list: Array, greens: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	if list.is_empty():
-		return
-	var earth := SurfaceTool.new()
-	earth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_filled[greens] = true
-	for b: Dictionary in list:
-		var fwd := Vector2(sin(b.facing), cos(b.facing))
-		var long: float = b.size.y
-		var n := int(long / 1.1)
-		var from: Vector2 = b.pos - fwd * long * 0.5
-		for k in n:
-			var p := from + fwd * (float(k) + 0.5) / n * long
-			var y := hm.height(p.x, p.y)
-			var ahead := p + fwd * 0.5
-			var behind := p - fwd * 0.5
-			var side := Vector2(fwd.y, -fwd.x) * 0.5
-			var along := Vector3(fwd.x, hm.height(ahead.x, ahead.y) - hm.height(behind.x, behind.y), fwd.y).normalized()
-			var across := Vector3(side.x * 2.0, hm.height(p.x + side.x, p.y + side.y) - hm.height(p.x - side.x, p.y - side.y), side.y * 2.0)
-			var up := along.cross(across).normalized()   # the ridge lies on the slope
-			_box(earth, Transform3D(Basis(up.cross(along).normalized(), up, along), Vector3(p.x, y, p.y)), Vector3.ZERO, Vector3(b.size.x, 0.28, long / n + 0.05), 0.6)
-			for j in 3:
-				var at := Vector3(p.x, y + 0.24, p.y) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
-				TreeFactory._card(greens, rng, at, rng.randf_range(0.28, 0.5), Vector3(rng.randf_range(-0.7, 0.7), 1.0, rng.randf_range(-0.7, 0.7)).normalized())
-	earth.generate_tangents()
-	var mesh := MeshKit.finish(earth)
-	mesh.surface_set_material(0, _mats["earth"])
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = NEAR_END + 60.0
-	add_child(mi)
 
 ## The plain mesh for far off (and for walking into): boxes for walls and chimneys, two slopes and
 ## two gables for each roof, a pane for each window.

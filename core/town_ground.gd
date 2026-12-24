@@ -84,10 +84,11 @@ func add_where(solid: Callable, step := 1) -> void:
 func clear(p: Vector2, r: float, not_on := SOLID | THING | WAY | BED | KEPT) -> bool:
 	var a := cell(p - Vector2(r, r))
 	var b := cell(p + Vector2(r, r))
+	var own := cell(p)
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var c := Vector2i(x, y)
-			if not holds(c) or middle(c).distance_to(p) < r and kind[y * size.x + x] & not_on:
+			if not holds(c) or (c == own or middle(c).distance_to(p) < r) and kind[y * size.x + x] & not_on:
 				return false
 	return true
 
