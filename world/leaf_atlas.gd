@@ -42,6 +42,39 @@ static func dense() -> ImageTexture:
 		_dense = ImageTexture.create_from_image(img)
 	return _dense
 
+## A fern's frond, root at the lower edge: leaflets in pairs along the stem, longest a third of the
+## way up. R = light, A = coverage.
+static var _frond: ImageTexture
+static func frond() -> ImageTexture:
+	if _frond == null:
+		var img := Image.create(128, 512, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.8, 0.8, 0.8, 0))
+		const PAIRS := 25
+		for y in 512:
+			var t := 1.0 - (y + 0.5) / 512.0
+			for x in 128:
+				var u := (x + 0.5) / 64.0 - 1.0
+				var off := absf(u)
+				if off < 0.05 * (1.2 - t):
+					img.set_pixel(x, y, Color(0.75, 0.75, 0.75, 1))
+					continue
+				# Leaflets lean toward the tip; which one is this, and how far across it?
+				var along := (t - off * 0.055) * PAIRS + (0.5 if u > 0.0 else 0.0)
+				var i := floorf(along)
+				var foot := i / PAIRS
+				if foot < 0.1:
+					continue
+				var reach := 0.97 * smoothstep(0.04, 0.34, foot) * pow(clampf((1.02 - foot) / 0.68, 0.0, 1.0), 0.75)
+				var out := off / maxf(reach, 0.02)
+				var across := absf(along - i - 0.5) * 2.0
+				var wide := 0.86 * (1.0 - out * out * 0.85) * (0.88 + 0.12 * sin(out * reach * 60.0))   # toothed edges
+				if out < 1.0 and across < wide:
+					var light := 0.7 + 0.3 * (1.0 - across) + 0.12 * sin(i * 12.9)
+					img.set_pixel(x, y, Color(light, light, light, 1))
+		img.generate_mipmaps()
+		_frond = ImageTexture.create_from_image(img)
+	return _frond
+
 static func _make(needle: bool) -> ImageTexture:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.5, 0.8, 0, 0))   # not black: the empty part shows at the leaves' edges from afar

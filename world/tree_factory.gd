@@ -119,7 +119,25 @@ const HABIT := {
 ## Returns an ArrayMesh with two surfaces: 0 bark, 1 leaves. `detail` 1 = near, 0 = far: the same
 ## tree with fewer, larger sprays and no fine twigs, so nothing jumps where one gives way to the other.
 static func build(kind: int, seed_value: int, detail: int = 1, age: int = Age.GROWN) -> ArrayMesh:
-	var tree := grow(kind, seed_value, age)
+	return _draw(grow(kind, seed_value, age), kind, seed_value, detail)
+
+## A hazel bush: a spray of leafy stems from one root, a little over a Man's height at most.
+static func bush(seed_value: int) -> ArrayMesh:
+	return _draw(grow_bush(seed_value), Kind.ASH, seed_value, 1)
+
+static func grow_bush(seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var limbs: Array = []
+	var sprays: Array = []
+	for k in 7:
+		var ang := k * 2.39996 + rng.randf_range(-0.3, 0.3)
+		var out := rng.randf_range(0.25, 0.9)
+		var dir := Vector3(cos(ang) * out, 1.0, sin(ang) * out).normalized()
+		_limb(limbs, sprays, rng, Vector3(cos(ang), 0.0, sin(ang)) * 0.08, dir, rng.randf_range(0.9, 1.5), 0.022, 2, 1, 0.48, Kind.ASH, 0.1)
+	return {"limbs": limbs, "sprays": sprays}
+
+static func _draw(tree: Dictionary, kind: int, seed_value: int, detail: int) -> ArrayMesh:
 	var bark := SurfaceTool.new()
 	bark.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for limb: Array in tree.limbs:

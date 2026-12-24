@@ -17,6 +17,9 @@
   (`Person._settle_cloth`). Still open: an elbow can show through the cloak at a run.
 - Trees: `TreeFactory.grow` (limbs and leaf sprays by kind and age, `HABIT`), `build` draws it near or far;
   `LeafAtlas` paints the sprays; `Scatter.age_at` picks ages. Test `test_no_leaf_floats_beside_its_tree`.
+- Forest floor: `shaders/terrain.gdshader` (leaves, moss), ferns in `GrassField` (the grass shader with
+  `FERNS`), bushes `TreeFactory.bush`. A new scanned model needs `tools/bake_light_models.gd`. Test
+  `test_the_woodland_floor`.
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.

@@ -17,7 +17,11 @@ uniform float field_size = 80.0;
 uniform vec3 centre = vec3(0.0);
 uniform float blade_height = 0.25;
 uniform float inner_radius = 0.0;   // none this near the camera (the finer field stands there)
+#ifdef FERNS
+uniform float wind_strength = 0.12;
+#else
 uniform float wind_strength = 0.35;
+#endif
 uniform vec3 dry_col : source_color = vec3(0.52, 0.48, 0.28);
 uniform float river_x = 5300.0;     // the Mitheithel's line (core/world_layout.gd river_x)
 uniform float river_half = 17.0;
@@ -35,6 +39,11 @@ uniform vec4 water_box = vec4(-1e9, -1e9, 1e9, 1e9);   // round the Water's line
 uniform vec3 pool = vec3(0.0, 0.0, -10.0);   // Bywater's pool (x, z, radius)
 uniform vec3 paved[4];             // (x, z, radius): no grass on paving (WorldLayout.paved_spots)
 uniform float dryness = 0.18;    // late September: some of the grass has gone to straw
+
+// With FERNS defined (GrassField._fern_shader) the same field stands ferns on the woodland floor.
+#ifdef FERNS
+uniform sampler2D frond : filter_linear_mipmap, repeat_disable;
+#endif
 
 uniform bool flowers = false;     // this field is the meadow's wild flowers (GrassField.flower_mesh)
 uniform float bloom = 1.0;        // 0 when nothing flowers (core/season.gd)
@@ -60,9 +69,14 @@ void vertex() {
 	v_h = UV.y;
 	v_head = UV.x > 0.75 ? 1.0 : 0.0;
 	float d = distance(p, centre.xz);
+	bool none = d > field_size * 0.5 || d < inner_radius;
+#ifdef FERNS
+	v_head = 0.0;
+	none = none || texture(ground_mask, (p - world_min) / world_extent).b < 0.3;   // only in the woods
+#endif
 	// Most of the work is for clumps that stand: those outside the field's circle, or where the
 	// finer field stands, are folded away at once.
-	if (d > field_size * 0.5 || d < inner_radius) {
+	if (none) {
 		VERTEX = vec3(0.0);
 	} else {
 		float h = height_at(p);
@@ -78,7 +92,14 @@ void vertex() {
 		keep *= mix(1.0 - smoothstep(0.2, 0.5, m.r), 0.55 * step(0.35, r), strip);
 		keep *= 1.0 - smoothstep(0.55, 0.9, slope);       // none on rock faces
 		keep *= mix(1.0, step(0.55, r) * 0.6, m.g);       // trodden town ground: patchy and short
+#ifdef FERNS
+		// In drifts, thickest deep in the wood.
+		float drift = texture(wind_noise, p * 0.006 + vec2(0.63, 0.21)).r;
+		keep *= step(fract(r * 5.77), smoothstep(0.38, 0.6, drift) * smoothstep(0.3, 0.7, m.b) * 0.8 + 0.05 * m.b);
+		keep *= 1.0 - m.g;
+#else
 		keep *= mix(1.0, step(0.7, r) * 0.7, m.b);        // woodland floor: sparse
+#endif
 		// None in the river: within its banks and below the water's top.
 		float rx = river_x + sin(p.y / 310.0) * 38.0 + sin(p.y / 97.0) * 9.0;
 		keep *= max(smoothstep(river_half - 1.0, river_half + 1.0, abs(p.x - rx)), smoothstep(water_level + 0.1, water_level + 0.5, h));
@@ -116,8 +137,13 @@ void vertex() {
 		float ang = r * 6.2831;
 		mat2 rot = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang)));
 		v.xz = rot * v.xz;
+#ifdef FERNS
+		v *= blade_height * s;
+		vec3 turned = vec3(rot * NORMAL.xz, NORMAL.y).xzy;
+#else
 		v.y *= blade_height * s;
 		v.xz *= max(s, 0.001);
+#endif
 		// Wind.
 		vec2 wuv = p * 0.02 + vec2(TIME * 0.05, TIME * 0.03);
 		float w = texture(wind_noise, wuv).r - 0.5;
@@ -128,7 +154,11 @@ void vertex() {
 		v_soft = smoothstep(8.0, 45.0, d);
 		vec3 world = vec3(p.x, h - 0.04, p.y) + v;
 		VERTEX = world - inst;   // the clump instances have no rotation or scale
+#ifdef FERNS
+		NORMAL = normalize(mix(turned, vec3(0.0, 1.0, 0.0), 0.45));
+#else
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.85));
+#endif
 	}
 }
 
@@ -143,12 +173,25 @@ void fragment() {
 		float k = fract(v_var * 23.7);
 		c = k < 0.4 ? vec3(0.72, 0.71, 0.64) : k < 0.65 ? vec3(0.78, 0.56, 0.07) : k < 0.85 ? vec3(0.42, 0.13, 0.36) : vec3(0.3, 0.32, 0.6);
 	}
+#ifdef FERNS
+	vec4 leaf = texture(frond, vec2(UV.x, 1.0 - UV.y));
+	ALPHA = leaf.a * (1.0 + 0.12 * max(textureQueryLod(frond, UV).x, 0.0));   // small leaves melt together from afar
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	c = mix(vec3(0.075, 0.1, 0.018), vec3(0.165, 0.19, 0.034), fract(v_var * 3.3) * 0.6 + v_h * 0.4);
+	c = mix(c, vec3(0.2, 0.11, 0.04), (1.0 - smoothstep(0.75, 1.0, fract(v_var * 9.1) + 1.0 - dryness * 1.6)) * (0.4 + 0.6 * v_h));   // some have turned
+	c *= leaf.r * mix(0.45, 1.0, smoothstep(0.0, 0.5, v_h));   // dark in the fern's heart
+#endif
 	ALBEDO = c;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;   // both sides of a blade are lit like the ground: turned over, they went dark
 	}
 	ROUGHNESS = 0.85;
+#ifdef FERNS
+	BACKLIGHT = c * 0.6;
+	SPECULAR = 0.0;   // they mirrored the sky, and stood blue in the shade
+#else
 	BACKLIGHT = vec3(0.25, 0.3, 0.1);
+#endif
 	AO = mix(mix(0.55, 1.0, v_soft), 1.0, v_h);
 	AO_LIGHT_AFFECT = 0.6;
 }

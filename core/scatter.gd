@@ -5,7 +5,7 @@ extends RefCounted
 
 const CELL := 256.0
 
-enum Item { OAK, ASH, PINE, SHRUB, FERN, BOULDER, MOSSY_ROCKS, STUMP, DEAD_TRUNK }
+enum Item { OAK, ASH, PINE, SHRUB, BOULDER, MOSSY_ROCKS, STUMP, DEAD_TRUNK }
 
 ## Cells along x and z.
 static func cell_count() -> Vector2i:
@@ -90,7 +90,7 @@ static func cell(hm: HeightMap, mask: Image, c: Vector2i) -> Array:
 				else:
 					item = Item.DEAD_TRUNK
 			elif roll < wood * 0.62 + wood * 0.25:
-				item = Item.FERN if pick < 0.6 else Item.SHRUB
+				item = Item.SHRUB if pick >= 0.6 else -1   # ferns and litter: world/grass_field.gd
 			elif roll < 0.0015:
 				# A lone tree in the fields.
 				item = Item.OAK if pick < 0.7 else Item.ASH
@@ -121,7 +121,7 @@ static func is_tree(kind: int) -> bool:
 	return kind == Item.OAK or kind == Item.ASH or kind == Item.PINE
 
 ## How wide the solid part of a placement is at the ground (a trunk, a rock), for collisions; 0 for
-## things you walk through (ferns, shrubs, saplings). Trunks match TreeFactory.HABIT (radius x 1.25).
+## things you walk through (shrubs, saplings). Trunks match TreeFactory.HABIT (radius x 1.25).
 const TRUNKS := {
 	Item.OAK: [0.0, 0.14, 0.62, 1.06],
 	Item.ASH: [0.0, 0.13, 0.38, 0.56],
