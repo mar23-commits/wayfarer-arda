@@ -82,7 +82,7 @@ void fragment() {
 	}
 
 	float facing = clamp(abs(dot(vn, VIEW)), 0.0, 1.0);
-	float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+	float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - facing, 0.0, 1.0), 5.0);
 
 	// Foam: a ragged, moving edge along the shore and round whatever stands in the water.
 	// Quick water has flecks of it in midstream too.

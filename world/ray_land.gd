@@ -7,6 +7,7 @@ extends RefCounted
 
 const SEEN := 70.0           # metres round the camera
 const MOST := 4000           # things in the top level
+const SMALL := 1.3           # metres: weeds, flowers and tussocks by the thousand are left out
 const EVERY := 0.4           # seconds between two looks round
 
 var lock := Mutex.new()
@@ -48,6 +49,8 @@ func _look(world: World3D, eye: Vector3) -> void:
 		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh:
 			var mm := (node as MultiMeshInstance3D).multimesh
 			mesh = mm.mesh
+			if mesh == null or mesh.get_aabb().size.length() < SMALL:
+				continue
 			spots = _near(node, mm, eye)
 		if mesh == null or spots.is_empty():
 			continue

@@ -91,6 +91,7 @@ func _init() -> void:
 		"test_people_textures_are_gpu_compressed",
 		"test_wolves_can_go_for_nat",
 		"test_hunting_and_the_hearth",
+		"test_graphics_choices", "test_all_water_is_one_kind", "test_what_rays_meet",
 		"test_the_midgewater",
 		"test_lights_on_weathertop",
 		"test_the_dell_under_weathertop",
@@ -6661,3 +6662,87 @@ func _bank_climbs(mid: Vector2, side: float, wide: float, hm: HeightMap) -> bool
 			return true
 		was = y
 	return false
+
+## The graphics settings (25 December): every part has a value for every preset, a player's own choice is
+## kept over the preset's until a preset is picked, nothing that alters the picture as such is on unasked.
+func test_graphics_choices() -> void:
+	var kept := {}
+	for key: String in Graphics.OPTIONS:
+		kept[key] = SettingsStore.get_value("gfx_" + key, -1)
+	for key: String in Graphics.OPTIONS:
+		SettingsStore.set_value("gfx_" + key, -1)
+		var o: Dictionary = Graphics.OPTIONS[key]
+		check(String(o.name) != "" and String(o.help).length() > 20 and o.choices.size() > 1, "%s says what it does" % key)
+		check(not o.preset is Array or o.preset.size() == Quality.NAMES.size(), "%s has a value for each preset" % key)
+		for level in Quality.NAMES.size():
+			var v := Graphics.preset_value(key, level)
+			check(v >= 0 and v < o.choices.size(), "%s at %s can be chosen" % [key, Quality.NAMES[level]])
+			if o.preset is Array and level > 0 and key != "aa":
+				check(v >= Graphics.preset_value(key, level - 1), "%s does not fall from preset to preset" % key)
+	for key: String in ["ray", "blur", "grain", "vignette", "fringe", "hdr"]:
+		check(Graphics.preset_value(key, 1) == 0 and Graphics.preset_value(key, 3) == 0, "%s is off until it is asked for" % key)
+	check(not Graphics.is_custom(1), "with nothing chosen the preset rules")
+	Graphics.choose("shadows", 3, 1)
+	Graphics.choose("blur", 2, 1)
+	check(Graphics.values(1).shadows == 3 and Graphics.values(1).ao == 1 and Graphics.is_custom(1), "one's own choice stands over the preset's")
+	Graphics.forget_own()
+	check(Graphics.values(1).shadows == 1 and not Graphics.is_custom(1), "a preset picked anew rules again")
+	check(Graphics.values(1).blur == 2, "but leaves be what presets do not touch")
+	# Every choice of every part can be applied.
+	var env := Environment.new()
+	var sun := DirectionalLight3D.new()
+	var vp := SubViewport.new()
+	for key: String in Graphics.OPTIONS:
+		for i in (Graphics.OPTIONS[key].choices as Array).size():
+			var v := Graphics.of_preset(1)
+			v[key] = i
+			Graphics.apply(v, env, sun, vp)
+	check(vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "all choices apply")
+	Graphics.apply(Graphics.of_preset(1), env, sun, vp)
+	sun.free()
+	vp.free()
+	var page := GraphicsPage.new()
+	check(page._boxes.size() == Graphics.OPTIONS.size(), "the page shows every part (%d of %d)" % [page._boxes.size(), Graphics.OPTIONS.size()])
+	page.fill(1)
+	for key: String in Graphics.OPTIONS:
+		check((page._boxes[key] as OptionButton).selected == (0 if (page._boxes[key] as OptionButton).disabled else Graphics.values(1)[key]), "the page shows %s as it stands" % key)
+	page.free()
+	var fx := CameraEffects.new()
+	check(not fx.enabled, "the camera's effects cost nothing unasked")
+	fx.set_choices(1, false, false, false)
+	check(fx.enabled and fx.needs_motion_vectors, "motion blur asks for how things move")
+	fx.set_choices(0, false, false, false)
+	check(not fx.enabled and not fx.needs_motion_vectors, "and is wholly off again")
+	for key: String in kept:
+		SettingsStore.set_value("gfx_" + key, kept[key])
+
+## Rivers, pools, marsh and sea are drawn by the one water shader, so what mends one mends all.
+func test_all_water_is_one_kind() -> void:
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd") and f != "water_look.gd":
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			check(not src.contains("\"res://shaders/water.gdshader"), "%s takes its water from WaterLook" % f)
+	for kind: int in WaterLook.Kind.values():
+		var m := WaterLook.material(kind)
+		check(m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path == "res://shaders/water.gdshader", "water of kind %d is made" % kind)
+
+## Ray tracing goes against what is solid: not leaves and water, not people, not what only casts shadows.
+func test_what_rays_meet() -> void:
+	var land := RayLand.new()
+	var wall := StandardMaterial3D.new()
+	var pane := StandardMaterial3D.new()
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var leaf := ShaderMaterial.new()
+	leaf.shader = load("res://shaders/leaves.gdshader")
+	var ground := ShaderMaterial.new()
+	ground.shader = load("res://shaders/terrain.gdshader")
+	check(land.is_solid(wall) and land.is_solid(ground) and land.is_solid(null), "walls and ground stop a ray")
+	check(not land.is_solid(pane) and not land.is_solid(leaf) and not land.is_solid(WaterLook.material(WaterLook.Kind.RIVER)), "glass, leaves and water do not")
+	var box := BoxMesh.new()
+	land.read(box)
+	check(land.fresh.has(box.get_instance_id()) and land.fresh[box.get_instance_id()][0][1].size() == 36, "a box is handed over whole")
+	var shade := RayShade.new()
+	shade.set_level(2, false)
+	check(shade.enabled == Graphics.ray_can(), "rays are only followed where the card can")
+	for path: String in ["res://shaders/rays.glsl", "res://shaders/rays_smooth.glsl", "res://shaders/camera.glsl"]:
+		check((load(path) as RDShaderFile).get_spirv().compile_error_compute == "" and (load(path) as RDShaderFile).get_spirv().compile_error_raygen == "" and (load(path) as RDShaderFile).base_error == "", "%s compiles" % path)

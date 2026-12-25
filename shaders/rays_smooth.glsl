@@ -15,7 +15,8 @@ layout(push_constant, std430) uniform P {
 	float near;
 	float strength;
 	float seen;
-	vec2 spare;
+	float far_end;    // near divided by far: what the depth of the farthest thing lacks of nothing
+	float spare;
 } p;
 
 void main() {
@@ -43,7 +44,7 @@ void main() {
 	}
 	vec2 uv = (vec2(at) + 0.5) / p.size;
 	vec4 c = texelFetch(colour_tex, at, 0);
-	float z = p.near / max(texelFetch(depth_tex, at, 0).r, 0.0000001);
+	float z = p.near / (max(texelFetch(depth_tex, at, 0).r, 0.0) + p.far_end);
 	if (z < p.seen) {
 		vec2 q = uv * vec2(small) - 0.5;
 		ivec2 b = ivec2(floor(q));

@@ -19,7 +19,8 @@ layout(push_constant, std430) uniform P {
 	float turn;       // a new turn of the rays each frame
 	int rays;
 	float seen;       // metres from the camera within which there is something to meet
-	vec2 spare;
+	float far_end;    // near divided by far: what the depth of the farthest thing lacks of nothing
+	float spare;
 } p;
 
 layout(location = 0) rayPayloadEXT float met;
@@ -31,7 +32,7 @@ float hash(vec2 q) {
 void main() {
 	ivec2 at = ivec2(gl_LaunchIDEXT.xy);
 	vec2 uv = (vec2(at) + 0.5) / vec2(gl_LaunchSizeEXT.xy);
-	float z = p.near / max(textureLod(depth_tex, uv, 0.0).r, 0.0000001);
+	float z = p.near / (max(textureLod(depth_tex, uv, 0.0).r, 0.0) + p.far_end);
 	if (z > p.seen) {
 		imageStore(out_img, at, vec4(1.0, 1.0, min(z, 60000.0), 1.0));
 		return;
@@ -40,6 +41,10 @@ void main() {
 	vec3 from = vec3(dot(p.view[0], here), dot(p.view[1], here), dot(p.view[2], here));
 	vec3 nv = textureLod(normal_tex, uv, 0.0).xyz * 2.0 - 1.0;
 	vec3 n = normalize(vec3(dot(p.view[0].xyz, nv), dot(p.view[1].xyz, nv), dot(p.view[2].xyz, nv)));
+	vec3 eye = normalize(vec3(p.view[0].w, p.view[1].w, p.view[2].w) - from);
+	if (dot(n, eye) < -0.15) {      // a wall seen from what its mesh takes for its back
+		n = -n;
+	}
 	from += n * (0.02 + 0.003 * z);
 	vec3 side = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
 	vec3 up = cross(side, n);
@@ -54,8 +59,8 @@ void main() {
 		met = -1.0;
 		traceRayEXT(land, gl_RayFlagsOpaqueEXT, 0xFF, 0, 0, 0, from, 0.01, dir, p.reach, 0);
 		if (met >= 0.0) {
-			float f = 1.0 - met / p.reach;
-			shade += f * f * (3.0 - 2.0 * f);
+			float f = met / p.reach;
+			shade += 1.0 - f * f;
 		}
 	}
 	float lit = 0.0;

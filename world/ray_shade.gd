@@ -5,7 +5,7 @@ class_name RayShade
 extends CompositorEffect
 
 const RAYS := [0, 2, 6]
-const REACH := 5.0            # metres outdoors
+const REACH := 8.0            # metres outdoors
 const REACH_INDOORS := 1.4    # in a room every wall is near: only its corners
 const STRENGTH := 0.85
 const KEPT := 40              # rebuilds a mesh is kept for after it was last near
@@ -30,6 +30,7 @@ var _room := 0
 var _stamp := -1
 var _round := 0
 var _turn := 0
+var _far_end := 0.0
 
 func _init() -> void:
 	effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_POST_OPAQUE
@@ -185,6 +186,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var normal := buffers.get_texture("forward_clustered", "normal_roughness")
 	var scene := data.get_render_scene_data()
 	var near := absf(scene.get_cam_projection().get_z_near())      # (the engine turns the view round)
+	_far_end = near / maxf(absf(scene.get_cam_projection().get_z_far()), near * 2.0)
 	var lens := scene.get_cam_projection().get_viewport_half_extents().abs() / near
 	var c := scene.get_cam_transform()
 	_turn = (_turn + 1) % 64
@@ -193,7 +195,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 		c.basis.x.x, c.basis.y.x, c.basis.z.x, c.origin.x,
 		c.basis.x.y, c.basis.y.y, c.basis.z.y, c.origin.y,
 		c.basis.x.z, c.basis.y.z, c.basis.z.z, c.origin.z,
-		lens.x, lens.y, near, REACH_INDOORS if indoors else REACH, sun.x, sun.y, sun.z, _turn, 0.0, RayLand.SEEN, 0.0, 0.0]).to_byte_array()
+		lens.x, lens.y, near, REACH_INDOORS if indoors else REACH, sun.x, sun.y, sun.z, _turn, 0.0, RayLand.SEEN, _far_end, 0.0]).to_byte_array()
 	push.encode_s32(80, RAYS[_level])
 	var uses := _uses([[RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE, _tlas], [TEX, depth], [TEX, normal], [IMG, a]])
 	var list := _rd.raytracing_list_begin()
@@ -210,7 +212,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 
 func _pass(no: int, over: Vector2i, near: float, what: Array) -> void:
 	# (the last round only carries the picture back: nothing is within no metres)
-	var push := PackedFloat32Array([over.x, over.y, 0.0, near, STRENGTH, 0.0 if no < 0 else RayLand.SEEN, 0.0, 0.0]).to_byte_array()
+	var push := PackedFloat32Array([over.x, over.y, 0.0, near, STRENGTH, 0.0 if no < 0 else RayLand.SEEN, _far_end, 0.0]).to_byte_array()
 	push.encode_s32(8, maxi(no, 0))
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _smooth_pipe)

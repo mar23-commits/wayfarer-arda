@@ -170,13 +170,6 @@ func _init() -> void:
 				sky.ray.land.step(0.5 if i == 0 else 0.0, land.get_world_3d(), cam.global_position)
 				if sky.ray.land.ready() and i > 0:
 					break
-			var most := {}
-			for one: Array in sky.ray.land.places:
-				most[one[0]] = most.get(one[0], 0) + 1
-			for k: int in most:
-				var m: Mesh = instance_from_id(k)
-				if most[k] > 100:
-					print("rays: ", most[k], " of ", m.resource_path, " ", m.resource_name, " ", m.get_faces().size() / 3, " ", m.surface_get_material(0))
 			print("rays: ", sky.ray.land.places.size(), " things, ", sky.ray.land.fresh.size(), " new meshes")
 		for i in 8 if sky.rain == 0.0 else 30:
 			cam.rotate_y(deg_to_rad(pan))
