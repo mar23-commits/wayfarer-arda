@@ -31,13 +31,7 @@ func setup(heights: HeightMap, the_sky: SkyRig) -> void:
 	_mats["tower"] = _tex("plastered_wall_02", 0.2, Color(1.05, 1.05, 1.05))
 	_mats["roof"] = _tex("roof_slates_02", 0.4, Color(0.42, 0.46, 0.5))
 	_mats["wood"] = _tex("oak_wood_planks", 0.5, Color(0.85, 0.82, 0.78))
-	var sea := StandardMaterial3D.new()
-	sea.albedo_color = Color(0.1, 0.17, 0.21, 0.92)
-	sea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sea.metallic = 0.2
-	sea.roughness = 0.08
-	sea.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mats["sea"] = sea
+	_mats["sea"] = WaterLook.material(WaterLook.Kind.SEA)
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color(0.93, 0.93, 0.9)
 	white.roughness = 0.45

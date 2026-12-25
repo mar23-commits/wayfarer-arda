@@ -165,6 +165,7 @@ func update_now() -> void:
 	env.ambient_light_energy *= 1.0 - 0.25 * storm
 	env.volumetric_fog_albedo = env.fog_light_color.lerp(Color.WHITE, 0.5)
 	env.volumetric_fog_density += 0.004 * rain + 0.02 * mist
+	WaterLook.set_weather(smoothstep(0.0, 0.3, sun_h) * (1.0 - grey), rain)
 	sky_mat.set_shader_parameter("cloud_cover", cloud)
 	sky_mat.set_shader_parameter("grey", grey)
 	sky_mat.set_shader_parameter("gloom", storm)

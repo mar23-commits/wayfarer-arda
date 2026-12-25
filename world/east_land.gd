@@ -15,7 +15,7 @@ func setup(heights: HeightMap) -> void:
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.82, 0.8, 0.76))
 	_mats["old_stone"] = _tex_mat("stacked_stone_wall", 0.3, Color(0.74, 0.73, 0.68))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.5, Color(0.5, 0.42, 0.34))
-	_mats["water"] = _water_mat()
+	_mats["water"] = WaterLook.material(WaterLook.Kind.RIVER)
 	_build_marsh_water()
 	_build_river()
 	_build_last_bridge()
@@ -34,15 +34,6 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale
-	return m
-
-func _water_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.16, 0.2, 0.19, 0.86)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.15
-	m.roughness = 0.06
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 ## A box, drawn and (unless told not to) solid, turned by `yaw` about its centre.
@@ -75,7 +66,7 @@ func _build_marsh_water() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = WorldLayout.MIDGEWATER_RADII * 2.0
 	mi.mesh = pm
-	mi.material_override = _mats["water"]
+	mi.material_override = WaterLook.material(WaterLook.Kind.MARSH)
 	mi.position = Vector3(WorldLayout.MIDGEWATER.x, level, WorldLayout.MIDGEWATER.y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Midgewater"
@@ -125,7 +116,7 @@ func _build_river() -> void:
 		z += step
 	var lmi := MeshInstance3D.new()
 	lmi.mesh = MeshKit.finish(lst)
-	lmi.material_override = _mats["water"]
+	lmi.material_override = WaterLook.material(WaterLook.Kind.QUICK)
 	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lmi.name = "Loudwater"
 	add_child(lmi)

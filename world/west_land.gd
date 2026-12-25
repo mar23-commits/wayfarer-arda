@@ -17,7 +17,7 @@ func setup(heights: HeightMap) -> void:
 	th = TerrainHeight.new()
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.8, 0.78, 0.72))
 	_mats["old_stone"] = _tex_mat("stacked_stone_wall", 0.3, Color(0.66, 0.65, 0.6))
-	_mats["water"] = _water_mat()
+	_mats["water"] = WaterLook.material(WaterLook.Kind.RIVER)
 	_build_brandywine()
 	_build_the_water()
 	_build_bridge()
@@ -35,15 +35,6 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale
-	return m
-
-func _water_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.17, 0.21, 0.19, 0.86)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.15
-	m.roughness = 0.06
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 func _add(st: SurfaceTool, name_: String) -> void:
@@ -107,7 +98,7 @@ func _build_the_water() -> void:
 	cm.height = 0.02
 	cm.radial_segments = 48
 	pool.mesh = cm
-	pool.material_override = _mats["water"]
+	pool.material_override = WaterLook.material(WaterLook.Kind.POOL)
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pool.position = Vector3(WorldLayout.BYWATER_POOL.x, th.pool_level() - 0.15, WorldLayout.BYWATER_POOL.y)
 	pool.name = "BywaterPool"

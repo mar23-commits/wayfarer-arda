@@ -55,13 +55,7 @@ func _surface() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "CombeBrook"
 	mi.mesh = MeshKit.finish(st)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.17, 0.21, 0.19, 0.86)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.15
-	m.roughness = 0.06
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = m
+	mi.material_override = WaterLook.material(WaterLook.Kind.POOL)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

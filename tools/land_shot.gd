@@ -6,6 +6,7 @@
 ## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
 ## FOLK=1 adds the townsfolk (TownLife) as they are at each view's hour; a view may then start from one of
 ## them: "name folk:town:trade[:number] metres,degrees 1.5 hour" stands that far off, that much round from their front.
+## WATER=1 adds the rivers with their bridges, the marsh and the sea; MARCH=n follows reflections in n steps.
 ## BIRDS=1 adds the birds and the smaller beasts of the wilds that are about at that hour.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
@@ -55,6 +56,16 @@ func _init() -> void:
 		var riv := Rivendell.new()
 		root.add_child(riv)
 		riv.setup(hm, sky)
+	if OS.get_environment("WATER") != "":      # the rivers and bridges, the Gulf and the Havens
+		var east := EastLand.new()
+		root.add_child(east)
+		east.setup(hm)
+		var west := WestLand.new()
+		root.add_child(west)
+		west.setup(hm)
+		var far := FarWest.new()
+		root.add_child(far)
+		far.setup(hm, sky)
 	if OS.get_environment("TREES") != "":
 		var flora := Flora.new()
 		root.add_child(flora)
@@ -78,6 +89,7 @@ func _init() -> void:
 	var rain := Rain.new()
 	root.add_child(rain)
 	rain.setup(sky)
+	WaterLook.set_quality(int(OS.get_environment("MARCH")), true)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
