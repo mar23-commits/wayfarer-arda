@@ -834,3 +834,5 @@
   renderer: run nothing beside it.
 - 25 Dec, noon: swimming (`world/swimming.gd`, `tools/swim_shot.gd` shows the strokes) and thunderstorms (`world/thunder.gd`,
   sounds from `tools/sounds/make_sounds.py ... --made-only --only thunder,swimming`). `--play` steps new: `weather kind`, `strike metres degrees`.
+- Rendering techniques and graphics settings (25 Dec): one water shader, camera effects, ray-traced ambient occlusion and the
+  Graphics page. All in `docs/GRAPHICS.md`. Tests `test_graphics_choices`, `test_all_water_is_one_kind`, `test_what_rays_meet`.
