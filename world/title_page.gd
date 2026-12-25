@@ -36,6 +36,16 @@ func _ready() -> void:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(pic)
+		var shade := TextureRect.new()      # darker on the side the words stand on
+		var fall := Gradient.new()
+		fall.offsets = PackedFloat32Array([0.0, 0.3, 0.62])
+		fall.colors = PackedColorArray([Color(0.05, 0.035, 0.03, 0.88), Color(0.05, 0.035, 0.03, 0.7), Color(0.05, 0.035, 0.03, 0.0)])
+		var across := GradientTexture2D.new()
+		across.gradient = fall
+		shade.texture = across
+		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(shade)
 	var side := MarginContainer.new()
 	side.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	side.offset_right = 640

@@ -7,13 +7,14 @@ extends Node3D
 var verb := "Use"
 var label := ""
 var reach := UsePick.REACH
+var cone := UsePick.CONE
 var on_use: Callable          # called with the hero
 
 func _ready() -> void:
 	add_to_group("usable")
 
 func candidate() -> Dictionary:
-	return {"pos": global_position, "verb": verb, "name": label, "reach": reach}
+	return {"pos": global_position, "verb": verb, "name": label, "reach": reach, "cone": cone}
 
 func use(hero: Node) -> void:
 	if on_use.is_valid():

@@ -10,6 +10,7 @@
 ##   use                       what E offers, used  say n              the n-th answer in a talk
 ##   tale n, quest id stage, flag id      the tale at that beat, a quest at that stage, a flag set
 ##   save                      the game saved (as "play"; --take=play:hand starts from it)
+##   hud on|off                the bars and lines on the glass
 ##   mem                       prints what memory it uses
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
@@ -102,6 +103,8 @@ static func run(main: Node, path: String, out: String) -> void:
 				main.story.state.flags[a] = true
 			"quest":
 				main.story.state.apply([{"quest": a, "stage": b}])
+			"hud":
+				main.hud.visible = a != "off"
 			"save":
 				print("play: saved the game: ", main.saves.not_now(), " ", SaveGame.write(main.saves.data(), "play", "hand"))
 			"mem":

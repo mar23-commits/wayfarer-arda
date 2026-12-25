@@ -23,7 +23,8 @@ static func make(parent: Node, heights: HeightMap, by: Hero, at: Vector2, face: 
 	s.mount = Usable.new()
 	s.mount.verb = "Mount"
 	s.mount.label = "your horse"
-	s.mount.reach = 3.2
+	s.mount.reach = Riding.REACH
+	s.mount.cone = Riding.CONE
 	s.mount.position.y = 1.3
 	s.mount.on_use = func(_by: Node3D) -> void: by.get_on(s)
 	s.add_child(s.mount)
@@ -36,7 +37,7 @@ func ground() -> Vector2:
 func come() -> void:
 	var here := Vector2(hero.global_position.x, hero.global_position.z)
 	if ground().distance_to(here) > Riding.HEARS:
-		var behind := here + Vector2(sin(hero.yaw), cos(hero.yaw)) * 45.0
+		var behind := here + Vector2(sin(hero.yaw), cos(hero.yaw)) * 28.0
 		global_position = Vector3(behind.x, hm.height(behind.x, behind.y), behind.y)
 		reset_physics_interpolation()
 	coming = true
@@ -45,12 +46,14 @@ func _physics_process(dt: float) -> void:
 	if ridden:
 		return
 	var want := 0.0
-	var to := Vector2(hero.global_position.x, hero.global_position.z) - ground()
+	# It comes up beside the hero, where they see it.
+	var ahead := Vector2(-sin(hero.yaw), -cos(hero.yaw))
+	var to := Vector2(hero.global_position.x, hero.global_position.z) + ahead * Riding.WAITS.y + Vector2(ahead.y, -ahead.x) * Riding.WAITS.x - ground()
 	if coming:
-		if to.length() < 3.4:
+		if to.length() < Riding.NEAR:
 			coming = false
 		else:
-			want = Riding.CANTER if to.length() > 14.0 else Riding.WALK
+			want = Riding.CANTER if to.length() > 9.0 else Riding.WALK
 			facing = Riding.turn(facing, atan2(-to.x, -to.y), speed, dt)
 	speed = Riding.gather(speed, want, dt)
 	var f := forward() * speed * dt

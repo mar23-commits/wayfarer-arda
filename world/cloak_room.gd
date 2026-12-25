@@ -10,6 +10,12 @@ const WIDE := 0.24         # how far to either side of a fold the cloth between 
 const CLEAR := 0.045        # the tunic's cloth, and a finger's breadth
 const SOFT := 0.3          # what lies just below a joint turns it no more than this far off: no kinks in the hem
 const MOST := 0.9
+## A rider's cloak lies over the horse behind the saddle: [bone, where (in the horse as modelled), how thick].
+const HORSE := [["spine_03", Vector3(0.0, 1.19, -0.25), 0.25], ["spine2", Vector3(0.0, 1.21, -0.42), 0.27], ["hips", Vector3(0.0, 1.21, -0.6), 0.3],
+	["hips", Vector3(0.12, 1.22, -0.55), 0.25], ["hips", Vector3(-0.12, 1.22, -0.55), 0.25], ["hips", Vector3(0.12, 1.2, -0.4), 0.23], ["hips", Vector3(-0.12, 1.2, -0.4), 0.23],
+	["tail1", Vector3(0.0, 1.5, -0.75), 0.07]]
+const OVER_HORSE := 0.045
+const LEVEL := 1.85        # it may lie out flat there, or up over a croup that rises, no further: thrown up, its hem stood like a board
 
 var folds: Array = []      # [[bones], outward, across], as the body rests
 var under: Array = []      # [[bones], outward, [how far outside each bone its cloth lies]]: the skirt's chains
@@ -17,6 +23,7 @@ var legs: Array = []
 var arms: Array = []
 var _turn := 1.0           # which side of the row of folds is out
 var pelvis := -1
+var wearer: Person
 var _k := 1.0
 
 func set_up(sk: Skeleton3D, skirt: SkirtRoom) -> void:
@@ -73,6 +80,34 @@ func beneath(sk: Skeleton3D, hips: Basis) -> Array:
 		points.append([elbow.lerp(sk.get_bone_global_pose(a[2]).origin, 0.3), 0.06 * _k])
 	return points
 
+## The horse under a rider: [middle, how thick], in the rider's own skeleton.
+func horse_under(sk: Skeleton3D) -> Array:
+	var out: Array = []
+	if wearer == null or not is_instance_valid(wearer.astride) or not sk.is_inside_tree():
+		return out
+	var hs: Skeleton3D = wearer.astride._model.find_children("*", "Skeleton3D", true, false)[0]
+	var to := sk.global_transform.affine_inverse() * hs.global_transform
+	var k := to.basis.get_scale().x
+	for h: Array in HORSE:
+		var b := hs.find_bone(h[0])
+		if b >= 0:
+			out.append([to * (hs.get_bone_global_pose(b) * (hs.get_bone_global_rest(b).affine_inverse() * (h[1] as Vector3))), (float(h[2]) + OVER_HORSE) * k])
+	return out
+
+## How far out a length of cloth hung from `from` must swing to lie over the ball at `ball`.
+static func over(from: Vector3, long: float, ball: Array, out: Vector3, across: Vector3) -> float:
+	var d: Vector3 = ball[0] - from
+	var side := d.dot(across)
+	var r := float(ball[1])
+	if absf(side) >= r:
+		return -INF
+	r = sqrt(r * r - side * side)
+	var flat := Vector2(d.dot(out), -d.y)
+	var far := flat.length()
+	if far > r and sqrt(far * far - r * r) > long and far - r > long * 0.98:
+		return -INF
+	return atan2(flat.x, flat.y) + asin(minf(r / maxf(far, 0.01), 1.0))
+
 ## Where fold `line` (its joints and its end) is at height y, going straight between them.
 static func _on(line: Array, y: float) -> Vector3:
 	for i in line.size() - 1:
@@ -114,6 +149,7 @@ func _process_modification() -> void:
 func settle(sk: Skeleton3D) -> void:
 	var hips := sk.get_bone_global_pose(pelvis).basis.orthonormalized() * sk.get_bone_global_rest(pelvis).basis.orthonormalized().inverse()
 	var points := beneath(sk, hips)
+	var horse := horse_under(sk)
 	var lines: Array = folds.map(func(c: Array) -> Array:
 		var line: Array = c[0].map(func(b: int) -> Vector3: return sk.get_bone_global_pose(b).origin)
 		line.append(line[-1] + sk.get_bone_global_pose(c[0][-1]).basis.y.normalized() * 0.34 * _k)
@@ -139,6 +175,10 @@ func settle(sk: Skeleton3D) -> void:
 				if side < 1.0:
 					need = maxf(need, atan2(d.dot(out) + float(q[1]) * sqrt(1.0 - side * side), maxf(-d.y, (SOFT if i > 0 else 0.1) * _k)))
 			need = minf(need, MOST)
+			if not horse.is_empty():
+				var long: float = at.origin.distance_to(sk.get_bone_global_pose(bones[i + 1]).origin) if i + 1 < bones.size() else 0.34 * _k
+				for h: Array in horse:
+					need = maxf(need, minf(over(at.origin, long, h, out, across), LEVEL))
 			if turned or need > float(hangs[i]) + 0.002:
 				turned = true
 				var y := at.basis.y.normalized()

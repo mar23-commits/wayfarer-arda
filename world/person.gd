@@ -189,6 +189,7 @@ func _settle_cloth(now: Vector3, behind: Vector3, dt: float) -> void:
 	_was = now
 
 var _room: SkirtRoom
+var astride: Pony        # the horse this one is riding (world/reins.gd)
 func _add_springs(sk: Skeleton3D) -> void:
 	var chains := spring_chains(sk)
 	if chains.is_empty():
@@ -242,6 +243,7 @@ func _add_springs(sk: Skeleton3D) -> void:
 		var over := CloakRoom.new()
 		over.name = "CloakRoom"
 		over.set_up(sk, _room)
+		over.wearer = self
 		sk.add_child(over)
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's

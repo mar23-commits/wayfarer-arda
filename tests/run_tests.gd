@@ -6154,6 +6154,36 @@ func test_a_horse_of_ones_own() -> void:
 	s.apply(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].effects)
 	check(s.gold == 0 and s.flags.has("own_horse"), "paid for, and the hero's")
 	check(d != null, "Brannock will talk of it")
+	check(CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0, 1.25, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) > 1.2, "a rider's cloak lies out over the horse's back")
+	check(CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0, 0.2, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) == -INF and CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0.6, 1.25, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) == -INF, "and hangs where there is none")
+	var horse := Pony.new()
+	var rider := Person.new()
+	horse._ready()
+	var hs: Skeleton3D = horse._model.find_children("*", "Skeleton3D", true, false)[0]
+	for part: Array in CloakRoom.HORSE:
+		check(hs.find_bone(part[0]) >= 0, "the horse has its %s" % part[0])
+	var tail := hs.find_children("*", "TailCarriage", true, false)
+	check(tail.size() == 1, "its tail is carried low")
+	if tail.size() == 1:
+		tail[0]._dock = hs.find_bone("tail_01")
+		tail[0]._hang = hs.find_bone("tail2")
+		var next := hs.find_bone("tail1")
+		var dock := hs.find_bone("tail_01")
+		var at_next := func() -> float: return (hs.get_bone_global_rest(hs.get_bone_parent(dock)) * hs.get_bone_pose(dock) * hs.get_bone_rest(next)).origin.y
+		var high: float = at_next.call()
+		tail[0].settle(hs)
+		check(at_next.call() < high - 0.04, "the dock let down (%.2f from %.2f)" % [at_next.call(), high])
+	var reins := Reins.new()
+	reins.horse = horse
+	reins.rider = rider
+	check(rider.astride == horse, "in the saddle")
+	reins.rider = null
+	check(rider.astride == null, "and out of it")
+	for n: Node in [reins, rider, horse]:
+		n.free()
+	for i in 12:      # whistled for, wherever it stops, E mounts it: the view need not be turned to it first
+		var off := Riding.WAITS + Vector2.from_angle(TAU * i / 12.0) * Riding.NEAR
+		check(UsePick.pick(Vector3(0, 1.6, 0), Vector3(0, -0.2, -1).normalized(), [{"pos": Vector3(off.x, 1.3, -off.y), "verb": "Mount", "reach": Riding.REACH, "cone": Riding.CONE}]) == 0, "E mounts it where it stops")
 	for clip: String in ["idle", "walk", "canter", "run"]:
 		var seen := false
 		for k in 120:

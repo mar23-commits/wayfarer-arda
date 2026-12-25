@@ -8,7 +8,13 @@ const HALF := 0.006
 const OUT := 0.15              # round the neck, not through it
 
 var horse: Pony
-var rider: Person
+var rider: Person:
+	set(p):      # (whose cloak then lies over the horse: world/cloak_room.gd)
+		if is_instance_valid(rider):
+			rider.astride = null
+		rider = p
+		if rider:
+			rider.astride = horse
 var _line := ImmediateMesh.new()
 var _skel: Skeleton3D
 var _head := -1
