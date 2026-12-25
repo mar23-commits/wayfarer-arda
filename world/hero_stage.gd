@@ -33,6 +33,7 @@ func _init() -> void:
 	day.sky_horizon_color = Color(0.86, 0.82, 0.76)
 	day.ground_horizon_color = Color(0.5, 0.43, 0.36)
 	day.ground_bottom_color = Color(0.2, 0.16, 0.13)
+	day.energy_multiplier = 0.5
 	sky.sky_material = day
 	env.sky = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY

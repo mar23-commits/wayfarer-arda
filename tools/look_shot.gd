@@ -34,6 +34,8 @@ func _init() -> void:
 				stage.hero.give_bow()
 			GearLook.dress(stage.hero, d.worn)
 			stage.hero.set_drawn(d.get("drawn", false))
+			if d.get("bow_out", false):
+				stage.hero.set_bow_out(true)
 		print("made in ", Time.get_ticks_msec() - t0, " ms")
 		stage.turn = deg_to_rad(float(a[4]) if a.size() > 4 else 20.0)
 		stage.over = float(OS.get_environment("OVER"))

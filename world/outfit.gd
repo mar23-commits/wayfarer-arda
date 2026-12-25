@@ -222,7 +222,7 @@ func made_of(garment: String, look: BaseMaterial3D) -> void:
 			m.set_shader_parameter("weave_nor", look.normal_texture)
 			m.set_shader_parameter("weave_rough", look.roughness_texture)
 			m.set_shader_parameter("metal", look.metallic)
-			m.set_shader_parameter("finer", 2.4 if look.metallic > 0.5 else 1.0)
+			m.set_shader_parameter("finer", look.uv1_scale.x * 1.2 if look.metallic > 0.5 else 1.0)
 
 ## Takes what was worked out beside the game, if it is done.
 func _finish(wait := false) -> bool:

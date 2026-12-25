@@ -459,6 +459,8 @@ func give_shield(made_one: Node3D) -> void:
 		_skel.add_child(_shield_back)
 	_shield_back.add_child(shield)
 	_carry_shield()
+	if is_drawn():
+		_close_hands()
 
 var _shield_back: BoneAttachment3D
 func _carry_shield() -> void:
@@ -468,6 +470,14 @@ func _carry_shield() -> void:
 	shield.get_parent().remove_child(shield)
 	(_arm_at if on_arm else _shield_back).add_child(shield)
 	shield.transform = WeaponFactory.SHIELD_ARM if on_arm else WeaponFactory.SHIELD_BACK
+
+var _grip: Grip
+func _close_hands() -> void:
+	if _grip == null:
+		_grip = Grip.new()
+		_skel.add_child(_grip)
+	_grip.holds.R = is_drawn()
+	_grip.holds.L = is_bow_out() or shield != null and is_drawn()
 
 func set_drawn(drawn: bool) -> void:
 	if sword == null:
@@ -483,6 +493,7 @@ func set_drawn(drawn: bool) -> void:
 		sword.transform = hip_xform()
 	_carry_shield()
 	stance = "guard" if drawn else ""
+	_close_hands()
 
 func is_drawn() -> bool:
 	return sword != null and sword.get_parent() == _hand
@@ -585,6 +596,7 @@ func set_bow_out(out: bool) -> void:
 		_back.add_child(bow)
 		bow.transform = _bow_at(false)
 	stance = "bow" if out else ("guard" if is_drawn() else "")
+	_close_hands()
 
 func is_bow_out() -> bool:
 	return bow != null and bow.get_parent() == _left_hand

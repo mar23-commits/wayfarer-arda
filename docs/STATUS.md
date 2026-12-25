@@ -834,3 +834,4 @@
   renderer: run nothing beside it.
 - 25 Dec, noon: swimming (`world/swimming.gd`, `tools/swim_shot.gd` shows the strokes) and thunderstorms (`world/thunder.gd`,
   sounds from `tools/sounds/make_sounds.py ... --made-only --only thunder,swimming`). `--play` steps new: `weather kind`, `strike metres degrees`.
+- 25 Dec, evening: the rest of the hero (peoples, callings, skills, gear, bag, trading). What is done and what is next: `docs/PROGRESS.md`.
