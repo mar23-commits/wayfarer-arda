@@ -76,8 +76,8 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	if not speed.is_valid():
 		speed = kept
 	var scene := data.get_render_scene_data()
-	var near := scene.get_cam_projection().get_z_near()
-	_lens = scene.get_cam_projection().get_viewport_half_extents().abs() / near      # (the engine turns the view over)
+	var near := absf(scene.get_cam_projection().get_z_near())      # (the engine turns the view round)
+	_lens = scene.get_cam_projection().get_viewport_half_extents().abs() / near
 	var cam := scene.get_cam_transform()
 	var frame := Engine.get_frames_drawn()
 	_cut = frame - _seen > 2 or cam.origin.distance_to(_was.origin) > 4.0      # another view altogether: nothing moved

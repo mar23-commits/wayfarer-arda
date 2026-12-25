@@ -25,7 +25,7 @@ const OPTIONS := {
 	"shadows": {"part": "Light and shadow", "name": "Soft shadows", "choices": ["Low", "Medium", "High", "Ultra"], "preset": [0, 1, 2, 3],
 		"help": "How sharp shadows are close by, how softly they fade, and how far off they are drawn."},
 	"ray": {"part": "Light and shadow", "name": "Ray tracing", "choices": ["Off", "Low", "High"], "preset": 0,
-		"help": "Follows real rays to find shade under eaves, trees and walls. Made for RTX cards and others with ray tracing hardware: very slow on a GTX card."},
+		"help": "Ambient occlusion from real rays: soft shade under eaves, in lanes and round trunks. Made for RTX cards and others with ray tracing hardware: very slow on a GTX card."},
 	"gi": {"part": "Light and shadow", "name": "Bounced light", "choices": ["Off", "Screen", "Full", "Full, far"], "preset": [0, 1, 2, 3],
 		"help": "Global illumination: light that comes back from grass and walls. Screen uses only what is in view, Full (SDFGI) all that is near."},
 	"ao": {"part": "Light and shadow", "name": "Ambient occlusion", "choices": ["Off", "Low", "Medium", "High"], "preset": [0, 1, 2, 3],
@@ -66,6 +66,7 @@ const BRIGHT := "brightness"      # its own slider, 0.6 to 1.6
 static var brightness := 1.0      # read by world/sky_rig.gd
 static var talk_blur := true      # read by world/hero.gd
 static var effects: CameraEffects
+static var ray: RayShade
 
 static func preset_value(key: String, level: int) -> int:
 	var p: Variant = OPTIONS[key].preset
@@ -142,6 +143,8 @@ static func apply(v: Dictionary, env: Environment, sun: DirectionalLight3D, vp: 
 	brightness = float(SettingsStore.get_value(BRIGHT, 1.0))
 	if effects:
 		effects.set_choices(v.blur, v.fringe == 1, v.vignette == 1, v.grain == 1)
+	if ray:
+		ray.set_level(v.ray, v.aa == 5)
 
 ## The window's own choices, not for tests and pictures.
 static func apply_window(v: Dictionary, window: Window) -> void:

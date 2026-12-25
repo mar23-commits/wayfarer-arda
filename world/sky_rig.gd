@@ -10,6 +10,7 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 const FOG := 0.00045
 const POLE := Vector3(0.0, 0.766, -0.643)      # fifty degrees up in the north
+var ray: RayShade        # ray tracing, off unless chosen
 var indoors := false     # inside a building: no sun or moon, a dim warm room light, no fog
 var rain := 0.0          # the weather now (core/weather.gd): rain, cloud, how grey the light is, mist, wet ground
 var cloud := 0.42
@@ -76,7 +77,9 @@ func _ready() -> void:
 	var effects := CameraEffects.new()
 	Graphics.effects = effects
 	we.compositor = Compositor.new()
-	we.compositor.compositor_effects = [effects]
+	ray = RayShade.new()
+	Graphics.ray = ray
+	we.compositor.compositor_effects = [ray, effects]
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
@@ -103,6 +106,10 @@ func _ready() -> void:
 	_weather(0.0)
 	update_now()
 
+func _exit_tree() -> void:
+	Graphics.effects = null
+	Graphics.ray = null
+
 func _process(dt: float) -> void:
 	clock.advance(dt)
 	_look_up -= dt
@@ -110,6 +117,9 @@ func _process(dt: float) -> void:
 		_look_up = 0.25
 		_weather(0.25)
 	update_now()
+	var cam := get_viewport().get_camera_3d()
+	if ray.enabled and cam:
+		ray.land.step(dt, get_world_3d(), cam.global_position)
 
 ## The day's weather coming on: no faster than a sky changes, unless `dt` is 0 (set at once).
 func _weather(dt: float) -> void:
@@ -196,6 +206,8 @@ func update_now() -> void:
 		env.fog_density = FOG * (1.0 + 1.2 * grey + 4.0 * rain) + 0.011 * mist * mist
 		env.fog_sky_affect = lerpf(0.25, 0.9, mist)
 	env.tonemap_exposure *= Graphics.brightness
+	ray.sun = sd * (1.0 - grey) if sun.visible and sd.y > 0.0 else Vector3.ZERO
+	ray.indoors = indoors
 
 func _point(light: DirectionalLight3D, dir: Vector3) -> void:
 	if dir.length() < 0.001:
