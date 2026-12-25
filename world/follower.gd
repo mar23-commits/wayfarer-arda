@@ -191,7 +191,7 @@ func _move(to: Vector2, speed: float, dt: float, face := Vector2.ZERO) -> void:
 		var away := ground_pos() - m.ground_pos()
 		if away.length() < 0.8 and away.length() > 0.01:
 			step += away.normalized() * (0.8 - away.length()) * dt * 3.0
-	var p := ground_pos() + step
+	var p := ground_pos() + hm.within(ground_pos(), step)
 	var look := face if face != Vector2.ZERO else to if _speed > 0.15 else Vector2.ZERO
 	if look.length() > 0.05:
 		facing = HeroMotion.turn_toward(facing, atan2(-look.x, -look.y), 8.0, dt)
@@ -217,7 +217,7 @@ func _move(to: Vector2, speed: float, dt: float, face := Vector2.ZERO) -> void:
 # ------------------------------------------------------------------ fighting
 
 func _fight(dt: float) -> void:
-	var to: Vector2 = target.ground_pos() - ground_pos()
+	var to: Vector2 = hm.way(ground_pos(), target.ground_pos()) - ground_pos()
 	var d := to.length()
 	var busy := fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.RECOVER, Fighter.Act.STAGGER]
 	if Fellows.ALL[id].fights == "bow" and arrows and (d > TOO_NEAR or person.is_bow_out() and d > TOO_NEAR * 0.7) and not busy:

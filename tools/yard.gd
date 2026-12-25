@@ -16,6 +16,7 @@ var bag: BagPage
 var skills_page: SkillsPage
 var fellows: FellowsTale
 var night_tale: NightTale
+var deep: Deep
 var wilds: Wilds
 var townsfolk = null
 var homes = null
@@ -88,6 +89,10 @@ func _ready() -> void:
 	night_tale = NightTale.new()
 	add_child(night_tale)
 	night_tale.setup(heights, walker, fights, story.state, sky)
+	# Under the ruined keep.
+	deep = Deep.new()
+	add_child(deep)
+	deep.setup(heights, walker, story, fights, sky, hud, fellows, [terrain, wilds])
 	bag = BagPage.new()
 	skills_page = SkillsPage.new()
 	trade_page = TradePage.new()

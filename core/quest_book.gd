@@ -7,7 +7,8 @@ extends RefCounted
 const Q := "chetwood_thieves"
 
 ## All the quests, talks and triggers there are: the hero's own, and those of the friends who walk along (core/fellows_book.gd).
-static var QUESTS: Dictionary = OWN_QUESTS.merged(FellowsBook.QUESTS)
+static var QUESTS: Dictionary = OWN_QUESTS.merged(FellowsBook.QUESTS).merged(DeepBook.QUESTS)
+static var TASKS: Dictionary = FellowsBook.TASKS.merged(DeepBook.TASKS)
 const OWN_QUESTS := {
 	"chetwood_thieves": {
 		"title": "Trouble on the Archet Road",
@@ -2183,7 +2184,7 @@ const OWN_DIALOGUES := {
 }
 
 ## What happens in the world: entering the camp, picking up the box, killing Ulbert or his men.
-static var TRIGGERS: Array = OWN_TRIGGERS + FellowsBook.TRIGGERS
+static var TRIGGERS: Array = OWN_TRIGGERS + FellowsBook.TRIGGERS + DeepBook.TRIGGERS
 const OWN_TRIGGERS := [
 	{"on": "enter", "key": "ulbert_camp", "cond": {"any": [{"quest": Q, "notStarted": true}, {"quest": Q, "stage": ["start", "camp_known"]}]},
 		"effects": [{"quest": Q, "stage": "found_camp"}]},

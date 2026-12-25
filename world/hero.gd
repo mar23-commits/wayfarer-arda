@@ -556,7 +556,7 @@ func get_off() -> void:
 
 ## Out under the sky (the insides lie deep under their houses).
 func sky_over() -> bool:
-	return hm == null or global_position.y > hm.height(global_position.x, global_position.z) - 8.0
+	return hm == null or not hm.roofed and global_position.y > hm.height(global_position.x, global_position.z) - 8.0
 
 func _ride(dt: float, input: Vector2) -> void:
 	if fighter.act == Fighter.Act.DOWN:

@@ -24,6 +24,7 @@
 ##   do [effects]              effects of the tale, as JSON (core/quest_state.gd)
 ##   who                       prints how the friends and the foes near by stand
 ##   band id [metres]          the night's own at a haunt (core/night_bands.gd), and the hero so far off
+##   deep x,z [look x,z]      under the ruined keep, at a spot of the plan (core/deep_plan.gd)
 ##   rouse, health n           all foes near by have seen the hero; the hero's health
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
@@ -123,6 +124,16 @@ static func run(main: Node, path: String, out: String) -> void:
 					await tree.process_frame
 				if not main.night_tale.live.has(h.id):
 					main.night_tale.come(h, NightBands.night_of(main.story.state.time))
+			"deep":      # under the ruined keep, at a spot of the plan (core/deep_plan.gd): deep x,z [look x,z]
+				main.deep.set_in(true)
+				var dp := a.split_floats(",")
+				hero.global_position = main.deep.world_point(Vector2(dp[0], dp[1]), 0.05)
+				hero.velocity = Vector3.ZERO
+				if b != "":
+					var dl := b.split_floats(",")
+					_look(hero, main.deep.world_point(Vector2(dl[0], dl[1])))
+				main.deep._friends_to(Vector2(dp[0], dp[1]))
+				await _wait(main, 0.4)
 			"rouse":
 				for f: Node3D in main.fights.foes:
 					if f.global_position.distance_to(hero.global_position) < 60.0:

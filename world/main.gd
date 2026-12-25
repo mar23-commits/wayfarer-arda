@@ -40,6 +40,7 @@ var skills_page: SkillsPage
 var trade_page: TradePage
 var fellows: FellowsTale
 var night_tale: NightTale
+var deep: Deep
 
 const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
 
@@ -318,6 +319,10 @@ func _ready() -> void:
 	night_tale = NightTale.new()
 	add_child(night_tale)
 	night_tale.setup(heights, walker, fights, story.state, sky)
+	# Under the ruined keep.
+	deep = Deep.new()
+	add_child(deep)
+	deep.setup(heights, walker, story, fights, sky, hud, fellows, story.pony.outdoors)
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -496,6 +501,8 @@ func _come_to() -> void:
 	await _dark(0.0)
 
 func _stand(p: Vector2) -> void:
+	if deep.is_in:
+		deep.set_in(false)
 	p = Waters.ashore(p, heights)
 	walker.velocity = Vector3.ZERO
 	walker.global_position = Vector3(p.x, heights.height(p.x, p.y) + 0.1, p.y)

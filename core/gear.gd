@@ -23,6 +23,7 @@ const ALL := {
 	"broad_sword": {"name": "a broad sword", "slot": "blade", "price": 26, "weight": 4.0, "damage": 18.0, "reach": 1.8, "pace": 0.92, "shape": "broad", "says": "A heavier blade, for a stronger arm."},
 	"ranger_knife": {"name": "the Ranger's knife", "slot": "blade", "price": 30, "weight": 1.0, "damage": 14.0, "reach": 1.4, "pace": 1.4, "shape": "knife_fine", "says": "Old northern work. The edge has never needed much help."},
 	"dwarf_axe": {"name": "a Dwarf-made axe", "slot": "blade", "price": 48, "weight": 4.5, "damage": 23.0, "reach": 1.55, "pace": 0.88, "shape": "axe_dwarf", "says": "Forged in the Blue Mountains, and meant for more than wood."},
+	"north_sword": {"name": "the sword of the high seat", "slot": "blade", "price": 95, "weight": 3.0, "damage": 22.0, "reach": 1.85, "pace": 1.05, "shape": "north", "says": "Made in the North-kingdom, when there was one. It has lain in the dark for an age, and wants no sharpening."},
 	"elf_blade": {"name": "an Elven blade", "slot": "blade", "price": 70, "weight": 2.0, "damage": 19.0, "reach": 1.75, "pace": 1.2, "shape": "leaf", "says": "Leaf-shaped and light as a word. The smiths of the valley do not say how old it is."},
 
 	"plain_bow": {"name": "a yew bow", "slot": "bow", "price": 10, "weight": 1.0, "damage": 1.0, "draw": 1.0, "shape": "yew", "says": "It shoots where you look, if you hold your breath."},
@@ -30,6 +31,7 @@ const ALL := {
 	"war_bow": {"name": "a war-bow", "slot": "bow", "price": 34, "weight": 1.6, "damage": 1.35, "draw": 1.25, "shape": "long", "says": "It takes your whole back to draw."},
 
 	"round_shield": {"name": "a round shield", "slot": "shield", "price": 10, "weight": 4.0, "guard": 0.4, "shape": "round", "says": "Lime-boards, a hide face and an iron boss."},
+	"north_shield": {"name": "a shield of the North", "slot": "shield", "price": 44, "weight": 4.5, "guard": 0.55, "shape": "iron", "says": "Under the green there is a star, if you know that it is there."},
 	"dwarf_shield": {"name": "a Dwarf shield", "slot": "shield", "price": 36, "weight": 6.0, "guard": 0.6, "shape": "iron", "says": "Iron all through. It has a dent, and is proud of it."},
 
 	"wool_hood": {"name": "a padded cap", "slot": "head", "price": 4, "weight": 0.5, "armour": 4.0, "shape": "cap", "says": "Quilted linen, tied under the chin."},

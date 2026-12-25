@@ -178,7 +178,7 @@ func _init() -> void:
 		"test_what_is_worn_is_what_one_is_worth",
 		"test_old_saves_know_their_hero",
 		"test_traders_deal_fairly",
-		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_orcs_wargs_and_trolls", "test_talks_ask_openly",
+		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_orcs_wargs_and_trolls", "test_under_the_keep", "test_talks_ask_openly",
 		"test_no_talk_mistakes_the_hero",
 		"test_the_fallen_can_be_searched",
 		"test_the_pages_open",
@@ -6919,7 +6919,7 @@ func test_friends_talk_and_have_errands() -> void:
 	for q: String in FellowsBook.QUESTS:
 		var d: Dictionary = FellowsBook.QUESTS[q]
 		for stage: String in d.stages:
-			var t: Array = FellowsBook.TASKS[q].get(stage, [])
+			var t: Array = QuestBook.TASKS[q].get(stage, [])
 			check(t.size() == 2 and t[0] != "", "%s, %s: the compass has a word for it" % [q, stage])
 			if t.size() == 2 and t[1] not in ["", "verse"]:
 				check(FellowsBook.spot(t[1], hm) != Vector2.INF, "%s, %s: there is such a place as %s" % [q, stage, t[1]])
@@ -7006,6 +7006,61 @@ func test_friends_talk_and_have_errands() -> void:
 		check(s.quests.grey_cloak.outcome == o and Fellows.check(s, "nat", "bonded"), "The Grey Cloak ends: %s" % o)
 	var all := FellowsBook.what_became(w)
 	check(all.size() == 1 and String(all[0]).contains("Saerwen"), "the end of the tale tells of those one knew")
+
+func test_under_the_keep() -> void:
+	var g := DeepFloor.new(Vector2(6065, 375))
+	var at := func(p: Vector2) -> Vector2: return p + g.middle
+	# One can walk from the stair to every wheel, writing, fire and find, but not past the gate until the cistern is dry.
+	var walks := func(a: Vector2, b: Vector2) -> bool:
+		var p: Vector2 = at.call(a)
+		var to: Vector2 = at.call(b)
+		for i in 900:
+			if p.distance_to(to) < 1.3:
+				return true
+			var n := g.way(p, to)
+			var step := g.within(p, (n - p).limit_length(0.5))
+			if step.length() < 0.001:
+				return false
+			p += step
+		return false
+	for w: Dictionary in DeepPlan.WHEELS:
+		check(walks.call(DeepPlan.ARRIVE, w.at + Vector2(-signf(w.at.x), 0)), "one can walk to %s" % w.label)
+	check(walks.call(DeepPlan.ARRIVE, DeepPlan.WRITING + Vector2(-1, 0)), "and to the writing that tells the order")
+	check(not walks.call(DeepPlan.ARRIVE, DeepPlan.SHAFT), "but not to the hall while the gate is down")
+	check(not g.stands(at.call(Vector2(0, -52))), "nor on the water")
+	var y0 := g.height(6065, 375 - 1.6)
+	g.drained = true
+	check(walks.call(DeepPlan.ARRIVE, DeepPlan.SHAFT) and walks.call(DeepPlan.ARRIVE, DeepPlan.BACK_STAIR), "with the cistern dry the way is open to the bottom, and out behind")
+	for f: Array in DeepPlan.FINDS:
+		check(walks.call(DeepPlan.ARRIVE, f[2]), "one can come to %s" % f[1])
+		for e: Dictionary in f[3]:
+			check(e.has("gold") or Gear.ALL.has(e.give) or Gear.GOODS.has(e.give), "what lies there has a name")
+	for h: Array in DeepPlan.HOLDERS:
+		check(FoeKinds.ALL.has(h[0]) and g.stands(at.call(h[1]), 0.4), "%s stands on the floor in the %s" % [h[0], h[2]])
+		check(DeepPlan.area_at(h[1]) == h[2], "and in the room they hold")
+	check(g.height(6065, 375 - 86.0) < y0 - 9.0, "it goes down")
+	check(not g.sees(at.call(Vector2(0, -20)), at.call(Vector2(-20, -24))) and g.sees(at.call(Vector2(0, -13)), at.call(Vector2(0, -22))), "nobody sees through a wall")
+	check(g.within(at.call(Vector2(-8.5, -14)), Vector2(-0.5, 0.0)) == Vector2.ZERO, "nor walks through one")
+	# Steps are ramps no steeper than a stair, and rooms meet at one height.
+	for i in DeepPlan.AREAS.size():
+		var a: Array = DeepPlan.AREAS[i]
+		check(absf(float(a[5]) - float(a[6])) / (float(a[4]) - float(a[2])) < 0.55, "%s is no steeper than a stair" % a[0])
+	# The wheels.
+	var done: Array = []
+	for w: String in DeepPlan.ORDER:
+		done = DeepPlan.turn(done, w)
+	check(done == DeepPlan.ORDER, "snow, rain, river")
+	check(DeepPlan.turn(["snow"], "river") == [] and DeepPlan.turn(["snow", "rain"], "snow") == ["snow"], "a wrong wheel lets them all run back")
+	for w: String in DeepPlan.ORDER:
+		check(DeepPlan.RHYME.to_lower().find(w) >= 0, "the writing names %s" % w)
+	check(DeepPlan.RHYME.to_lower().find("snow") < DeepPlan.RHYME.to_lower().find("rain ") and DeepPlan.RHYME.to_lower().find("rain ") < DeepPlan.RHYME.to_lower().find("river"), "in their order")
+	check(DeepPlan.sun_in_hall(true, true, DeepPlan.SHAFT) and not DeepPlan.sun_in_hall(true, false, DeepPlan.SHAFT) and not DeepPlan.sun_in_hall(false, true, DeepPlan.SHAFT), "the sun comes in by day, with the shutter open")
+	# The tale, down both ways.
+	for sunned: bool in [true, false]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		for e: Array in [["enter", "deep_stair"], ["enter", "deep_cistern"], ["drained", "deep_cistern"], ["sunned" if sunned else "fell", "deep_troll"], ["pickup", "deep_sword"]]:
+			st.fire(QuestBook.TRIGGERS, e[0], e[1])
+		check(st.check({"quest": DeepBook.ID, "outcome": "sunned" if sunned else "slain"}), "the tale is told: %s" % ("sunned" if sunned else "slain"))
 
 func test_orcs_wargs_and_trolls() -> void:
 	# Each kind has moves of its own, a body and a blade.

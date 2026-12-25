@@ -1128,8 +1128,8 @@ func followed() -> Dictionary:
 		if j.done:
 			continue
 		var q: Dictionary = state.quests[j.id]
-		if FellowsBook.TASKS.has(j.id):
-			var t: Array = FellowsBook.TASKS[j.id].get(q.stage, ["", ""])
+		if QuestBook.TASKS.has(j.id):
+			var t: Array = QuestBook.TASKS[j.id].get(q.stage, ["", ""])
 			var hp := Vector2(hero.global_position.x, hero.global_position.z) if hero else Vector2.ZERO
 			var to := FellowsBook.next_verse(state.flags, hp, hm) if t[1] == "verse" else Vector2.INF if t[1] == "" else FellowsBook.spot(t[1], hm)
 			return {"title": j.title, "task": t[0], "pos": null if to == Vector2.INF else Vector3(to.x, 0, to.y)}

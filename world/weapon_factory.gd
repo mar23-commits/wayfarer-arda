@@ -22,6 +22,8 @@ static func blade(shape: String) -> Node3D:
 	match shape:
 		"broad":
 			out = sword(0.84, 0.062, 0.45)
+		"north":
+			out = sword(0.82, 0.05, 0.5, false, 0.2, Color(0.72, 0.72, 0.7))
 		"leaf":
 			out = sword(0.74, 0.05, 0.0, true)
 		"knife":

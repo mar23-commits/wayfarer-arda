@@ -44,6 +44,8 @@ func data() -> Dictionary:
 	var hero: Hero = main.walker
 	var room := _room()
 	var at := hero.global_position if room == null else room.outside_point()
+	if main.deep and main.deep.is_in:      # (a tale taken up again begins at the stair-head)
+		at = main.deep.outside_point()
 	return {
 		"story": SaveGame.story_data(main.story.state),
 		"clock": SaveGame.clock_data(main.sky.clock),

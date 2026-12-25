@@ -78,6 +78,8 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 			out.detail_normal = PORES
 			out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL   # no detail colour: white, so the skin keeps its own
+			if tints.has("skin"):      # (orcs and trolls: no Man's colour)
+				out.albedo_color = tints.skin
 			out.subsurf_scatter_enabled = true
 			out.subsurf_scatter_skin_mode = true
 			out.subsurf_scatter_strength = 0.22   # more washes the face's own shape away

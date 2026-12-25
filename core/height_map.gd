@@ -8,6 +8,17 @@ const RES_X := int(WorldLayout.EXTENT.x / SPACING) + 1
 const RES_Z := int(WorldLayout.EXTENT.y / SPACING) + 1
 
 var data := PackedFloat32Array()
+var roofed := false             # under the ground: no sky over it (core/deep_floor.gd)
+
+# On open land anyone may step, look and walk straight; under the ground there are walls (core/deep_floor.gd).
+func within(_at: Vector2, step: Vector2, _r := 0.4) -> Vector2:
+	return step
+
+func sees(_a: Vector2, _b: Vector2) -> bool:
+	return true
+
+func way(_a: Vector2, b: Vector2, _r := 0.4) -> Vector2:
+	return b
 
 static func path_heights() -> String:
 	return "res://world/data/height.f32"

@@ -29,6 +29,8 @@ var _wave := 0
 var _wolves: Array = []
 var _look_again := 0.0
 
+var under: DeepFloor           # the hero is under the ground, and those who follow are too (world/deep.gd)
+
 func setup(heights: HeightMap, the_hero: Hero, the_story: Story, the_arrows: Arrows, the_hud: GameHud, the_sky: SkyRig) -> void:
 	hm = heights
 	hero = the_hero
@@ -60,7 +62,7 @@ func _foes() -> Array:
 func _physics_process(dt: float) -> void:
 	if hero == null or dt <= 0.0:
 		return
-	var indoors: bool = sky.indoors
+	var indoors: bool = sky.indoors and under == null
 	var hp := _hp()
 	if not indoors:
 		_speed = lerpf(_speed, minf(hp.distance_to(_last) / dt, 14.0) if _last != Vector2.INF else 0.0, 0.2)
@@ -68,7 +70,7 @@ func _physics_process(dt: float) -> void:
 	_look_again -= dt
 	if _look_again <= 0.0:
 		_look_again = 0.5
-		if not indoors:
+		if not indoors and under == null:
 			_keep_house(hp)
 			_quests(hp)
 		_friends_worth()
@@ -79,8 +81,8 @@ func _physics_process(dt: float) -> void:
 		if not made.has(id):
 			continue
 		var f: Follower = made[id]
-		f.visible = not indoors
-		if indoors:
+		f.visible = not indoors and (under == null or f.hm == under)
+		if not f.visible:
 			continue
 		f.mates = walking
 		f.place_in_line = line
@@ -116,7 +118,9 @@ func _catch_up(f: Follower, hp: Vector2) -> void:
 	var back := Vector2(sin(hero.yaw), cos(hero.yaw))
 	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
 		var p := hp + back.rotated(turn) * (9.0 + f.place_in_line * 1.5)
-		var h := hm.height(p.x, p.y)
+		if under and not under.stands(p, 0.4):
+			continue
+		var h := f.hm.height(p.x, p.y)
 		if Waters.depth(p, h) < 0.4 and absf(h - hero.global_position.y) < 4.0:
 			f.stand(p, atan2(-(hp - p).x, -(hp - p).y))
 			return
