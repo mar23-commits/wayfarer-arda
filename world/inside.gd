@@ -157,7 +157,7 @@ func _make_materials() -> void:
 		# Old drystone, damp and dark; the floor beaten earth; the doorway grey daylight.
 		_mats["floor"] = _tex_mat("brown_mud_02", 0.5, Color(0.42, 0.38, 0.33))
 		_mats["plaster"] = _tex_mat("stacked_stone_wall", 0.45, Color(0.4, 0.4, 0.38))
-		_mats["stone"] = _tex_mat("rocky_terrain_02", 0.6, Color(0.46, 0.46, 0.43))
+		_mats["stone"] = _tex_mat("dressed_stone", 0.6, Color(0.5, 0.5, 0.47))
 		var day := StandardMaterial3D.new()
 		day.albedo_color = Color(0.75, 0.78, 0.8)
 		day.emission_enabled = true

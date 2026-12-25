@@ -162,6 +162,7 @@ func update_now() -> void:
 		sun.visible = false
 		moon.visible = false
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_sky_contribution = 0.0
 		env.ambient_light_color = Color(0.4, 0.36, 0.32)
 		env.ambient_light_energy = 0.55
 		env.fog_density = 0.0
@@ -169,6 +170,9 @@ func update_now() -> void:
 		env.tonemap_exposure = 1.25
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		# A part of the light in the shade comes back from grass, earth and walls: shade is not blue.
+		env.ambient_light_sky_contribution = 0.72
+		env.ambient_light_color = Color(0.62, 0.6, 0.55) * lerpf(0.03, 1.0, day)
 		env.fog_density = FOG * (1.0 + 1.2 * grey + 4.0 * rain) + 0.011 * mist * mist
 		env.fog_sky_affect = lerpf(0.25, 0.9, mist)
 

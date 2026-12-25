@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5987,3 +5987,22 @@ func test_the_weather() -> void:
 	life._shelter(one, true)
 	check(not life._indoors(one), "and comes out after it")
 	life.free()
+
+
+## Every picture on the things and the ground is packed for the graphics card and has its smaller
+## copies, so it neither glitters far off nor fills the card's memory.
+func test_pictures_are_ready_for_the_card() -> void:
+	var seen := 0
+	var todo := ["res://assets/models", "res://assets/textures"]
+	while not todo.is_empty():
+		var d: String = todo.pop_back()
+		for sub: String in DirAccess.get_directories_at(d):
+			todo.append(d.path_join(sub))
+		for f: String in DirAccess.get_files_at(d):
+			if not f.ends_with(".jpg.import") and not f.ends_with(".png.import"):
+				continue
+			var t := FileAccess.get_file_as_string(d.path_join(f))
+			seen += 1
+			if not t.contains("compress/mode=2") or not t.contains("mipmaps/generate=true"):
+				check(false, "%s is packed, with smaller copies" % d.path_join(f))
+	check(seen > 60, "%d pictures looked at" % seen)

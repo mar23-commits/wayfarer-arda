@@ -144,11 +144,11 @@ void fragment() {
 		alb *= mix(1.0, mix(0.82, 0.58, max(bare, rock_w)), wet);
 		rough = mix(rough, mix(0.8, 0.5, max(bare, rock_w)), wet);
 		// Puddles stand in the ruts and hollows of trodden ground, flat and still.
-		float pool = smoothstep(0.5, 0.58, n3 * 0.7 + n2 * 0.3 + rut * 0.16) * bare * smoothstep(0.35, 0.9, wet) * (1.0 - smoothstep(0.02, 0.06, slope));
+		float pool = smoothstep(0.545, 0.61, n3 * 0.7 + n2 * 0.3 + rut * 0.16) * bare * smoothstep(0.35, 0.9, wet) * (1.0 - smoothstep(0.02, 0.06, slope));
 		alb = mix(alb, alb * 0.45, pool);
 		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), pool);
 		rough = mix(rough, 0.06, pool);
-		shine = mix(shine, 0.5, max(pool, bare * wet * 0.6));
+		shine = mix(shine, 0.26, max(pool, bare * wet * 0.4));
 	}
 
 	ALBEDO = alb;

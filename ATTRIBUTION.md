@@ -7,7 +7,7 @@ credit, but we list them anyway so their sources are known.
 
 Textures (`assets/textures/`): leafy_grass, forest_leaves_03, forrest_ground_01, rocky_terrain_02, brown_mud_02,
 muddy_tracks, stacked_stone_wall, thatch_roof_angled, roof_slates_02, plastered_wall_02,
-oak_wood_planks, pine_bark, bark_brown_02. (stacked_stone_wall and oak_wood_planks recoloured.)
+oak_wood_planks, pine_bark, bark_brown_02; dressed_stone is sandstone_cracks made grey. (stacked_stone_wall and oak_wood_planks recoloured.)
 
 Models (`assets/models/`): nettle_plant, boulder_01,
 rock_moss_set_01, rock_moss_set_02, tree_stump_01, dead_tree_trunk, wooden_barrels_01,

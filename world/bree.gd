@@ -169,6 +169,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	var door: SurfaceTool = paints[0]
 	var pot := SurfaceTool.new(); pot.begin(Mesh.PRIMITIVE_TRIANGLES)      # chimney pots: fired clay
 	var dressed := SurfaceTool.new(); dressed.begin(Mesh.PRIMITIVE_TRIANGLES)   # sills and lintels
+	_cut = dressed
 	var dark_glass := SurfaceTool.new(); dark_glass.begin(Mesh.PRIMITIVE_TRIANGLES)   # rooms nobody is in tonight
 	_lit_glass = glass
 	var smoke_points: Array = []
@@ -237,7 +238,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 		if framed:
 			_timber_frame(wood, xf, w, d, wall_h, storey_h, int(h.storeys))
 		elif not plastered:
-			_quoins(walls, xf, w, d, stone_h)
+			_quoins(dressed, xf, w, d, stone_h)
 		if h.kind == "inn":
 			var up := xf * Transform3D(Basis(), Vector3(0, stone_h, 0))
 			_walls(plaster, up, Vector3.ZERO, Vector3(w + jetty * 2.0, storey_h, d + jetty * 2.0), LIMES[1], look)
@@ -441,8 +442,8 @@ func _make_materials() -> void:
 	# Old oak, dark with age (frames, beams, bargeboards); lime plaster, warm, not white.
 	(_mats["wood"] as StandardMaterial3D).albedo_color = Color(0.62, 0.56, 0.49)
 	(_mats["plaster"] as StandardMaterial3D).albedo_color = Color(0.93, 0.87, 0.76)
-	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5)     # sills, lintels: paler dressed stone
-	(_mats["dressed"] as StandardMaterial3D).albedo_color = Color(1.04, 1.02, 0.97)
+	_mats["dressed"] = _tex_mat("dressed_stone", 0.5)     # sills, lintels, corner stones: each cut from one piece
+	(_mats["dressed"] as StandardMaterial3D).albedo_color = Color(0.92, 0.89, 0.82)
 	(_mats["slate"] as StandardMaterial3D).albedo_color = Color(0.5, 0.55, 0.6)   # the picture is of pale slates
 	for k: String in ["stone", "plaster", "thatch", "straw", "slate"]:
 		(_mats[k] as StandardMaterial3D).vertex_color_use_as_albedo = true
@@ -485,6 +486,7 @@ func set_night(amount: float) -> void:
 	window_mat.emission_energy_multiplier = amount * 3.0
 
 ## A box in a house's local frame, UVs in metres times `uv_scale` so textures keep their size.
+var _cut: SurfaceTool      # the surface of cut stone
 func _box(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector3, uv_scale: float) -> void:
 	_filled[st] = true
 	var h := size * 0.5
@@ -508,6 +510,10 @@ func _box(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector3, uv_s
 		if _planks.has(st) and f[5] > f[4]:   # upright timber: the grain runs up it
 			for i in 4:
 				uv[i] = Vector2(uv[i].y, uv[i].x)
+		if _cut == st:      # (no two cut stones show the same piece of the picture)
+			var off := Vector2(fposmod(centre.x * 0.37 + centre.y * 0.73, 1.0), fposmod(centre.z * 0.53 + centre.y * 0.41 + centre.x * 0.19, 1.0)) / uv_scale
+			for i in 4:
+				uv[i] += off
 		for i in [0, 2, 1, 0, 3, 2]:
 			st.set_color(_tint)
 			st.set_normal(xf.basis * n)
