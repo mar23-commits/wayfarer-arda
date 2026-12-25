@@ -33,6 +33,7 @@ func _init() -> void:
 	var seasons := SeasonRig.new()
 	seasons.grass = grass
 	seasons.ground = land.material
+	seasons.sky = sky
 	root.add_child(seasons)
 	seasons.apply(int(a[3]) if a.size() > 3 else sky.clock.day_of_year)
 	Quality.apply(level, sky.env, sky.sun, get_root())
@@ -74,6 +75,9 @@ func _init() -> void:
 		root.add_child(birds)
 		birds.set_process(false)
 		birds.setup(hm, hero, sky.clock)
+	var rain := Rain.new()
+	root.add_child(rain)
+	rain.setup(sky)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
@@ -86,6 +90,8 @@ func _init() -> void:
 		var to := w[2].split_floats(",")
 		var at: PackedFloat64Array
 		sky.clock.hour = float(w[4])
+		sky.forced = w[5] if w.size() > 5 else "fair"      # (a sixth word: the weather, core/weather.gd)
+		sky._weather(0.0)
 		var who: Dictionary = {}
 		if w[1].begins_with("folk:") and life:
 			life.hour = float(w[4])
@@ -136,7 +142,7 @@ func _init() -> void:
 						var b := Beast.new()
 						beasts.add_child(b)
 						b.setup(small.kind, hm, small.pos + Vector2.from_angle(TAU * i / float(small.count)) * 2.5, hash(small.id) + i, small.id)
-		for i in 8:
+		for i in 8 if sky.rain == 0.0 else 30:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])
 		print("saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

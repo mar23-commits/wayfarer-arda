@@ -139,6 +139,9 @@ func _ready() -> void:
 	var guests := InnGuests.new()
 	add_child(guests)
 	guests.setup(story.pony, townsfolk, "bree")
+	var rain := Rain.new()
+	add_child(rain)
+	rain.setup(sky)
 	homes = Homes.new()
 	add_child(homes)
 	homes.setup(heights, walker, [townsfolk], fights, sky, story.pony.outdoors)
@@ -385,6 +388,9 @@ func _maybe_screenshot() -> void:
 		story.args_tale = int(args.tale)
 	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)
 		sky.clock.day_of_year = int(args.day)
+	if args.has("weather"):   # --weather=rain: this weather, whatever the day's is (core/weather.gd, KINDS)
+		sky.forced = String(args.weather)
+		sky._weather(0.0)
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false
@@ -523,6 +529,7 @@ func _process(_dt: float) -> void:
 	if wilds:
 		wilds.set_night(night)
 	townsfolk.hour = sky.clock.hour
+	townsfolk.rain = sky.rain
 	shirefolk.hour = sky.clock.hour
 	var inn := FarmPlan.bridge_inn_up(Tale.beat(story.state))
 	bree.set_bridge_inn(inn)

@@ -21,6 +21,7 @@ signal talk_requested(talk: Talk)
 
 ## The hour of day (set by main every frame).
 var hour := 12.0
+var rain := 0.0               # how hard it rains (set by main): those with no work out of doors go in from it
 var hm: HeightMap
 var hero: Node3D
 var folk: Array = []
@@ -171,6 +172,7 @@ func step(dt: float) -> void:
 		if not jump:
 			_live(one, dt if one.body else dt * FAR_TICKS, here)
 		var d := here.distance_to(one.pos)
+		_shelter(one, jump or d > SEEN_WITHIN)
 		var indoors: bool = _indoors(one) or one.town in gone
 		if one.body == null and d < MADE_WITHIN and not indoors and makes > 0:
 			makes -= 1
@@ -203,8 +205,17 @@ func _animals_live(dt: float, here: Vector2, at_once: bool) -> void:
 		if a.body:
 			a.body.live(dt, here)
 
+## In from the rain, and out again after it, when no one is near enough to see them do it.
+func _shelter(one: Dictionary, unseen: bool) -> void:
+	if not unseen or not one.way.is_empty():
+		return
+	if one.get("dry", false):
+		one.dry = rain > 0.15
+	elif rain > 0.3:
+		one.dry = one.trade == "child" or Weather.drives_in(one.slots[one.slot].stops[one.stop].do, rain)
+
 func _indoors(one: Dictionary) -> bool:
-	return one.way.is_empty() and one.slots[one.slot].stops[one.stop].do == "inside"
+	return one.get("dry", false) or one.way.is_empty() and one.slots[one.slot].stops[one.stop].do == "inside"
 
 ## Straight to where this hour has them, in the midst of what they do.
 func _settle(one: Dictionary) -> void:

@@ -27,6 +27,8 @@ uniform float tile_far = 0.045;   // repeats per metre, far
 uniform vec3 grass_tint : source_color = vec3(0.637, 0.798, 0.679);   // MEADOW over the picture's own mean
 uniform float dryness = 0.18;   // the season's straw, as on the blades (grass.gdshader)
 
+uniform float wet = 0.0;         // after rain: darker and smoother, puddles where the ground is trodden
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -136,9 +138,22 @@ void fragment() {
 		nrm = mix(nrm, tri(rock_nrm, wpos, wnrm, 0.12, wx, wz).rgb, rock_w); rough = mix(rough, 0.75, rock_w);
 	}
 
+	float shine = 0.3 * (1.0 - forest_w);   // leaf litter has no sheen: it mirrored the sky, blue
+	if (wet > 0.0) {
+		float bare = clamp(max(max(road_w, mud_w), path * 0.8) - crown, 0.0, 1.0) * (1.0 - rock_w);
+		alb *= mix(1.0, mix(0.82, 0.58, max(bare, rock_w)), wet);
+		rough = mix(rough, mix(0.8, 0.5, max(bare, rock_w)), wet);
+		// Puddles stand in the ruts and hollows of trodden ground, flat and still.
+		float pool = smoothstep(0.5, 0.58, n3 * 0.7 + n2 * 0.3 + rut * 0.16) * bare * smoothstep(0.35, 0.9, wet) * (1.0 - smoothstep(0.02, 0.06, slope));
+		alb = mix(alb, alb * 0.45, pool);
+		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), pool);
+		rough = mix(rough, 0.06, pool);
+		shine = mix(shine, 0.5, max(pool, bare * wet * 0.6));
+	}
+
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = rough;
-	SPECULAR = 0.3 * (1.0 - forest_w);   // leaf litter has no sheen: it mirrored the sky, blue
+	SPECULAR = shine;
 }

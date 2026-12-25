@@ -8,8 +8,12 @@ var grass: GrassField
 var ground: ShaderMaterial   # the terrain's: its grass goes to straw with the blades
 var shire: Shire
 var _day := -1
+var _wet := 0.0
 
 func _process(_dt: float) -> void:
+	if sky and ground and absf(sky.wet - _wet) > 0.01:
+		_wet = sky.wet
+		ground.set_shader_parameter("wet", _wet)
 	if sky == null or sky.clock.day_of_year == _day:
 		return
 	_day = sky.clock.day_of_year

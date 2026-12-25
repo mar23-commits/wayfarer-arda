@@ -8,6 +8,8 @@ uniform float moon_phase = 0.5;          // 0 new, 0.5 full, 1 new
 uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 uniform float cloud_cover = 0.45;
 uniform float cloud_speed = 0.004;
+uniform float grey = 0.0;                // an overcast sky: one lid of cloud, no blue, no sun or stars
+uniform float mist = 0.0;                // and mist hiding it, thickest low down
 uniform float exposure = 1.0;
 
 float hash(vec3 p) {
@@ -56,7 +58,7 @@ void sky() {
 		}
 		// Sun disc.
 		float sun = smoothstep(0.9994, 0.9997, dot(dir, sd));
-		c += vec3(30.0, 26.0, 20.0) * sun * smoothstep(-0.03, 0.02, sd.y);
+		c += vec3(30.0, 26.0, 20.0) * sun * smoothstep(-0.03, 0.02, sd.y) * (1.0 - mist);
 		// Moon disc, lit by its phase.
 		vec3 md = normalize(moon_dir);
 		float mdot = dot(dir, md);
@@ -79,6 +81,17 @@ void sky() {
 		vec3 shade = lit * mix(0.55, 1.0, smoothstep(0.3, 0.9, n));
 		float fade = smoothstep(0.0, 0.15, dir.y);
 		c = mix(c, shade, cov * fade * 0.92);
+	}
+	if (grey > 0.0 || mist > 0.0) {
+		float day = smoothstep(-0.12, 0.25, sd.y);
+		vec3 lid = mix(vec3(0.012, 0.014, 0.02), vec3(1.02, 1.07, 1.13), day);
+		float up = clamp(dir.y, 0.0, 1.0);
+		vec2 uv = dir.xz / (up + 0.25) * 0.5 + vec2(TIME * cloud_speed * 1.6, 0.0);
+		float n = texture(cloud_noise, uv).r * 0.6 + texture(cloud_noise, uv * 2.3 + 0.4).r * 0.4;
+		vec3 low = lid * mix(1.12, mix(0.62, 1.05, smoothstep(0.25, 0.75, n)), smoothstep(0.02, 0.3, up));
+		low += lid * 0.35 * pow(max(dot(dir, sd), 0.0), 6.0) * day;      // brighter where the sun is behind it
+		c = mix(c, low, clamp(grey * 1.05, 0.0, 1.0));
+		c = mix(c, lid * 1.08, mist * mix(1.0, 0.75, up));
 	}
 	COLOR = c * exposure;
 }

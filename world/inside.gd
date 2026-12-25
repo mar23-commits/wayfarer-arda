@@ -609,6 +609,13 @@ func _round_things() -> void:
 		_box(at + Vector3(0, 0, -0.03), Vector3(0.035, 0.74, 0.03), "dark", false)
 		_box(at + Vector3(0, 0, -0.03), Vector3(0.74, 0.035, 0.03), "dark", false)
 
+var _till := 0.0
+func _process(dt: float) -> void:
+	_till -= dt
+	if is_in and _till <= 0.0:
+		_till = 0.5
+		_set_day()
+
 ## The day through the windows, as strong as it is outside at this hour.
 func _set_day() -> void:
 	if not _mats.has("pane"):
@@ -616,6 +623,7 @@ func _set_day() -> void:
 	var h := sky.clock.hour if sky else 12.0
 	var day := smoothstep(5.8, 8.2, h) * (1.0 - smoothstep(16.6, 18.8, h))
 	var warm := 1.0 - smoothstep(0.2, 0.9, day)
+	day *= 1.0 - 0.45 * (sky.grey if sky else 0.0)
 	var c := Color(0.8, 0.88, 1.0).lerp(Color(1.0, 0.7, 0.45), warm * 0.7)
 	var pane: StandardMaterial3D = _mats["pane"]
 	pane.albedo_color = Color(0.05, 0.06, 0.08)

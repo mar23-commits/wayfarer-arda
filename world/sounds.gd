@@ -154,7 +154,7 @@ func _process(dt: float) -> void:
 	_ease("wind", lerpf(-15.0, -5.0, clampf(hm.height(here.x, here.y) / 160.0, 0.0, 1.0)) + 3.0 * _wood + inside, dt)
 	_ease("stream", linear_to_db(clampf(1.0 - _water / 45.0, 0.0, 1.0) ** 2) - 3.0 + inside * 2.0, dt)
 	_ease("crickets", linear_to_db(Hearing.crickets(hour, month)) + inside * 2.0, dt)
-	_ease("rain", linear_to_db(sky.rain if "rain" in sky else 0.0) - 2.0 + inside * 0.7, dt)
+	_ease("rain", linear_to_db(sky.rain) - 2.0 + inside * 0.7, dt)
 	_call -= dt
 	if _call <= 0.0 and not get_tree().paused:
 		_call = randf_range(4.0, 14.0) * (2.2 if hour < 5.0 or hour > 20.5 else 1.0)

@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5930,3 +5930,60 @@ func _home_faults(plan: Dictionary) -> Array:
 		if not s.has("seat") and not InsidePlan.reachable(plan, plan.arrive, s.at, 0.27):
 			bad.append("no way to the %s" % s.do)
 	return bad
+
+
+## The weather follows the book on the tale's days, and the season on all others; nothing in it
+## jumps; the ground stays wet a while; and those with no work go in from the rain.
+func test_the_weather() -> void:
+	check(Weather.kind_at(268, 0, 14.0) == "rain" and Weather.kind_at(268, 0, 9.0) == "fair", "25 September: a fine morning, rain after noon")
+	check(Weather.kind_at(269, 0, 6.0) == "mist", "26 September: the hobbits set out in the mist")
+	check(Weather.kind_at(270, 0, 12.0) == "rain", "27 September: a day of rain in the house by the Withywindle")
+	check(Weather.spells(279, 0).all(func(q): return q[2] != "rain"), "6 October: no rain on Weathertop")
+	var kinds := {}
+	for day in range(300, 700):
+		for q: Array in Weather.spells(day, 1):
+			if not Weather.KINDS.has(q[2]) or float(q[0]) < 0.0 or float(q[0]) >= float(q[1]) or float(q[1]) > 24.0:
+				check(false, "day %d: a spell of weather has its hours %s" % [day, q])
+			kinds[q[2]] = float(kinds.get(q[2], 0.0)) + float(q[1]) - float(q[0])
+	var hours := 400.0 * 24.0
+	var rainy: float = (kinds.get("rain", 0.0) + kinds.get("shower", 0.0) + kinds.get("downpour", 0.0)) / hours
+	check(rainy > 0.02 and rainy < 0.12, "it rains now and then, not always (%.3f of the hours)" % rainy)
+	check(kinds.size() == Weather.KINDS.size() - 1, "every kind of weather comes round %s" % [kinds.keys()])
+	check(str(Weather.spells(500, 2)) == str(Weather.spells(500, 2)) and str(Weather.spells(500, 2)) != str(Weather.spells(500, 3)), "a day is always the same, and a day waited out is another")
+	var most := 0.0
+	var last := Weather.at(268, 0, 0.0)
+	for i in range(1, 960):
+		var now := Weather.at(268, 0, i * 0.025)
+		for part: String in now:
+			most = maxf(most, absf(float(now[part]) - float(last[part])))
+		last = now
+	check(most < 0.25, "one weather runs into the next (%.2f)" % most)
+	check(Weather.wetness(268, 0, 16.5) > 0.5 and Weather.wetness(268, 0, 11.0) == 0.0 and Weather.wetness(268, 0, 20.0) == 0.0, "the ground is wet for a while after the rain, and dries")
+	check(Weather.drives_in("sit_pipe", 0.7) and not Weather.drives_in("hammer", 0.7) and not Weather.drives_in("sit", 0.1), "the idle go in from the rain, the smith works on")
+	# The sky shows it, and the calendar that waits has new weather each day.
+	var sky := SkyRig.new()
+	root.add_child(sky)
+	if sky.env == null:
+		sky._ready()
+	sky.clock.hour = 14.0
+	sky._weather(0.0)
+	sky.update_now()
+	check(sky.rain > 0.5 and sky.sun.light_energy < 0.4, "rain, and no sun through it")
+	sky.clock.day_cap = sky.clock.day_of_year
+	sky.clock.hour = 23.99
+	sky.clock.advance(5.0)
+	check(sky.clock.held == 1 and sky.clock.day_of_year == 268, "the calendar waits, the days go by")
+	sky.queue_free()
+	# In from the rain, seen by no one.
+	var life := TownLife.new()
+	life.hm = heights()
+	var one := {"trade": "old", "way": PackedVector2Array(), "slot": 0, "stop": 0, "slots": [{"inn": false, "stops": [{"do": "sit_talk"}]}]}
+	life.rain = 0.8
+	life._shelter(one, false)
+	check(not life._indoors(one), "no one vanishes before one's eyes")
+	life._shelter(one, true)
+	check(life._indoors(one), "the old man goes in from the rain")
+	life.rain = 0.0
+	life._shelter(one, true)
+	check(not life._indoors(one), "and comes out after it")
+	life.free()
