@@ -23,6 +23,8 @@
 ##   trade shop                a trader's board (core/traders.gd)
 ##   do [effects]              effects of the tale, as JSON (core/quest_state.gd)
 ##   who                       prints how the friends and the foes near by stand
+##   band id [metres]          the night's own at a haunt (core/night_bands.gd), and the hero so far off
+##   rouse, health n           all foes near by have seen the hero; the hero's health
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
@@ -104,11 +106,31 @@ static func run(main: Node, path: String, out: String) -> void:
 				main.story.state.apply(JSON.parse_string(line.strip_edges().trim_prefix("do ")))
 				await _wait(main, 0.2)
 			"who":
+				print("play: hero health %.0f of %.0f, clock %.1f" % [hero.fighter.health, hero.fighter.health_max, main.sky.clock.hour])
 				for f: Follower in main.fellows.made.values():
 					print("play: %s at %.1f of the hero, health %.0f/%.0f, act %d, at %s" % [f.id, f.global_position.distance_to(hero.global_position), f.fighter.health, f.fighter.health_max, f.fighter.act, f.target])
 				for f: Node3D in main.fights.foes:
 					if f.global_position.distance_to(hero.global_position) < 80.0:
-						print("play: foe %s %.1f off, health %.0f, prey %d, alerted %s" % [f.name, f.global_position.distance_to(hero.global_position), f.fighter.health, f.get_meta("prey", -1), f.alerted])
+						print("play: foe %s (%s) %.1f off, health %.0f, prey %d, alerted %s" % [f.name, f.kind if f is Foe else "wolf", f.global_position.distance_to(hero.global_position), f.fighter.health, f.get_meta("prey", -1), f.alerted])
+			"band":      # the night's own at a haunt, whatever night it is, with the hero this far off: band shaws_troll 12
+				var h: Dictionary = NightBands.HAUNTS.filter(func(x: Dictionary) -> bool: return x.id == a)[0]
+				_out(main)
+				var by := (h.pos as Vector2) + Vector2(float(b if b != "" else "12"), 0)
+				hero.global_position = Vector3(by.x, main.heights.height(by.x, by.y) + 0.05, by.y)
+				_look(hero, Vector3(h.pos.x, 0, h.pos.y))
+				main.terrain.focus = hero.global_position
+				while not main.terrain.near_ready():
+					await tree.process_frame
+				if not main.night_tale.live.has(h.id):
+					main.night_tale.come(h, NightBands.night_of(main.story.state.time))
+			"rouse":
+				for f: Node3D in main.fights.foes:
+					if f.global_position.distance_to(hero.global_position) < 60.0:
+						f.alerted = true
+						f.awareness = Awareness.SEEN
+			"health":
+				hero.fighter.health_max = float(a)
+				hero.fighter.health = float(a)
 			"foe":
 				var best: Node3D
 				for f: Node3D in main.fights.foes if main.fights else []:

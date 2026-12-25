@@ -178,7 +178,7 @@ func _init() -> void:
 		"test_what_is_worn_is_what_one_is_worth",
 		"test_old_saves_know_their_hero",
 		"test_traders_deal_fairly",
-		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_talks_ask_openly",
+		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_orcs_wargs_and_trolls", "test_talks_ask_openly",
 		"test_no_talk_mistakes_the_hero",
 		"test_the_fallen_can_be_searched",
 		"test_the_pages_open",
@@ -7006,6 +7006,57 @@ func test_friends_talk_and_have_errands() -> void:
 		check(s.quests.grey_cloak.outcome == o and Fellows.check(s, "nat", "bonded"), "The Grey Cloak ends: %s" % o)
 	var all := FellowsBook.what_became(w)
 	check(all.size() == 1 and String(all[0]).contains("Saerwen"), "the end of the tale tells of those one knew")
+
+func test_orcs_wargs_and_trolls() -> void:
+	# Each kind has moves of its own, a body and a blade.
+	var bodies := NightTale.bodies()
+	for kind: String in FoeKinds.ALL:
+		var k := FoeKinds.of(kind)
+		var f := Fighter.new()
+		FoeKinds.lay_on(f, kind)
+		check(f.health == f.health_max and f.weapon_damage > 0.0, "%s is fit to fight" % kind)
+		check(float(k.strike) < float(k.reach), "%s comes near enough to hit" % kind)
+		check(k.has("walk") and float(k.run) < 7.0, "%s can be outrun by a sprinting hero" % kind)
+		check(kind == "man" or bodies.has(kind) and ResourceLoader.exists(bodies[kind].model), "%s has a body" % kind)
+		var blade := WeaponFactory.blade(k.blade)
+		check(blade != null and float(blade.get_meta("tip", 0.0)) > 0.3, "%s has a blade with a point" % kind)
+		blade.free()
+	var troll := Fighter.new()
+	FoeKinds.lay_on(troll, "troll")
+	check(not troll.receive(Fighter.Blow.POWER, 20.0).get("staggers", false) and troll.act != Fighter.Act.STAGGER, "a troll does not reel from a heavy blow")
+	troll.receive(Fighter.Blow.GREAT, 20.0)
+	check(troll.act == Fighter.Act.STAGGER, "but a great blow makes him")
+	check(float(troll.timing_table[Fighter.Blow.QUICK][0]) > 0.8, "his sweeps can be seen coming")
+	# The sun: orcs are weaker in it, a Man is not, and a troll is stone.
+	check(FoeKinds.in_sun("orc", true)[0] < 1.0 and FoeKinds.in_sun("orc", false)[0] == 1.0 and FoeKinds.in_sun("man", true)[0] == 1.0, "orcs weaken in the sun")
+	check(FoeKinds.of("troll").sun == "stone", "and trolls turn to stone")
+	# Bands lose heart: the small ones first, sooner when their chief is down, and Men of the tale never by this rule.
+	check(FoeKinds.breaks("orc", 2, 3, false) and not FoeKinds.breaks("orc", 1, 3, false), "orcs run when most are down")
+	check(FoeKinds.breaks("orc", 2, 5, true) and not FoeKinds.breaks("man", 2, 3, true), "and sooner without their captain")
+	# The haunts: in the empty lands, off the Road, apart, dark hours only, the same on the same night.
+	var ids := {}
+	for h: Dictionary in NightBands.HAUNTS:
+		check(not ids.has(h.id), "%s is one of a kind" % h.id)
+		ids[h.id] = true
+		check(WildPlaces.is_wild(h.pos, 25.0) and WorldLayout.road_distance(h.pos) > 120.0, "%s is in the wilds, off the Road" % h.id)
+		check(float(h.pos.x) > 3600.0 and h.pos.distance_to(StoneTrolls.centre()) > 200.0, "%s is in the east, and not at the stone trolls" % h.id)
+		for kind: String in h.kinds:
+			check(kind == "warg" or FoeKinds.ALL.has(kind), "%s: %s is a kind" % [h.id, kind])
+		var nights := 0
+		for n in 200:
+			nights += 1 if NightBands.abroad(h, n) else 0
+		check(absf(nights / 200.0 - int(h.out) / 10.0) < 0.15, "%s is out on about its share of nights (%d in 200)" % [h.id, nights])
+		for n in range(50, 50 + NightBands.QUIET_NIGHTS):
+			check(not NightBands.abroad(h, n, 50), "%s stays quiet once cleared" % h.id)
+	check(NightBands.is_dark(23.0) and NightBands.is_dark(3.0) and not NightBands.is_dark(12.0), "only by night")
+	check(NightBands.night_of(280.9) == NightBands.night_of(281.1) and NightBands.night_of(281.1) != NightBands.night_of(281.9), "one night is one night, past midnight too")
+	# What they leave.
+	for kind: String in ["warg", "orc", "orc_captain", "troll"]:
+		for i in 12:
+			var got := Spoils.of(kind, "x%d" % i)
+			check(got == Spoils.of(kind, "x%d" % i), "the same foe leaves the same")
+			for id: String in got.items:
+				check(Gear.GOODS.has(id) or Gear.ALL.has(id), "%s leaves %s, which has a name" % [kind, id])
 
 func test_friends_in_a_fight() -> void:
 	# Whom they go for.

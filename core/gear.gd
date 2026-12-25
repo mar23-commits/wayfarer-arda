@@ -66,6 +66,8 @@ const GOODS := {
 	"roast_goat": ["a roast of goat", "roasts of goat", 4, "food"], "stewed_coney": ["a dish of stewed coney", "dishes of stewed coney", 2, "food"],
 	"deer_hide": ["a deer hide", "deer hides", 5, "trade"], "boar_hide": ["a boar hide", "boar hides", 6, "trade"],
 	"goat_hide": ["a goat hide", "goat hides", 4, "trade"], "fox_pelt": ["a fox pelt", "fox pelts", 5, "trade"], "wolf_pelt": ["a wolf pelt", "wolf pelts", 6, "trade"],
+	"warg_pelt": ["a warg pelt", "warg pelts", 12, "trade"], "orc_iron": ["a lump of orc-iron", "lumps of orc-iron", 4, "trade"],
+	"troll_hoard": ["a tarnished silver cup", "tarnished silver cups", 22, "trade"], "orc_draught": ["a flask of orc-draught", "flasks of orc-draught", 3, "use"],
 	"strongbox": ["Wat's strongbox", "", 0, "tale"], "halter": ["a cut halter", "", 0, "tale"], "lamp_tallow": ["marsh tallow", "marsh tallow", 0, "tale"],
 	"date_stone": ["the old mill's date-stone", "", 0, "tale"], "bundle_of_bows": ["a bundle of old bows", "", 0, "tale"], "seed_corn": ["Bywater's seed corn", "", 0, "tale"],
 	"mayor_basket": ["a basket for the Mayor", "", 0, "tale"], "thain_letter": ["the Thain's letter", "", 0, "tale"], "buckland_reply": ["the Master of Buckland's reply", "", 0, "tale"],
@@ -74,6 +76,7 @@ const GOODS := {
 	"southern_coin": ["a southern coin", "southern coins", 0, "tale"],
 }
 const SALVE_HEALS := 55.0
+const DRAUGHT_HEALS := 36.0
 const SHEAF := 12
 const QUIVER_HOLDS := 48
 
@@ -188,4 +191,4 @@ static func does(id: String) -> String:
 				return "Armour %d%s" % [int(g.armour), ", heavy" if float(g.weight) >= HEAVY else ""]
 	if Quarry.MEALS.has(id):
 		return "Heals %d, and leaves you fed for %d minutes" % [int(Quarry.MEALS[id].heal), int(Quarry.MEALS[id].fed / 60.0)]
-	return {"arrow_sheaf": "Twelve arrows for your quiver", "salve": "Heals %d" % int(SALVE_HEALS)}.get(id, "")
+	return {"arrow_sheaf": "Twelve arrows for your quiver", "salve": "Heals %d" % int(SALVE_HEALS), "orc_draught": "Burns going down (6), then heals %d, and gives back all your breath" % int(DRAUGHT_HEALS)}.get(id, "")

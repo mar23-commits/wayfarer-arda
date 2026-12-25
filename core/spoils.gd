@@ -6,14 +6,24 @@ extends RefCounted
 ## [item, one in so many have it]
 const MEN := [["loaf", 5], ["cheese", 6], ["arrow_sheaf", 6], ["salve", 9], ["long_knife", 9], ["cudgel", 8], ["wool_hood", 12], ["hand_axe", 16]]
 
+const ORCS := [["orc_iron", 2], ["orc_draught", 6], ["arrow_sheaf", 7], ["long_knife", 14]]
+
 ## {gold, items: {id: how many}}. `who`: a name of its own for each foe.
 static func of(kind: String, who: String) -> Dictionary:
 	if kind == "wolf":
 		return {"gold": 0, "items": {"wolf_pelt": 1}}
+	if kind == "warg":
+		return {"gold": 0, "items": {"warg_pelt": 1}}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("spoils " + who)
 	var out := {"gold": rng.randi_range(1, 4), "items": {}}
-	for m: Array in MEN:
+	if kind == "troll":            # (a troll's bag: what is left of others' goods)
+		out.gold = rng.randi_range(18, 40)
+		out.items = {"troll_hoard": 1}
+		return out
+	if kind == "orc_captain":
+		out.gold = rng.randi_range(8, 16)
+	for m: Array in ORCS if FoeKinds.is_orc(kind) else MEN:
 		if rng.randi() % int(m[1]) == 0 and out.items.size() < 2:
 			out.items[m[0]] = 1
 	return out

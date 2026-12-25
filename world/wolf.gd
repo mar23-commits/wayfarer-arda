@@ -57,6 +57,18 @@ func setup(model: String, heights: HeightMap, at: Vector3, wolf_id: int, ring_in
 		_play("idle", 1.0)
 		_player.seek(rng.randf_range(0.0, 5.0))
 
+## A warg of the wilds: bigger than any wolf, darker, and far harder to bring down.
+const WARG_SIZE := 1.42
+var warg := false
+signal fell
+func make_warg() -> void:
+	warg = true
+	scale = Vector3.ONE * WARG_SIZE
+	fighter.health_max = 88.0
+	fighter.health = fighter.health_max
+	fighter.weapon_damage = 13.0
+	fighter.reach *= 1.12
+
 func is_down() -> bool:
 	return fighter.act == Fighter.Act.DOWN
 
@@ -98,6 +110,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 			mind = Mind.DOWN
 			turns.release(id)
 			_act("fall")
+			fell.emit()
 		return
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var to_hero := hp - ground_pos()

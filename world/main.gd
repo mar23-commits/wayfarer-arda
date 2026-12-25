@@ -39,6 +39,7 @@ var bag: BagPage
 var skills_page: SkillsPage
 var trade_page: TradePage
 var fellows: FellowsTale
+var night_tale: NightTale
 
 const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
 
@@ -313,6 +314,10 @@ func _ready() -> void:
 	add_child(fellows)
 	fellows.setup(heights, walker, story, arrows, hud, sky)
 	story.pony.outdoors.append(fellows)
+	# Orcs, wargs and trolls, in the dark of the eastern lands.
+	night_tale = NightTale.new()
+	add_child(night_tale)
+	night_tale.setup(heights, walker, fights, story.state, sky)
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)

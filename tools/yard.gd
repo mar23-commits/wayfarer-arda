@@ -15,6 +15,7 @@ var trade_page: TradePage
 var bag: BagPage
 var skills_page: SkillsPage
 var fellows: FellowsTale
+var night_tale: NightTale
 var wilds: Wilds
 var townsfolk = null
 var homes = null
@@ -83,6 +84,10 @@ func _ready() -> void:
 	add_child(fellows)
 	fellows.setup(heights, walker, story, arrows, hud, sky)
 	fellows.gear_page = FellowGearPage.new()
+	# Orcs, wargs and trolls, in the dark of the eastern lands.
+	night_tale = NightTale.new()
+	add_child(night_tale)
+	night_tale.setup(heights, walker, fights, story.state, sky)
 	bag = BagPage.new()
 	skills_page = SkillsPage.new()
 	trade_page = TradePage.new()

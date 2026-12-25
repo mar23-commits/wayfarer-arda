@@ -41,7 +41,7 @@ func _physics_process(dt: float) -> void:
 					if not is_instance_valid(foe) or not foe.visible or foe.is_down():
 						continue
 					var beast: bool = foe is Wolf
-					var size := Vector2(0.95, 0.32) if beast else Vector2(1.8, 0.28)
+					var size: Vector2 = Vector2(0.95, 0.32) * foe.scale.x if beast else foe.body_size() if foe is Foe else Vector2(1.8, 0.28)
 					if foe.has_method("body_size"):
 						size = foe.body_size()
 					if Archery.hits_body(a, b, foe.global_position, size.x, size.y):

@@ -144,6 +144,11 @@ func use_goods(id: String) -> String:
 				return "Give the last one time to work."
 			_heal_left = SALVE_OVER
 			_heal_rate = Gear.SALVE_HEALS / SALVE_OVER
+		"orc_draught":          # (foul, burning, and it does what it says)
+			fighter.health = maxf(1.0, fighter.health - 6.0)
+			fighter.breath = fighter.breath_max if "breath_max" in fighter else 100.0
+			_heal_left = SALVE_OVER
+			_heal_rate = Gear.DRAUGHT_HEALS / SALVE_OVER
 		"arrow_sheaf":
 			if quiver >= Gear.QUIVER_HOLDS:
 				return "Your quiver holds no more."

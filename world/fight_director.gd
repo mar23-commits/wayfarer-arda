@@ -84,6 +84,43 @@ func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightM
 			foe_fell.emit(k))
 	return made
 
+## A band of any kinds of foe (core/foe_kinds.gd, and "warg"), not yet aware of anyone. `bodies`: kind -> its look.
+func add_kinds(parent: Node, kinds: Array, centre: Vector2, heights: HeightMap, group: String, bodies: Dictionary, wolf_model: String) -> Array:
+	var walkers: Array = kinds.filter(func(k: String) -> bool: return k != "warg").map(func(k: String) -> Dictionary: return bodies[k])
+	var made := add_band(parent, walkers, centre, heights, group)
+	var wargs: Array = []
+	for i in kinds.count("warg"):
+		var key := "warg_%d" % i
+		if fallen.get(group, {}).has(key):
+			continue
+		var w := Wolf.new()
+		parent.add_child(w)
+		var a := TAU * (i + 0.5) / kinds.size()
+		var p := centre + Vector2(cos(a), sin(a)) * 5.0
+		w.setup(wolf_model, heights, Vector3(p.x, heights.height(p.x, p.y), p.y), _next_id, i, Color(0.36, 0.33, 0.31))
+		_next_id += 1
+		w.make_warg()
+		w.facing = a
+		pack.append(w)
+		foes.append(w)
+		wargs.append(w)
+		w.fell.connect(func() -> void:
+			var band: Dictionary = fallen.get(group, {})
+			band[key] = [w.position.x, w.position.z, w.facing, false]
+			fallen[group] = band)
+	for w: Wolf in wargs:
+		w.kin = wargs
+	return made + wargs
+
+## Out of the world, and out of the fight.
+func take_off(f: Node3D) -> void:
+	foes.erase(f)
+	pack.erase(f)
+	(wolf_turns if f is Wolf else turns).release(f.id)
+	for a: Dictionary in allies:
+		(a.turns as FightTurns).release(f.id)
+	f.queue_free()
+
 signal foe_fell(key: String)
 
 ## Those of the story's bands who are down or fled, kept in the save: band -> {which: [x, z, facing, fled]}.
@@ -170,18 +207,19 @@ func _spoils(f: Node3D) -> void:
 		return
 	f.set_meta("spoils", true)
 	var wolf := f is Wolf
+	var kind: String = "warg" if wolf and f.warg else "wolf" if wolf else f.kind
 	var who := "%s_%d" % [f.group, f.nth] if not wolf and f.group != "" else ""
 	if who != "" and hero.state.flags.has("searched_" + who):
 		return
 	var u := Usable.new()
 	u.verb = "Skin" if wolf else "Search"
-	u.label = "the wolf" if wolf else "the fallen"
+	u.label = "the " + kind if wolf else "the fallen"
 	u.reach = 2.6
 	f.add_child(u)
 	u.top_level = true
 	u.global_position = f.global_position + Vector3.UP * 0.35
 	u.on_use = func(by: Node) -> void:
-		var got := Spoils.of("wolf" if wolf else "man", who if who != "" else str(f.get_instance_id()))
+		var got := Spoils.of(kind, who if who != "" else str(f.get_instance_id()))
 		var all: Array = [{"gold": int(got.gold)}] if int(got.gold) > 0 else []
 		for id: String in got.items:
 			for i in int(got.items[id]):
