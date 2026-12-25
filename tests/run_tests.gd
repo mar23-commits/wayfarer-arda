@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -1027,6 +1027,27 @@ func test_far_people_are_cheap() -> void:
 				check(kind == "", "%s: %s is seen from afar" % [path.get_file(), m.name])
 		check(far >= 4 and far <= 14 and far < near * 0.65, "%s: %d of %d parts far off" % [path.get_file(), far, near])
 		model.free()
+
+## Nothing drawn claims to fill the whole land: the sun's shadow maps take in all that the seen boxes
+## cover, so one box as wide as the map cost Bree 700 draws.
+func test_no_box_as_wide_as_the_land() -> void:
+	var hm := heights()
+	var birds := Birds.new()
+	get_root().add_child(birds)
+	birds.set_process(false)
+	birds.setup(hm, null, null)
+	for i in 40:
+		birds.step(0.2, Vector2(100.0, 60.0), 11.0, 5)
+	var seen := 0
+	for mi: Node in birds.get_children():
+		if mi is MultiMeshInstance3D and mi.visible:
+			seen += 1
+			var box: Vector3 = mi.custom_aabb.size
+			check(maxf(box.x, box.z) > 1.0 and maxf(box.x, box.z) < 1500.0, "%s fills %s" % [mi.name, box])
+	check(seen > 0, "birds are up")
+	birds.free()
+	for f in ["world/grass_field.gd", "world/birds.gd"]:
+		check(not FileAccess.get_file_as_string("res://" + f).contains("20000"), f)
 
 func test_plots_are_filled_and_paths_lead_home() -> void:
 	var hm := heights()

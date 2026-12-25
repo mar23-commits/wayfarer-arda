@@ -18,6 +18,9 @@ var _mask: Image       # the ground mask, to know when a wood is near
 var _ferns: MultiMeshInstance3D
 var _mats: Array[ShaderMaterial] = []
 var _fields: Array[MultiMeshInstance3D] = []
+var _sizes: Array[float] = []      # how wide each field is
+const BOX_STEP := 12.0
+var _boxed_at := Vector3.INF
 
 ## Quality: 0 low (near field only, thinner), 1 medium, 2 high and above.
 func set_quality(level: int) -> void:
@@ -128,6 +131,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mmi.custom_aabb = AABB(Vector3(WorldLayout.MIN.x, -100, WorldLayout.MIN.y), Vector3(WorldLayout.EXTENT.x, 1200, WorldLayout.EXTENT.y))
 	add_child(mmi)
 	_fields.append(mmi)
+	_sizes.append(size)
 	if blades == FERNS:
 		_ferns = mmi
 
@@ -245,3 +249,10 @@ func _process(_dt: float) -> void:
 	_ferns.visible = wood_near(_mask, Vector2(at.x, at.z))
 	for m in _mats:
 		m.set_shader_parameter("centre", at)
+	# Each field's box goes with the camera: with one as wide as the land the sun's shadow maps would
+	# take in everything there is.
+	if at.distance_to(_boxed_at) > BOX_STEP:
+		_boxed_at = at
+		for i in _fields.size():
+			var half := _sizes[i] * 0.5 + BOX_STEP + 1.0
+			_fields[i].custom_aabb = AABB(at - Vector3(half, 300.0, half), Vector3(half * 2.0, 600.0, half * 2.0))

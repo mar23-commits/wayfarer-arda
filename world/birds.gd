@@ -95,6 +95,7 @@ static func spot(f: Dictionary, i: int, t: float) -> Vector3:
 func _fly(dt: float, here: Vector2) -> void:
 	var eye := Vector3(here.x, hm.height(here.x, here.y) + 1.7, here.y)
 	var count := {}
+	var boxes := {}      # kind -> what its birds fill
 	for f: Dictionary in flights:
 		f.t += dt
 		if f.mode == "away" and f.t > f.life:
@@ -118,10 +119,14 @@ func _fly(dt: float, here: Vector2) -> void:
 			var turn := Vector2(way.x, way.z).angle_to(Vector2(after.x - next.x, after.z - next.z))
 			basis = basis * Basis(Vector3.FORWARD, clampf(turn * 1.6, -0.9, 0.9))
 			mm.set_instance_transform(at, Transform3D(basis.scaled(Vector3.ONE * BirdLife.seen_span(f.kind, p.distance_to(eye)) * 0.5), p))
+			boxes[f.kind] = (boxes[f.kind] as AABB).expand(p) if boxes.has(f.kind) else AABB(p, Vector3.ZERO)
 			var glide: float = 0.0 if f.mode == "away" else k.glide
 			mm.set_instance_custom_data(at, Color(fposmod(i * 0.618 + float(f.seed) * 0.37, 1.0), float(k.beat) * (1.35 if f.mode == "away" else 1.0), glide, 0.0))
 	for kind: String in _meshes:
 		(_meshes[kind].multimesh as MultiMesh).visible_instance_count = count.get(kind, 0)
+		_meshes[kind].visible = boxes.has(kind)
+		if boxes.has(kind):      # (no wider than the birds: a huge box draws the sun's shadows of everything)
+			_meshes[kind].custom_aabb = (boxes[kind] as AABB).grow(4.0)
 
 func _drawn(kind: String) -> MultiMesh:
 	if not _meshes.has(kind):
@@ -134,7 +139,6 @@ func _drawn(kind: String) -> MultiMesh:
 		mm.visible_instance_count = 0
 		for i in MOST:
 			mm.set_instance_color(i, Color.WHITE)
-		mm.custom_aabb = AABB(Vector3(-20000, -500, -20000), Vector3(40000, 2000, 40000))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
