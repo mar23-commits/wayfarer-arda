@@ -200,6 +200,7 @@ const TRADE_SAYS := {
 	"shopper": "Buying a few things in. Bread, greens, and all the news, which costs nothing and is worth about that.",
 	"old": "Sitting. I've done my share of the other thing. From here I see who goes by, and who with.",
 	"stroller": "Nothing much, and I'm nearly done with it. A turn about the place does you good.",
+	"passer": "An errand, end to end of the street and back. I've been stopped four times already, and I liked it every time.",
 	"piper": "Taking the air till evening. Then I play, by the door where folk sit. A copper's welcome, a kind word will do.",
 	"fisher": "Fishing. There's an old pike down there who knows me by name. I'll have him one of these years.",
 }

@@ -52,7 +52,7 @@ func _init() -> void:
 		"test_the_small_beasts",
 		"test_farms_between_the_towns",
 		"test_animals_of_the_towns",
-		"test_the_day_is_lived",
+		"test_the_day_is_lived", "test_the_fallen_lie_on_the_ground", "test_streets_are_walked_at_once",
 		"test_folk_go_home_at_night",
 		"test_the_fallen_door_stone",
 		"test_the_bonfire_glade",
@@ -1145,6 +1145,20 @@ func test_a_day_in_every_town() -> void:
 		for trade: String in t.trades:
 			planned += int(t.trades[trade])
 		check(folk.size() >= planned * 0.85, "%s: hardly anyone is without a way to their work (%d of %d)" % [id, folk.size(), planned])
+		if t.trades.has("passer"):      # (Marcus, 25 Dec: the streets are walked, not only the yards)
+			var street: PackedVector2Array = DayPlan.main_street(t).pts
+			var passing: Array = folk.filter(func(f): return f.trade == "passer")
+			check(passing.size() >= int(t.trades.passer) - 1, "%s: people pass along the main street (%d)" % [id, passing.size()])
+			for f: Dictionary in passing:
+				var walked := 0.0
+				var on := 0.0
+				for q: Dictionary in f.slots[DayPlan.slot_at(f, 11.0)].stops:
+					for k in range(1, q.way.size()):
+						var step: float = q.way[k].distance_to(q.way[k - 1])
+						walked += step
+						if float(WorldLayout.line_closest(street, (q.way[k] + q.way[k - 1]) * 0.5)[0]) < 8.0:
+							on += step
+				check(walked > 60.0 and on > walked * 0.5, "%s: a passer walks the main street (%d of %d m)" % [id, int(on), int(walked)])
 		var in_way: Array = days.things.filter(func(q): return t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, q.pos)[0]) < float(w.half) - 0.4))
 		check(in_way.is_empty(), "%s: nothing is left standing in a street %s" % [id, in_way.map(func(q): return [q.kind, q.pos])])
 		if not t.inn.is_empty():
@@ -1505,6 +1519,32 @@ func test_the_day_is_lived() -> void:
 		check(o.body.position.distance_to(Vector3(o.pos.x, o.body.position.y, o.pos.y)) < 0.1, "standing where the plan has them")
 	life.free()
 	hero.free()
+
+## Come to a town by day, by loading a game, by the map or after a sleep, and its streets are walked
+## from the first moment: it does not begin with everyone standing at their work.
+func test_streets_are_walked_at_once() -> void:
+	var far := Node3D.new()
+	root.add_child(far)
+	far.position = Vector3(0, 0, 9000)
+	var life := TownLife.new()
+	root.add_child(life)
+	life.set_physics_process(false)
+	life.setup(heights(), far, ["bree", "michel_delving"])
+	for id: String in ["bree", "michel_delving"]:
+		var street: PackedVector2Array = DayPlan.main_street(DayPlan.town(id, heights())).pts
+		for h: float in [9.5, 11.0, 14.5, 15.8]:
+			life.hour = 3.0
+			life.step(0.05)
+			life.hour = h
+			life.step(0.05)
+			var folk: Array = life.folk.filter(func(o): return o.town == id)
+			var going := folk.filter(func(o): return not o.way.is_empty())
+			var there := going.filter(func(o): return float(WorldLayout.line_closest(street, o.pos)[0]) < 8.0)
+			print("  %s at %.1f: %d of %d walk, %d on the main street" % [id, h, going.size(), folk.size(), there.size()])
+			check(going.size() >= folk.size() * 0.15, "%s at %.1f: people are on their way (%d of %d)" % [id, h, going.size(), folk.size()])
+			check(there.size() >= (9 if id == "bree" else 4), "%s at %.1f: the main street is walked (%d)" % [id, h, there.size()])
+	life.free()
+	far.free()
 
 func _run(f: Fighter, secs: float) -> void:
 	var k := 0.0
@@ -6117,6 +6157,49 @@ func test_the_fallen_stay_down() -> void:
 	made[1].think(0.1, hero, Fighter.new(), false, turns, [])
 	check(told.size() == 1 and fd.fallen.ulbert.has("1"), "a new fall is told, and remembered")
 	root.queue_free()
+
+## A move's pose at a time, laid straight on the bones (no player runs in the tests).
+func _put_pose(skel: Skeleton3D, a: Animation, at: float) -> void:
+	for t in a.get_track_count():
+		var bone := skel.find_bone(a.track_get_path(t).get_concatenated_subnames())
+		if bone >= 0 and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			skel.set_bone_pose_rotation(bone, a.rotation_track_interpolate(t, minf(at, a.length)))
+		elif bone >= 0 and a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			skel.set_bone_pose_position(bone, a.position_track_interpolate(t, minf(at, a.length)))
+
+## Whoever falls lies on the ground: no part of the trunk or the head in it, and none left hanging,
+## on the flat and on a slope alike, and stands as before when they are up.
+func test_the_fallen_lie_on_the_ground() -> void:
+	for slope: float in [0.0, 0.35]:
+		var world := Node3D.new()
+		get_root().add_child(world)
+		for who: String in ["hero", "brigand_00", "nat"]:
+			var p := Person.new()
+			p.model_path = "res://assets/people/%s.glb" % who
+			world.add_child(p)
+			if not p.is_node_ready():
+				p._ready()
+			p.rotation.y = 0.8
+			p.animate(0.05, 0.0, false, true)
+			var rest: Transform3D = p._lying._model.transform
+			p.play_action("fall", 1.0, 0.0, true)
+			p._lying.step(0.001, true, p)
+			p._lying._slope = Vector3(sin(slope), cos(slope), 0.0)
+			var deepest := 0.0
+			for i in 50:
+				_put_pose(p._skel, p._player.get_animation(p._anim_key("fall")), i * 0.05)
+				p.animate(0.05, 0.0, false, true)
+				for b: Array in p._lying._bones:
+					var at: Vector3 = p._lying.at(b[0])
+					var over: float = at.dot(Basis(Quaternion().slerp(Quaternion(Vector3.UP, p._lying._slope), smoothstep(0.0, 1.0, p._lying._down))).y)
+					deepest = minf(deepest, over - float(b[1]))
+			check(deepest > -0.01, "%s never sinks into the ground in falling (%.2f)" % [who, deepest])
+			check(p._lying._lift > 0.1 and p._lying._lift < 0.6 and p._lying.lowest() + p._lying._lift < 0.02, "%s lies on it, not over it (%.2f)" % [who, p._lying._lift])
+			p.play_action("idle", 1.0, 0.0)
+			for i in 12:
+				p.animate(0.05, 0.0, false, true)
+			check(p._lying._model.transform.is_equal_approx(rest), "%s stands as before when up again" % who)
+		world.free()
 
 ## The map shows the land where the hero has been, and takes them back on foot to places they have found.
 func test_the_map_and_the_way_back() -> void:

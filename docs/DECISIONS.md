@@ -521,7 +521,7 @@ What was decided and why. Newest first.
 - **After a fall** the hero wakes eight hours later, a little hurt, by the nearest place with folk that they know (it was the start of
   the game, wherever they fell). Nothing is lost.
 - **Riding**: a cob from Brannock for 30 pennies. E mounts and gets down, V whistles, W canters, Shift gallops, Ctrl holds it to a walk.
-  No fighting from the saddle yet. Saddle, cloth and headstall are cut from the horse's own mesh (`world/saddle.gd`).
+  Fighting from the saddle: see below. Saddle, cloth and headstall are cut from the horse's own mesh (`world/saddle.gd`).
 - **Deep water** turns the hero back at the chest (`core/waters.gd`). Swimming (spec section 9) waits for a swimming move.
 - **Horses' tails and riders' cloaks** (25 Dec 2026): `world/tail_carriage.gd` lets every horse's tail down from its model's arch; `world/cloak_room.gd` lays the cloak of anyone `astride` (set by `world/reins.gd`) over the horse's back. A whistled horse stops within `Riding.WAITS`/`NEAR`, and E mounts it from there without turning the view to it (`Usable.cone`).
 - **The first page's picture** is our own: the Prancing Pony at sunset, taken with `tools/land_shot.gd` (160,60 looking 60,-10, 17:24).
@@ -529,3 +529,9 @@ What was decided and why. Newest first.
 - **Dusk and night**: an afterglow after sunset, stars first when the sun is 5 degrees down, all of them in full dark; the ground always has a little light (`world/sky_rig.gd`), tested for every half hour.
 - **From the saddle** (25 Dec 2026): sword only, one quick blow to either side (2.5 m, not over the tail), up to 1.9 times as heavy at a gallop; a horse at 6 m/s or more knocks alerted foes down. `world/seated_legs.gd` holds hips and legs in the saddle through any standing move. The bow needs both hands on foot.
 - **Dry ground has almost no sheen** (`shaders/terrain.gdshader`): 0.03 on turf, 0.1 on bare earth; only wet ground shines.
+- **People make room** (25 Dec 2026): anyone on foot steps to the side for the hero and for the horse (`Crowd.aside`), and the hero is led round those who sit or work (`Crowd.clear_of`), so nobody is walked through.
+- **The main streets are never empty by day**: a trade "passer" (`DayPlan._passing`) walks end to end of the longest street with a basket, a sack, a tool or empty hands.
+- **When you fall** the view comes down and looks at you where you lie, in first person as well (`Hero.FALLEN_*`).
+- Nothing on a person is unshaded: the bowstring is a thin cord that takes the light, so it does not glow by night.
+- **The fallen lie on the ground** (`world/lying.gd`): the falling move carries the hips a foot too low, so the whole body is lifted until its lowest part rests, and turned flat to the slope underfoot. For the hero, foes and friends alike.
+- **A town is under way when you come to it**: after a load, a sleep or the map, people are set anywhere on their round, walks included (`TownLife._settle`), not all at their stops.

@@ -108,7 +108,7 @@ static func _bree(hm: HeightMap) -> Dictionary:
 		"green": TownPlan.well(), "well": TownPlan.well(), "inn": inn, "gates": gates, "smithy": smithy, "barns": barns, "fish": [],
 		"wares": ["bread", "greens", "pots", "cloth", "greens"], "scale": 1.0,
 		"trades": {"smith": 1, "seller": 5, "gatekeeper": 4, "watchman": 2, "woodcutter": 5, "washer": 6, "water": 4, "carrier": 4, "sweeper": 9,
-			"gardener": 14, "picker": 4, "shopper": 9, "old": 6, "stroller": 10, "piper": 1}, "hobbits": 0.25, "seed": 3018}
+			"gardener": 14, "picker": 4, "shopper": 9, "old": 6, "stroller": 10, "piper": 1, "passer": 14}, "hobbits": 0.25, "seed": 3018}
 
 static func _village(id: String, hm: HeightMap) -> Dictionary:
 	var ways: Array = []
@@ -151,13 +151,13 @@ static func _village(id: String, hm: HeightMap) -> Dictionary:
 	if shire:
 		green = {"hobbiton": WorldLayout.HOBBITON, "bywater": WorldLayout.BYWATER}.get(id, well)
 	var small: bool = id == "staddle" or shire
-	var trades := {"archet": {"smith": 1, "seller": 1, "woodcutter": 6, "washer": 2, "water": 2, "carrier": 2, "sweeper": 2, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2},
-		"staddle": {"seller": 2, "woodcutter": 1, "washer": 2, "water": 3, "carrier": 1, "sweeper": 4, "gardener": 9, "picker": 2, "shopper": 3, "old": 3, "stroller": 2, "piper": 1},
-		"combe": {"smith": 1, "seller": 1, "woodcutter": 1, "washer": 3, "water": 1, "carrier": 4, "sweeper": 3, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "fisher": 2},
-		"hobbiton": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 3, "sweeper": 6, "gardener": 13, "picker": 4, "shopper": 5, "old": 5, "stroller": 5, "fisher": 2, "piper": 1},
-		"bywater": {"seller": 2, "woodcutter": 2, "washer": 3, "water": 2, "carrier": 2, "sweeper": 3, "gardener": 7, "picker": 1, "shopper": 3, "old": 4, "stroller": 3, "fisher": 3, "piper": 1},
-		"michel_delving": {"seller": 4, "woodcutter": 4, "washer": 5, "water": 3, "carrier": 3, "sweeper": 8, "gardener": 9, "picker": 1, "shopper": 8, "old": 6, "stroller": 8, "piper": 1},
-		"bucklebury": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 2, "sweeper": 6, "gardener": 10, "picker": 2, "shopper": 5, "old": 5, "stroller": 8, "fisher": 3, "piper": 1}}
+	var trades := {"archet": {"smith": 1, "seller": 1, "woodcutter": 6, "washer": 2, "water": 2, "carrier": 2, "sweeper": 2, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "passer": 3},
+		"staddle": {"seller": 2, "woodcutter": 1, "washer": 2, "water": 3, "carrier": 1, "sweeper": 4, "gardener": 9, "picker": 2, "shopper": 3, "old": 3, "stroller": 2, "piper": 1, "passer": 3},
+		"combe": {"smith": 1, "seller": 1, "woodcutter": 1, "washer": 3, "water": 1, "carrier": 4, "sweeper": 3, "gardener": 5, "picker": 1, "shopper": 2, "old": 2, "stroller": 2, "fisher": 2, "passer": 3},
+		"hobbiton": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 3, "sweeper": 6, "gardener": 13, "picker": 4, "shopper": 5, "old": 5, "stroller": 5, "fisher": 2, "piper": 1, "passer": 5},
+		"bywater": {"seller": 2, "woodcutter": 2, "washer": 3, "water": 2, "carrier": 2, "sweeper": 3, "gardener": 7, "picker": 1, "shopper": 3, "old": 4, "stroller": 3, "fisher": 3, "piper": 1, "passer": 4},
+		"michel_delving": {"seller": 4, "woodcutter": 4, "washer": 5, "water": 3, "carrier": 3, "sweeper": 8, "gardener": 9, "picker": 1, "shopper": 8, "old": 6, "stroller": 8, "piper": 1, "passer": 8},
+		"bucklebury": {"seller": 2, "woodcutter": 3, "washer": 4, "water": 3, "carrier": 2, "sweeper": 6, "gardener": 10, "picker": 2, "shopper": 5, "old": 5, "stroller": 8, "fisher": 3, "piper": 1, "passer": 5}}
 	var wet := func(p: Vector2) -> bool:
 		return VillagePlan.wet_distance(id, p) < 1.4 and not VillagePlan.bridges().any(func(b): return p.distance_to(b.pos) < (5.0 if id == "combe" else 7.5) and absf((p - b.pos).cross(b.dir)) < float(b.width) * 0.5)
 	var fish: Array = [VillagePlan.mere()] if id == "combe" else [WorldLayout.BYWATER_POOL] if id == "bywater" else [Vector2(-3160.0, -335.5)] if id == "hobbiton" else [Vector2(WorldLayout.brandywine_x(715.0) + 4.0, 715.0)] if id == "bucklebury" else []
@@ -917,7 +917,50 @@ static func _trade(trade: String, i: int, t: Dictionary, s: Dictionary, free: Di
 				var around := _around(w, from, 120.0)
 				var p: Vector2 = around[rng.randi() % around.size()]
 				stops.append(_stop("folded" if j != 1 else "listen", p + Vector2(rng.randf_range(-1.4, 1.4), rng.randf_range(-1.4, 1.4)), rng.randf() * TAU, rng.randf_range(4.0, 12.0)))
+		"passer":
+			stops = _passing(i, t, rng)
+			if stops.is_empty():
+				return []
 	return [{"from": start, "stops": stops}]
+
+## Those on an errand from one end of the town to the other: always on the main street, seldom still,
+## so that it is never empty by day. Half of them set out from the far end.
+const IN_TOWN := 230.0        # metres from the green
+const IN_BOX := 45.0          # metres in from the edge of the ground the town is laid on
+static func _passing(i: int, t: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var way := main_street(t)
+	var pts: PackedVector2Array = way.pts
+	if pts.size() < 12:
+		return []
+	var stops: Array = []
+	var by: String = ["", "carry_basket", "", "carry_sack", "", "carry_tool", ""][i % 7]
+	for part: float in [rng.randf_range(0.1, 0.24), rng.randf_range(0.42, 0.58), rng.randf_range(0.76, 0.9)]:
+		var k := clampi(int(part * (pts.size() - 1)), 1, pts.size() - 2)
+		var along := (pts[k + 1] - pts[k - 1]).normalized()
+		var side := (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(0.55, 0.85)
+		var p := pts[k] + along.orthogonal() * side * float(way.half)
+		stops.append(_stop("listen" if i % 2 == 0 else "folded", p, _to(p, pts[k]), rng.randf_range(4.0, 11.0), by))
+	if i % 2 == 1:
+		stops.reverse()
+	return stops
+
+## The street that most pass along: that with the most of its length in the town itself, with a
+## point every three metres or so, whatever it is drawn with.
+static func main_street(t: Dictionary) -> Dictionary:
+	var best := {"pts": PackedVector2Array(), "half": 1.0}
+	for w: Dictionary in t.ways:
+		var pts := PackedVector2Array()
+		for k in range(1, w.pts.size()):
+			var a: Vector2 = w.pts[k - 1]
+			var b: Vector2 = w.pts[k]
+			var n := maxi(1, int(a.distance_to(b) / 3.0))
+			for j in n:
+				var p := a.lerp(b, float(j) / n)
+				if p.distance_to(t.green) < IN_TOWN and (t.box as Rect2).grow(-IN_BOX).has_point(p):
+					pts.append(p)
+		if pts.size() > best.pts.size():
+			best = {"pts": pts, "half": w.half}
+	return best
 
 static func _take(list: Array, near: Vector2, fits: Callable) -> Dictionary:
 	var best := -1

@@ -115,6 +115,7 @@ func _ready() -> void:
 	if not sks.is_empty():
 		_skel = sks[0]
 		_head = _skel.find_bone("Head")
+		_lying = Lying.new(model, _skel)
 		_add_springs(_skel)
 		_hider = HeadHider.new()
 		_hider.active = first_person
@@ -361,6 +362,8 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if _player == null:
 		return
 	_air = 0.0 if grounded else _air + dt
+	if _lying:
+		_lying.step(dt, action == "fall", self)
 	if action != "":
 		_action_left -= dt
 		if _action_left > 0.0 or _hold_last:
@@ -419,6 +422,8 @@ func _play_work(speed: float) -> void:
 		_share = share
 
 var _share := 0.0      # how far through the piece of work
+
+var _lying: Lying      # keeps the fallen on the ground, not in it
 
 func skeleton() -> Skeleton3D:
 	return _skel

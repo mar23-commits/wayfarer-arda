@@ -13,6 +13,8 @@
 ##   hud on|off                the bars and lines on the glass
 ##   mem                       prints what memory it uses
 ##   ride                      up on one's own horse, here
+##   found id x,z, travel id    a place found, and the way back to it by the map
+##   hurt n                    a blow taken
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
@@ -106,6 +108,13 @@ static func run(main: Node, path: String, out: String) -> void:
 				main.give_horse(Vector2(hero.global_position.x, hero.global_position.z), hero.yaw)
 				await _wait(main, 0.2)
 				hero.get_on(hero.steed)
+			"travel":      # as by the map; "found id x,z" first
+				await main._travel(a)
+			"found":
+				var spot := b.split_floats(",")
+				main.hud.found_ids[a] = Vector2(spot[0], spot[1])
+			"hurt":        # a blow as heavy as said
+				hero.on_received(hero.fighter.receive(Fighter.Blow.POWER, float(a) / Fighter.DAMAGE[Fighter.Blow.POWER]))
 			"tale":
 				main.story.state.flags["tale"] = int(a)
 			"flag":

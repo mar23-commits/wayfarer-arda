@@ -225,6 +225,36 @@ func _settle(one: Dictionary) -> void:
 	_arrive(one)
 	one.wait = float(stops[one.stop].secs) * fposmod(one.nth * 0.37, 1.0)
 	one.face = float(stops[one.stop].facing) + PI
+	if stops.size() < 2 or _all_here(stops):
+		return
+	# Their round has stops and walks between them, and they may be anywhere on it: so a town just
+	# come to has people walking its streets from the first moment.
+	var pace: float = maxf(0.1, one.speed)
+	var walks: Array = stops.map(func(q): return _length(q.way) / pace)
+	var whole := 0.0
+	for i in stops.size():
+		whole += float(stops[i].secs) + walks[i]
+	var at := fposmod(one.nth * 0.618034 + hour * 0.71, 1.0) * whole
+	for i in stops.size():
+		if at < float(stops[i].secs):
+			one.stop = i
+			_arrive(one)
+			one.wait = float(stops[i].secs) - at
+			one.face = float(stops[i].facing) + PI
+			return
+		at -= float(stops[i].secs)
+		if at < walks[i]:
+			_set_off(one, stops[i].way, (i + 1) % stops.size())
+			if not one.way.is_empty():
+				_walk(one, at * pace / _pace(one), Vector2(INF, INF))
+			return
+		at -= walks[i]
+
+static func _length(way: PackedVector2Array) -> float:
+	var sum := 0.0
+	for k in range(1, way.size()):
+		sum += way[k].distance_to(way[k - 1])
+	return sum
 
 func _arrive(one: Dictionary) -> void:
 	var s: Dictionary = one.slots[one.slot].stops[one.stop]

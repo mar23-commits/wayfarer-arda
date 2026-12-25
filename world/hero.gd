@@ -18,6 +18,9 @@ const STAND_HEIGHT := 1.8
 const SNEAK_HEIGHT := 1.2
 const EYE := 1.66
 const EYE_SNEAK := 1.12
+const FALLEN_EYE := 0.35        # metres over the ground, that the view turns about when you lie there
+const FALLEN_PITCH := -0.62
+const FALLEN_ZOOM := 3.6
 const MAX_ZOOM := 7.0
 const DEFAULT_ZOOM := 3.2
 const COMES_TO := 0.6         # of full health, on waking after a fall
@@ -70,6 +73,7 @@ var _note_time := 0.0
 var steed: Steed               # the hero's own horse, once bought; ridden with E, whistled for with V
 var riding := false
 var _seat_up := 0.0            # the camera rises into the saddle and down again
+var _fallen := 0.0            # how far the view has come down to you, fallen
 var current_use: Usable
 var use_prompt := ""
 const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
@@ -672,7 +676,10 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 		_zoom_smooth = zoom
 	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
 	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size if riding else 0.0, dt * 3.0)
-	var fp := is_first_person()
+	# Fallen: the view draws back and looks down at you where you lie, and comes up again with you.
+	_fallen = move_toward(_fallen, 1.0 if fighter.act == Fighter.Act.DOWN else 0.0, dt * 1.4)
+	var fp := is_first_person() and _fallen <= 0.0
+	var fell := smoothstep(0.0, 1.0, _fallen)
 	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
 	var b := HeroMotion.bob(_walked, ground_speed)
 	var xf := get_global_transform_interpolated()
@@ -689,8 +696,9 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	else:
 		_fp_eye = Vector3.ZERO
 		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y + _seat_up, 0)
-	_pivot.rotation = Vector3(pitch, yaw, 0)
+	_pivot.global_position.y -= fell * (_eye - FALLEN_EYE)
+	_pivot.rotation = Vector3(lerpf(pitch, FALLEN_PITCH, fell), yaw, 0)
 	# Over the right shoulder in third person.
-	_arm.position = Vector3(0.5 * shoulder + b.x, 0.12 * shoulder, 0)
-	_arm.spring_length = _zoom_smooth + (1.5 * _seat_up if not fp else 0.0)
+	_arm.position = Vector3(0.5 * shoulder * (1.0 - fell) + b.x, 0.12 * shoulder, 0)
+	_arm.spring_length = lerpf(_zoom_smooth, maxf(_zoom_smooth, FALLEN_ZOOM), fell) + (1.5 * _seat_up if not fp else 0.0)
 	_body.visible = true
