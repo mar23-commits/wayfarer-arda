@@ -72,7 +72,7 @@ func _init() -> void:
 
 ## Changes the hero shown, or makes them if there is none, or if it is to be the other body.
 func show_hero(d: Dictionary) -> void:
-	if hero and HeroLook.same_model(hero.look, d):
+	if hero and hero.made and HeroLook.same_model(hero.look, d):
 		hero.look = d
 		hero.made.change(d)
 		return
@@ -110,5 +110,6 @@ func _process(dt: float) -> void:
 	if hero:
 		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-dt * 14.0))
 		hero.animate(dt, 0.0, false, true)
-		hero.made.tailor()
+		if hero.made:
+			hero.made.tailor()
 	_aim()

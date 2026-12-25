@@ -7,7 +7,8 @@ extends CanvasLayer
 signal done(look: Dictionary)      # {} when they went back
 
 const WIDE := 640.0
-const SAYS := {"Body": "Body", "Head": "Head", "Skin": "Skin", "Eyes": "Eyes", "Nose": "Nose", "Mouth": "Mouth", "Jaw": "Jaw and cheeks", "Ears": "Ears", "Hair": "Hair", "Clothes": "Clothes"}
+const FIRST := "Beginnings"          # the people one comes of, and what one did before: only as a tale begins
+const SAYS := {"Beginnings": "Beginnings", "Body": "Body", "Head": "Head", "Skin": "Skin", "Eyes": "Eyes", "Nose": "Nose", "Mouth": "Mouth", "Jaw": "Jaw and cheeks", "Ears": "Ears", "Hair": "Hair", "Clothes": "Clothes"}
 
 var look: Dictionary
 var stage: HeroStage
@@ -21,10 +22,12 @@ var _scroll: ScrollContainer
 var _stale := false
 var _rng := RandomNumberGenerator.new()
 var _view: SubViewport
+var _new := true                    # a hero who has not set out yet
 
 ## Shows the page over `parent` and waits: the look made, or {} when they went back.
-static func ask(parent: Node, from := {}, go := "Begin the tale") -> Dictionary:
+static func ask(parent: Node, from := {}, go := "Begin the tale", new := true) -> Dictionary:
 	var c := Creator.new()
+	c._new = new
 	c.go_says = go
 	c.look = from
 	parent.add_child(c)
@@ -32,8 +35,14 @@ static func ask(parent: Node, from := {}, go := "Begin the tale") -> Dictionary:
 	c.queue_free()
 	return out
 
-static func plain(body: String) -> Dictionary:
-	return HeroShape.plain(body, HeroLook.now(body))
+## The plain hero of this people and this body; what they did before the tale stays with them.
+static func plain(body: String, people := "men", calling := "wanderer") -> Dictionary:
+	var d := HeroShape.plain_kin(body, people, HeroLook.now(body))
+	d.calling = calling
+	return d
+
+func _plain() -> Dictionary:
+	return plain(look.body, look.people, look.calling)
 
 func _init() -> void:
 	layer = 25
@@ -66,7 +75,7 @@ func _ready() -> void:
 	stage = HeroStage.new()
 	_view.add_child(stage)
 	_build()
-	_show_page("Body")
+	_show_page(FIRST if _new else "Body")
 	stage.show_hero(look)
 	stage.look_at_part(page, true)
 	var hint := _word("Drag to turn. Wheel to come nearer.", 17, HudLook.DIM)
@@ -110,7 +119,7 @@ func _build() -> void:
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
-	for p: String in HeroShape.PAGES:
+	for p: String in ([FIRST] if _new else []) + HeroShape.PAGES:
 		var t := _button(SAYS[p], func(): _show_page(p))
 		t.toggle_mode = true
 		_tabs[p] = t
@@ -170,6 +179,8 @@ func _show_page(p: String) -> void:
 	if not same:
 		_scroll.scroll_vertical = 0
 	match p:
+		FIRST:
+			_beginnings()
 		"Body":
 			_slide("Height", "Short", "Tall", 0.0, 1.0, look.tall, 0.5, func(x): _set_one("tall", x))
 		"Head":
@@ -184,7 +195,7 @@ func _show_page(p: String) -> void:
 			_choose("Hair", HeroShape.HAIR, "hair")
 			_swatches("Colour", HeroShape.HAIR_COLOURS.map(func(c): return [c[0], Color(minf(c[1][0] * 0.5, 0.92), minf(c[1][1] * 0.36, 0.86), minf(c[1][2] * 0.26, 0.8)) if not PersonLook.is_grey(Color(c[1][0], c[1][1], c[1][2])) else Color(c[1][0], c[1][1], c[1][2]) * (0.5 if c[1][0] < 1.3 else 0.63), c[1]]),
 				look.hair_colour, func(x): _set_one("hair_colour", x))
-			if look.body == "man":
+			if look.body == "man" and not HeroShape.KIN.get(look.people, {}).get("no_beard", false):
 				_choose("Beard", HeroShape.BEARDS, "beard")
 		"Clothes":
 			var c := CheckButton.new()
@@ -197,7 +208,7 @@ func _show_page(p: String) -> void:
 					look.clothes[g[0]] = x
 					_stale = true)
 	for s: Array in HeroShape.sliders(p, look.body):
-		_slide(s[2], s[3], s[4], -1.0, 1.0, look.shape[s[1]], plain(look.body).shape[s[1]], func(x):
+		_slide(s[2], s[3], s[4], -1.0, 1.0, look.shape[s[1]], _plain().shape[s[1]], func(x):
 			look.shape[s[1]] = x
 			_stale = true)
 	if stage and not same:
@@ -206,6 +217,51 @@ func _show_page(p: String) -> void:
 			stage.turn = 1.1
 		elif p in ["Eyes", "Nose", "Mouth", "Jaw", "Head", "Skin"]:
 			stage.turn = 0.35
+
+## The first page: of which people, and what they did before the tale. What each brings is written out.
+func _beginnings() -> void:
+	_list.add_child(_word("Of which people", 19, HudLook.INK))
+	_pick(Skills.PEOPLES, look.people, func(id: String):
+		_others.clear()
+		look = plain(look.body, id, look.calling))
+	var p := Skills.people(look.people)
+	_tell("%s %s" % [p.says, p.gift])
+	_tell("Health %d, Breath %d, Spirit %d.%s" % [int(p.health), int(p.breath), int(p.spirit), _better(p.skills)])
+	_list.add_child(_word("Before the tale", 19, HudLook.INK))
+	_pick(Skills.CALLINGS, look.calling, func(id: String): look.calling = id)
+	var c := Skills.calling(look.calling)
+	_tell(c.says)
+	_tell("%s They also train half as fast again." % _better(c.skills).strip_edges())
+	var bag: Array = []
+	for id: String in c.gear:
+		if not Gear.name_of(id) in bag:
+			bag.append(Gear.name_of(id))
+	_tell("You carry an arming sword, a yew bow, %s, and %d pennies." % [", ".join(bag), int(c.gold)])
+
+func _better(skills: Dictionary) -> String:
+	var out: Array = []
+	for id: String in skills:
+		out.append("%s +%d" % [Skills.ALL[id].name, int(skills[id])])
+	return "" if out.is_empty() else " " + ", ".join(out) + "."
+
+func _tell(text: String) -> void:
+	var l := _word(text, 18, HudLook.DIM)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(l)
+
+func _pick(of: Dictionary, at: String, on: Callable) -> void:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	for id: String in of:
+		var b := _button(of[id].name, func():
+			on.call(id)
+			_stale = true
+			_show_page(page))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(id == at)
+		flow.add_child(b)
+	_list.add_child(flow)
 
 func _set_one(k: String, x: Variant) -> void:
 	look[k] = x
@@ -288,7 +344,9 @@ func _be(body: String) -> void:
 	if body != look.body:
 		_others[look.body] = look
 		var worn := look
-		look = _others.get(body, plain(body))
+		look = _others.get(body, plain(body, worn.people, worn.calling))
+		look.people = worn.people
+		look.calling = worn.calling
 		look.clothes = worn.clothes.duplicate()
 		look.wears_cloak = worn.wears_cloak
 		_stale = true
@@ -296,18 +354,18 @@ func _be(body: String) -> void:
 
 func _by_chance() -> void:
 	var worn := look
-	look = HeroShape.by_chance(look.body, _rng, {"clothes": worn.clothes, "wears_cloak": worn.wears_cloak})
+	look = HeroShape.by_chance(look.body, _rng, {"clothes": worn.clothes, "wears_cloak": worn.wears_cloak, "people": worn.people, "calling": worn.calling})
 	_stale = true
 	_show_page(page)
 
 func _again() -> void:
-	look = plain(look.body)
+	look = _plain()
 	_stale = true
 	_show_page(page)
 
 const ON_PAGE := {"Body": ["tall"], "Head": ["head"], "Skin": ["skin", "tone"], "Eyes": ["eyes", "brow"], "Hair": ["hair", "hair_colour", "beard"], "Clothes": ["clothes", "wears_cloak"]}
 func _page_again() -> void:
-	var first := plain(look.body)
+	var first := _plain()
 	for k: String in ON_PAGE.get(page, []):
 		look[k] = first[k]
 	for s: Array in HeroShape.sliders(page, look.body):

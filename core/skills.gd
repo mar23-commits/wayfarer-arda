@@ -13,7 +13,7 @@ const MOST := 100.0
 ## id: its name, what trains it, and what each rung brings (`at` 25, 50, 75, 100).
 const ALL := {
 	"blades": {"name": "Blades", "by": "Strike foes with what is in your hand.", "steady": "Blows do up to two fifths more harm.",
-		"rungs": ["A heavy blow costs a fifth less Breath.", "Blows come a tenth quicker.", "A heavy blow throws the next foe's guard down.", "The first blow of a fight strikes half as hard again."]},
+		"rungs": ["A heavy blow costs a fifth less Breath.", "Blows come a tenth quicker.", "A heavy blow throws a raised guard down.", "A blow at a foe not yet hurt strikes half as hard again."]},
 	"bow": {"name": "The bow", "by": "Hit what you shoot at.", "steady": "Arrows do up to two fifths more harm.",
 		"rungs": ["You draw a tenth quicker.", "You hold a full draw twice as long.", "Half your spent arrows can be used again: every other hit goes back in the quiver.", "An unseen shot strikes half as hard again."]},
 	"guard": {"name": "Guard", "by": "Take blows on your guard, or on your armour.", "steady": "A guard costs up to a third less Breath.",

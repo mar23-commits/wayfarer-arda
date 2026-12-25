@@ -159,7 +159,7 @@ const ELF_TALKS := [
 	},
 	{
 		"kinds": ["elf"],
-		"hello": "A Bree-lander, by your boots. You have walked far in them.",
+		"hello": "A Bree-lander, by your speech. You have walked far.",
 		"goodbye": "I will not keep you.",
 		"farewell": "May the road be kind to you.",
 		"start": ["guests", "road", "years"],
@@ -222,7 +222,7 @@ const CHILD_TALKS := [
 		},
 	},
 	{
-		"hello": "Are you a real traveller? You've got the boots.",
+		"hello": "Are you a real traveller? You've got the dust.",
 		"goodbye": "It's my turn now.",
 		"farewell": "Mind the puddle!",
 		"start": ["far", "find", "chores"],
@@ -254,7 +254,8 @@ const CHILD_TALKS := [
 ## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
 ## name that fits them filled in as `who`; past the end of the names, a given name from one and a
 ## family from another. Someone with a trade can be asked about it.
-static func for_person(i: int, kind: String, female := false, trade := "") -> Dictionary:
+## (`town`: where they are, for what is sold there: core/traders.gd).
+static func for_person(i: int, kind: String, female := false, trade := "", town := "") -> Dictionary:
 	if trade == "child":
 		var c: Dictionary = CHILD_TALKS[i % CHILD_TALKS.size()].duplicate(true)
 		c["who"] = name_of(i, kind, female)
@@ -268,7 +269,28 @@ static func for_person(i: int, kind: String, female := false, trade := "") -> Di
 	if says.has(trade):
 		d.topics["trade"] = {"ask": "What are you about?", "say": says[trade]}
 		d.start = ["trade"] + d.start.filter(func(q): return q != "work")
+	d["shop"] = Traders.shop_of(trade, town) if town != "" else ""
 	return d
+
+## How they greet one who is not a Man, by who greets and what the hero is.
+const GREETS := {
+	"man": {"hobbits": ["Mind where I'm walking, or rather, mind where you are. Not one of ours, are you? Staddle, perhaps?", "Evening, little master. That's a deal of steel for somebody your size."],
+		"dwarves": ["A Dwarf, by himself? Your folk mostly go by in dozens, and never stop.", "Good day to you, Master Dwarf. If it's the Road west you want, you're on it."],
+		"elves": ["Oh! I beg your pardon. We don't see your kind in the street. Not by daylight.", "Well, I never. My old mother said the Fair Folk still passed by. I told her she was dreaming."]},
+	"hobbit": {"hobbits": ["Well met! Now whose are you? I thought I knew every hobbit under this hill.", "There you are! No, you're not who I took you for. All the same, well met."],
+		"dwarves": ["Good day, Master Dwarf! I like your beard. I'd never have the patience.", "Well met! Are you going east or west? It's always one or the other, with Dwarves."],
+		"elves": ["Oh my. Oh, my stars. Good day. Is it good day, that one says to Elves?", "I shan't be believed at supper. Would you mind standing there a moment longer?"]},
+	"shire": {"hobbits": ["Good morning! From Bree, are you? You can always tell. It's the way you look over your shoulder.", "Hullo! I don't know your face, and I know most of them. A Bree hobbit? Well, well."],
+		"dwarves": ["Good morning, Master Dwarf. If it's old Mr Bilbo you want, you're seventeen years late.", "Afternoon! Another Dwarf for the mountains, is it? The Road's down there."],
+		"elves": ["Good gracious. Sam Gamgee always said, and we always laughed.", "Oh! Good morning, sir or madam. Are you... do you... would you like some seed-cake?"]},
+	"elf": {"hobbits": ["Another hobbit! The kitchens will be glad. They have learned to cook for you people.", "Welcome, small traveller. You came the whole way on those feet? I am glad to know them."],
+		"dwarves": ["Welcome, Dwarf of the Blue Mountains. The house is open to you, and the quarrel is older than either of us.", "You came down the path without a word about the stonework. I take it that you approve."],
+		"elves": ["You are not of this house, and yet I would know you for one of us across the whole valley. Sit, and tell me which shore you know.", "Welcome, kinsman of the road. Not many of us still go on foot among Men."]},
+}
+static func to_hero(d: Dictionary, people: String, nth := 0) -> Dictionary:
+	var kinds: Array = d.get("kinds", [])
+	var says: Array = [] if kinds.is_empty() else GREETS.get(kinds[0], {}).get(people, [])
+	return d if says.is_empty() else d.merged({"hello": says[nth % says.size()]}, true)
 
 static var _names := {}
 static func name_of(i: int, kind: String, female := false) -> String:

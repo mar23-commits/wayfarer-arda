@@ -73,6 +73,8 @@ func _go_bare(body: String) -> void:
 		on.set_surface_override_material(0, stuff)
 		_of.parts[String(m.name)] = points[String(m.name)]
 	theirs.free()
+	person.skeleton().get_node("Boots").visible = false
+	_of.parts.erase("Boots")
 
 ## Whether the other can be made of this one without a new model.
 static func same_model(a: Dictionary, b: Dictionary) -> bool:

@@ -130,6 +130,28 @@ func learn(skill: String, points: float) -> void:
 	if Skills.level(state.skills, skill) != was:
 		refresh()
 
+## Goods used out of the bag: "" when it is done, else why not.
+func use_goods(id: String) -> String:
+	if int(state.items.get(id, 0)) <= 0:
+		return "You have none left."
+	match id:
+		"salve":
+			if fighter.health >= fighter.health_max - 0.5:
+				return "You are not hurt."
+			if _heal_left > 0.0:
+				return "Give the last one time to work."
+			_heal_left = SALVE_OVER
+			_heal_rate = Gear.SALVE_HEALS / SALVE_OVER
+		"arrow_sheaf":
+			if quiver >= Gear.QUIVER_HOLDS:
+				return "Your quiver holds no more."
+			quiver = mini(Gear.QUIVER_HOLDS, quiver + Gear.SHEAF)
+		_:
+			return "It is of no use here."
+	state.apply([{"take": id}])
+	return ""
+const SALVE_OVER := 6.0
+
 ## Practice that is counted by the second or the metre.
 func _practise(skill: String, points: float) -> void:
 	_practice[skill] = float(_practice.get(skill, 0.0)) + points

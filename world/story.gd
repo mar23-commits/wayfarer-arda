@@ -10,6 +10,7 @@ var hero: Hero
 var director: FightDirector
 var hud: GameHud
 var talk_page: TalkPage
+var trade_page: TradePage
 var sky: SkyRig
 var _people := {}            # story id -> Person
 var pony: Inside             # the Prancing Pony's common room
@@ -1070,6 +1071,10 @@ func _process(_dt: float) -> void:
 	for c: Array in _search_clues:
 		if is_instance_valid(c[0]):
 			(c[0] as Node3D).visible = state.check({"quest": c[1], "stage": c[2]})
+	# A trader's board, once the talk that led to it is over.
+	if not state.trades.is_empty() and trade_page and talk_page and not talk_page.is_open():
+		trade_page.trade(String(state.trades.pop_front()))
+		return
 	# Talks the story opens by itself (what you overhear).
 	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
 		_talk(String(state.talks.pop_front()))

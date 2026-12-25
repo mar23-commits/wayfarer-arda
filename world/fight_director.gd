@@ -158,6 +158,36 @@ func _harden(f: Node3D) -> void:
 	f.fighter.health *= k
 	f.fighter.weapon_damage *= Skills.foe_harm(hero.state.skills)
 
+## One who is down can be searched, once (core/spoils.gd). It is kept in the tale who has been.
+func _spoils(f: Node3D) -> void:
+	if f.has_meta("spoils") or not f.visible:
+		return
+	f.set_meta("spoils", true)
+	var wolf := f is Wolf
+	var who := "%s_%d" % [f.group, f.nth] if not wolf and f.group != "" else ""
+	if who != "" and hero.state.flags.has("searched_" + who):
+		return
+	var u := Usable.new()
+	u.verb = "Skin" if wolf else "Search"
+	u.label = "the wolf" if wolf else "the fallen"
+	u.reach = 2.6
+	f.add_child(u)
+	u.top_level = true
+	u.global_position = f.global_position + Vector3.UP * 0.35
+	u.on_use = func(by: Node) -> void:
+		var got := Spoils.of("wolf" if wolf else "man", who if who != "" else str(f.get_instance_id()))
+		var all: Array = [{"gold": int(got.gold)}] if int(got.gold) > 0 else []
+		for id: String in got.items:
+			for i in int(got.items[id]):
+				all.append({"give": id})
+		if who != "":
+			all.append({"setFlag": "searched_" + who})
+		all.append({"msg": "You take %s." % Spoils.words(got)})
+		by.state.apply(all)
+		if wolf:
+			by.learn("wildcraft", Skills.LEARN.dressed * 0.5)
+		u.queue_free()
+
 func _far(f: Node3D) -> float:
 	return Vector2(f.position.x - hero.position.x, f.position.z - hero.position.z).length()
 
@@ -222,7 +252,9 @@ func _physics_process(dt: float) -> void:
 	for f in foes:
 		if not f.is_inside_tree():
 			continue
-		if f.alerted and not f.is_down():
+		if f.is_down():
+			_spoils(f)
+		elif f.alerted:
 			_harden(f)
 		if f is Wolf:
 			var p: int = f.get_meta("prey", Prey.HERO)

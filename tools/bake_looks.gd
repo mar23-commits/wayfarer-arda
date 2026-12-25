@@ -81,9 +81,9 @@ func _mesh_of(root: Node, called: String) -> MeshInstance3D:
 			return m
 	return null
 
-func _body(path: String, body: String, of: String) -> void:
+func _body(path: String, body: String, file: String) -> void:
 	_open(path)
-	var model := (load(of) as PackedScene).instantiate()
+	var model := (load(file) as PackedScene).instantiate()
 	var look := {"parts": {}, "head": {"at": _points("head/at"), "ends": {}}, "bones": {}, "now": _head.now, "ends": _head.ends}
 	for e: String in _head.bones:
 		look.bones[e] = {}

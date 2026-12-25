@@ -14,6 +14,7 @@ class_name Talk
 extends RefCounted
 
 const GOODBYE := "__bye"
+const TRADE := "__trade"      # to see what a trader has (data.shop: core/traders.gd)
 
 var data: Dictionary
 var asked := {}          # topic id -> true
@@ -21,6 +22,7 @@ var ruled_out := {}      # topic id -> true
 var opened := {}         # topic ids offered (start ones and follow-ups unlocked)
 var said := ""           # what the person says now
 var ended := false
+var trades := false       # it ended because the board is to be seen
 
 func _init(d: Dictionary) -> void:
 	data = d
@@ -49,6 +51,8 @@ func choices() -> Array:
 		else:
 			fresh.append({"id": id, "text": String(t.ask), "asked": false})
 	var out := fresh + old
+	if String(data.get("shop", "")) != "":
+		out.append({"id": TRADE, "text": "Let me see what you have.", "asked": false})
 	out.append({"id": GOODBYE, "text": String(data.get("goodbye", "Farewell.")), "asked": false})
 	return out
 
@@ -66,6 +70,11 @@ func _order() -> Array:
 
 ## Chooses a question (or goodbye). Returns what the person says.
 func choose(id: String) -> String:
+	if id == TRADE and String(data.get("shop", "")) != "":
+		trades = true
+		ended = true
+		said = ""
+		return said
 	if id == GOODBYE:
 		ended = true
 		said = String(data.get("farewell", ""))
@@ -85,6 +94,6 @@ func choose(id: String) -> String:
 ## True once every question that can still be asked has been asked.
 func heard_all() -> bool:
 	for c in choices():
-		if c.id != GOODBYE and not c.asked:
+		if not c.id in [GOODBYE, TRADE] and not c.asked:
 			return false
 	return true

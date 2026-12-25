@@ -35,6 +35,9 @@ var herds: Herds
 var birds: Birds
 var saves: SaveKeeper
 var map: MapPage
+var bag: BagPage
+var skills_page: SkillsPage
+var trade_page: TradePage
 
 const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
 
@@ -155,6 +158,9 @@ func _ready() -> void:
 	if not saved.is_empty():      # before anything of the story is built from it
 		SaveGame.put_story(story.state, saved.story)
 		fights.fallen = SaveGame.whole(saved.get("fallen", {}))
+	else:
+		story.state.set_out(SaveKeeper.look.get("people", "men"), SaveKeeper.look.get("calling", "wanderer"))
+	walker.state = story.state
 	add_child(story)
 	story.arrows = arrows
 	story.setup(heights, walker, fights)
@@ -316,6 +322,23 @@ func _ready() -> void:
 	walker.map_requested.connect(func():
 		if not talk_page.is_open() and not menu.is_open() and not journal.is_open():
 			map.toggle())
+	bag = BagPage.new()
+	bag.eat = herds.eat
+	skills_page = SkillsPage.new()
+	trade_page = TradePage.new()
+	for page: OpenPage in [bag, skills_page, trade_page]:
+		page.hud = hud
+		page.hero = walker
+		page.state = story.state
+		add_child(page)
+	story.trade_page = trade_page
+	walker.bag_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open():
+			bag.open())
+	walker.skills_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open():
+			skills_page.open())
+	talk_page.trade_asked.connect(func(shop: String): story.state.trades.append(shop))
 	walker.came_to.connect(_come_to)
 	walker.swam.connect(func(from: Vector2, to: Vector2):
 		if story and story.state and from.distance_to(to) < 200.0 and signf(from.x - WorldLayout.brandywine_x(from.y)) != signf(to.x - WorldLayout.brandywine_x(to.y)):
@@ -371,7 +394,7 @@ func _ready() -> void:
 		if why != "":
 			menu.say(why)
 			return
-		var made: Dictionary = await Creator.ask(self, SaveKeeper.look, "So be it")
+		var made: Dictionary = await Creator.ask(self, SaveKeeper.look.merged({"people": story.state.people, "calling": story.state.calling}, true) if not SaveKeeper.look.is_empty() else {}, "So be it", false)
 		if not made.is_empty():
 			SaveKeeper.look = made
 			walker.put_on(made))

@@ -10,6 +10,7 @@ func _init() -> void:
 	get_root().add_child(root)
 	var stage := HeroStage.new()
 	root.add_child(stage)
+	await process_frame
 	var list = JSON.parse_string(FileAccess.get_file_as_string(a[0]) if FileAccess.file_exists(a[0]) else a[0])
 	if not list is Array:
 		var rng := RandomNumberGenerator.new()

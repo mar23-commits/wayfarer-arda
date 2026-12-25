@@ -61,7 +61,7 @@ const GOODS := {
 	"apple": ["an apple", "apples", 0, "tale"],
 	"pasty": ["a mutton pasty", "mutton pasties", 2, "food"],
 	"venison": ["a haunch of venison", "haunches of venison", 4, "trade"], "boar_meat": ["a side of boar", "sides of boar", 4, "trade"],
-	"goat_meat": ["a side of goat", "sides of goat", 3, "trade"], "coney": ["a coney", "coneys", 1, "trade"],
+	"goat_meat": ["a side of goat", "sides of goat", 3, "trade"], "coney": ["a coney", "coneys", 2, "trade"],
 	"roast_venison": ["a roast of venison", "roasts of venison", 5, "food"], "roast_boar": ["a roast of boar", "roasts of boar", 5, "food"],
 	"roast_goat": ["a roast of goat", "roasts of goat", 4, "food"], "stewed_coney": ["a dish of stewed coney", "dishes of stewed coney", 2, "food"],
 	"deer_hide": ["a deer hide", "deer hides", 5, "trade"], "boar_hide": ["a boar hide", "boar hides", 6, "trade"],

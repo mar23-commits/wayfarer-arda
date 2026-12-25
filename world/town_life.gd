@@ -343,7 +343,7 @@ func make_person(one: Dictionary, under: Node3D) -> Person:
 	p.tints = Townsfolk.to_tints(one.who.tints)
 	p.scale = Vector3.ONE * float(one.who.get("scale", 1.0))
 	under.add_child(p)
-	var talk_data := TalkBook.for_person(one.nth, String(one.who.get("kind", "man")), bool(one.who.get("female", false)), one.trade)
+	var talk_data := TalkBook.for_person(one.nth, String(one.who.get("kind", "man")), bool(one.who.get("female", false)), one.trade, one.town)
 	var u := Usable.new()
 	u.verb = "Talk to"
 	u.label = String(talk_data.who)
@@ -356,7 +356,7 @@ func make_person(one: Dictionary, under: Node3D) -> Person:
 		elif by.has_method("frame_talk"):      # one who sits stays sitting
 			Usable.speaks(p)
 			by.frame_talk(p.global_position + Vector3.UP * 1.1 * p.scale.y)
-		talk_requested.emit(Talk.new(talk_data))
+		talk_requested.emit(Talk.new(TalkBook.to_hero(talk_data, by.state.people if by is Hero else "men", one.nth)))
 	p.add_child(u)
 	return p
 

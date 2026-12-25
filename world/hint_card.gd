@@ -43,7 +43,7 @@ func _ready() -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed:
-		for k: Array in [[KEY_J, "journal"], [KEY_M, "map"], [KEY_Q, "eat"], [KEY_C, "sneak"], [KEY_CTRL, "sneak"], [KEY_R, "draw"], [KEY_B, "draw"], [KEY_V, "horse"], [KEY_ALT, "guard"]]:
+		for k: Array in [[KEY_J, "journal"], [KEY_M, "map"], [KEY_I, "bag"], [KEY_TAB, "bag"], [KEY_K, "skills"], [KEY_Q, "eat"], [KEY_C, "sneak"], [KEY_CTRL, "sneak"], [KEY_R, "draw"], [KEY_B, "draw"], [KEY_V, "horse"], [KEY_ALT, "guard"]]:
 			if e.physical_keycode == k[0]:
 				_did["did_" + k[1]] = true
 
@@ -74,8 +74,13 @@ func facts() -> Dictionary:
 		var q := story.followed()
 		f.errand = not q.is_empty()
 		f.far = f.errand and q.pos is Vector3 and Vector2(q.pos.x - here.x, q.pos.z - here.z).length() > 250.0
+		f.new_gear = story.state.items.keys().any(func(id: String) -> bool: return Gear.is_gear(id) and not story.state.worn.values().has(id) or id in ["salve", "arrow_sheaf"])
+		f.learnt = Skills.ORDER.any(func(id: String) -> bool: return Skills.level(story.state.skills, id) > Skills.level(_first_skills(), id))
 		f.food = Quarry.best_meal(story.state.items) != ""
 	return f
+
+func _first_skills() -> Dictionary:
+	return Skills.begin(story.state.people, story.state.calling)
 
 func _process(dt: float) -> void:
 	if hero == null:
