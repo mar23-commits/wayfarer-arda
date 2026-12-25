@@ -508,6 +508,9 @@ func _hall() -> void:
 	_sun.spot_angle = 24.0
 	_sun.spot_attenuation = 0.4
 	_sun.shadow_enabled = true
+	_sun.distance_fade_enabled = true
+	_sun.distance_fade_begin = 90.0
+	_sun.distance_fade_shadow = 40.0
 	_sun.light_volumetric_fog_energy = 4.0
 	add_child(_sun)
 	_sun.position = Vector3(c.x, 2.0, c.y)

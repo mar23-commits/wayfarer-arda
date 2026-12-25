@@ -555,3 +555,10 @@ What was decided and why. Newest first.
   struck down, they get up when the fight is over. They harden with the hero and wear what you give them. None takes part in the great tale.
 - **G** sends friends at the foe you look at; with no foe about it bids them wait or come. Everything else is said by talking to them.
 - **Wolves lose heart by their own pack's losses** and a rush is over when each is down or has run off (one that ran off used to hold up the tale).
+- **Orcs, wargs and trolls** (25 Dec 2026, asked for by Marcus): only in the empty lands east of the Weather Hills, only by night, and always well off
+  the Road, so that nobody meets a troll by accident. Which haunts are out is settled by the day; one you clear is quiet for six nights. Orcs are
+  weaker in the sun and small ones run when most are down; a troll sweeps at everyone before him, does not reel from ordinary heavy blows, and
+  turns to stone when the sun finds him (and stays standing there while you are about).
+- **Under the Keep** (25 Dec 2026): the first deep dungeon, optional, below the ruined keep in the Trollshaws. Three parts: a fight in the cellars,
+  a flooded cistern whose three wheels must be turned in an order that is written down there, and a troll in the great hall, who can be fought or
+  tricked into the daylight. Those you beat stay beaten; you can walk out at any time when no foe is within reach.

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2difc8vff0f7"
-path="res://.godot/imported/orc_2_middleage_lightskinned_male_diffuse.png-9ea3c83a97f123bfeee84b12c8bc992d.ctex"
+path.s3tc="res://.godot/imported/orc_2_middleage_lightskinned_male_diffuse.png-9ea3c83a97f123bfeee84b12c8bc992d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "500b556691d68a179c9fe08295db2906"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/orc_2_middleage_lightskinned_male_diffuse.png"
-dest_files=["res://.godot/imported/orc_2_middleage_lightskinned_male_diffuse.png-9ea3c83a97f123bfeee84b12c8bc992d.ctex"]
+dest_files=["res://.godot/imported/orc_2_middleage_lightskinned_male_diffuse.png-9ea3c83a97f123bfeee84b12c8bc992d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

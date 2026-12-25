@@ -9,8 +9,9 @@ piece of work, on its own branch.
 
 2. **Friends who walk along** (25 Dec): five of them, their errands, orders (G and talk), gear, fighting. Romance and family come later.
 
+3. **More foes and a deep dungeon** (25 Dec): orcs, wargs and trolls by night in the east, and the deep places under the ruined keep.
+
 ## Next, in this order
-3. More foes: orcs, wargs, trolls that fight, and a deep dungeon.
 4. Living quests: couriers' letters, and the hope of each land rising and falling.
 5. Crafting, guilds, and Amon Tirn (keep and town).
 6. Music and spoken voices.
@@ -35,6 +36,16 @@ piece of work, on its own branch.
   `world/fellow_bars.gd`, `world/fellow_gear_page.gd`. In the tale: `QuestState.fellows`; condition `{fellow, is}`, `{room}`; effect `{fellow, do}`.
 - They walk in the hero's own steps (`Follower.path`), so they need no pathfinding; left over 60 m behind they come round out of sight.
 - `FightDirector`: every foe picks the hero or a friend (`Prey`), each friend has turns of their own (`allies[i].turns`).
+
+## How the new foes and the deep work
+- `core/foe_kinds.gd`: every number of a kind (health, reach, how often a great blow, what the sun does); `world/foe.gd` is the one body.
+  `assets/people/orcs.json` lists their models. Wargs are `Wolf.make_warg()`.
+- `core/night_bands.gd` (haunts, which nights, quiet after being cleared) and `world/night_tale.gd` (puts them in the world and out).
+- `core/deep_plan.gd` is the whole dungeon as rectangles, pillars and lists; `world/deep.gd` builds it from those. `core/deep_floor.gd` is
+  the ground for foes and friends there: walls (`within`), sight (`sees`), the way round corners (`way`). Another dungeon: another plan.
+  Its tale: `core/deep_book.gd`.
+- Steps for `world/play_through.gd`: `band <haunt> 9`, `rouse`, `health 900`, `deep x,z lookx,lookz`.
+- A new person's pictures need the import settings of an old one (`*.import`, the part after `[params]`): `test_people_textures_are_gpu_compressed`.
 
 ## Trying things out quickly
 - `tools/yard.tscn` is a small world with the land, the tale and the ruins but no towns; it stands in half a minute headless:
