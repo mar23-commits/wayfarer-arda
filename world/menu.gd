@@ -8,6 +8,7 @@ signal fov_changed(fov: float)
 signal sensitivity_changed(s: float)
 signal save_asked              # answered through say()
 signal title_asked
+signal hero_asked
 signal leave_asked
 
 var _panel: PanelContainer
@@ -50,7 +51,7 @@ func _ready() -> void:
 	add_child(_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
-	v.custom_minimum_size = Vector2(560, 0)
+	v.custom_minimum_size = Vector2(700, 0)
 	_panel.add_child(v)
 	var title := Label.new()
 	title.text = "Settings"
@@ -124,7 +125,10 @@ func _ready() -> void:
 	var keys := Button.new()
 	keys.text = "Keys"
 	keys.pressed.connect(open_keys)
-	for b: Button in [resume, keep, keys, tales, quit]:
+	var hero := Button.new()
+	hero.text = "Your hero"
+	hero.pressed.connect(func(): hero_asked.emit())
+	for b: Button in [resume, keep, keys, hero, tales, quit]:
 		buttons.add_child(b)
 	v.add_child(buttons)
 	_said = Label.new()

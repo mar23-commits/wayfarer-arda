@@ -1350,6 +1350,9 @@ for c in ObjectService.get_list_of_children(export_root):
     c.select_set(True)
 for p in parts:
     p.select_set(True)
+if spec.get("only"):      # a part to put on another body: a head of hair, a beard (tools/people/make_pieces.py)
+    for o in [*ObjectService.get_list_of_children(export_root), *parts]:
+        o.select_set(o.type != "MESH" or any(o.name.startswith(p) for p in spec["only"]))
 bpy.context.view_layer.objects.active = export_root
 bpy.ops.export_scene.gltf(filepath=out_path, use_selection=True, export_format="GLB", export_skins=True,
                           export_apply=True, export_animations=bool(speeds), export_animation_mode="NLA_TRACKS", export_tangents=True, export_image_format="JPEG", export_jpeg_quality=85)

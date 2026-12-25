@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_limbs_never_cut_through_clothes", "test_hair_sways_and_bodies_are_soft", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_limbs_never_cut_through_clothes", "test_hair_sways_and_bodies_are_soft", "test_making_a_hero", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -992,9 +992,18 @@ func test_loads_and_talk_look_natural() -> void:
 func test_limbs_never_cut_through_clothes() -> void:
 	Outfit.threads = false
 	var files := Array(DirAccess.get_files_at("res://assets/people")).filter(func(f): return f.ends_with(".glb"))
-	for f: String in files:
+	for ends: Array in [["man", 1.0], ["man", -1.0], ["woman", 1.0], ["woman", -1.0]]:      # (and the heaviest and leanest hero there can be)
+		var d := Creator.plain(ends[0])
+		for k: String in ["weight", "muscle", "belly", "hips", "shoulders", "bust"]:
+			d.shape[k] = ends[1]
+		files.append(d)
+	for one: Variant in files:
+		var f: String = one if one is String else "a hero of one's own, %s %.0f" % [one.body, one.shape.weight]
 		var p := Person.new()
-		p.model_path = "res://assets/people/" + f
+		if one is String:
+			p.model_path = "res://assets/people/" + f
+		else:
+			p.look = one
 		get_root().add_child(p)
 		if not p.is_node_ready():
 			p._ready()
@@ -1036,7 +1045,7 @@ func test_limbs_never_cut_through_clothes() -> void:
 						long = maxf(long, d)
 		check(worst < 0.004, "%s: no limb inside the clothes (%.3f m)" % [f, worst])
 		check(high < 0.12, "%s: the cloak never over the head (%.2f)" % [f, high])
-		check(long < 1.35, "%s: a skirt is not drawn out (%.2f)" % [f, long])
+		check(long < (1.35 if one is String else 1.4), "%s: a skirt is not drawn out (%.2f)" % [f, long])
 		p.free()
 	Outfit.threads = true
 
@@ -1061,6 +1070,85 @@ func _deepest(o: Outfit) -> float:
 				var give := 0.03 * smoothstep(0.85, 1.0, t)      # (the knee's own roundness, where the shin takes over)
 				deep = maxf(deep, lerpf(l[2], l[3], t) * float(g.k) - give - q.distance_to(a.lerp(b, t)))
 	return deep
+
+## Alike but for the last digits of a number written out and read in again.
+func _alike(a: Variant, b: Variant) -> bool:
+	if a is Dictionary:
+		return a.size() == b.size() and a.keys().all(func(k: Variant) -> bool: return b.has(k) and _alike(a[k], b[k]))
+	if a is Array:
+		return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _alike(a[i], b[i]))
+	return is_equal_approx(a, b) if a is float or a is int else a == b
+
+## Marcus, 25 Dec: "a character creation in the start of the game, with sliders to adjust everything".
+## Every slider does something on both bodies, the hero as first shown is the one modelled, nothing from a
+## spoilt save can break a hero, and what is chosen is there. Only grown men and women's skins are offered.
+func test_making_a_hero() -> void:
+	check(HeroShape.SLIDERS.size() > 60, "sliders for everything (%d)" % HeroShape.SLIDERS.size())
+	var ids := {}
+	for s: Array in HeroShape.SLIDERS:
+		check(HeroShape.PAGES.has(s[0]) and not ids.has(s[1]), "%s stands on a page, once" % s[1])
+		ids[s[1]] = true
+	for body: String in HeroShape.BODIES:
+		var of := HeroLook._file(body)
+		for s: Array in HeroShape.sliders("", body) + HeroShape.SLIDERS.filter(func(x): return x[1] != "bust" or body == "woman"):
+			for e: String in [s[5], s[6]]:
+				check(of.head.ends.has(e) or of.parts.values().any(func(p: Dictionary) -> bool: return p.has(e)) or e == "age-", "%s: %s moves something" % [body, e])
+		for e: String in HeroShape.ends(Creator.plain(body), HeroLook.now(body)):
+			var w: float = HeroShape.ends(Creator.plain(body), HeroLook.now(body))[e]
+			check(absf(w) < 0.03, "%s begins as modelled (%s %.2f)" % [body, e, w])
+		for s: Array in HeroShape.SKINS[body]:
+			check(not String(s[0]).begins_with("child") and HeroLook.skin_files(s[0]).all(func(f): return ResourceLoader.exists(f)), "the skin of %s is there" % s[0])
+			check((HeroLook.skin_files(s[0])[0] as String).contains("_male_" if body == "man" else "_female_"), "%s is a %s's skin" % [s[0], body])
+	for list: Array in [HeroShape.HAIR, HeroShape.BEARDS, range(1, HeroShape.BROWS + 1).map(func(n): return ["brow_%02d" % n])]:
+		for o: Array in list:
+			check(o[0] == "" or HeroLook._file("pieces").pieces.has(o[0]) and ResourceLoader.exists("res://assets/people/pieces/%s.glb" % o[0]), "%s is there" % o[0])
+	for e: Array in HeroShape.EYES:
+		check(PersonLook.shared(e[0] + "_eye") != null, "%s eyes" % e[1])
+	# What a spoilt or strange save says is put right; a whole one comes back as it was.
+	for bad: Dictionary in [{}, {"body": "troll"}, {"shape": 3}, {"shape": {"weight": 99.0}, "tone": -4, "hair": "wig", "clothes": {"tunic": "red"}}, {"body": "woman", "beard": "beard_long", "hair_colour": [1]}]:
+		var d := HeroShape.sound(bad)
+		check(HeroShape.BODIES.has(d.body) and absf(d.shape.weight) <= 1.0 and d.tone >= 0.0 and d.clothes.tunic.size() == 3 and d.hair_colour.size() == 3 and (d.body == "man" or d.beard == ""), "a hero can always be made of %s" % bad)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in 40:
+		var d := HeroShape.by_chance(["man", "woman"][i % 2], rng)
+		var back := HeroShape.sound(JSON.parse_string(JSON.stringify(d)))
+		check(_alike(back, HeroShape.sound(d)), "a hero is the same out of the save")
+	# On the person themselves: points move and come back, hair goes with the head, the old hair is gone.
+	for body: String in HeroShape.BODIES:
+		var p := Person.new()
+		p.look = Creator.plain(body)
+		get_root().add_child(p)
+		if not p.is_node_ready():
+			p._ready()
+		var skin := p.skeleton().find_children("Human_export", "MeshInstance3D", true, false)
+		check(skin.size() == 1, "one body")
+		var before: PackedVector3Array = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var d := Creator.plain(body)
+		d.shape.nose_long = 1.0
+		d.shape.fat = 1.0
+		d.hair = "hair_long"
+		p.made.change(d)
+		var after: PackedVector3Array = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var most := 0.0
+		for i in before.size():
+			most = maxf(most, before[i].distance_to(after[i]))
+		check(most > 0.004 and most < 0.05, "%s: a longer nose and a fuller face (%.3f m)" % [body, most])
+		check(Person.hair_chains(p.skeleton()).size() >= 3 and p.sway != null and p.sway.locks.size() >= 3, "%s: long hair is loose" % body)
+		var shown := p.skeleton().find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible and m.mesh.get_surface_count() > 0 and m.mesh.surface_get_material(0) and String(m.mesh.surface_get_material(0).resource_name).begins_with("hair_cards"))
+		check(shown.size() == 1, "%s: one head of hair at a time (%d)" % [body, shown.size()])
+		p.made.change(Creator.plain(body))
+		after = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		most = 0.0
+		for i in before.size():
+			most = maxf(most, before[i].distance_to(after[i]))
+		check(most < 0.0005, "%s: and back as it was (%.4f)" % [body, most])
+		d = Creator.plain(body)
+		d.wears_cloak = false
+		p.made.change(d)
+		check(p.outfit.cloak == null and not p.outfit.form.has("cloak"), "%s: without a cloak" % body)
+		p.free()
+	check(FileAccess.get_file_as_string("res://world/save_keeper.gd").contains("\"look\": look"), "the hero is kept in the save")
 
 ## Long hair swings and never goes through the back; a grown woman's breast is soft, by a finger's breadth,
 ## and nobody else's is anything but part of the chest: no man's and above all no child's.
@@ -3128,6 +3216,8 @@ func test_everyone_looks_different() -> void:
 	var names := specs.keys()
 	names.sort()
 	for n: String in names:
+		if n == "heroine":      # (a plain face to begin from: the player gives her one of her own)
+			continue
 		check((specs[n].get("targets", {}) as Dictionary).size() >= 50, "%s has a face of their own" % n)
 	var feat := func(n: String) -> Array:
 		var sp: Dictionary = specs[n]
@@ -3160,7 +3250,7 @@ func test_faces_are_believable() -> void:
 	var specs := _specs()
 	var fair := ["glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"]
 	for n: String in specs:
-		if n == "troll":
+		if n in ["troll", "heroine"]:      # (she is nearly the plain shape itself: too few features to measure)
 			continue
 		var sum := 0.0
 		var count := 0

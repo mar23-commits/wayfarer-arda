@@ -96,7 +96,7 @@ func step(dt: float, dir: Vector3, speed: float) -> void:
 		h.body_yaw = HeroMotion.turn_toward(h.body_yaw, atan2(-dir.x, -dir.z), 3.2, dt)
 	var tilt := lerpf(UPRIGHT, LAID, smoothstep(0.0, 1.0, _laid))
 	var turn := Basis(Vector3.UP, h.body_yaw) * Basis(Vector3.RIGHT, -tilt)
-	h.body().transform = Transform3D(turn, Vector3(0.0, CHEST - 0.06 * _laid, 0.0) - turn * Vector3(0.0, CHEST, 0.0))
+	h.body().transform = Transform3D(turn.scaled(h.body().scale), Vector3(0.0, CHEST - 0.06 * _laid, 0.0) - turn * Vector3(0.0, CHEST, 0.0))
 	h.body().animate(dt, 0.0, false, true)
 	var ahead := Vector2(-sin(h.body_yaw), -cos(h.body_yaw))
 	if speed > 0.1:

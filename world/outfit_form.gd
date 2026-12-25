@@ -22,31 +22,41 @@ static func of(model_path: String) -> Dictionary:
 	return (load(file) as AnimationLibrary).get_meta("outfit", {}) if ResourceLoader.exists(file) else {}
 
 ## Every point of the parts named: [where, its bones, their weights, the triangles]
-static func _parts(model: Node, names: Array) -> Dictionary:
+## (`shapes`: a hero of the player's own is measured by these instead: name -> [points, arrays, skin].)
+static func _parts(model: Node, names: Array, shapes := {}) -> Dictionary:
 	var out := {"at": PackedVector3Array(), "who": [], "tris": PackedInt32Array()}
+	if not shapes.is_empty():
+		for n: String in names:
+			if shapes.has(n):
+				_take(out, shapes[n][1], shapes[n][0], shapes[n][2], null)
+		return out
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if not names.has(String(m.name)):
 			continue
 		for s in m.mesh.get_surface_count():
 			var arr := m.mesh.surface_get_arrays(s)
-			var base: int = out.at.size()
-			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
-			var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
-			var per := b.size() / v.size()
-			out.at.append_array(v)
-			for i in v.size():
-				var row := {}
-				for k in per:
-					if w[i * per + k] > 0.01:
-						var n: String = m.skin.get_bind_name(b[i * per + k])
-						if n == "":
-							n = (m.get_node(m.skeleton) as Skeleton3D).get_bone_name(m.skin.get_bind_bone(b[i * per + k]))
-						row[n] = float(row.get(n, 0.0)) + w[i * per + k]
-				out.who.append(row)
-			for i: int in arr[Mesh.ARRAY_INDEX]:
-				out.tris.append(base + i)
+			_take(out, arr, arr[Mesh.ARRAY_VERTEX], m.skin, m.get_node(m.skeleton) as Skeleton3D)
 	return out
+
+static func _take(out: Dictionary, arr: Array, v: PackedVector3Array, skin: Skin, sk: Skeleton3D) -> void:
+	var base: int = out.at.size()
+	var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := b.size() / v.size()
+	var names := PackedStringArray()
+	for k in skin.get_bind_count():
+		var n: String = skin.get_bind_name(k)
+		names.append(n if n != "" or sk == null else sk.get_bone_name(skin.get_bind_bone(k)))
+	out.at.append_array(v)
+	for i in v.size():
+		var row := {}
+		for k in per:
+			if w[i * per + k] > 0.01:
+				var n := names[b[i * per + k]]
+				row[n] = float(row.get(n, 0.0)) + w[i * per + k]
+		out.who.append(row)
+	for i: int in arr[Mesh.ARRAY_INDEX]:
+		out.tris.append(base + i)
 
 static func _main(row: Dictionary) -> String:
 	var best := ""
@@ -105,24 +115,24 @@ static func _goes_with(p: Dictionary, at: Vector3) -> Dictionary:
 			out[n] = sum[n] / all
 	return out
 
-static func measure(model: Node, sk: Skeleton3D) -> Dictionary:
+static func measure(model: Node, sk: Skeleton3D, shapes := {}) -> Dictionary:
 	var rest := func(b: String) -> Vector3: return sk.get_bone_global_rest(sk.find_bone(b)).origin
 	var k: float = rest.call("Hips").y / 0.976
 	var out := {"k": k}
-	var body := _parts(model, ["Tunic", "Belt", "ShirtCollar", "ShirtCuffs", "Breeches", "Boots", "Robe"])
-	var gear := _parts(model, ["Pouch", "Sheath", "KnifeHilt"])
+	var body := _parts(model, ["Tunic", "Belt", "ShirtCollar", "ShirtCuffs", "Breeches", "Boots", "Robe"], shapes)
+	var gear := _parts(model, ["Pouch", "Sheath", "KnifeHilt"], shapes)
 	out["limbs"] = _limbs(body, rest, k)
 	out["trunk"] = _trunk(body, {}, rest, k)
 	out["trunk_gear"] = _trunk(body, gear, rest, k)
-	var skirt := _parts(model, ["TunicSkirt"])
+	var skirt := _parts(model, ["TunicSkirt"], shapes)
 	if skirt.at.size() > 0:
-		out["skirt"] = _skirt(model, skirt, rest, k)
-	var cloak := _parts(model, ["Cloak"])
+		out["skirt"] = _skirt(model, skirt, rest, k, shapes)
+	var cloak := _parts(model, ["Cloak"], shapes)
 	if cloak.at.size() > 0:
 		var low := INF
 		for p: Vector3 in cloak.at:
 			low = minf(low, p.y)
-		out["cloak"] = _cloak(_parts(model, ["Tunic", "ShirtCollar"]), rest, k, low)
+		out["cloak"] = _cloak(_parts(model, ["Tunic", "ShirtCollar"], shapes), rest, k, low)
 	return out
 
 static func _limbs(body: Dictionary, rest: Callable, k: float) -> Array:
@@ -193,7 +203,7 @@ static func _trunk(body: Dictionary, gear: Dictionary, rest: Callable, k: float)
 		out.append(PackedFloat32Array([from + r * SLICE * k, x * more, deep * more, deep * more, mid]))
 	return out
 
-static func _skirt(model: Node, cloth: Dictionary, rest: Callable, k: float) -> Dictionary:
+static func _skirt(model: Node, cloth: Dictionary, rest: Callable, k: float, shapes := {}) -> Dictionary:
 	var top := -INF
 	var hem := INF
 	for p: Vector3 in cloth.at:
@@ -226,10 +236,10 @@ static func _skirt(model: Node, cloth: Dictionary, rest: Callable, k: float) -> 
 	for c in SKIRT_COLS:
 		tie.append(_goes_with(cloth, pts[c]))
 	out["tie"] = tie
-	var trim := _parts(model, ["TunicSkirtTrim"])
+	var trim := _parts(model, ["TunicSkirtTrim"], shapes)
 	if trim.at.size() > 0:
 		out["trim"] = clampf(0.055 * k / (top - hem), 0.02, 0.2)
-	var apron := _parts(model, ["Apron"])
+	var apron := _parts(model, ["Apron"], shapes)
 	if apron.at.size() > 0:
 		var wide := 0.0
 		var low := INF
@@ -285,7 +295,7 @@ static func _cloak(cloth: Dictionary, rest: Callable, k: float, hem: float) -> D
 			var a := (c / float(CLOAK_COLS - 1) * 2.0 - 1.0) * deg_to_rad(ROUND + 14.0)
 			var back := 0.5 + 0.5 * cos(a)
 			if r < 4:
-				var far: float = wide * lerpf([1.0, 1.0, 1.1, 1.22][r], [1.0, 1.0, 1.26, 1.7][r], clampf(back * 1.6, 0.0, 1.0)) * lerpf(0.94, 1.06, back)
+				var far: float = wide * lerpf([1.0, 1.0, 1.1, 1.22][r], [1.0, 1.0, 1.26, 1.7][r], clampf(back * 1.6, 0.0, 1.0)) * lerpf(1.07, 1.08, back)
 				var up: float = lerpf([-0.02, 0.012, 0.022, 0.0][r], [-0.01, 0.042, 0.062, 0.036][r], back)
 				hood.append(Vector3(sin(a) * far, neck.y + up * k, neck.z - cos(a) * far))
 			else:

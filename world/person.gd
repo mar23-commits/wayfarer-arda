@@ -72,21 +72,30 @@ static func part_kind(material_name: String, longest: float) -> String:
 func _share_out(model: Node) -> void:
 	bare_feet = true
 	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		g.visibility_range_end = SEEN_WITHIN
-		var kind := ""
-		if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 and g.mesh.surface_get_material(0):
-			var size: Vector3 = g.mesh.get_aabb().size
-			kind = part_kind(g.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
-			if PersonLook.garment_of(g.mesh.surface_get_material(0).resource_name) in ["boots", "shoes"]:
-				bare_feet = false
-		if kind != "":
-			g.visibility_range_end = PART_SEEN[kind]
-		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			continue
-		if kind == "" or kind == "cards":
-			_casters.append([g, SHADOW_WITHIN if kind == "" else CARDS_SHADOW, true])
-		else:
-			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		share(g)
+
+## How far off this part is drawn, and its shadow.
+func share(g: GeometryInstance3D) -> void:
+	g.visibility_range_end = SEEN_WITHIN
+	var kind := ""
+	if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 and g.mesh.surface_get_material(0):
+		var size: Vector3 = g.mesh.get_aabb().size
+		kind = part_kind(g.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+		if PersonLook.garment_of(g.mesh.surface_get_material(0).resource_name) in ["boots", "shoes"]:
+			bare_feet = false
+	if kind != "":
+		g.visibility_range_end = PART_SEEN[kind]
+	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return
+	if kind == "" or kind == "cards":
+		_casters.append([g, SHADOW_WITHIN if kind == "" else CARDS_SHADOW, true])
+	else:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Takes a part off again (another head of hair, clothes cut anew).
+func lose(g: Node) -> void:
+	_casters = _casters.filter(func(c: Array) -> bool: return c[0] != g)
+	g.free()
 
 func _cast_near() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -99,8 +108,15 @@ func _cast_near() -> void:
 			c[2] = near
 			c[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+## The hero the player has made (core/hero_shape.gd), and what makes it so. Set `look` before this is added.
+var look := {}
+var made: HeroLook
+
 func _ready() -> void:
 	add_to_group("people")
+	if not look.is_empty():
+		model_path = HeroLook.model_of(look)
+		tints = HeroShape.tints(look)
 	var scene := load(model_path) as PackedScene
 	var model := scene.instantiate() as Node3D
 	# MakeHuman faces +Z after export; the game's forward is -Z.
@@ -122,6 +138,8 @@ func _ready() -> void:
 		_fp_arms = FirstPersonArms.new()
 		_fp_arms.active = false
 		_skel.add_child(_fp_arms)
+		if not look.is_empty():
+			made = HeroLook.new(self, look)
 		_dress(_skel)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
@@ -137,6 +155,8 @@ func _ready() -> void:
 
 ## The locks of long hair, each a row of bones from the head down (tools/people/make_person.py).
 static func hair_chains(sk: Skeleton3D) -> Array:
+	if sk.has_meta("hair"):      # (a hero's chosen head of hair: world/hero_look.gd)
+		return sk.get_meta("hair")
 	var out: Array = []
 	for letter: String in "ABCDEFGH":
 		var row: Array = []
@@ -159,7 +179,7 @@ var astride: Pony:       # the horse this one is riding (world/reins.gd)
 			_skel.move_child(legs, 0)      # (before the cloth, which hangs from it)
 ## (After the head and arms of the first person's view, which move bones too.)
 func _dress(sk: Skeleton3D) -> void:
-	var cut := OutfitForm.of(model_path)
+	var cut := made.form() if made else OutfitForm.of(model_path)
 	if Sway.moves(sk):
 		sway = Sway.new()
 		sway.name = "Sway"
@@ -171,6 +191,17 @@ func _dress(sk: Skeleton3D) -> void:
 	outfit.name = "Outfit"
 	outfit.set_up(sk, cut, self)
 	sk.add_child(outfit)
+
+## Loose clothes and hair anew, on a hero whose body or hair has been changed.
+func dress() -> void:
+	for n: Node in [outfit, sway]:
+		if n:
+			_skel.remove_child(n)
+			n.free()
+	_casters = _casters.filter(func(c: Array) -> bool: return is_instance_valid(c[0]))
+	outfit = null
+	sway = null
+	_dress(_skel)
 
 ## A part added later throws its shadow as near as the clothes do.
 func casts(g: GeometryInstance3D) -> void:

@@ -11,8 +11,9 @@ const DRAG := 1.5              # what the air holds back
 const LOSS := 0.885             # what a lock keeps of its swinging each step
 const HOLD := [0.14, 0.06, 0.03]      # how strongly each length of a lock goes back to how it was combed
 const TIP := 0.08
+const HOOD := 0.155            # the roll of a hood lying down, from its middle
 const LIE := 0.022             # hair lies this far off the clothes
-const CLOAKED := 0.05          # and off them where a hood lies between
+const CLOAKED := 0.035          # and off them where a hood lies between
 # The breast: a soft spring, [how quick (per second), how much it is held back], never far.
 const QUICK := 17.0
 const DAMP := 0.22
@@ -32,6 +33,8 @@ var _hips := -1
 var _chest := -1
 var _off := LIE
 var _new := true
+var _hood := 0.0
+var _roll := Vector3.ZERO
 
 static func moves(sk: Skeleton3D) -> bool:
 	return sk.find_bone("HairA1") >= 0 or sk.find_bone("BustL") >= 0
@@ -43,6 +46,9 @@ func set_up(sk: Skeleton3D, form: Dictionary, who: Person) -> void:
 	_chest = sk.find_bone("Spine1")
 	_k = sk.get_bone_global_rest(_hips).origin.y / 0.976
 	_off = CLOAKED if form.has("cloak") else LIE
+	if form.has("cloak") and not sk.has_node("Hood"):
+		_hood = HOOD * _k
+		_roll = sk.get_bone_global_rest(sk.find_bone("Neck")).origin + Vector3(0.0, -0.02, -0.055) * _k
 	for c: Array in Person.hair_chains(sk):
 		var long: Array = []
 		for i in c.size():
@@ -111,6 +117,7 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 			was = at.duplicate()
 		var from: Vector3 = combed[0]
 		at[0] = from
+		var over: bool = float(l[1][0]) < 0.12 * _k      # (hair tied high falls over a hood, the rest comes out from under it)
 		for i in range(1, at.size()):
 			var p := at[i]
 			var v := (p - was[i] - _going * h) * pow(LOSS, turn) + pull
@@ -121,7 +128,7 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 			for again in 2:
 				var d := p - at[i - 1]
 				p = at[i - 1] + d.normalized() * long
-				p = _off_body(under, p)
+				p = _off_body(under, p, over)
 			at[i] = p
 		l[2] = at
 		l[3] = was
@@ -134,12 +141,23 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 				sk.set_bone_global_pose(bones[i], g)
 
 ## Off the back and the shoulders, by its own thickness.
-func _off_body(under: ClothUnder, p: Vector3) -> Vector3:
+func _off_body(under: ClothUnder, p: Vector3, over: bool) -> Vector3:
 	if under.slices.is_empty():
 		return p
 	var out := (p - under.chest * Vector3(0.0, 1.4 * _k, 0.0)) * Vector3(1, 0, 1)
 	var lie := out.normalized() * _off * _k if out.length() > 0.01 else Vector3.ZERO
-	return under.off_trunk(p - lie, Vector3.ZERO) + lie
+	p = under.off_trunk(p - lie, Vector3.ZERO) + lie
+	return _over_hood(under, p, BACK, _hood if over else _hood * UNDER)
+
+const UNDER := 0.3
+const BACK := Vector3(0.0, 0.45, -1.0)
+## Over a hood lying down on the back, never through it.
+func _over_hood(under: ClothUnder, p: Vector3, way: Vector3, thick: float) -> Vector3:
+	if _hood <= 0.0:
+		return p
+	var roll := under.chest * _roll
+	var out := (under.chest.basis * way).normalized()
+	return p + out * ClothUnder.off_limb(p, roll - Vector3(0, 0.001, 0), roll + Vector3(0, 0.001, 0), thick, thick, out, 1.0)
 
 func _bust(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 	if bust.is_empty():

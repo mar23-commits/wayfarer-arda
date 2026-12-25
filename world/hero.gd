@@ -143,10 +143,7 @@ func _ready() -> void:
 	_col.shape = _shape
 	_col.position.y = STAND_HEIGHT * 0.5
 	add_child(_col)
-	_body = Person.new()
-	add_child(_body)
-	_body.give_sword()
-	_body.give_bow()
+	put_on(SaveKeeper.look)
 	swimming = Swimming.new(self)
 	fighter.is_hero = true
 	fighter.weapon_damage = 14.0
@@ -363,6 +360,23 @@ func _swim(dt: float, dir: Vector3, speed: float) -> void:
 func body() -> Person:
 	return _body
 
+## The hero as the player has made them ({}: as modelled), now or in the middle of a tale.
+func put_on(look: Dictionary) -> void:
+	var was := _body
+	if was:
+		remove_child(was)
+		was.queue_free()
+	_body = Person.new()
+	_body.look = HeroShape.sound(look, HeroLook.now(look.get("body", "man"))) if not look.is_empty() else {}
+	add_child(_body)
+	_body.give_sword()
+	_body.give_bow()
+	if was:
+		_body.stance = was.stance
+		_body.rotation = was.rotation
+		_body.set_drawn(was.is_drawn())
+		_body.first_person = was.first_person
+
 func hands_free() -> void:
 	_cancel_draw()
 	_lmb_down = false
@@ -379,7 +393,8 @@ func lie_on_water(move: String, rate: float) -> void:
 	_body.work = move
 	_body.work_rate = rate
 	if move == "":
-		_body.transform = Transform3D(Basis(Vector3.UP, body_yaw), Vector3.ZERO)
+		_body.position = Vector3.ZERO
+		_body.rotation = Vector3(0, body_yaw, 0)
 
 ## Water holds the legs (core/waters.gd), unless on a bridge or a boat above it.
 func _wade(v: Vector3) -> Vector3:

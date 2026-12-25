@@ -17,7 +17,16 @@ static func ask(main: Node) -> void:
 	page.layer = 20
 	main.add_child(page)
 	page.fill(SaveGame.all())
-	var d: Dictionary = await page.picked
+	var d: Dictionary = {}
+	while true:
+		d = await page.picked
+		if not d.is_empty():
+			SaveKeeper.look = d.get("look", {})
+			break
+		SaveKeeper.look = await Creator.ask(main)      # (a new tale: who is it about?)
+		if not SaveKeeper.look.is_empty():
+			break
+		page._first.grab_focus()
 	SaveKeeper.start = d
 	SaveKeeper.journey = String(d.journey) if d.has("journey") else SaveGame.new_journey()
 	chosen = true

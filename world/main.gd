@@ -54,6 +54,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():      # --take=journey:kind, that save without asking
 		if a.begins_with("--take="):
 			SaveKeeper.start = SaveGame.read(a.trim_prefix("--take=").get_slice(":", 0), a.get_slice(":", 1))
+			SaveKeeper.look = SaveKeeper.start.get("look", {})
+		if a.begins_with("--look="):      # --look=file.json: with this hero (core/hero_shape.gd), for pictures and trials
+			SaveKeeper.look = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--look=")))
 	if _wants_title():
 		await TitlePage.ask(self)
 	await get_tree().process_frame
@@ -355,6 +358,17 @@ func _ready() -> void:
 		if why == "":
 			why = "Saved: " + SaveGame.line(saves.data()) if saves.save("hand") else "The save could not be written. Is the disk full?"
 		menu.say(why))
+	menu.hero_asked.connect(func():
+		var why := saves.not_now()
+		if why == "" and (walker.riding or walker.swimming.on):
+			why = "Not from the saddle." if walker.riding else "Not in the water."
+		if why != "":
+			menu.say(why)
+			return
+		var made: Dictionary = await Creator.ask(self, SaveKeeper.look, "So be it")
+		if not made.is_empty():
+			SaveKeeper.look = made
+			walker.put_on(made))
 	menu.title_asked.connect(func():
 		saves.save("auto")
 		SaveKeeper.leave(get_tree()))

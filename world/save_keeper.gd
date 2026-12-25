@@ -7,6 +7,8 @@ extends Node
 ## The save to build the world from ({} for a new tale), and whose journey it is.
 static var start := {}
 static var journey := ""
+## The hero the player has made (core/hero_shape.gd); {} in tales begun before heroes were made.
+static var look := {}
 
 var main: Node
 var _since := 0.0
@@ -48,6 +50,7 @@ func data() -> Dictionary:
 		"hero": {"at": [at.x, at.y, at.z], "yaw": hero.yaw if room == null else float(room.house.facing) + PI,
 			"zoom": hero.zoom, "health": hero.fighter.health, "breath": hero.fighter.breath,
 			"spirit": hero.arts.spirit, "quiver": hero.quiver, "fed": main.herds.fed_left},
+		"look": look.duplicate(true),
 		"horse": {} if hero.steed == null else {"at": [hero.steed.global_position.x, hero.steed.global_position.z], "facing": hero.steed.facing, "ridden": hero.riding},
 		"found": _found(),
 		"seen": Marshalls.raw_to_base64(main.hud.seen),

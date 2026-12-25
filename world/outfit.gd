@@ -31,6 +31,7 @@ var _skirt_tie: Array = []
 var _cloak_tie: Array = []
 var _hood_tie: Array = []
 var _skins := {"skirt": [], "cloak": [], "hood": []}      # materials
+var sheets: Array = []          # what is drawn
 var _task := -1
 var _given := {}
 var _made := {}
@@ -180,6 +181,8 @@ func _sheet(sk: Skeleton3D, kind: String, cut: Dictionary, look: BaseMaterial3D,
 		m.set_shader_parameter("weave_rough", look.roughness_texture)
 	mi.material_override = m
 	_skins[kind].append(m)
+	sheets.append(mi)
+	mi.set_meta("of", PersonLook.garment_of(look.resource_name) if look else "")
 	sk.add_child(mi)
 	if more.get("lift", 0.0) > 0.0:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -189,6 +192,22 @@ func _sheet(sk: Skeleton3D, kind: String, cut: Dictionary, look: BaseMaterial3D,
 
 func _exit_tree() -> void:
 	_finish(true)
+
+## The sheets go with the cloth they show.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_finish(true)
+		for s: Node in sheets:
+			if is_instance_valid(s):
+				s.free()
+
+## Other colours on the same cloth.
+func dye(tints: Dictionary) -> void:
+	for s: MeshInstance3D in sheets:
+		if tints.has(s.get_meta("of")):
+			var m: ShaderMaterial = s.material_override
+			m.set_shader_parameter("dye", tints[s.get_meta("of")])
+			m.set_shader_parameter("lining", (tints[s.get_meta("of")] as Color).darkened(0.3))
 
 ## Takes what was worked out beside the game, if it is done.
 func _finish(wait := false) -> bool:
