@@ -38,6 +38,7 @@ func _init() -> void:
 	root.add_child(seasons)
 	seasons.apply(int(a[3]) if a.size() > 3 else sky.clock.day_of_year)
 	Quality.apply(level, sky.env, sky.sun, get_root())
+	CameraEffects.steady = true
 	grass.set_quality(level)
 	if OS.get_environment("HOUSES") != "":
 		var bree := Bree.new()
@@ -90,6 +91,7 @@ func _init() -> void:
 	root.add_child(rain)
 	rain.setup(sky)
 	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.far = 6000.0
 	cam.fov = 70.0
 	root.add_child(cam)

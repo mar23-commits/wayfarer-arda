@@ -15,6 +15,8 @@ var _preset: OptionButton
 var _boxes := {}                # key -> OptionButton
 var _bright: HSlider
 var _help: Label
+var _cols: HBoxContainer
+var _roll: ScrollContainer
 var _filling := false
 
 func _init() -> void:
@@ -61,7 +63,12 @@ func _init() -> void:
 	v.add_child(top)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 40)
-	v.add_child(cols)
+	_cols = cols
+	_roll = ScrollContainer.new()      # on a low window the choices scroll; title, help and Back stay
+	_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roll.follow_focus = true
+	_roll.add_child(cols)
+	v.add_child(_roll)
 	for names: Array in PARTS:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 6)
@@ -102,7 +109,7 @@ func _word(text: String, size: int, colour: Color) -> Label:
 func _row(text: String, control: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	var l := _word(text, 18, HudLook.DIM)
-	l.custom_minimum_size.x = 190
+	l.custom_minimum_size.x = 205
 	h.add_child(l)
 	control.custom_minimum_size.x = 220
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -119,6 +126,18 @@ func open(at_level: int) -> void:
 	fill(at_level)
 	_help.text = "Changes show at once. Point at a choice to read what it does."
 	visible = true
+	_fit()
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_fit)
+
+func _fit() -> void:
+	const REST := 320.0      # the title, the preset, the help, Back and the frame
+	var want := _cols.get_combined_minimum_size()
+	var room := maxf(get_viewport_rect().size.y - REST, 160.0)
+	_roll.custom_minimum_size = Vector2(want.x + (16.0 if want.y > room else 0.0), minf(want.y, room))
+	reset_size()
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 
 ## Shows the choices as they stand.
 func fill(at_level: int) -> void:

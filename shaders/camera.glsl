@@ -22,7 +22,8 @@ layout(push_constant, std430) uniform P {
 	float grain;
 	float time;
 	float near;
-	vec2 spare;
+	vec2 lens;        // how wide the view is: half its width and height a metre off
+	vec4 back[3];     // from the camera as it is to the camera as it was a frame ago (rows)
 } p;
 
 float hash(vec2 q) {
@@ -32,6 +33,18 @@ float hash(vec2 q) {
 // The way a dot went in this frame, in dots, no longer than a tile.
 vec2 speed(vec2 uv) {
 	vec2 v = textureLod(speed_tex, uv, 0.0).xy;
+	if (v.x <= -0.99 && v.y <= -0.99) {
+		// The engine leaves whatever stands still at (-1, -1): only the camera moves it, so its depth tells
+		// where it was.
+		float z = min(p.near / max(textureLod(depth_tex, uv, 0.0).r, 0.000001), 100000.0);
+		vec4 here = vec4((uv.x * 2.0 - 1.0) * p.lens.x * z, (1.0 - uv.y * 2.0) * p.lens.y * z, -z, 1.0);
+		vec3 was = vec3(dot(p.back[0], here), dot(p.back[1], here), dot(p.back[2], here));
+		if (was.z > -0.01) {
+			return vec2(0.0);
+		}
+		vec2 then = vec2(was.x / (-was.z * p.lens.x), -was.y / (-was.z * p.lens.y)) * 0.5 + 0.5;
+		v = uv - then;
+	}
 	if (any(isnan(v)) || any(isinf(v)) || max(abs(v.x), abs(v.y)) > 1.0) {
 		return vec2(0.0);
 	}

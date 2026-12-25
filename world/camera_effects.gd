@@ -10,7 +10,13 @@ var _shutter := 0.0
 var _fringe := 0.0
 var _vignette := 0.0
 var _grain := 0.0
+static var steady := false      # the shutter as at a good frame rate, however slow it is drawn (for pictures)
 var _rd: RenderingDevice
+var _was := Transform3D()      # the camera a frame ago
+var _seen := -10
+var _back := PackedFloat32Array()
+var _lens := Vector2.ONE
+var _cut := true
 var _shader := RID()
 var _pipe := RID()
 var _near_far: RID      # sampler: nearest
@@ -69,13 +75,23 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var speed := buffers.get_velocity_texture() if _shutter > 0.0 else kept
 	if not speed.is_valid():
 		speed = kept
-	var near := data.get_render_scene_data().get_cam_projection().get_z_near()
+	var scene := data.get_render_scene_data()
+	var near := scene.get_cam_projection().get_z_near()
+	_lens = scene.get_cam_projection().get_viewport_half_extents().abs() / near      # (the engine turns the view over)
+	var cam := scene.get_cam_transform()
+	var frame := Engine.get_frames_drawn()
+	_cut = frame - _seen > 2 or cam.origin.distance_to(_was.origin) > 4.0      # another view altogether: nothing moved
+	var m := _was.affine_inverse() * cam
+	_back = PackedFloat32Array([m.basis.x.x, m.basis.y.x, m.basis.z.x, m.origin.x, m.basis.x.y, m.basis.y.y, m.basis.z.y, m.origin.y, m.basis.x.z, m.basis.y.z, m.basis.z.z, m.origin.z])
+	_was = cam
+	_seen = frame
 	_rd.draw_command_begin_label("Camera effects", Color.WHITE)
 	_pass(0, size, near, colour, depth, speed, around, kept, size)
-	if _shutter > 0.0 and speed != kept:
+	var moves := _shutter > 0.0 and speed != kept and not _cut
+	if moves:
 		_pass(1, size, near, kept, depth, speed, around, fastest, tiles)
 		_pass(2, size, near, kept, depth, speed, fastest, around, tiles)
-	_pass(3, size, near, kept, depth, speed, around, colour, size, speed != kept)
+	_pass(3, size, near, kept, depth, speed, around, colour, size, moves)
 	_rd.draw_command_end_label()
 
 func _pass(no: int, size: Vector2i, near: float, colour: RID, depth: RID, speed: RID, tile: RID, out: RID, over: Vector2i, blur := true) -> void:
@@ -93,8 +109,8 @@ func _pass(no: int, size: Vector2i, near: float, colour: RID, depth: RID, speed:
 	o.add_id(out)
 	uses.append(o)
 	# On a slow frame things have gone far: the shutter never stands open longer than at 30 frames a second.
-	var open := _shutter * minf(1.0, Engine.get_frames_per_second() / 30.0) if blur else 0.0
-	var push := PackedFloat32Array([size.x, size.y, 0.0, 0.0, open, _fringe, _vignette, _grain, fmod(Time.get_ticks_msec() / 1000.0, 1000.0), near, 0.0, 0.0]).to_byte_array()
+	var open := _shutter * (1.0 if steady else minf(1.0, Engine.get_frames_per_second() / 30.0)) if blur else 0.0
+	var push := PackedFloat32Array([size.x, size.y, 0.0, 0.0, open, _fringe, _vignette, _grain, fmod(Time.get_ticks_msec() / 1000.0, 1000.0), near, _lens.x, _lens.y] + Array(_back)).to_byte_array()
 	push.encode_s32(8, no)
 	push.encode_s32(12, TILE)
 	var list := _rd.compute_list_begin()
