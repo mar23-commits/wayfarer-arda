@@ -18,11 +18,14 @@
 ##   strike metres degrees     a stroke of lightning, so far off, that way round from where you look (+ is right)
 ##   breath n                  so much Breath left
 ##   hurt n                    a blow taken
+##   wear id                   given a piece of gear, and it is put on
+##   skill id n                so much of a skill
+##   trade shop                a trader's board (core/traders.gd)
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
 const KEYS := {"w": KEY_W, "a": KEY_A, "s": KEY_S, "d": KEY_D, "shift": KEY_SHIFT, "space": KEY_SPACE, "e": KEY_E, "r": KEY_R,
-	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "y": KEY_Y, "enter": KEY_ENTER,
+	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "y": KEY_Y, "i": KEY_I, "k": KEY_K, "enter": KEY_ENTER,
 	"1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4, "5": KEY_5}
 
 static func run(main: Node, path: String, out: String) -> void:
@@ -126,6 +129,16 @@ static func run(main: Node, path: String, out: String) -> void:
 				hero.fighter.breath = float(a)
 			"hurt":        # a blow as heavy as said
 				hero.on_received(hero.fighter.receive(Fighter.Blow.POWER, float(a) / Fighter.DAMAGE[Fighter.Blow.POWER]))
+			"wear":
+				main.story.state.apply([{"give": a}])
+				Gear.put_on(a, main.story.state.items, main.story.state.worn)
+				hero.refresh()
+			"skill":
+				main.story.state.skills[a] = float(b)
+				hero.refresh()
+			"trade":
+				main.story.state.trades.append(a)
+				await _wait(main, 0.3)
 			"tale":
 				main.story.state.flags["tale"] = int(a)
 			"flag":
