@@ -59,7 +59,7 @@ func _process(_dt: float) -> void:
 		var sag := 0.05
 		var out := -1.0 if horse.global_basis.x.normalized().dot(from - horse.global_position) * side < 0.0 else 1.0
 		if rider and is_instance_valid(rider) and rider._skel:
-			var hand := rider._skel.find_bone("LeftHand" if side > 0.0 else "RightHand")
+			var hand := rider._skel.find_bone("LeftHand" if side > 0.0 or rider.is_drawn() else "RightHand")
 			to = rider._skel.get_global_transform_interpolated() * (rider._skel.get_bone_global_pose(hand) * Vector3(0, 0.07, 0))
 		else:
 			to = _skel.get_global_transform_interpolated() * (_skel.get_bone_global_pose(_neck).origin + (Saddle.to_skeleton(_skel).basis * Vector3(side * 0.02, 0.17, -0.02)))

@@ -180,7 +180,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if _drawing:
 				_cancel_draw()
 			fighter.end_block()
-			_body.stance = "guard" if _body.is_drawn() else ""
+			_at_rest()
 	if e is InputEventMouseButton and e.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			if e.button_index == MOUSE_BUTTON_LEFT:
@@ -192,7 +192,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			else:
 				_press_attack()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE:
+			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE and not riding:
 				fighter.start_block()
 				_body.stance = "block"
 				body_yaw = yaw
@@ -226,9 +226,13 @@ func _unhandled_input(e: InputEvent) -> void:
 						_body.set_bow_out(false)
 					else:
 						_body.set_drawn(not _body.is_drawn())
+						_at_rest()
 			KEY_B:
 				# Switch weapon: the bow from the back, or the sword from the hip.
-				if fighter.can_act() and not _drawing:
+				if riding:
+					last_art_note = "The bow needs both your hands: get down first."
+					_note_time = 2.5
+				elif fighter.can_act() and not _drawing:
 					if _body.is_bow_out():
 						_body.set_bow_out(false)
 						_body.set_drawn(true)
@@ -355,7 +359,7 @@ func get_off() -> void:
 	steed.reins.rider = null
 	steed.speed = 0.0
 	steed.mount.add_to_group("usable")
-	_body.stance = ""
+	_at_rest()
 	_body.position = Vector3.ZERO
 	_body.rotation = Vector3(0, body_yaw, 0)
 	var f := Vector3(-sin(steed.facing), 0, -cos(steed.facing))
@@ -422,12 +426,19 @@ func whistle() -> void:
 		_note_time = 2.5
 
 ## Fighting -------------------------------------------------------------------------------
+## How it stands when nothing is being done: in the saddle, on guard, or at ease.
+func _at_rest() -> void:
+	_body.stance = "ride" if riding else "guard" if _body.is_drawn() else ""
+
 func _press_attack() -> void:
-	if riding:
-		return
 	if not _body.is_drawn():
 		if fighter.can_act():
 			_body.set_drawn(true)
+			_at_rest()
+		return
+	if riding:      # from the saddle there is one blow, down to whichever side the foe is
+		if fighter.can_act() and fighter.start_blow(Fighter.Blow.QUICK):
+			_body.play_action("attack_quick", 0.2 / fighter.timing(Fighter.Blow.QUICK)[0], 0.08)
 		return
 	if not fighter.can_act():
 		return
@@ -505,7 +516,7 @@ func aim_point() -> Vector3:
 	return far
 
 func _dodge() -> void:
-	if not fighter.start_roll():
+	if riding or not fighter.start_roll():
 		return
 	var side := Input.get_axis("move_left", "move_right")
 	var basis := Basis(Vector3.UP, yaw)
@@ -607,7 +618,7 @@ func on_received(r: Dictionary) -> void:
 	if fighter.act == Fighter.Act.DOWN:
 		_body.play_action("fall", 1.0, 0.1, true)
 	elif fighter.act == Fighter.Act.STAGGER:
-		_body.stance = "guard" if _body.is_drawn() else ""
+		_at_rest()
 		_body.play_action("stagger", 1.2)
 	else:
 		_body.play_action("hit", 1.0)

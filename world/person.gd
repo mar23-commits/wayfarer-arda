@@ -189,7 +189,15 @@ func _settle_cloth(now: Vector3, behind: Vector3, dt: float) -> void:
 	_was = now
 
 var _room: SkirtRoom
-var astride: Pony        # the horse this one is riding (world/reins.gd)
+var astride: Pony:       # the horse this one is riding (world/reins.gd)
+	set(horse):
+		astride = horse
+		if horse and _skel and not _skel.has_node("SeatedLegs"):
+			var legs := SeatedLegs.new()
+			legs.name = "SeatedLegs"
+			legs.rider = self
+			_skel.add_child(legs)
+			_skel.move_child(legs, 0)      # (before the cloth, which hangs from it)
 func _add_springs(sk: Skeleton3D) -> void:
 	var chains := spring_chains(sk)
 	if chains.is_empty():

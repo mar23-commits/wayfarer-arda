@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help", "test_fighting_from_the_saddle",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5244,6 +5244,7 @@ func test_cloaks_hang_behind() -> void:
 	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP):\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
 	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
 		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
+	check(FileAccess.get_file_as_string("res://shaders/terrain.gdshader").contains("mix(0.03, 0.1,"), "dry turf and earth do not go white towards the sun")
 
 ## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
 ## on the twig, every twig starts at the middle of the lower edge, and that edge is held on a limb
@@ -6221,6 +6222,39 @@ func test_hints_come_when_they_help() -> void:
 			given[k[0]] = true
 	for one: Array in Hints.ALL:
 		check(one[1].length() < 110, "%s: a line, not a page" % one[0])
+
+## From the saddle one strikes to either side, harder at a gallop, and a horse at speed knocks men down.
+func test_fighting_from_the_saddle() -> void:
+	var on := Vector2(0, -1)
+	check(Riding.strikes(Vector2.ZERO, on, Vector2(1.8, -0.4)) and Riding.strikes(Vector2.ZERO, on, Vector2(-1.8, 0.6)), "to the right hand and the left")
+	check(not Riding.strikes(Vector2.ZERO, on, Vector2(0.1, 1.9)) and not Riding.strikes(Vector2.ZERO, on, Vector2(0, -3.0)), "not over the tail, nor out of reach")
+	check(Riding.weight(0.0) == 1.0 and Riding.weight(Riding.GALLOP) > 1.8, "a blow at the gallop is heavier")
+	check(Riding.tramples(Vector2.ZERO, on, Vector2(0.3, -1.4), Riding.GALLOP) and not Riding.tramples(Vector2.ZERO, on, Vector2(0.3, -1.4), Riding.WALK) and not Riding.tramples(Vector2.ZERO, on, Vector2(1.7, 0.0), Riding.GALLOP), "ridden down at speed, in its way")
+	var foe := Fighter.new()
+	var r := foe.receive(Fighter.Blow.POWER, Riding.TRAMPLES / Fighter.DAMAGE[Fighter.Blow.POWER])
+	check(is_equal_approx(r.damage, Riding.TRAMPLES) and foe.act == Fighter.Act.STAGGER, "and off his feet")
+	# The legs keep their seat through a blow.
+	var horse := Pony.new()
+	var rider := Person.new()
+	var sk := Skeleton3D.new()
+	for part: String in SeatedLegs.PARTS:
+		sk.add_bone(part)
+	sk.add_bone("RightArm")
+	rider.astride = horse
+	var legs := SeatedLegs.new()
+	legs.rider = rider
+	var knee := sk.find_bone("LeftLeg")
+	var bent := Quaternion(Vector3.RIGHT, 1.1)
+	sk.set_bone_pose_rotation(knee, bent)
+	legs.settle(sk)
+	rider.action = "attack_quick"
+	sk.set_bone_pose_rotation(knee, Quaternion())
+	sk.set_bone_pose_rotation(sk.find_bone("RightArm"), Quaternion(Vector3.UP, 0.7))
+	legs.settle(sk)
+	check(sk.get_bone_pose_rotation(knee).is_equal_approx(bent), "the knee stays bent round the horse")
+	check(sk.get_bone_pose_rotation(sk.find_bone("RightArm")).is_equal_approx(Quaternion(Vector3.UP, 0.7)), "while the arm strikes")
+	for n: Node in [legs, sk, rider, horse]:
+		n.free()
 
 ## Nobody walks along the bed of a river: deep water turns the wader back, at every river in the land.
 func test_deep_water_turns_back() -> void:

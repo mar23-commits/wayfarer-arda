@@ -226,14 +226,25 @@ func _physics_process(dt: float) -> void:
 		for f in foes:
 			if f.is_down() or not f.visible:
 				continue
-			if Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
-				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not f.alerted and hero.sneaking)
+			var mounted: bool = hero.riding
+			if Riding.strikes(hp, fwd, f.ground_pos()) if mounted else Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
+				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage * (Riding.weight(hero.steed.speed) if mounted else 1.0), not f.alerted and hero.sneaking)
 				if r.attacker_staggers:
 					hero.on_staggered()
 				f.react(r)
 		for g in game:
-			if is_instance_valid(g) and not g.is_down() and Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3):
+			if is_instance_valid(g) and not g.is_down() and (Riding.strikes(hp, fwd, g.ground_pos()) if hero.riding else Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3)):
 				g.react(g.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not g.alerted and hero.sneaking))
+	# The hero's horse, ridden at them.
+	if hero.riding and hero.steed.speed >= Riding.TRAMPLE:
+		var on := Vector2(-sin(hero.steed.facing), -cos(hero.steed.facing))
+		for f in foes:
+			if f.is_down() or not f.visible or not f.alerted or time - float(f.get_meta("ridden_down", -9.0)) < 2.0:
+				continue
+			if Riding.tramples(hp, on, f.ground_pos(), hero.steed.speed):
+				f.set_meta("ridden_down", time)
+				Sounds.play("hit_body", f.global_position + Vector3.UP)
+				f.react(f.fighter.receive(Fighter.Blow.POWER, Riding.TRAMPLES / Fighter.DAMAGE[Fighter.Blow.POWER]))
 	# The foes' blades.
 	for f in foes:
 		if f is Wolf:

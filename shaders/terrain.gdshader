@@ -138,7 +138,9 @@ void fragment() {
 		nrm = mix(nrm, tri(rock_nrm, wpos, wnrm, 0.12, wx, wz).rgb, rock_w); rough = mix(rough, 0.75, rock_w);
 	}
 
-	float shine = 0.3 * (1.0 - forest_w);   // leaf litter has no sheen: it mirrored the sky, blue
+	// Dry ground has next to no sheen: towards a low sun turf and road went chalky white, with the blades
+	// green upon them (seen on the Road, 25 Dec 2026). Leaf litter has none: it mirrored the sky, blue.
+	float shine = mix(mix(0.03, 0.1, clamp(max(road_w, mud_w) - crown, 0.0, 1.0)), 0.2, rock_w) * (1.0 - forest_w);
 	if (wet > 0.0) {
 		float bare = clamp(max(max(road_w, mud_w), path * 0.8) - crown, 0.0, 1.0) * (1.0 - rock_w);
 		alb *= mix(1.0, mix(0.82, 0.58, max(bare, rock_w)), wet);
@@ -148,6 +150,7 @@ void fragment() {
 		alb = mix(alb, alb * 0.45, pool);
 		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), pool);
 		rough = mix(rough, 0.06, pool);
+		shine = mix(shine, 0.16, wet * (1.0 - forest_w));
 		shine = mix(shine, 0.26, max(pool, bare * wet * 0.4));
 	}
 

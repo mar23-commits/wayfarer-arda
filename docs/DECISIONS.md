@@ -527,3 +527,5 @@ What was decided and why. Newest first.
 - **The first page's picture** is our own: the Prancing Pony at sunset, taken with `tools/land_shot.gd` (160,60 looking 60,-10, 17:24).
 - **Hints, not a manual** (25 Dec 2026): `core/hints.gd` holds each hint, the facts it waits for and when it is learnt; `world/hint_card.gd` shows it at the left. Kept with the player's settings, not the save. All the keys are on the page H opens (and the menu's Keys). Esc opens the menu at once.
 - **Dusk and night**: an afterglow after sunset, stars first when the sun is 5 degrees down, all of them in full dark; the ground always has a little light (`world/sky_rig.gd`), tested for every half hour.
+- **From the saddle** (25 Dec 2026): sword only, one quick blow to either side (2.5 m, not over the tail), up to 1.9 times as heavy at a gallop; a horse at 6 m/s or more knocks alerted foes down. `world/seated_legs.gd` holds hips and legs in the saddle through any standing move. The bow needs both hands on foot.
+- **Dry ground has almost no sheen** (`shaders/terrain.gdshader`): 0.03 on turf, 0.1 on bare earth; only wet ground shines.

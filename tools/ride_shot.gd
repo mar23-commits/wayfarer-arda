@@ -1,5 +1,5 @@
 ## Renders a rider on a horse, as the Last Bridge sets them (world/last_bridge_riders.gd), from the
-## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate] [horse size] [seat] [back] [frames]
+## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate] [horse size] [seat] [back] [frames] [move] [frames of it]
 extends SceneTree
 
 class StillHorse extends Pony:
@@ -54,9 +54,18 @@ func _init() -> void:
 	Saddle.put_on(horse)
 	Reins.on(horse, rider)
 	cam.look_at(Vector3(0, 1.3, 0))
+	if a.size() > 8:      # [move] made in the saddle, that many frames from its start
+		rider.give_sword()
+		rider.set_drawn(true)
+		rider.stance = "ride"
 	for i in int(a[7]) if a.size() > 7 else 40:
 		rider.animate(1.0 / 30.0, rate, false, true)
 		await process_frame
+	if a.size() > 8 and a[8] != "":
+		rider.play_action(a[8], 1.0, 0.08)
+		for i in int(a[9]):
+			rider.animate(1.0 / 30.0, rate, false, true)
+			await process_frame
 	await RenderingServer.frame_post_draw
 	get_root().get_texture().get_image().save_png(a[1])
 	print("saved ", a[1])

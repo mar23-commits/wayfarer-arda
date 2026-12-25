@@ -37,7 +37,7 @@ vec3 sky_colour(vec3 dir, vec3 sd) {
 	// The long afterglow, once the sun is under: deep blue overhead, paler low down, warm where it went.
 	float after = smoothstep(-0.32, -0.02, sun_h) * (1.0 - day);
 	c += mix(vec3(0.11, 0.115, 0.17), vec3(0.02, 0.045, 0.125), pow(up, 0.5)) * after;
-	c += vec3(0.42, 0.17, 0.06) * toward * pow(1.0 - up, 4.0) * after;
+	c += vec3(0.42, 0.17, 0.06) * toward * pow(max(1.0 - up, 0.0), 4.0) * after;
 	// Glow round the sun.
 	float mu = max(dot(dir, sd), 0.0);
 	c += vec3(1.0, 0.85, 0.6) * pow(mu, 12.0) * 0.5 * day;
@@ -63,7 +63,7 @@ vec3 stars(vec3 dir) {
 		vec3 at = cell + 0.5 + 0.25 * (vec3(hash(cell + 7.1), hash(cell + 3.7), hash(cell + 11.3)) - 0.5);
 		if (abs(length(at) - SHELL) < 0.32) {      // (only cells the dome goes well through: none is cut off)
 			float off = length(d - normalize(at)) * 1000.0;
-			float great = pow(hash(cell + 19.9), 9.0);
+			float great = pow(max(hash(cell + 19.9), 0.0), 9.0);
 			float wide = 0.75 + 0.55 * great;
 			float shine = (0.09 + 1.9 * great) * (0.85 + 0.15 * sin(TIME * (1.5 + fract(s * 91.0) * 3.0) + s * 400.0));
 			c += mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.87, 1.0), hash(cell + 5.3)) * shine * exp(-off * off / (wide * wide));

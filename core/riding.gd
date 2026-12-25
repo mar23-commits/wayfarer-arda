@@ -21,6 +21,23 @@ const HEARS := 160.0            # it comes on its own feet from this near; from 
 const PRICE := 30
 const SIZE := 0.94              # of the full-grown horse: a cob, strong and not tall
 
+const SWORD := 2.5             # metres a blow reaches from the saddle, leaning out
+const BEHIND := 125.0          # degrees either side of the horse's head: not over its tail
+const CHARGE := 0.9            # a blow at the gallop is this much heavier
+const TRAMPLE := 6.0           # from this speed a horse knocks a man off his feet
+const TRAMPLES := 14.0         # what it does to them
+const BREADTH := 1.25          # metres from the hero: in the horse's way
+
+## Whether a foe at `to` can be struck from the saddle at `from`, the horse facing `ahead`.
+static func strikes(from: Vector2, ahead: Vector2, to: Vector2) -> bool:
+	return from.distance_to(to) <= SWORD and Fighter.in_arc(from, ahead, to, SWORD, BEHIND)
+
+static func weight(speed: float) -> float:
+	return 1.0 + CHARGE * clampf(absf(speed) / GALLOP, 0.0, 1.0)
+
+static func tramples(from: Vector2, ahead: Vector2, to: Vector2, speed: float) -> bool:
+	return speed >= TRAMPLE and Fighter.in_arc(from, ahead, to, BREADTH + 0.6, 50.0)
+
 ## The speed asked for: forward input -1..1 (positive ahead), whether it is urged on or held to a walk.
 static func wanted(ahead: float, urged: bool, held: bool) -> float:
 	if ahead > 0.1:
