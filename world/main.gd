@@ -34,11 +34,24 @@ var homes: Homes
 var journal: JournalPage
 var herds: Herds
 var birds: Birds
+var saves: SaveKeeper
+var map: MapPage
+
+const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
+
+## A person at the game is asked which tale to go on with; a run for tests or pictures is not.
+func _wants_title() -> bool:
+	return not TitlePage.chosen and DisplayServer.get_name() != "headless" and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot"))
 
 func _ready() -> void:
 	HudLook.fit(get_window())
 	_build_ui()
 	print("[main] start")
+	for a in OS.get_cmdline_user_args():      # --take=journey:kind, that save without asking
+		if a.begins_with("--take="):
+			SaveKeeper.start = SaveGame.read(a.trim_prefix("--take=").get_slice(":", 0), a.get_slice(":", 1))
+	if _wants_title():
+		await TitlePage.ask(self)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not heights.load_baked():
@@ -50,6 +63,9 @@ func _ready() -> void:
 		mask_img.decompress()
 	sky = SkyRig.new()
 	add_child(sky)
+	var saved: Dictionary = SaveKeeper.start
+	if not saved.is_empty():
+		SaveGame.put_clock(sky.clock, saved.clock)
 	terrain = TerrainWorld.new()
 	add_child(terrain)
 	terrain.setup(heights)
@@ -123,6 +139,9 @@ func _ready() -> void:
 	walker.world_root = self
 	# Chapter 1: the story's people, Ulbert's band in the Chetwood, and the quests.
 	story = Story.new()
+	if not saved.is_empty():      # before anything of the story is built from it
+		SaveGame.put_story(story.state, saved.story)
+		fights.fallen = SaveGame.whole(saved.get("fallen", {}))
 	add_child(story)
 	story.arrows = arrows
 	story.setup(heights, walker, fights)
@@ -271,6 +290,17 @@ func _ready() -> void:
 	walker.journal_requested.connect(func():
 		if not talk_page.is_open() and not menu.is_open():
 			journal.toggle())
+	map = MapPage.new()
+	map.hud = hud
+	map.hero = walker
+	map.story = story
+	map.may_travel = _may_travel
+	map.travel.connect(_travel)
+	add_child(map)
+	walker.map_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open() and not journal.is_open():
+			map.toggle())
+	walker.came_to.connect(_come_to)
 	talk_page.closed.connect(func(farewell: String):
 		walker.end_talk()
 		hud.visible = true
@@ -303,13 +333,113 @@ func _ready() -> void:
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)
 	walker.body_yaw = walker.yaw
+	saves = SaveKeeper.new()
+	add_child(saves)
+	saves.setup(self)
+	saves.set_process(false)
+	if not saved.is_empty():
+		saves.put_hero(saved)
+	else:
+		hud.say(OPENING, 14.0)
+	menu.save_asked.connect(func():
+		var why := saves.not_now()
+		if why == "":
+			why = "Saved: " + SaveGame.line(saves.data()) if saves.save("hand") else "The save could not be written. Is the disk full?"
+		menu.say(why))
+	menu.title_asked.connect(func():
+		saves.save("auto")
+		SaveKeeper.leave(get_tree()))
+	menu.leave_asked.connect(func():
+		saves.save("auto")
+		get_tree().quit())
 	terrain.focus = walker.global_position
 	print("[main] world built")
 	while not terrain.near_ready():
 		await get_tree().process_frame
 	_loading.visible = false
 	_ready_done = true
+	saves.set_process(TitlePage.chosen)      # (a run for pictures leaves the player's saves alone)
 	_maybe_screenshot()
+
+## The hero's own horse, standing at p.
+func give_horse(p: Vector2, facing: float) -> void:
+	if walker.steed == null:
+		walker.steed = Steed.make(self, heights, walker, p, facing)
+
+## Bought from Brannock (core/quest_book.gd): it is led out to stand before his stable.
+func _bought_horse() -> void:
+	if walker.steed == null and story.state.flags.has("own_horse") and not story.stable.is_empty():
+		var out := Vector2(sin(story.stable.facing), cos(story.stable.facing))
+		var side := Vector2(out.y, -out.x)
+		give_horse(story.stable.pos + out * 4.2 - side * 1.6, atan2(-side.x, -side.y))
+
+## Why the hero cannot set out on a long walk now, or "".
+func _may_travel() -> String:
+	if fights.any_fighting() or walker.fighter.act == Fighter.Act.DOWN:
+		return "Not with a fight on your heels."
+	if sky.indoors:
+		return "Go outside first."
+	return ""
+
+## Back on foot to a place already found (core/travels.gd): the walk is not played, but its hours pass.
+func _travel(id: String) -> void:
+	if _may_travel() != "" or not hud.found_ids.has(id):
+		return
+	var here := Vector2(walker.global_position.x, walker.global_position.z)
+	var to: Vector2 = hud.found_ids[id]
+	var mounted := walker.riding
+	await _dark(1.0)
+	Travels.pass_time(sky.clock, Travels.hours(here, to, mounted))
+	if mounted:
+		walker.get_off()
+	await _stand(to)
+	if mounted:
+		walker.steed.global_position = walker.global_position
+		walker.get_on(walker.steed)
+	# Facing the place.
+	for pl: Dictionary in Places.all():
+		if pl.id == id:
+			var look: Vector2 = pl.pos - to
+			if look.length() > 1.0:
+				walker.yaw = atan2(-look.x, -look.y)
+				walker.body_yaw = walker.yaw
+				if mounted:
+					walker.steed.facing = walker.yaw
+			hud.say("%s to %s." % ["You come in the %s" % SaveGame.part_of_day(sky.clock.hour) if SaveGame.part_of_day(sky.clock.hour) != "night" else "You come at night", pl.name], 5.0)
+	await _dark(0.0)
+
+## After a fall: found by the wayside and carried to the nearest place with folk that the hero knows.
+func _come_to() -> void:
+	var p := Vector2(walker.global_position.x, walker.global_position.z)
+	var to := Travels.shelter(p, hud.found_ids)
+	await _dark(1.0)
+	Travels.pass_time(sky.clock, 8.0)
+	await _stand(Vector2(walker.spawn.x, walker.spawn.z) if to.is_empty() else hud.found_ids[to.id])
+	hud.say("You wake with an aching head by the way%s. Somebody has bound your hurts and gone on, and left you your things." % ("" if to.is_empty() else " to %s" % to.name), 8.0)
+	await _dark(0.0)
+
+func _stand(p: Vector2) -> void:
+	walker.velocity = Vector3.ZERO
+	walker.global_position = Vector3(p.x, heights.height(p.x, p.y) + 0.1, p.y)
+	terrain.focus = walker.global_position
+	await get_tree().process_frame
+	while not terrain.near_ready():
+		await get_tree().process_frame
+
+var _curtain: ColorRect
+func _dark(a: float) -> void:
+	if _curtain == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 4
+		add_child(layer)
+		_curtain = ColorRect.new()
+		_curtain.color = Color(0, 0, 0, 0)
+		_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_curtain)
+	var tw := create_tween()
+	tw.tween_property(_curtain, "color:a", a, 0.4)
+	await tw.finished
 
 ## For checking the look without a person at the keys:
 ## Someone of Bree or its villages, wherever this hour has them (--folk=i).
@@ -530,6 +660,7 @@ func _process(_dt: float) -> void:
 	if not _ready_done:
 		return
 	terrain.focus = walker.cam.global_position
+	_bought_horse()
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
 	shire.set_night(night)
@@ -607,7 +738,7 @@ func _build_ui() -> void:
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
 	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   Q eat a meal   H hide this"
+	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   Q eat a meal   J journal   M map   V whistle for your horse   H hide this"
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.position = Vector2(12, -56)
 	_help.add_theme_color_override("font_shadow_color", Color.BLACK)

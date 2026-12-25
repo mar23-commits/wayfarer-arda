@@ -510,3 +510,16 @@ What was decided and why. Newest first.
   make every arrow stray), and those without work go indoors from the rain.
 - The HUD and pages keep the same share of the view on every screen (`HudLook.scale_for`), drawn for 1080 lines.
 - Every picture is packed for the graphics card with smaller copies (a test checks it).
+- **Saves** (`core/save_game.gd`, `world/save_keeper.gd`): JSON with a version; `up_to_date` is where old saves are brought forward, so a
+  change to what a save holds needs a step there. Each journey has two, one the game writes (every three minutes, soon after a quest
+  moves, on leaving) and one by hand. Never in a fight or a talk; saved inside a house, one is put on its doorstep. The world is always
+  built from the state, never from the save's own picture of it, so a new event in the tale must be able to start from its flags alone
+  (`Story._restore` holds the few that cannot). Going to another tale starts the game anew: two lands at once do not fit in memory.
+- **The map** (M, `world/map_page.gd`): our own land painted by our own tool (`tools/map`), bare where the hero has not been. One goes back
+  on foot, or in the saddle, to places already found, to the very spot where they were found, and the walk's hours pass; the tale's
+  date waits as always. No food is asked for yet. Towns not yet seen show as a "?".
+- **After a fall** the hero wakes eight hours later, a little hurt, by the nearest place with folk that they know (it was the start of
+  the game, wherever they fell). Nothing is lost.
+- **Riding**: a cob from Brannock for 30 pennies. E mounts and gets down, V whistles, W canters, Shift gallops, Ctrl holds it to a walk.
+  No fighting from the saddle yet. Saddle, cloth and headstall are cut from the horse's own mesh (`world/saddle.gd`).
+- **Deep water** turns the hero back at the chest (`core/waters.gd`). Swimming (spec section 9) waits for a swimming move.

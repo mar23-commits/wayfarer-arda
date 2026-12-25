@@ -6,6 +6,9 @@ extends CanvasLayer
 signal quality_changed(level: int)
 signal fov_changed(fov: float)
 signal sensitivity_changed(s: float)
+signal save_asked              # answered through say()
+signal title_asked
+signal leave_asked
 
 var _panel: PanelContainer
 var _paused_label: Label
@@ -13,7 +16,8 @@ var _quality: OptionButton
 var _fov: HSlider
 var _fov_val: Label
 var _sens: HSlider
-var _full: CheckBox
+var _full: CheckButton
+var _said: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -24,6 +28,7 @@ func _ready() -> void:
 	_paused_label.add_theme_color_override("font_color", Color(0.93, 0.86, 0.68))
 	_paused_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	_paused_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_paused_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_paused_label.position.y = 80
 	_paused_label.visible = false
 	add_child(_paused_label)
@@ -37,6 +42,8 @@ func _ready() -> void:
 	sb.set_content_margin_all(28)
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH      # (else it hangs down and right of the middle)
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_panel.visible = false
 	add_child(_panel)
 	var v := VBoxContainer.new()
@@ -91,7 +98,7 @@ func _ready() -> void:
 			SettingsStore.set_value(one[1], x))
 		v.add_child(_row(one[0], s))
 
-	_full = CheckBox.new()
+	_full = CheckButton.new()
 	_full.toggled.connect(func(on):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 		SettingsStore.set_value("fullscreen", on))
@@ -105,10 +112,21 @@ func _ready() -> void:
 	resume.pressed.connect(close)
 	var quit := Button.new()
 	quit.text = "Leave the game"
-	quit.pressed.connect(func(): get_tree().quit())
-	buttons.add_child(resume)
-	buttons.add_child(quit)
+	quit.pressed.connect(func(): leave_asked.emit())
+	var keep := Button.new()
+	keep.text = "Save"
+	keep.pressed.connect(func(): save_asked.emit())
+	var tales := Button.new()
+	tales.text = "Other tales"
+	tales.pressed.connect(func(): title_asked.emit())
+	for b: Button in [resume, keep, tales, quit]:
+		buttons.add_child(b)
 	v.add_child(buttons)
+	_said = Label.new()
+	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_said.add_theme_color_override("font_color", Color(0.93, 0.86, 0.68))
+	v.add_child(_said)
 
 func _row(label: String, control: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -131,7 +149,12 @@ func sync(quality: int, fov: float, sens: float) -> void:
 func is_open() -> bool:
 	return _panel.visible or _paused_label.visible
 
+## A line under the buttons (whether the game was saved).
+func say(what: String) -> void:
+	_said.text = what
+
 func open_settings() -> void:
+	say("The game saves itself as you go.")
 	_paused_label.visible = false
 	_panel.visible = true
 	_stop()

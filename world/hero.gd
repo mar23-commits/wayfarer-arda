@@ -10,6 +10,8 @@ extends CharacterBody3D
 signal pause_requested
 signal menu_requested
 signal journal_requested
+signal map_requested
+signal came_to                 # on their feet again after a fall (world/main.gd says where)
 
 const STAND_HEIGHT := 1.8
 const SNEAK_HEIGHT := 1.2
@@ -17,6 +19,7 @@ const EYE := 1.66
 const EYE_SNEAK := 1.12
 const MAX_ZOOM := 7.0
 const DEFAULT_ZOOM := 3.2
+const COMES_TO := 0.6         # of full health, on waking after a fall
 
 var mouse_sensitivity := 1.0
 var yaw := 0.0          # camera yaw
@@ -63,6 +66,9 @@ var _heal_rate := 0.0
 var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
 var _note_time := 0.0
 ## What E would use now (spec section 8), and the prompt for it ("" when nothing).
+var steed: Steed               # the hero's own horse, once bought; ridden with E, whistled for with V
+var riding := false
+var _seat_up := 0.0            # the camera rises into the saddle and down again
 var current_use: Usable
 var use_prompt := ""
 const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
@@ -232,8 +238,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				_dodge()
 			KEY_J:
 				journal_requested.emit()
+			KEY_M:
+				map_requested.emit()
+			KEY_V:
+				whistle()
 			KEY_E:
-				if current_use and fighter.can_act():
+				if riding:
+					get_off()
+				elif current_use and fighter.can_act():
 					current_use.use(self)
 			_:
 				if ART_KEYS.has(e.physical_keycode):
@@ -257,6 +269,9 @@ func _physics_process(dt: float) -> void:
 	_shape.height = move_toward(_shape.height, target_h, dt * 3.0)
 	_col.position.y = _shape.height * 0.5
 	_fight_step(dt)
+	if riding:
+		_ride(dt, input)
+		return
 	var dir := HeroMotion.move_direction(input, yaw)
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
@@ -270,6 +285,7 @@ func _physics_process(dt: float) -> void:
 	if fighter.act == Fighter.Act.ROLL:
 		horiz = _roll_dir * HeroMotion.DODGE_SPEED
 	var accel := 14.0 if is_on_floor() else 3.0
+	horiz = _wade(horiz)
 	velocity.x = move_toward(velocity.x, horiz.x, accel * dt * maxf(spd, HeroMotion.WALK))
 	velocity.z = move_toward(velocity.z, horiz.z, accel * dt * maxf(spd, HeroMotion.WALK))
 	if is_on_floor():
@@ -295,8 +311,120 @@ func _physics_process(dt: float) -> void:
 	_body.animate(dt, ground_speed, sneaking, is_on_floor())
 	_ground_speed = ground_speed
 
+## Deep water turns one back (core/waters.gd), unless on a bridge or a boat above it.
+func _wade(v: Vector3) -> Vector3:
+	if hm == null or _bridged() or v.length() < 0.01 or not sky_over():
+		return v
+	var at := Vector2(global_position.x, global_position.z)
+	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	var d := Waters.depth(at, land.call(at))
+	var ahead := Vector2(v.x, v.z).normalized() * 0.5
+	var free := Waters.wade(at, ahead, land)
+	if free == ahead:
+		return v * Waters.drag(d)
+	last_art_note = "The water is too deep here."
+	_note_time = 1.5
+	return Vector3(free.x, 0, free.y) * 2.0 * Vector2(v.x, v.z).length() * Waters.drag(d)
+
+## Riding ---------------------------------------------------------------------------------
+func get_on(s: Steed) -> void:
+	if riding or not fighter.can_act() or not sky_over():
+		return
+	steed = s
+	riding = true
+	s.ridden = true
+	s.reins.rider = _body
+	s.coming = false
+	s.mount.remove_from_group("usable")
+	_cancel_draw()
+	_body.set_bow_out(false)
+	_body.set_drawn(false)
+	_body.stance = "ride"
+	sneaking = false
+	global_position = Vector3(s.global_position.x, s.global_position.y + 0.05, s.global_position.z)
+	velocity = Vector3.ZERO
+	body_yaw = s.facing
+	reset_physics_interpolation()
+
+## Down on the near side, or wherever there is room.
+func get_off() -> void:
+	if not riding:
+		return
+	riding = false
+	steed.ridden = false
+	steed.reins.rider = null
+	steed.speed = 0.0
+	steed.mount.add_to_group("usable")
+	_body.stance = ""
+	_body.position = Vector3.ZERO
+	_body.rotation = Vector3(0, body_yaw, 0)
+	var f := Vector3(-sin(steed.facing), 0, -cos(steed.facing))
+	var left := Vector3(f.z, 0, -f.x)
+	for off: Vector3 in [left, -left, -f * 1.6, Vector3.ZERO]:
+		var way := off * 1.05
+		if not test_move(global_transform.translated(Vector3.UP * 0.3), way):
+			global_position += way
+			break
+	if hm:
+		global_position.y = maxf(global_position.y, hm.height(global_position.x, global_position.z) + 0.05)
+	reset_physics_interpolation()
+
+## Out under the sky (the insides lie deep under their houses).
+func sky_over() -> bool:
+	return hm == null or global_position.y > hm.height(global_position.x, global_position.z) - 8.0
+
+func _ride(dt: float, input: Vector2) -> void:
+	if fighter.act == Fighter.Act.DOWN:
+		get_off()
+		return
+	var want := Riding.wanted(-input.y, Input.is_action_pressed("sprint"), sneaking) * ground_factor * (1.0 - 0.88 * dread)
+	if input.length() > 0.1 and input.y < 0.1:
+		var to := yaw + atan2(-input.x, -input.y if absf(input.y) > 0.1 else 0.35)
+		steed.facing = Riding.turn(steed.facing, to, steed.speed, dt)
+		if absf(input.y) <= 0.1:      # turned on the spot, or round as it slows
+			want = minf(maxf(steed.speed, 0.6), Riding.WALK)
+	steed.speed = Riding.gather(steed.speed, want, dt)
+	var f := Vector3(-sin(steed.facing), 0, -cos(steed.facing))
+	var p := global_position
+	if hm and absf(steed.speed) > 0.05 and not _bridged():
+		var on := p + f * signf(steed.speed) * 2.2
+		if not Riding.goes(hm.height(p.x, p.z), hm.height(on.x, on.z), 2.2, Waters.level_at(Vector2(on.x, on.z))):
+			steed.speed = move_toward(steed.speed, 0.0, 30.0 * dt)
+			if absf(steed.speed) < 0.5:
+				steed.speed = 0.0
+	velocity.x = f.x * steed.speed
+	velocity.z = f.z * steed.speed
+	velocity.y = 0.0 if is_on_floor() else velocity.y - HeroMotion.GRAVITY * dt
+	move_and_slide()
+	var went := Vector2(global_position.x - p.x, global_position.z - p.z).length() / maxf(dt, 0.001)
+	if went < absf(steed.speed) * 0.5:      # a wall, a tree: it stops
+		steed.speed = signf(steed.speed) * went
+	body_yaw = steed.facing
+	steed.go(global_position, dt)
+	var lean := steed.rotation.x
+	var seat := Mounts.SEAT * steed.size
+	_body.position = Basis.from_euler(Vector3(lean, body_yaw, 0)) * Vector3(0, seat, Mounts.SEAT_BACK * steed.size)
+	_body.rotation = Vector3(lean * 0.6, body_yaw, 0)
+	_body.animate(dt, clampf(absf(steed.speed) / 12.0 * (1.0 if absf(steed.speed) > 3.4 else 2.2), 0.05, 1.6), false, true)
+	_ground_speed = 0.0
+	_walked = 0.0
+
+## On a bridge or a floor above the land, where the land's own slope says nothing.
+func _bridged() -> bool:
+	return global_position.y > hm.height(global_position.x, global_position.z) + 0.6
+
+func whistle() -> void:
+	if steed == null or riding:
+		return
+	if sky_over():
+		steed.come()
+		last_art_note = "You whistle for your horse."
+		_note_time = 2.5
+
 ## Fighting -------------------------------------------------------------------------------
 func _press_attack() -> void:
+	if riding:
+		return
 	if not _body.is_drawn():
 		if fighter.can_act():
 			_body.set_drawn(true)
@@ -325,7 +453,7 @@ func _release_attack() -> void:
 		_body.action = ""
 
 func _press_bow() -> void:
-	if not fighter.can_act() or quiver <= 0:
+	if riding or not fighter.can_act() or quiver <= 0:
 		return
 	if fighter.act == Fighter.Act.BLOCK:
 		fighter.end_block()
@@ -410,6 +538,10 @@ func end_talk() -> void:
 
 ## Finds what E would use: near the hero's eyes, where the view points.
 func _find_use() -> void:
+	if riding:      # (E gets down)
+		current_use = null
+		use_prompt = ""
+		return
 	var list: Array = []
 	var nodes: Array = []
 	var eye := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
@@ -457,14 +589,15 @@ func _fight_step(dt: float) -> void:
 	if fighter.act == Fighter.Act.DOWN:
 		_down_time += dt
 		if _down_time > 5.0:
-			# Come to again on the Road (death and its cost come with the story stages).
-			global_position = spawn
+			if came_to.get_connections().is_empty():
+				global_position = spawn
 			velocity = Vector3.ZERO
-			fighter.health = fighter.health_max
+			fighter.health = fighter.health_max * COMES_TO
 			fighter.breath = Fighter.BREATH_MAX
 			fighter.act = Fighter.Act.IDLE
 			_body.action = ""
 			_down_time = 0.0
+			came_to.emit()
 
 ## A foe's blow reached the hero.
 func on_received(r: Dictionary) -> void:
@@ -506,6 +639,7 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	if absf(_zoom_smooth - zoom) < 0.01:
 		_zoom_smooth = zoom
 	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
+	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size if riding else 0.0, dt * 3.0)
 	var fp := is_first_person()
 	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
 	var b := HeroMotion.bob(_walked, ground_speed)
@@ -522,9 +656,9 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 		b = Vector2.ZERO
 	else:
 		_fp_eye = Vector3.ZERO
-		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y, 0)
+		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y + _seat_up, 0)
 	_pivot.rotation = Vector3(pitch, yaw, 0)
 	# Over the right shoulder in third person.
 	_arm.position = Vector3(0.5 * shoulder + b.x, 0.12 * shoulder, 0)
-	_arm.spring_length = _zoom_smooth
+	_arm.spring_length = _zoom_smooth + (1.5 * _seat_up if not fp else 0.0)
 	_body.visible = true

@@ -44,13 +44,15 @@ func _init() -> void:
 	rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	rider.rotation.y = horse.facing
 	var rate := float(a[3]) if a.size() > 3 else 0.15
-	if rate > 0.5:
-		horse._play("canter", 1.0)
+	if rate > 0.05:
+		horse._play("canter" if rate > 0.5 else "walk", 1.0)
 	var cam := Camera3D.new()
-	cam.fov = 35.0
+	cam.fov = 24.0
 	cam.position = Vector3(0, 1.5, 6.5)
 	root.add_child(cam)
 	await process_frame
+	Saddle.put_on(horse)
+	Reins.on(horse, rider)
 	cam.look_at(Vector3(0, 1.3, 0))
 	for i in 40:
 		rider.animate(1.0 / 30.0, rate, false, true)

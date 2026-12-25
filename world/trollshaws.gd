@@ -23,6 +23,9 @@ var _said := {}
 var _fire: Node3D
 var _was_in := {}
 static var start_at := -1.0     # pictures only (--party=seconds)
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, quests: QuestState, the_sky: SkyRig, info: Dictionary) -> void:
 	hm = heights

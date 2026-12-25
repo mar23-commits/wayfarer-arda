@@ -14,7 +14,9 @@ var _quest: Label
 var _compass: CompassBand
 var _found: Label
 var _found_time := 0.0
-var _found_ids := {}
+var found_ids := {}         # the places the hero has found (core/places.gd), and where they stood then
+var seen := Travels.nothing_seen()      # the land the map shows (core/travels.gd)
+var own_mark := Vector2.INF              # set on the map
 var _prompt: Label
 const MARGIN := 0.18     # text lines keep this share of the width clear on each side
 var _line: Label
@@ -131,6 +133,8 @@ func _text_line(size: int, font: Font = null) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Rule: no HUD line may run off the screen. Lines keep to the middle of the view and wrap.
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("outline_size", 6)      # (read over snow, stubble and sky alike)
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.035, 0.02, 0.7))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", font if font else HudLook.serif())
 	l.add_theme_font_size_override("font_size", size)
@@ -188,8 +192,10 @@ func _compass_step(dt: float) -> void:
 		_compass.night = sky.clock.is_night()
 		var d := Places.date(sky.clock.day_of_year)
 		_compass.date_text = "%d %s · %s" % [d[0], d[1], Places.season(sky.clock.day_of_year)]
-	for id in Places.newly_found(here, _found_ids):
-		_found_ids[id] = true
+	if not (sky and sky.indoors):
+		Travels.see(seen, here)
+	for id in Places.newly_found(here, found_ids) if not (sky and sky.indoors) else []:
+		found_ids[id] = here      # (a spot one can stand on, and come back to)
 		for pl: Dictionary in Places.all():
 			if pl.id == id:
 				_found.text = "New place found: %s" % pl.name
@@ -203,7 +209,7 @@ func _compass_step(dt: float) -> void:
 			continue
 		var x := Compass.place(_compass.facing, Compass.bearing(to))
 		if not is_nan(x):
-			marks.append({"kind": pl.kind, "x": x, "shade": 1.0 if _found_ids.has(pl.id) else 0.45})
+			marks.append({"kind": pl.kind, "x": x, "shade": 1.0 if found_ids.has(pl.id) else 0.45})
 	if director:
 		for foe in director.foes:
 			if not foe.visible or foe.is_down():
@@ -213,6 +219,15 @@ func _compass_step(dt: float) -> void:
 			var x := Compass.place(_compass.facing, Compass.bearing(to))
 			if shade > 0.0 and not is_nan(x):
 				marks.append({"kind": "foe", "x": x, "shade": shade})
+	if own_mark != Vector2.INF:
+		var x := Compass.place(_compass.facing, Compass.bearing(own_mark - here))
+		if not is_nan(x) and own_mark.distance_to(here) > 8.0:
+			marks.append({"kind": "mark", "x": x, "shade": 1.0})
+	if hero.steed and not hero.riding:
+		var to := Vector2(hero.steed.global_position.x, hero.steed.global_position.z) - here
+		var x := Compass.place(_compass.facing, Compass.bearing(to))
+		if not is_nan(x) and to.length() > 12.0:
+			marks.append({"kind": "horse", "x": x, "shade": 0.9})
 	# The quest you follow: a gold pin on the band, and its name, task and distance under it.
 	_quest.text = ""
 	if story:

@@ -142,6 +142,7 @@ func _drawn(kind: String) -> MultiMesh:
 		for i in MOST:
 			mm.set_instance_color(i, Color.WHITE)
 		var mi := MultiMeshInstance3D.new()
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # moved every frame, not every tick
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.name = "Flying_" + kind

@@ -8,12 +8,14 @@
 ##   wait secs                                      shot name          saves <out>_<name>.png
 ##   meet person|i             stand before a person of the tales, or the i-th of the townsfolk
 ##   use                       what E offers, used  say n              the n-th answer in a talk
+##   tale n, quest id stage, flag id      the tale at that beat, a quest at that stage, a flag set
+##   save                      the game saved (as "play"; --take=play:hand starts from it)
 ##   mem                       prints what memory it uses
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
 const KEYS := {"w": KEY_W, "a": KEY_A, "s": KEY_S, "d": KEY_D, "shift": KEY_SHIFT, "space": KEY_SPACE, "e": KEY_E, "r": KEY_R,
-	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "h": KEY_H, "q": KEY_Q, "p": KEY_P,
+	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P,
 	"1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4, "5": KEY_5}
 
 static func run(main: Node, path: String, out: String) -> void:
@@ -94,6 +96,14 @@ static func run(main: Node, path: String, out: String) -> void:
 						while not main.terrain.near_ready():
 							await tree.process_frame
 					_look(hero, best.global_position)
+			"tale":
+				main.story.state.flags["tale"] = int(a)
+			"flag":
+				main.story.state.flags[a] = true
+			"quest":
+				main.story.state.apply([{"quest": a, "stage": b}])
+			"save":
+				print("play: saved the game: ", main.saves.not_now(), " ", SaveGame.write(main.saves.data(), "play", "hand"))
 			"mem":
 				print("play: pictures %d MB, meshes and buffers %d MB, all on the card %d MB; the game's own %d MB, %d nodes" % [
 					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20,

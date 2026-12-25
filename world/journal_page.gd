@@ -37,6 +37,8 @@ func is_open() -> bool:
 func toggle() -> void:
 	if Sounds.now and Sounds.now.hero:
 		Sounds.play("page", Sounds.now.hero.global_position + Vector3.UP * 1.5)
+	if story and story.hud:
+		story.hud.visible = visible      # (a page hides the HUD)
 	if visible:
 		visible = false
 		get_tree().paused = false
@@ -51,7 +53,7 @@ func _fill() -> void:
 	var t := "[center][b]Journal[/b][/center]\n\n"
 	var list: Array = story.state.journal() if story else []
 	if list.is_empty():
-		t += "[i]Nothing written yet. Folk in Bree may have work for someone who asks.[/i]"
+		t += "[i]Nothing written yet. Folk in Bree may have work for someone who asks.[/i]\n\n"
 	for j: Dictionary in list:
 		var title := String(j.title).replace("[", "(")
 		var text := String(j.text).replace("[", "(")

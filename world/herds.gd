@@ -13,7 +13,7 @@ var hud: GameHud
 var fed_left := 0.0
 var _herds: Array = []
 var _live := {}                 # herd id -> [Beast]
-var _taken := {}                # herd id -> [day, count taken that day]
+var taken := {}                # herd id -> [day, count taken that day]
 var _check := 0.0
 var _cells := {}                # Vector2i -> Quarry.small_in of that cell, looked up once
 var _free: Array = []           # the beasts no one hunts: they think here, not in the fights
@@ -72,8 +72,8 @@ func _day() -> int:
 	return int(state.time) if state else 0
 
 func _spawn(h: Dictionary) -> void:
-	var taken: Array = _taken.get(h.id, [-1, 0])
-	var count: int = h.count - (int(taken[1]) if int(taken[0]) == _day() else 0)
+	var had: Array = taken.get(h.id, [-1, 0])
+	var count: int = h.count - (int(had[1]) if int(had[0]) == _day() else 0)
 	var made: Array = []
 	for i in maxi(0, count):
 		var b := Beast.new()
@@ -101,11 +101,11 @@ func _on_dressed(b: Beast, got: Dictionary) -> void:
 	director.game.erase(b)
 	if _live.has(b.herd_id):
 		_live[b.herd_id].erase(b)
-	var taken: Array = _taken.get(b.herd_id, [_day(), 0])
-	if int(taken[0]) != _day():
-		taken = [_day(), 0]
-	taken[1] = int(taken[1]) + 1
-	_taken[b.herd_id] = taken
+	var had: Array = taken.get(b.herd_id, [_day(), 0])
+	if int(had[0]) != _day():
+		had = [_day(), 0]
+	had[1] = int(had[1]) + 1
+	taken[b.herd_id] = had
 	for k: String in got:
 		state.items[k] = int(state.items.get(k, 0)) + int(got[k])
 	if hud:

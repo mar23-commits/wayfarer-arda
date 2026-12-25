@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -6031,3 +6031,156 @@ func test_pictures_are_ready_for_the_card() -> void:
 			if not t.contains("compress/mode=2") or not t.contains("mipmaps/generate=true"):
 				check(false, "%s is packed, with smaller copies" % d.path_join(f))
 	check(seen > 60, "%d pictures looked at" % seen)
+
+
+## A journey can be saved and taken up again: the tale, the day and the hour come back as they were.
+func test_the_game_is_saved() -> void:
+	var folder := "user://test_saves"
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + "/" + f)
+	var s := QuestState.new(QuestBook.QUESTS)
+	s.time = 275.25
+	s.apply([{"quest": "ponies", "stage": "lead"}, {"quest": "chetwood_thieves", "stage": "start"}, {"quest": "chetwood_thieves", "complete": "returned_fought"},
+		{"give": "ulbert_letter"}, {"gold": 25}, {"setFlag": "ulbert_dead"}])
+	s.flags["tale"] = Tale.HOBBITS
+	s.flags["raid_at"] = 273.4
+	var c := SkyClock.new()
+	c.hour = 19.75
+	c.day_of_year = 272
+	c.held = 2
+	c.days_lived = 275
+	c.day_cap = 272
+	var bree := WorldLayout.TOWN_CENTRE
+	var d := {"story": SaveGame.story_data(s), "clock": SaveGame.clock_data(c), "hero": {"at": [bree.x, 10.0, bree.y]}, "fallen": {"ulbert": {"0": [1.5, 2.0, 0.25, false]}}}
+	var j := SaveGame.new_journey(folder)
+	check(j == "journey_1", "the first journey")
+	check(SaveGame.write(d, j, "auto", folder), "a save is written")
+	var back := SaveGame.read(j, "auto", folder)
+	var t := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(t, back.story)
+	check(t.quests == s.quests and t.items == s.items and t.gold == 25 and t.echoes == s.echoes, "quests, bag, purse and what is to come")
+	check(t.flags == s.flags and t.time == s.time and Tale.beat(t) == Tale.HOBBITS and t.flags.tale is int, "and how far the tale has come")
+	check(t.messages.is_empty(), "and nothing is told over again")
+	check(t.journal() == s.journal(), "the journal reads the same")
+	var k := SkyClock.new()
+	SaveGame.put_clock(k, back.clock)
+	check(is_equal_approx(k.hour, 19.75) and k.day_of_year == 272 and k.held == 2 and k.days_lived == 275 and k.day_cap == 272, "the day and the hour")
+	check(SaveGame.line(back) == "29 September 3018, evening. Bree.", "a save is known by its day and place: " + SaveGame.line(back))
+	check(SaveGame.year(365) == 3018 and SaveGame.year(366) == 3019, "the years turn")
+	# A second journey does not write over the first, and the newest stands first.
+	check(SaveGame.new_journey(folder) == "journey_2", "a new tale has saves of its own")
+	SaveGame.write(d, "journey_2", "hand", folder)
+	var list := SaveGame.all(folder)
+	check(list.size() == 2 and list[0].journey == "journey_2" and list[1].journey == "journey_1", "both can be taken up")
+	# A spoilt save falls back on the one before it; what is no save is passed over.
+	SaveGame.write(d, j, "auto", folder)
+	var f := FileAccess.open(SaveGame.path_of(j, "auto", folder), FileAccess.WRITE)
+	f.store_string("{\"version\": 1, \"sto")
+	f.close()
+	check(not SaveGame.read(j, "auto", folder).is_empty(), "a spoilt save falls back on the one before")
+	check(SaveGame.up_to_date({"version": SaveGame.VERSION + 1}).is_empty() and SaveGame.up_to_date({}).is_empty(), "what is no save is not loaded")
+	for x in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + "/" + x)
+	DirAccess.remove_absolute(folder)
+
+## A band's fallen lie where they fell when a saved tale is taken up again, and those who fled stay gone.
+func test_the_fallen_stay_down() -> void:
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var fd := FightDirector.new()
+	root.add_child(fd)
+	fd.fallen = {"ulbert": {"0": [12.0, 14.0, 0.5, false], "2": [30.0, 40.0, 0.0, true]}}
+	var list: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(0, 3)
+	var made: Array = fd.add_band(root, list, Vector2(10, 10), heights(), "ulbert", true)
+	check(made[0].is_down() and made[0].visible and Vector2(made[0].position.x, made[0].position.z) == Vector2(12, 14), "the fallen man lies where he fell")
+	check(not made[1].is_down() and made[1].visible, "the one still standing stands")
+	check(made[2].is_down() and not made[2].visible, "the one who fled is gone")
+	var told := []
+	fd.foe_fell.connect(func(key: String): told.append(key))
+	var turns := FightTurns.new()
+	var hero := Node3D.new()
+	root.add_child(hero)
+	made[0].think(0.1, hero, Fighter.new(), false, turns, [])
+	check(told.is_empty(), "and his fall is not told again")
+	made[1].fighter.act = Fighter.Act.DOWN
+	made[1].think(0.1, hero, Fighter.new(), false, turns, [])
+	check(told.size() == 1 and fd.fallen.ulbert.has("1"), "a new fall is told, and remembered")
+	root.queue_free()
+
+## The map shows the land where the hero has been, and takes them back on foot to places they have found.
+func test_the_map_and_the_way_back() -> void:
+	var seen := Travels.nothing_seen()
+	var bree := WorldLayout.TOWN_CENTRE
+	check(not Travels.seen_at(seen, bree), "nothing is known at first")
+	check(Travels.see(seen, bree) and Travels.seen_at(seen, bree) and Travels.seen_at(seen, bree + Vector2(300, 0)), "the land round the hero is")
+	check(not Travels.seen_at(seen, bree + Vector2(900, 0)) and not Travels.see(seen, bree), "but not what lies beyond")
+	for p: Vector2 in [WorldLayout.MIN, WorldLayout.MAX, WorldLayout.MAX + Vector2(50, 50)]:
+		Travels.see(seen, p)
+	check(seen.size() == Travels.NX * Travels.NZ and Travels.NX == 144 and Travels.NZ == 32, "as many squares as shaders/map_sheet.gdshader reads")
+	check(is_equal_approx(Travels.PACE, HeroMotion.WALK), "the walk is the hero's own")
+	var h := Travels.hours(bree, WorldLayout.BYWATER)
+	check(h > 8.0 and h < 14.0, "Bree to Bywater is a long day's walk: %.1f hours" % h)
+	check(Travels.hours_words(0.4) == "less than an hour" and Travels.hours_words(10.6) == "about 11 hours" and Travels.hours_words(27.2) == "1 day and 3 hours", "said in words")
+	var c := SkyClock.new()
+	c.hour = 20.0
+	c.day_of_year = 270
+	c.day_cap = 270
+	c.days_lived = 270
+	c.running = false
+	Travels.pass_time(c, 10.0)
+	check(is_equal_approx(c.hour, 6.0) and c.days_lived == 271 and c.day_of_year == 270 and not c.running, "the hours go by; the tale waits")
+	check(Travels.shelter(bree, {}).is_empty(), "nowhere known, nowhere to be carried")
+	var found := {"bywater": WorldLayout.BYWATER, "west_gate": WorldLayout.west_gate(), "wolf_den": bree}
+	check(Travels.shelter(bree + Vector2(900, 0), found).id == "west_gate", "after a fall: the nearest place with folk, never the wolves' den")
+
+## The hero's horse: bought from Brannock, gathers speed, turns wide at a gallop, and minds steep and deep.
+func test_a_horse_of_ones_own() -> void:
+	check(Riding.wanted(1.0, false, false) == Riding.CANTER and Riding.wanted(1.0, true, false) == Riding.GALLOP and Riding.wanted(1.0, false, true) == Riding.WALK, "urged on or held in")
+	var v := 0.0
+	var t := 0.0
+	while v < Riding.GALLOP and t < 20.0:
+		v = Riding.gather(v, Riding.GALLOP, 0.05)
+		t += 0.05
+	check(t > 1.5 and t < 4.0, "it takes a few lengths to gallop: %.1f s" % t)
+	check(absf(Riding.turn(0.0, PI * 0.9, 0.0, 0.1)) > absf(Riding.turn(0.0, PI * 0.9, Riding.GALLOP, 0.1)) * 2.0, "and turns wide when it runs")
+	check(is_equal_approx(Riding.turn(3.1, -3.1, 1.0, 1.0), 3.1 + wrapf(-6.2, -PI, PI)), "the short way round")
+	check(Riding.goes(10.0, 10.8, 2.2, -INF) and not Riding.goes(10.0, 13.0, 2.2, -INF), "up a bank, not a crag")
+	check(Riding.goes(10.0, 9.6, 2.2, 10.0) and not Riding.goes(9.4, 8.6, 2.2, 10.0) and Riding.goes(8.6, 9.0, 2.2, 10.0), "through a ford, never into the deep, and out of it always")
+	check(Riding.CANTER > HeroMotion.WALK and Riding.GALLOP > HeroMotion.SPRINT, "faster than on foot")
+	var s := QuestState.new(QuestBook.QUESTS)
+	var d := Dialogue.new(QuestBook.DIALOGUES["brannock"], s)
+	check(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].cond.minGold == Riding.PRICE, "his price stands")
+	s.gold = Riding.PRICE
+	s.apply(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].effects)
+	check(s.gold == 0 and s.flags.has("own_horse"), "paid for, and the hero's")
+	check(d != null, "Brannock will talk of it")
+	for clip: String in ["idle", "walk", "canter", "run"]:
+		var seen := false
+		for k in 120:
+			seen = seen or Riding.gait(k * 0.1, Riding.SIZE)[0] == clip
+		check(seen, "it goes at a %s" % clip)
+
+## Nobody walks along the bed of a river: deep water turns the wader back, at every river in the land.
+func test_deep_water_turns_back() -> void:
+	var hm := heights()
+	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	var crossed := 0
+	for z: float in [-900.0, 640.0]:
+		for x: Callable in [WorldLayout.brandywine_x, WorldLayout.river_x]:
+			var at := Vector2(x.call(z) - 60.0, z)
+			var most := 0.0
+			for i in 400:
+				at += Waters.wade(at, Vector2(0.3, 0.0), land)
+				most = maxf(most, Waters.depth(at, land.call(at)))
+			check(most <= Waters.WADE + 0.01, "never in over the chest (%.2f m)" % most)
+			crossed += 1 if at.x > x.call(z) + 20.0 else 0
+	check(crossed == 0, "the great rivers are crossed by bridge or ferry")
+	var mid := Vector2(WorldLayout.brandywine_x(640.0), 640.0)
+	check(Waters.depth(mid, land.call(mid)) > Waters.WADE, "the Brandywine is deep")
+	var out := mid
+	for i in 400:
+		out += Waters.wade(out, Vector2(0.3, 0.0), land)
+	check(out.x > mid.x + 20.0, "and one who is in it can always get out")
+	check(Waters.level_at(WorldLayout.TOWN_CENTRE) == -INF, "no water in Bree's streets")
+	var ford := WorldLayout.ford()
+	check(Waters.depth(ford, land.call(ford)) < Waters.WADE, "the Ford can be waded: %.2f m" % Waters.depth(ford, land.call(ford)))

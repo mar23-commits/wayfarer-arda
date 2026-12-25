@@ -14,6 +14,9 @@ var _gate: Dictionary = {}     # id -> Person at Bag End's gate
 var _quay: Dictionary = {}     # id -> Person on the long quay
 var _sail_t := -1.0
 var _feast_done := false
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, the_story: Story, the_far_west: FarWest) -> void:
 	hm = heights

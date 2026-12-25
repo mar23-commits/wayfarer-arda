@@ -32,6 +32,7 @@ var _glint: MeshInstance3D
 ## Story: which band this foe belongs to (e.g. "ulbert"), and what the quests call it when it falls.
 var group := ""
 var quest_key := ""
+var nth := 0                    # which one of the band this is
 ## A foe who will talk first: they watch you with hands on their weapons, and only fight once the
 ## story says so (or once you strike one of them).
 var parley := false
@@ -75,6 +76,18 @@ func setup(model: String, tints: Dictionary, heights: HeightMap, at: Vector3, fo
 	_glint.top_level = true
 	_glint.visible = false
 	add_child(_glint)
+
+## Already down where they fell (a saved game taken up again), or gone, if they had fled.
+func lie_down(at: Vector3, face: float, fled: bool) -> void:
+	position = at
+	home = at
+	facing = face
+	person.rotation.y = face
+	fighter.health = 0.0
+	fighter.act = Fighter.Act.DOWN
+	mind = Mind.DOWN
+	visible = not fled
+	person.play_action("fall", 1.0, 0.0, true)
 
 func is_down() -> bool:
 	return fighter.act == Fighter.Act.DOWN

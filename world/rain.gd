@@ -13,6 +13,9 @@ var _drops: GPUParticles3D
 var _splashes: GPUParticles3D
 var _roofs: GPUParticlesCollisionHeightField3D
 var _look: ShaderMaterial
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(the_sky: SkyRig) -> void:
 	sky = the_sky

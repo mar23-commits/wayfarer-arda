@@ -163,6 +163,25 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 			if _thieves_left <= 0:
 				_event("cleared", "pony_thieves"))
 	_make_camp()
+	_restore()
+
+## A saved tale taken up again: what happened before is not told or done over. (Everything else about
+## the land and its folk follows from the state by itself; test_a_saved_tale_goes_on checks it.)
+func _restore() -> void:
+	var b := Tale.beat(state)
+	_arrived = b >= Tale.HOBBITS
+	_raided = state.flags.has("inn_raided")
+	if b >= Tale.LEFT:
+		_leave_t = 0.0      # they have gone
+	_thieves_left = director.foes.filter(func(f): return f is Foe and f.group == "pony_thieves" and not f.is_down()).size()
+	if state.check({"quest": "ponies", "done": true}) or state.check({"quest": "ponies", "stage": "returned"}):
+		_stand_home()
+	elif state.check({"quest": "ponies", "stage": "lead"}):
+		_take_leads(hero)
+	if state.check({"quest": "archet_wolves", "stage": "search"}):
+		_clue("farm_wolves", "the dead wolves", _ground(_wolf_field() * 0.4 + (farm.pos as Vector2) * 0.6) + Vector3(0, 0.3, 0), "pickup", "archet_wolves")
+	if state.check({"quest": "spies", "done": false}):
+		_send_spy()
 
 static func _read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -179,6 +198,7 @@ func _place_person(id: String, story: Dictionary, parent: Node3D, at: Vector3, f
 	var p := Person.new()
 	p.model_path = info.model
 	p.tints = Townsfolk.to_tints(info.tints)
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # (moved every frame, not every tick)
 	parent.add_child(p)
 	p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	p.global_position = at
@@ -530,6 +550,9 @@ func _start_spies() -> void:
 	var asked := state.flags.has("gandalf_asked")
 	var why := "You promised the old man you would see where he goes." if asked else "Nob, sweeping the Pony's step, says the old man in grey rode off east before light, and that Ferny's squint-eyed lodger is packing to leave by the South-gate."
 	state.apply([{"msg": why}, {"quest": "spies", "stage": "follow"}])
+	_send_spy()
+
+func _send_spy() -> void:
 	var info: Dictionary = _story_info.get("southerner", {})
 	if info.is_empty():
 		return
@@ -544,7 +567,8 @@ func _start_spies() -> void:
 		else:
 			_talk("spy"))
 	_spy.reached_inn.connect(func() -> void:
-		state.apply([{"quest": "spies", "stage": "inn"}])
+		if not state.check({"quest": "spies", "stage": "inn"}):
+			state.apply([{"quest": "spies", "stage": "inn"}])
 		var u := Usable.new()
 		u.verb = "Talk to"
 		u.label = "The squint-eyed southerner"
@@ -564,6 +588,8 @@ func _start_spies() -> void:
 			state.apply([{"quest": "spies", "complete": "sign"}, {"msg": QuestBook.LETTER_TEXT}, {"msg": "You fold it again and put it back under the stone, just as it was."}])
 			r.queue_free()
 		state.apply([{"msg": "The southerner chalks something on the old hearthstone, tucks a paper under a loose stone, and walks off south without a backward look."}]))
+	if state.check({"quest": "spies", "stage": "inn"}):      # (a saved tale taken up again)
+		_spy.sit_at_inn()
 
 func _watch_spy() -> void:
 	if _spy == null or not is_instance_valid(_spy):
@@ -740,6 +766,7 @@ func _leave(dt: float) -> void:
 			if p:
 				_leaving.append([p, -i * 2.2])
 		var bill := Pony.new()
+		bill.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(bill)
 		bill.setup(hm, _leave_path[0], 0.0, Color(0.55, 0.45, 0.38))
 		_leaving.append([bill, -ids.size() * 2.2 - 1.0])
@@ -859,6 +886,8 @@ func _v3(v: Vector2) -> Vector3:
 ## Something to look at for a quest (a clue): E looks, the quest hears of it, and it is gone. With
 ## `quest`, it only shows while that quest is searching.
 func _clue(key: String, label: String, at: Vector3, on := "pickup", quest := "", stage := "search") -> void:
+	if state.flags.has("looked_" + key):      # (before the game was saved)
+		return
 	var u := Usable.new()
 	u.verb = "Look at"
 	u.label = label
@@ -868,6 +897,7 @@ func _clue(key: String, label: String, at: Vector3, on := "pickup", quest := "",
 	if quest != "":
 		_search_clues.append([u, quest, stage])
 	u.on_use = func(_by) -> void:
+		state.flags["looked_" + key] = true
 		_event(on, key)
 		u.queue_free()
 
@@ -882,13 +912,33 @@ func _lead_ponies(by: Node3D) -> void:
 		if hud:
 			hud.say("Two ponies, a bay and a little grey, tied short. Someone in Bree must be missing them.")
 		return
+	_take_leads(by)
+	_event("lead", "ponies")
+
+func _take_leads(by: Node3D) -> void:
+	if ponies.is_empty():
+		return
 	(ponies[0] as Pony).leader = by
 	(ponies[1] as Pony).leader = ponies[0]
 	for p: Pony in ponies:
 		p.state = Pony.State.LED
-		for u in p.find_children("*", "Usable", false, false):
-			u.queue_free()
-	_event("lead", "ponies")
+		_no_lead(p)
+
+func _no_lead(p: Pony) -> void:
+	for u in p.find_children("*", "Usable", false, false):
+		u.queue_free()
+
+## Both ponies in their stalls in Brannock's stable.
+func _stand_home() -> void:
+	if ponies.is_empty() or stable.is_empty():
+		return
+	var sr := Vector2(cos(stable.facing), -sin(stable.facing))
+	for i in ponies.size():
+		var p: Pony = ponies[i]
+		_no_lead(p)
+		p.leader = null
+		p.state = Pony.State.HOME
+		p.setup(hm, stable.pos + sr * (-1.4 + i * 2.8), float(stable.facing) + PI, p.tint)
 
 func _ponies_home() -> void:
 	if ponies.is_empty() or stable.is_empty() or (ponies[0] as Pony).state != Pony.State.LED:
@@ -896,12 +946,7 @@ func _ponies_home() -> void:
 	var p0: Vector3 = (ponies[0] as Pony).global_position
 	if Vector2(p0.x, p0.z).distance_to(stable.pos) < 10.0:
 		_event("enter", "brannock_stable")
-		var sr := Vector2(cos(stable.facing), -sin(stable.facing))
-		for i in ponies.size():
-			var p: Pony = ponies[i]
-			p.state = Pony.State.HOME
-			var at: Vector2 = stable.pos + sr * (-1.4 + i * 2.8)
-			p.setup(hm, at, float(stable.facing) + PI)
+		_stand_home()
 
 var _prop_mats := {}
 ## A plain box prop (posts, boards, shed walls), solid if asked.
@@ -1028,7 +1073,7 @@ func _process(_dt: float) -> void:
 	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
 		_talk(String(state.talks.pop_front()))
 	# What the story decided about Ulbert's band.
-	if state.flags.has("ulbert_hostile") and not _band_gone:
+	if state.flags.has("ulbert_hostile") and not _band_gone and _in_camp:
 		director.make_hostile("ulbert")
 	if not _band_gone and (state.flags.has("ulbert_spared") or state.flags.has("ulbert_bribed")) and not talk_page.is_open():
 		_band_gone = true
@@ -1036,6 +1081,9 @@ func _process(_dt: float) -> void:
 		if state.flags.has("ulbert_bribed") and _box:
 			_box.queue_free()
 			_box = null
+	if _box and (state.check({"quest": "chetwood_thieves", "stage": "have_box"}) or state.check({"quest": "chetwood_thieves", "done": true})):
+		_box.queue_free()      # bought, given up or carried off
+		_box = null
 	if hud:
 		for m in state.messages:
 			hud.say(m, 4.0)

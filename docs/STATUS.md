@@ -803,3 +803,17 @@
   minutes a person: when the body has not changed, build with `"animations": false` (under a minute)
   and take the moves from the old model with `tools/people/graft_moves.py old.glb new.glb`.
 - Next on Marcus's list if he likes it: the land (denser grass, flowers, trees), then Bree's houses. (Both done 23 Dec; trees and the speed on his card still open.)
+
+## Saving, the map, a horse, deep water (25 December 2026, morning)
+- `core/save_game.gd` (what a save holds, files, versions), `world/save_keeper.gd` (when), `world/title_page.gd` (the first page: go on, new
+  tale, other saves), buttons in `world/menu.gd`. `--take=journey:kind` starts from a save; play step `save` writes `play:hand`.
+  The bands' fallen are kept (`FightDirector.fallen`), and a clue once looked at (`looked_<key>` flag).
+- `core/travels.gd`, `world/map_page.gd`, `shaders/map_sheet.gdshader`, `tools/map/dump_land.gd` and `paint_map.py` (run both after the land,
+  the roads or the houses change; the picture is `assets/textures/map/arda_map.jpg`).
+- `core/riding.gd`, `world/steed.gd`, `world/saddle.gd`, `world/reins.gd`; the hero's part is under "Riding" in `world/hero.gd`. All riders
+  (`world/mounts.gd`) have harness now and sit in the dip of the back. `tools/ride_shot.gd` pictures them.
+- `core/waters.gd`: where water stands and how deep.
+- Things moved in `_process` (birds, riders, travellers) have physics interpolation off, or they shake.
+- Tests: `test_the_game_is_saved`, `test_the_fallen_stay_down`, `test_the_map_and_the_way_back`, `test_a_horse_of_ones_own`,
+  `test_deep_water_turns_back`.
+- Next: swimming, fighting from the saddle, food on long journeys, thunder.
