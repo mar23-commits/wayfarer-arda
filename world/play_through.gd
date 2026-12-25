@@ -28,6 +28,7 @@ static func run(main: Node, path: String, out: String) -> void:
 		var b := w[2] if w.size() > 2 else ""
 		match w[0]:
 			"go":
+				_out(main)
 				var at := a.split_floats(",")
 				hero.flying = false
 				hero.velocity = Vector3.ZERO
@@ -41,7 +42,7 @@ static func run(main: Node, path: String, out: String) -> void:
 				await _wait(main, 0.5)
 			"meet":
 				var p: Node3D = await main._townsperson(int(a)) if a.is_valid_int() else main.story._people[a]
-				var f := p.global_basis.z * float(b if b != "" else "1.8")
+				var f := -p.global_basis.z.normalized() * float(b if b != "" else "1.8")
 				hero.global_position = p.global_position + Vector3(f.x, 0.05, f.z)
 				_look(hero, p.global_position)
 				await _wait(main, 0.5)
@@ -86,6 +87,7 @@ static func run(main: Node, path: String, out: String) -> void:
 						best = f
 				if best:
 					if a != "":
+						_out(main)
 						var away := (hero.global_position - best.global_position) * Vector3(1, 0, 1)
 						hero.global_position = best.global_position + away.normalized() * float(a) + Vector3.UP * 0.3
 						main.terrain.focus = hero.global_position
@@ -102,6 +104,12 @@ static func run(main: Node, path: String, out: String) -> void:
 				print("play: saved %s at %.0f,%.0f act %d health %.0f" % [a, hero.global_position.x, hero.global_position.z, hero.fighter.act, hero.fighter.health])
 			_:
 				push_error("play: no step called " + w[0])
+
+## Out of whatever room it is in, as by its door.
+static func _out(main: Node) -> void:
+	for room: Inside in [main.story.pony, main.homes.room]:
+		if room and room.is_in:
+			room.set_in(false)
 
 static func _look(hero: Hero, at: Vector3) -> void:
 	var d := at - hero.global_position

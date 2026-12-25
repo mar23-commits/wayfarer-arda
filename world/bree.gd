@@ -170,6 +170,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	var pot := SurfaceTool.new(); pot.begin(Mesh.PRIMITIVE_TRIANGLES)      # chimney pots: fired clay
 	var dressed := SurfaceTool.new(); dressed.begin(Mesh.PRIMITIVE_TRIANGLES)   # sills and lintels
 	_cut = dressed
+	var iron := SurfaceTool.new(); iron.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dark_glass := SurfaceTool.new(); dark_glass.begin(Mesh.PRIMITIVE_TRIANGLES)   # rooms nobody is in tonight
 	_lit_glass = glass
 	var smoke_points: Array = []
@@ -280,9 +281,8 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 			# The lamp over the door and the sign on its bracket.
 			_box(wood, xf, Vector3(-3.4, 3.6, d * 0.5 + 0.9), Vector3(0.12, 0.12, 1.8), 1.0)
 			_box(wood, xf, Vector3(-3.4, 3.05, d * 0.5 + 0.12), Vector3(0.1, 1.2, 0.1), 1.0)
-			_box(door, xf, Vector3(-3.4, 2.7, d * 0.5 + 1.6), Vector3(1.3, 1.0, 0.08), 1.0)
-			for k: float in [-0.55, 0.55]:
-				_box(wood, xf, Vector3(-3.4 + k, 3.35, d * 0.5 + 1.6), Vector3(0.03, 0.3, 0.03), 1.0)
+			_hang(InnSign.make("The Prancing Pony", 1.05, _mats["wood"]), xf, Vector3(-3.4, 2.62, d * 0.5 + 1.45), h)
+			_hang(InnSign.board("pony_door", Vector2(2.1, 0.33), _mats["wood"]), xf, Vector3(w * TownPlan.DOOR_X, TownPlan.door_height(h) + 0.46, d * 0.5 + 0.1), h, false)
 		if h.kind == "inn_small":
 			# A thatched hood on two posts over the door.
 			var hood := Vector3(w * TownPlan.DOOR_X, 0, d * 0.5 + 0.8)
@@ -293,9 +293,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 			# A Shire inn's sign, hanging from a bracket by the door.
 			_box(wood, xf, Vector3(2.4, 2.9, d * 0.5 + 0.8), Vector3(0.1, 0.1, 1.6), 1.0)
 			_box(wood, xf, Vector3(2.4, 2.4, d * 0.5 + 0.12), Vector3(0.08, 1.1, 0.08), 1.0)   # the bracket's stay
-			_box(door, xf, Vector3(2.4, 2.2, d * 0.5 + 1.4), Vector3(1.1, 0.9, 0.08), 1.0)
-			for k: float in [-0.45, 0.45]:   # hung on two short chains
-				_box(wood, xf, Vector3(2.4 + k, 2.75, d * 0.5 + 1.4), Vector3(0.03, 0.2, 0.03), 1.0)
+			_hang(InnSign.make(String(h.name), 0.76, _mats["wood"]), xf, Vector3(2.4, 2.17, d * 0.5 + 1.0), h)
 		var thatched: bool = h.roof == "thatch"
 		var roof_st := (straw if hob else thatch) if thatched else slate
 		var pitch := (3.4 if hob else 4.2) if thatched else 3.4
@@ -330,7 +328,17 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 		var door_h := TownPlan.door_height(h)
 		var door_w := 1.0 if hob else 1.1
 		var dx := w * TownPlan.DOOR_X
-		_box(door, xf, Vector3(dx, door_h * 0.5, d * 0.5 + 0.03), Vector3(door_w, door_h, 0.08), 1.0)
+		# Its boards stand a little apart, held by two iron straps, with a ring to pull it to.
+		_box(iron, xf, Vector3(dx, door_h * 0.5, d * 0.5 + 0.02), Vector3(door_w, door_h, 0.06), 1.0)
+		var plank := door_w / 5.0
+		for k in 5:
+			_box(door, xf, Vector3(dx + (k - 2) * plank, door_h * 0.5, d * 0.5 + 0.045), Vector3(plank - 0.014, door_h, 0.05 + 0.008 * (k % 2)), 1.0)
+		for y: float in [0.17, 0.83]:
+			_box(iron, xf, Vector3(dx - door_w * 0.09, door_h * y, d * 0.5 + 0.082), Vector3(door_w * 0.8, 0.055, 0.014), 1.0)
+		_box(iron, xf, Vector3(dx + door_w * 0.38, door_h * 0.5, d * 0.5 + 0.085), Vector3(0.07, 0.19, 0.014), 1.0)
+		for side: float in [-1.0, 1.0]:
+			_box(iron, xf, Vector3(dx + door_w * 0.38 + side * 0.045, door_h * 0.5 - 0.02, d * 0.5 + 0.105), Vector3(0.014, 0.11, 0.014), 1.0)
+			_box(iron, xf, Vector3(dx + door_w * 0.38, door_h * 0.5 - 0.02 + side * 0.055, d * 0.5 + 0.105), Vector3(0.1, 0.014, 0.014), 1.0)
 		for side: float in [-1.0, 1.0]:
 			_box(wood, xf, Vector3(dx + side * (door_w * 0.5 + 0.06), door_h * 0.5, d * 0.5 + 0.06), Vector3(0.12, door_h, 0.14), 1.0)
 		_box(dressed, xf, Vector3(dx, door_h + 0.12, d * 0.5 + 0.07), Vector3(door_w + 0.6, 0.24, 0.16), 0.5)
@@ -364,7 +372,7 @@ func _build(house_list: Array, salt := 0, also := {}) -> void:
 	var pairs: Array = []
 	for k in PAINTS.size():
 		pairs.append([paints[k], "paint_%d" % k])
-	for pair in pairs + [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [straw, "straw"], [slate, "slate"], [wood, "wood"], [pot, "pot"], [dressed, "dressed"], [hedge, "hedge"], [glass, "glass"], [dark_glass, "dark_glass"]]:
+	for pair in pairs + [[walls, "stone"], [plaster, "plaster"], [thatch, "thatch"], [straw, "straw"], [slate, "slate"], [wood, "wood"], [pot, "pot"], [dressed, "dressed"], [hedge, "hedge"], [glass, "glass"], [dark_glass, "dark_glass"], [iron, "iron"]]:
 		var st: SurfaceTool = pair[0]
 		# An empty surface cannot be committed (nor its tangents made): skip it, whatever it is.
 		if not _filled.has(st):
@@ -471,6 +479,11 @@ func _make_materials() -> void:
 	dark.roughness = 0.15
 	dark.metallic_specular = 0.8
 	_mats["dark_glass"] = dark
+	var smithed := StandardMaterial3D.new()      # hinges, straps and rings, black from the forge
+	smithed.albedo_color = Color(0.075, 0.07, 0.068)
+	smithed.metallic = 0.4
+	smithed.roughness = 0.62
+	_mats["iron"] = smithed
 
 func _tex_mat(n: String, _scale: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -485,6 +498,16 @@ func _tex_mat(n: String, _scale: float) -> StandardMaterial3D:
 ## Lit windows from dusk to dawn.
 func set_night(amount: float) -> void:
 	window_mat.emission_energy_multiplier = amount * 3.0
+
+## Hangs an inn's sign from its bracket, its faces up and down the street, or `along` the wall.
+var signs := {}      # the inn's name -> [its signs]
+func _hang(sign_: InnSign, xf: Transform3D, at: Vector3, h: Dictionary, across := true) -> void:
+	add_child(sign_)
+	sign_.transform = xf * Transform3D(Basis(Vector3.UP, PI * 0.5 if across else 0.0), at)
+	var whose := String(h.get("name", "The Prancing Pony"))
+	if not signs.has(whose):
+		signs[whose] = []
+	signs[whose].append(sign_)
 
 ## A box in a house's local frame, UVs in metres times `uv_scale` so textures keep their size.
 var _cut: SurfaceTool      # the surface of cut stone

@@ -229,12 +229,13 @@ func _place_ferny(story: Dictionary) -> void:
 func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
 	var right := Vector2(cos(inn.facing), -sin(inn.facing))
-	var np := TownPlan.door_point(inn) + fwd * 1.4 + right * 2.6
+	var np := TownPlan.door_point(inn) + fwd * 1.5 - right * 2.4      # (the lamp stands on the other side)
 	var post := _prop(Vector3(0.14, 2.0, 0.14), "dark", _ground(np) + Vector3(0, 1.0, 0))
-	var board := _prop(Vector3(0.7, 0.5, 0.05), "notice", _ground(np) + Vector3(0, 1.55, 0.09))
+	var board := InnSign.board("notices", Vector2(0.8, 0.8), post.material_override)
+	add_child(board)
 	board.global_rotation.y = float(inn.facing)
 	post.global_rotation.y = float(inn.facing)
-	board.global_position = _ground(np + fwd * 0.09) + Vector3(0, 1.55, 0)
+	board.global_position = _ground(np + fwd * 0.1) + Vector3(0, 1.5, 0)
 	var read := Usable.new()
 	read.verb = "Read"
 	read.label = "the notice"

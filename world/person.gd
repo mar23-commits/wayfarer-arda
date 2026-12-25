@@ -204,7 +204,8 @@ func _add_springs(sk: Skeleton3D) -> void:
 		sim.set_root_bone_name(i, c[1])
 		sim.set_end_bone_name(i, c[2])
 		sim.set_extend_end_bone(i, true)
-		sim.set_end_bone_length(i, 0.08)
+		# (A cloak hangs on a good way below its last joint: swung by a stub there, its hem kicked out.)
+		sim.set_end_bone_length(i, 0.3 if c[0] == "Cloak" else 0.08)
 		sim.set_stiffness(i, cfg.stiffness)
 		sim.set_drag(i, cfg.drag)
 		sim.set_gravity(i, cfg.gravity)
@@ -237,6 +238,11 @@ func _add_springs(sk: Skeleton3D) -> void:
 		room.set_up(sk, Steady.cloth_of(model_path))
 		_room = room
 		sk.add_child(room)
+	if cloaked:
+		var over := CloakRoom.new()
+		over.name = "CloakRoom"
+		over.set_up(sk, _room)
+		sk.add_child(over)
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's
 ## animation. `pitch` is the look angle (radians, negative is down).

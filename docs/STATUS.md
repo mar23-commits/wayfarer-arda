@@ -87,6 +87,15 @@
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
+- Natural people (25 Dec): `world/steady.gd` (steady stance and gait), `world/skirt_room.gd`, `world/cloak_room.gd`, `tools/people/cloak_drape.py` and `cloak_weights.py` (run both after
+  building new people), `world/work_moves.gd`. Tests `test_everyone_stands_and_goes_steadily`, `test_loads_and_talk_look_natural`, `test_skirts_clear_the_legs`.
+- Plots and paths (25 Dec): `core/plot_plan.gd`, baked by `tools/bake_plots.gd` (then `--import`, then `tools/bake_days.gd`); `world/crops.gd`.
+- Insides (25 Dec): `core/home_plan.gd` (homes, `common_room` for inns), `world/homes.gd` (the door that opens, who is in), `world/inside.gd`,
+  `world/furniture.gd`. Inn signs: `world/inn_sign.gd`, painted by `tools/signs/paint_signs.py`. The doors are baked with the days (`homes`). By eye: `tools/inside_shot.gd`. Tests `test_every_home_can_be_entered`.
+- Weather (25 Dec): `core/weather.gd`, `world/sky_rig.gd`, `world/rain.gd`; `--weather=rain` holds one. Test `test_the_weather`.
+- Flames: `world/fire.gd` with `shaders/flame.gdshader`. Sounds: `world/sounds.gd` with its own slider in the menu.
+- Playing without hands (25 Dec): `world/play_through.gd` plays a list of steps with real key presses and takes pictures:
+  `godot --fixed-fps 20 --path . -- --shot=out.png --play=steps.txt --lite`. It needs about 14 GB without a graphics card: run nothing beside it.
 
 ## Stage 2 (moving and camera) and the realistic hero
 - Hero controller: WASD relative to the camera, Shift sprint, Space jump, C/Ctrl sneak, wheel zoom

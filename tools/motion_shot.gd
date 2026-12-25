@@ -47,7 +47,13 @@ func _init() -> void:
 		for m in p.find_children(OS.get_environment("HIDE") + "*", "MeshInstance3D", true, false):
 			m.visible = false
 	RenderingServer.render_loop_enabled = false
+	# A blow: ACT=attack_quick:0.3 is drawn 0.3 seconds into it.
+	var act := OS.get_environment("ACT")
+	var struck := false
 	while t < secs:
+		if act != "" and not struck and t >= secs - float(act.get_slice(":", 1)):
+			struck = true
+			p.play_action(act.get_slice(":", 0), 1.0, 0.1, true)
 		p.animate(dt, speed, false, true)
 		holder.position += dir * speed * dt
 		await process_frame

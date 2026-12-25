@@ -494,3 +494,19 @@ What was decided and why. Newest first.
   At most 14 in a town, always in company, home before dark. They cannot be fought.
 - Things by the houses never stand in a doorway, a street or a garden bed. The towns have a lamp every 34 m where people live, villages half as many.
 - Rivendell has no farm gear, street lamps, farm animals or children.
+
+## 25 December 2026 (natural people, filled plots, insides, weather)
+- Marcus: nobody may look unnatural (the man with the sack, the hero's stance and swaying); small paths to every house and farm;
+  the plots by the houses filled with what they would have; after that, eight hours of what the game needs most.
+- Standing and walking are steadied for everyone by one rule (`world/steady.gd`), cloaks and skirts hang from the shoulders and the
+  knee, and arms bend only as arms do. New people must be put through `cloak_drape.py` and
+  `cloak_weights.py` after they are built.
+- Every house, hobbit-hole and farm with folk in it can be entered, by a door into a separate inside. Barred from 22 to 6; an empty one
+  is locked. The folk in the room are those who are at home at that hour.
+- The six inns besides the Pony have a common room, a keeper and the evening's guests, and are open till midnight. In the year of the
+  Chief's Rules the Shire's inns have no guests, and from the homecoming until the spring of 3020 they are nailed up. The tale's
+  landlord of the Green Dragon stands behind his bar when one goes in.
+- Weather follows the book on the tale's own days and the season on others. It is for looking at: it changes only shooting (rain and mist
+  make every arrow stray), and those without work go indoors from the rain.
+- The HUD and pages keep the same share of the view on every screen (`HudLook.scale_for`), drawn for 1080 lines.
+- Every picture is packed for the graphics card with smaller copies (a test checks it).

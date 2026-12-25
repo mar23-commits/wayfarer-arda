@@ -1006,6 +1006,8 @@ func test_skirts_clear_the_legs() -> void:
 		var js := f.get_buffer(head).get_string_from_utf8()
 		if js.contains("SkirtA1"):
 			check(js.contains("\"skirts\":\"chains\"") or js.contains("\"skirts\": \"chains\""), "%s: the skirt hangs on its chains (tools/people/skirt_weights.py)" % file)
+		if js.contains("CloakA1"):
+			check(js.contains("\"cloak_hem\":\"folds\""), "%s: the cloak's hem hangs on its folds (tools/people/cloak_weights.py)" % file)
 
 ## Marcus, 25 Dec: small paths to every house and farm, and the plots behind the houses filled with what
 ## they would have.
@@ -5894,6 +5896,8 @@ func test_every_home_can_be_entered() -> void:
 				inns[h.inn] = true
 				var room := HomePlan.plan(h)
 				check(room.seats.size() >= 9 and InsidePlan.reachable(room, room.arrive, room.keeper.at, 0.27), "%s: seats for a company, and a way behind the bar" % h.inn)
+	for name_: String in inns.keys() + ["The Prancing Pony"]:
+		check(ResourceLoader.exists(InnSign.path_for(name_)), "%s has its painted sign" % name_)
 	check(inns.size() == 6 and inns.has("The Green Dragon"), "the inns open their doors %s" % [inns.keys()])
 	check(HomePlan.inn_barred(3.0) and not HomePlan.inn_barred(22.5), "an inn keeps late hours")
 	check(HomePlan.inns_shut(Tale.HOMECOMING) and not HomePlan.inns_shut(Tale.START) and not HomePlan.inns_shut(Tale.NEW_ROW), "the Chief's Men shut the inns, until the Shire is put right")
