@@ -13,8 +13,8 @@ var sky: SkyRig      # rain and mist spoil the aim, whoever looses
 var _flying: Array = []      # [node, pos, vel, age, damage, unaware_ok]
 var _stuck: Array = []       # [node, time left]
 
-## Looses an arrow from `from` with velocity `vel`. `sneak` is true when the hero was sneaking.
-func loose(from: Vector3, vel: Vector3, damage: float, sneak: bool) -> void:
+## Looses an arrow from `from` with velocity `vel`. `whose`: the hero, when it is theirs (they learn by it). `sneak` is true when the hero was sneaking.
+func loose(from: Vector3, vel: Vector3, damage: float, sneak: bool, whose: Hero = null) -> void:
 	if sky:
 		vel = Archery.astray(vel, Archery.stray(sky.rain, sky.mist), randf(), sqrt(randf()))
 	var a := WeaponFactory.arrow()
@@ -22,7 +22,7 @@ func loose(from: Vector3, vel: Vector3, damage: float, sneak: bool) -> void:
 	a.global_position = from
 	a.look_at(from + vel, Vector3.UP)
 	Sounds.play("bow_loose", from)
-	_flying.append([a, from, vel, 0.0, damage, sneak])
+	_flying.append([a, from, vel, 0.0, damage, sneak, whose])
 
 func _physics_process(dt: float) -> void:
 	var space := get_world_3d().direct_space_state
@@ -41,12 +41,17 @@ func _physics_process(dt: float) -> void:
 					if not is_instance_valid(foe) or not foe.visible or foe.is_down():
 						continue
 					var beast: bool = foe is Wolf
-					var size := Vector2(0.95, 0.32) if beast else Vector2(1.8, 0.28)
+					var size: Vector2 = Vector2(0.95, 0.32) * foe.scale.x if beast else foe.body_size() if foe is Foe else Vector2(1.8, 0.28)
 					if foe.has_method("body_size"):
 						size = foe.body_size()
 					if Archery.hits_body(a, b, foe.global_position, size.x, size.y):
-						var res: Dictionary = foe.fighter.receive_missile(f[4], f[5] and not foe.alerted)
+						var unseen: bool = f[5] and not foe.alerted
+						var hero: Hero = f[6]
+						var res: Dictionary = foe.fighter.receive_missile(float(f[4]) * (hero.prowess.unseen_shot() if hero and unseen else 1.0), unseen)
 						foe.react(res)
+						if hero:
+							director._taught(foe, res, "bow", unseen)
+							hero.arrow_back()
 						_stick(node, b, f[2], foe)
 						done = true
 						break
@@ -112,7 +117,7 @@ func _stick(node: Node3D, at: Vector3, vel: Vector3, into: Node3D) -> void:
 		u.on_use = func(by: Node) -> void:
 			if "quiver" in by:
 				Sounds.play("take", at)
-				by.quiver = mini(Archery.QUIVER, int(by.quiver) + 1)
+				by.quiver = mini(Gear.QUIVER_HOLDS, int(by.quiver) + 1)
 			node.queue_free()
 	_stuck.append([node, STUCK_FOR])
 

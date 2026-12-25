@@ -538,6 +538,27 @@ What was decided and why. Newest first.
 - **Swimming** (25 Dec 2026, asked for by Marcus): over the neck the hero swims (`core/waters.gd` rules, `world/swimming.gd` body, rings, splashes). W swims, Shift swims harder; it costs Breath, lying still wins it back, and only swimming on with none left drowns you. Hands are free: no blows, bow or arts in the water. Foes and wolves stop at the edge. The strokes are our own moves in `world/work_moves.gd` ("swim", "tread"). Swimming the Brandywine is a fourth way past the Chief's gate on the Bridge.
 - **Thunder** (25 Dec 2026, asked for by Marcus): a new weather, "storm", in the hot months now and then, some in autumn, hardly any in winter, and never on a day the tale tells of. `world/thunder.gd`: flashes light cloud and land, bolts reach the ground, the thunder follows by the distance (340 m a second). At most two gentle flickers a stroke and at least five seconds between strokes. Y changes the weather by hand, for trying things out.
 - **A sheathed sword** hangs with its point behind the leg (it stuck out in front).
-- **Your own hero** (25 Dec 2026, asked for by Marcus): made at the start of every new tale, and changed later from the menu. For now a man or a woman of the race of Men; hobbits, dwarves and elves would come later. What is made is looks only: it changes no strength, speed or talk. All sliders at rest are the hero as modelled. Skins are those of the game's grown people, never a child's.
+- **Your own hero** (25 Dec 2026, asked for by Marcus): made at the start of every new tale, and changed later from the menu. The face and body are looks only: they change no strength, speed or talk (people and calling do: see Peoples). All sliders at rest are the hero as modelled. Skins are those of the game's grown people, never a child's.
 - **Loose clothes are real cloth** (25 Dec 2026): no point of a skirt or cloak may be inside a limb, for anyone, in any move. It is worked out beside the game and only near the camera.
 - **Hair and soft bodies** (25 Dec 2026): long hair, braids and tails swing and lie on the back. Loose long hair goes with a cloak cut without a hood. Grown women's chests move a little (at most 2 cm, `Sway.MOST`), always clothed; children and men not at all.
+- **Peoples** (25 Dec 2026): a hero can be a Man, a hobbit, a Dwarf or an Elf, chosen only as a tale begins. Each has its own size, Health, Breath and Spirit and one gift. Hobbits go barefoot and, like Elves, have no beards. All peoples can play all of the tale; folk greet each as what they are, and no talk may name what a hero may not have (boots, height, a beard).
+- **Callings**: seven (Wanderer, Warrior, Hunter, Ranger, Loremaster, Minstrel, Smith). Two or three skills begin higher and train half as fast again, with a little gear. Nothing is closed to anyone.
+- **Skills**: eight, trained by use, 0 to 100, with a small steady gain and four rungs (25, 50, 75, 100) that are all shown beforehand on the skills page. No levels, no points to spend, no dice.
+- **Foes harden** a little with the hero, up to a bit over twice the Health and just under twice the harm for a master of everything.
+- **Gear**: blade, bow, shield, head, body, arms, keepsake. Nothing wears out. Weight counts only for mail (it costs Breath, is heard, and drags in water). Armour never turns more than 55 parts in a hundred. The last blade and bow cannot be taken off or sold.
+- **Trading**: prices are by one rule (`core/traders.gd`), asked for and given are both shown, and no one can earn by buying and selling back. Speech betters prices; its third rung opens what is under the board.
+- **The fallen can be searched** once; wolves are skinned. The same foe always has the same things.
+- **Talks that ask Speech** show the number they ask, greyed until it is reached.
+- **Friends who walk along** (25 Dec 2026, asked for by Marcus): five invented people (`core/fellows.gd`): Nat Rushlight, Sorrel Brockhouse,
+  Hannar, Saerwen and Thavrel. At most two at once, so that a fight can still be read. Each has an errand of their own
+  (`core/fellows_book.gd`) with two or three ends; their company is worth a small gain, twice that once the errand is done. They never die:
+  struck down, they get up when the fight is over. They harden with the hero and wear what you give them. None takes part in the great tale.
+- **G** sends friends at the foe you look at; with no foe about it bids them wait or come. Everything else is said by talking to them.
+- **Wolves lose heart by their own pack's losses** and a rush is over when each is down or has run off (one that ran off used to hold up the tale).
+- **Orcs, wargs and trolls** (25 Dec 2026, asked for by Marcus): only in the empty lands east of the Weather Hills, only by night, and always well off
+  the Road, so that nobody meets a troll by accident. Which haunts are out is settled by the day; one you clear is quiet for six nights. Orcs are
+  weaker in the sun and small ones run when most are down; a troll sweeps at everyone before him, does not reel from ordinary heavy blows, and
+  turns to stone when the sun finds him (and stays standing there while you are about).
+- **Under the Keep** (25 Dec 2026): the first deep dungeon, optional, below the ruined keep in the Trollshaws. Three parts: a fight in the cellars,
+  a flooded cistern whose three wheels must be turned in an order that is written down there, and a troll in the great hall, who can be fought or
+  tricked into the daylight. Those you beat stay beaten; you can walk out at any time when no foe is within reach.

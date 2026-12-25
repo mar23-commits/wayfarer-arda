@@ -10,6 +10,7 @@ var hero: Hero
 var director: FightDirector
 var hud: GameHud
 var talk_page: TalkPage
+var trade_page: TradePage
 var sky: SkyRig
 var _people := {}            # story id -> Person
 var pony: Inside             # the Prancing Pony's common room
@@ -491,9 +492,10 @@ func _barrow_cold() -> void:
 	if hero == null or sky == null:
 		return
 	var cap := FallenBarrow.health_max(state.flags, sky.clock.hour)
-	if hero.fighter.health_max != cap:
-		hero.fighter.health_max = cap
-		hero.fighter.health = minf(hero.fighter.health, cap)
+	if hero.ceiling != cap / 100.0:
+		var now := hero.fighter.health
+		hero.ceiling = cap / 100.0
+		hero.fighter.health = minf(now, hero.fighter.health_max)
 		if cap < 100.0 and not _cold_said:
 			_cold_said = true
 			state.apply([{"msg": "Night comes down, and with it the cold of the barrow gold in your pack, creeping into your arms."}])
@@ -814,8 +816,8 @@ func _archet(dt: float) -> void:
 	var q: Dictionary = state.quests.get(W, {})
 	var at_farm: bool = not q.is_empty() and not q.done and q.stage in ["go", "hold", "search", "talk"]
 	var want := _nat_farm if at_farm else _nat_bree
-	if q.get("done", false) and q.get("outcome", "") == "watch":
-		nat.visible = false
+	if q.get("done", false) and (q.get("outcome", "") == "watch" or state.fellows.has("nat")):
+		nat.visible = false      # (once he walks along, he is world/follower.gd's)
 	if nat.global_position.distance_to(want) > 1.0 and not talk_page.is_open():
 		nat.global_position = want
 	if hero == null:
@@ -837,7 +839,7 @@ func _archet(dt: float) -> void:
 				nat_fighter.health_max = NAT_HEALTH
 			if nat_fighter.act != Fighter.Act.DOWN:
 				director.add_ally(nat, nat_fighter)
-		elif _waves.all(func(w): return w.is_down()):
+		elif _waves.all(func(w): return w.is_beaten()):
 			var first_dead: Node3D = _waves[0]
 			_waves = []
 			_event("cleared", "wolves_wave_%d" % _wave_no)
@@ -1069,6 +1071,10 @@ func _process(_dt: float) -> void:
 	for c: Array in _search_clues:
 		if is_instance_valid(c[0]):
 			(c[0] as Node3D).visible = state.check({"quest": c[1], "stage": c[2]})
+	# A trader's board, once the talk that led to it is over.
+	if not state.trades.is_empty() and trade_page and talk_page and not talk_page.is_open():
+		trade_page.trade(String(state.trades.pop_front()))
+		return
 	# Talks the story opens by itself (what you overhear).
 	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
 		_talk(String(state.talks.pop_front()))
@@ -1088,6 +1094,11 @@ func _process(_dt: float) -> void:
 		for m in state.messages:
 			hud.say(m, 4.0)
 		state.messages.clear()
+		for l: Array in state.lessons:
+			var sk: Dictionary = Skills.ALL[l[0]]
+			hud.say("%s %d: %s" % [sk.name, l[1], sk.rungs[Skills.RUNGS.find(l[1])]], 7.0)
+			hero.refresh()
+		state.lessons.clear()
 		for e: Dictionary in state.due_echoes():
 			hud.say(String(e.text), 9.0)
 
@@ -1117,6 +1128,11 @@ func followed() -> Dictionary:
 		if j.done:
 			continue
 		var q: Dictionary = state.quests[j.id]
+		if QuestBook.TASKS.has(j.id):
+			var t: Array = QuestBook.TASKS[j.id].get(q.stage, ["", ""])
+			var hp := Vector2(hero.global_position.x, hero.global_position.z) if hero else Vector2.ZERO
+			var to := FellowsBook.next_verse(state.flags, hp, hm) if t[1] == "verse" else Vector2.INF if t[1] == "" else FellowsBook.spot(t[1], hm)
+			return {"title": j.title, "task": t[0], "pos": null if to == Vector2.INF else Vector3(to.x, 0, to.y)}
 		var place: String = TARGETS.get(j.id, {}).get(q.stage, "")
 		return {"title": j.title, "task": _task(j.id, q.stage), "pos": place_pos(place)}
 	return {}

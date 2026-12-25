@@ -35,6 +35,12 @@ var herds: Herds
 var birds: Birds
 var saves: SaveKeeper
 var map: MapPage
+var bag: BagPage
+var skills_page: SkillsPage
+var trade_page: TradePage
+var fellows: FellowsTale
+var night_tale: NightTale
+var deep: Deep
 
 const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
 
@@ -140,6 +146,7 @@ func _ready() -> void:
 	fights = FightDirector.new()
 	add_child(fights)
 	fights.hero = walker
+	fights.sky = sky
 	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
 	var arrows := Arrows.new()
 	arrows.hm = heights
@@ -155,6 +162,9 @@ func _ready() -> void:
 	if not saved.is_empty():      # before anything of the story is built from it
 		SaveGame.put_story(story.state, saved.story)
 		fights.fallen = SaveGame.whole(saved.get("fallen", {}))
+	else:
+		story.state.set_out(SaveKeeper.look.get("people", "men"), SaveKeeper.look.get("calling", "wanderer"))
+	walker.state = story.state
 	add_child(story)
 	story.arrows = arrows
 	story.setup(heights, walker, fights)
@@ -300,6 +310,19 @@ func _ready() -> void:
 	add_child(ff)
 	ff.setup(heights, walker, story.state, sky, story._story_info)
 	ff.hud = hud
+	# Those who walk with the hero.
+	fellows = FellowsTale.new()
+	add_child(fellows)
+	fellows.setup(heights, walker, story, arrows, hud, sky)
+	story.pony.outdoors.append(fellows)
+	# Orcs, wargs and trolls, in the dark of the eastern lands.
+	night_tale = NightTale.new()
+	add_child(night_tale)
+	night_tale.setup(heights, walker, fights, story.state, sky)
+	# Under the ruined keep.
+	deep = Deep.new()
+	add_child(deep)
+	deep.setup(heights, walker, story, fights, sky, hud, fellows, story.pony.outdoors)
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -316,6 +339,24 @@ func _ready() -> void:
 	walker.map_requested.connect(func():
 		if not talk_page.is_open() and not menu.is_open() and not journal.is_open():
 			map.toggle())
+	bag = BagPage.new()
+	bag.eat = herds.eat
+	skills_page = SkillsPage.new()
+	trade_page = TradePage.new()
+	fellows.gear_page = FellowGearPage.new()
+	for page: OpenPage in [bag, skills_page, trade_page, fellows.gear_page]:
+		page.hud = hud
+		page.hero = walker
+		page.state = story.state
+		add_child(page)
+	story.trade_page = trade_page
+	walker.bag_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open():
+			bag.open())
+	walker.skills_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open():
+			skills_page.open())
+	talk_page.trade_asked.connect(func(shop: String): story.state.trades.append(shop))
 	walker.came_to.connect(_come_to)
 	walker.swam.connect(func(from: Vector2, to: Vector2):
 		if story and story.state and from.distance_to(to) < 200.0 and signf(from.x - WorldLayout.brandywine_x(from.y)) != signf(to.x - WorldLayout.brandywine_x(to.y)):
@@ -371,7 +412,7 @@ func _ready() -> void:
 		if why != "":
 			menu.say(why)
 			return
-		var made: Dictionary = await Creator.ask(self, SaveKeeper.look, "So be it")
+		var made: Dictionary = await Creator.ask(self, SaveKeeper.look.merged({"people": story.state.people, "calling": story.state.calling}, true) if not SaveKeeper.look.is_empty() else {}, "So be it", false)
 		if not made.is_empty():
 			SaveKeeper.look = made
 			walker.put_on(made))
@@ -460,6 +501,8 @@ func _come_to() -> void:
 	await _dark(0.0)
 
 func _stand(p: Vector2) -> void:
+	if deep.is_in:
+		deep.set_in(false)
 	p = Waters.ashore(p, heights)
 	walker.velocity = Vector3.ZERO
 	walker.global_position = Vector3(p.x, heights.height(p.x, p.y) + 0.1, p.y)

@@ -172,6 +172,17 @@ func _init() -> void:
 		"test_shaders_never_flash_white",
 		"test_houses_are_of_stone_and_oak",
 		"test_canon_people_look_as_described",
+		"test_gear_is_sound",
+		"test_skills_grow_by_use",
+		"test_a_hero_of_every_people_and_calling",
+		"test_what_is_worn_is_what_one_is_worth",
+		"test_old_saves_know_their_hero",
+		"test_traders_deal_fairly",
+		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_orcs_wargs_and_trolls", "test_under_the_keep", "test_talks_ask_openly",
+		"test_no_talk_mistakes_the_hero",
+		"test_the_fallen_can_be_searched",
+		"test_the_pages_open",
+		"test_every_people_has_a_body",
 	]
 	# Every test in this file is in the list above: one left out never runs (as nearly happened
 	# to test_the_shire_hobbits).
@@ -694,6 +705,8 @@ func test_people_models_are_complete() -> void:
 				if kind in ["hair", "lashes", "eyes", "teeth"] or (kind == "cloth" and not mm.resource_name.ends_with("~plain")):
 					check(look.albedo_texture != null, "%s: %s finds its picture" % [f, mm.resource_name])
 		for part in ["ShirtCollar", "ShirtCuffs", "TunicBinding", "Buckle", "HairCards"]:
+			if part == "HairCards" and f.begins_with("orc_") and (_specs()[f.get_basename()] as Dictionary).get("hair", "") in ["", "none"]:
+				continue      # (a bald orc)
 			check(mesh_names.has(part), "%s has its %s" % [f, part])
 		# Strands are lit like the head they lie on: their normals point away from it, not each its own way.
 		for mi: MeshInstance3D in model.find_children("HairCards*", "MeshInstance3D", true, false):
@@ -2034,7 +2047,7 @@ func test_arts_on_hotkeys() -> void:
 		var d: Dictionary = Arts.ARTS[id]
 		check(d.cost > 0.0 and d.cost <= Arts.SPIRIT_MAX * 0.5, "%s costs Spirit, but not all of it" % id)
 		check(d.cooldown >= 5.0, "%s has a cooldown" % id)
-		check(d.kind in ["heal", "fire", "scare", "hush"], "%s does something the game knows" % id)
+		check(d.kind in ["heal", "fire", "scare", "hush", "ward", "command"], "%s does something the game knows" % id)
 	var id := a.use(0)
 	check(id == "heal_song" and a.spirit < Arts.SPIRIT_MAX, "using an art pays its Spirit")
 	check(a.use(0) == "" and a.blocked(0) == "cooling", "it cannot be used again while it cools")
@@ -3226,7 +3239,7 @@ func test_crouching_lowers_the_eyes() -> void:
 func _specs() -> Dictionary:
 	var out := {}
 	for f in DirAccess.get_files_at("res://tools/people/specs"):
-		if f.ends_with(".json"):
+		if f.ends_with(".json") and not f.begins_with("bare_"):      # (the hero's own body again, without boots)
 			out[f.get_basename()] = JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/" + f))
 	return out
 
@@ -3268,13 +3281,14 @@ func test_everyone_looks_different() -> void:
 			for k: String in b:
 				if not a.has(k):
 					d += absf(float(b[k]))
-			check(d > 12.0, "%s and %s have different faces (%.1f)" % [names[i], names[j], d])
+			var breed: bool = names[i].begins_with("orc_") and names[j].begins_with("orc_")      # (orcs are one ugly breed: a man must differ more from a man)
+			check(d > (5.0 if breed else 12.0), "%s and %s have different faces (%.1f)" % [names[i], names[j], d])
 			var fa: Array = feat.call(names[i])
 			var fb: Array = feat.call(names[j])
 			var same := 0
 			for k in fa.size():
 				same += 1 if fa[k] == fb[k] else 0
-			check(same <= 4, "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
+			check(same <= (5 if breed else 4), "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
 
 ## Faces are plain and believable, never a heap of extremes: drawn wide on sixty axes at once, nearly
 ## everyone came out a caricature (23 Dec 2026). Each keeps a modest measure of every feature; only
@@ -3283,7 +3297,7 @@ func test_faces_are_believable() -> void:
 	var specs := _specs()
 	var fair := ["glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"]
 	for n: String in specs:
-		if n in ["troll", "heroine"]:      # (she is nearly the plain shape itself: too few features to measure)
+		if n.begins_with("orc_") or n in ["troll", "heroine"]:      # (no Man's face is asked of orcs and trolls; she is nearly the plain shape itself: too few features to measure)
 			continue
 		var sum := 0.0
 		var count := 0
@@ -4619,7 +4633,7 @@ func test_cotton_harvest() -> void:
 	check(not ShirePlan.harvest_caught(caught.flags, false), "an unseen sack is not caught")
 	caught.apply([{"setFlag": "harvest_caught"}])
 	var cd := Dialogue.new(QuestBook.DIALOGUES["gatherer"], caught)
-	check(cd.node_id == "caught" and cd.options().size() == 2, "caught: pay or fight")
+	check(cd.node_id == "caught" and cd.options().size() == 3 and cd.options().any(func(o): return o.locked), "caught: pay, talk him down if you can, or fight")
 	_talk(caught, "gatherer", ["Pay 5", "Go back"])
 	check(caught.flags.has("harvest_bribed"), "paid, he counts short after all")
 	var poor := QuestState.new(QuestBook.QUESTS)
@@ -6050,10 +6064,11 @@ func test_the_folk_of_the_wilds() -> void:
 	var sh := QuestState.new(QuestBook.QUESTS)
 	sh.items["deer_hide"] = 2
 	sh.items["boar_hide"] = 1
-	_talk(sh, "shepherd", ["buy hides", "deer hide", "deer hide", "boar hide"])
+	_talk(sh, "shepherd", ["buy hides", "what I have"])
+	check(sh.trades == ["tam"], "the shepherd looks at what you have")
+	for id: String in ["deer_hide", "deer_hide", "boar_hide"]:
+		check(Traders.sell(sh, "tam", id) == "", "he buys a %s" % id)
 	check(sh.gold == 10 and sh.items.is_empty(), "the shepherd buys every hide (3 + 3 + 4)")
-	var d := _talk(sh, "shepherd", ["buy hides"])
-	check(d.options().size() == 1, "nothing to sell, only goodbye")
 	check(Dialogue.new(QuestBook.DIALOGUES["shepherd"], sh).node_id == "again", "he knows you the second time")
 
 ## Travellers on the East Road: each kind has its people and the leader talks; they walk on the
@@ -6339,6 +6354,7 @@ func test_the_game_is_saved() -> void:
 	var back := SaveGame.read(j, "auto", folder)
 	var t := QuestState.new(QuestBook.QUESTS)
 	SaveGame.put_story(t, back.story)
+	Gear.outfit_out(s.items, s.worn)      # (nobody goes without a blade and a bow)
 	check(t.quests == s.quests and t.items == s.items and t.gold == 25 and t.echoes == s.echoes, "quests, bag, purse and what is to come")
 	check(t.flags == s.flags and t.time == s.time and Tale.beat(t) == Tale.HOBBITS and t.flags.tale is int, "and how far the tale has come")
 	check(t.messages.is_empty(), "and nothing is told over again")
@@ -6661,3 +6677,595 @@ func _bank_climbs(mid: Vector2, side: float, wide: float, hm: HeightMap) -> bool
 			return true
 		was = y
 	return false
+
+
+## Every piece of gear and every thing one can carry has all that the bag, the shop and the body need of it.
+func test_gear_is_sound() -> void:
+	for id: String in Gear.ALL:
+		var g: Dictionary = Gear.ALL[id]
+		check(g.slot in Gear.SLOTS and Gear.SLOT_NAMES.has(g.slot), "%s is worn somewhere" % id)
+		check(int(g.price) > 0 and float(g.weight) >= 0.0 and String(g.says) != "", "%s has a worth and a word" % id)
+		check(Gear.does(id) != "", "%s says what it does" % id)
+		if g.slot in ["blade", "bow", "shield", "head", "body", "hands"]:
+			check(String(g.shape) != "", "%s looks like something" % id)
+		if g.slot == "body":
+			check(GearLook.STUFFS.has(g.shape), "%s is of a stuff there is" % id)
+	# Whatever any quest, calling, trader, hunt or spoil gives is a thing the bag knows.
+	var all := {}
+	_gather(QuestBook.DIALOGUES, "give", all)
+	_gather(QuestBook.TRIGGERS, "give", all)
+	for c: String in Skills.CALLINGS:
+		for id: String in Skills.CALLINGS[c].gear:
+			all[id] = c
+	for shop: String in Traders.SHOPS:
+		for id: String in Traders.SHOPS[shop].stock + Traders.SHOPS[shop].under:
+			all[id] = shop
+			check(Gear.price(id) > 0, "%s: %s has a price" % [shop, id])
+	for k: String in Quarry.KINDS:
+		for id: String in Quarry.KINDS[k].gives:
+			all[id] = k
+	for m: String in Quarry.MEALS:
+		all[m] = "a meal"
+	for m: Array in Spoils.MEN:
+		all[m[0]] = "spoils"
+	for id: String in all:
+		check(Gear.is_gear(id) or Gear.GOODS.has(id), "the bag knows %s (from %s)" % [id, all[id]])
+	check(all.size() > 40, "%d things looked at" % all.size())
+	# Armour helps, each piece less than the one before, and never too much.
+	check(Gear.armour_share(0.0) == 0.0 and Gear.armour_share(20.0) < Gear.armour_share(40.0) and Gear.armour_share(9999.0) == Gear.ARMOUR_MOST, "armour turns more, but not all")
+	var items := {}
+	var worn := {}
+	Gear.outfit_out(items, worn)
+	check(worn.has("blade") and worn.has("bow") and not Gear.take_off("blade", worn), "nobody goes without a blade")
+	check(not Gear.put_on("mail_shirt", items, worn), "what one does not own cannot be worn")
+	items["mail_shirt"] = 1
+	check(Gear.put_on("mail_shirt", items, worn) and Gear.is_heavy(worn), "mail is heavy")
+	items.erase("mail_shirt")
+	Gear.settle(items, worn)
+	check(not worn.has("body"), "what is gone is not worn")
+
+func _gather(d: Variant, key: String, into: Dictionary) -> void:
+	if d is Dictionary:
+		for k in d:
+			if str(k) == key and d[k] is String:
+				into[d[k]] = "the tale"
+			else:
+				_gather(d[k], key, into)
+	elif d is Array:
+		for x in d:
+			_gather(x, key, into)
+
+## Skills are trained by use, a calling's faster, and every rung says what it brings.
+func test_skills_grow_by_use() -> void:
+	for id: String in Skills.ORDER:
+		check(Skills.ALL[id].rungs.size() == Skills.RUNGS.size() and Skills.ALL[id].by != "", "%s has its rungs" % id)
+	check(Skills.ORDER.size() == Skills.ALL.size(), "every skill is on the page")
+	var a := Skills.begin()
+	var b := Skills.begin("men", "warrior")
+	check(b.blades > a.blades, "a warrior begins with a better blade")
+	var w := {"blades": 20.0}
+	var o := {"blades": 20.0}
+	Skills.train(w, "blades", 100.0, "warrior")
+	Skills.train(o, "blades", 100.0, "hunter")
+	check(w.blades > o.blades and o.blades > 20.0, "a calling's skills train faster")
+	var s := {"bow": 24.0}
+	var got: Array = []
+	var deeds := 0
+	while got.is_empty() and deeds < 100:
+		got = Skills.train(s, "bow", Skills.LEARN.arrow_hit)
+		deeds += 1
+	check(got == [25] and Skills.has(s, "bow", 1) and not Skills.has(s, "bow", 2), "the first rung is told once, after %d hits" % deeds)
+	var high := {"bow": 99.9}
+	Skills.train(high, "bow", 99999.0)
+	check(high.bow == Skills.MOST, "and it ends at a hundred")
+	check(Skills.foe_health(Skills.begin()) < 1.1, "foes are as they were for one who sets out")
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.skills = Skills.begin()
+	st.skills.lore = 24.9
+	st.learn("lore", 60.0)
+	check(st.lessons == [["lore", 25]], "a rung reached is told")
+	var arts := Arts.new()
+	arts.learn(st.skills)
+	check("staunch" in arts.slots and not "command" in arts.slots, "and its art comes to the hand")
+
+## A new tale can begin as anyone: with what their calling owns, on them.
+func test_a_hero_of_every_people_and_calling() -> void:
+	for p: String in Skills.PEOPLES:
+		for c: String in Skills.CALLINGS:
+			var s := QuestState.new(QuestBook.QUESTS)
+			s.set_out(p, c)
+			check(s.people == p and s.calling == c and s.worn.has("blade") and s.worn.has("bow"), "a %s of the %s sets out armed" % [c, p])
+			for id: String in Skills.CALLINGS[c].gear:
+				check(int(s.items.get(id, 0)) > 0, "a %s carries %s" % [c, id])
+			var w := Prowess.new(s.people, s.calling, s.skills, s.worn)
+			check(w.health_max() >= 80.0 and w.weapon_damage() > 8.0 and w.reach() > 0.9 and w.quiet() > 0.2, "a %s of the %s can hold their own" % [c, p])
+			for id: String in s.skills:
+				check(s.skills[id] < Skills.RUNGS[1], "a %s of the %s has everything to learn (%s)" % [c, p, id])
+
+## What is worn, known and born with is felt in the fight, by one sum for all.
+func test_what_is_worn_is_what_one_is_worth() -> void:
+	var plain := Prowess.new("men", "wanderer", Skills.begin(), {"blade": "arming_sword", "bow": "plain_bow"})
+	var clad := Prowess.new("men", "wanderer", Skills.begin(), {"blade": "broad_sword", "bow": "war_bow", "shield": "round_shield", "body": "mail_shirt", "head": "iron_cap"})
+	check(clad.weapon_damage() > plain.weapon_damage() and clad.pace() < plain.pace(), "a broad sword hits harder and slower")
+	check(clad.armour_share() > 0.25 and plain.armour_share() == 0.0, "mail turns a good share of a blow")
+	check(clad.guard_cost() < plain.guard_cost() and clad.burdened() and clad.quiet() > plain.quiet(), "a shield eases a guard; mail is heard")
+	check(not Prowess.new("dwarves", "smith", Skills.begin("dwarves"), {"body": "mail_shirt"}).burdened(), "mail does not weigh on a Dwarf")
+	check(Prowess.new("hobbits").quiet() < plain.quiet() and Prowess.new("hobbits").size() < 0.7, "a hobbit is small and quiet")
+	var a := Fighter.new()
+	var b := Fighter.new()
+	plain.lay_on(a)
+	clad.lay_on(b)
+	a.receive(Fighter.Blow.QUICK, 20.0)
+	b.receive(Fighter.Blow.QUICK, 20.0)
+	check(a.health < b.health and b.health < b.health_max, "the same blow hurts one in mail less, but it hurts")
+	var master := {}
+	for id: String in Skills.ORDER:
+		master[id] = 100.0
+	var m := Prowess.new("men", "warrior", master, clad.worn)
+	check(m.weapon_damage() > clad.weapon_damage() * 1.2 and m.breath_max() > clad.breath_max() and m.armour_share() <= Gear.ARMOUR_MOST and m.quiet() < clad.quiet(), "a master is better at all of it, within bounds")
+
+## A save from before there were skills and gear is taken up as a Man who has wandered, with all they had.
+func test_old_saves_know_their_hero() -> void:
+	var old := {"version": 1, "clock": {}, "hero": {}, "story": {"quests": {}, "flags": {}, "items": {"venison": 2, "ranger_knife": 1}, "gold": 31, "time": 270.0, "echoes": [], "talks": []}}
+	var now := SaveGame.up_to_date(old)
+	check(int(now.version) == SaveGame.VERSION, "an old save is brought up to date")
+	var s := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(s, now.story)
+	check(s.gold == 31 and int(s.items.venison) == 2 and s.people == "men", "with all that was in the bag")
+	check(s.worn.has("blade") and s.worn.has("bow") and s.skills.size() == Skills.ORDER.size(), "and a blade, a bow and skills")
+	s.set_out("dwarves", "smith")
+	s.skills.guard = 41.5
+	s.items["dwarf_mail"] = 1
+	Gear.put_on("dwarf_mail", s.items, s.worn)
+	var t := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(t, JSON.parse_string(JSON.stringify(SaveGame.story_data(s))))
+	check(t.people == "dwarves" and t.calling == "smith" and is_equal_approx(t.skills.guard, 41.5) and t.worn == s.worn and t.items == s.items, "people, calling, skills and gear come back")
+
+## Buying and selling: never a way to make money out of nothing, and talking well pays.
+func test_traders_deal_fairly() -> void:
+	var new := Skills.begin()
+	var master := new.duplicate()
+	master.speech = 100.0
+	master.wildcraft = 100.0
+	for shop: String in Traders.SHOPS:
+		check(Traders.stock(shop, master).size() > Traders.stock(shop, new).size(), "%s keeps something under the board" % shop)
+		for k: String in Traders.SHOPS[shop].buys:
+			check(k in ["gear", "trade", "food", "use"], "%s buys %s" % [shop, k])
+	for id: String in Gear.ALL.keys() + Gear.GOODS.keys():
+		if Gear.price(id) <= 0:
+			continue
+		for s: Dictionary in [new, master]:
+			check(Traders.given(id, s) < Traders.asked(id, s), "%s is not bought dearer than it is sold" % id)
+		check(Traders.asked(id, master) <= Traders.asked(id, new) and Traders.given(id, master) >= Traders.given(id, new), "%s: Speech does no harm" % id)
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.set_out("men", "wanderer")
+	st.gold = 20
+	check(Traders.buy(st, "bree_smith", "iron_cap") == "" and st.gold < 20 and int(st.items.iron_cap) == 1, "an iron cap is bought")
+	check(Traders.buy(st, "bree_smith", "broad_sword") != "" and Traders.buy(st, "bree_smith", "elf_blade") != "", "not without pennies, nor what is not there")
+	st.items.erase("cudgel")
+	st.worn.blade = "arming_sword"
+	check(Traders.sell(st, "bree_smith", "arming_sword") != "", "nobody sells their last blade")
+	st.items["strongbox"] = 1
+	check(Traders.sell(st, "bree_market", "strongbox") != "", "nor what belongs to a tale")
+	check(TalkBook.for_person(0, "man", false, "smith", "bree").shop == "bree_smith" and TalkBook.for_person(0, "man", false, "washer", "bree").shop == "", "a smith sells, a washer does not")
+	var t := Talk.new(TalkBook.for_person(0, "man", false, "seller", "archet"))
+	check(t.choices()[-1].id == Talk.GOODBYE and t.choices()[-2].id == Talk.TRADE, "the wares come just before goodbye")
+	t.choose(Talk.TRADE)
+	check(t.trades and t.ended, "and end the talk")
+	# Every trade in the quest book is with a shop there is.
+	var shops := {}
+	_gather(QuestBook.DIALOGUES, "trade", shops)
+	for shop: String in shops:
+		check(Traders.SHOPS.has(shop), "there is a shop %s" % shop)
+	check(shops.size() >= 5, "%d of the tale's people trade" % shops.size())
+
+## What a talk asks of a skill is shown, and cannot be taken with less.
+## Those who walk with the hero (core/fellows.gd, core/fellows_book.gd, world/follower.gd).
+func test_friends_walk_along() -> void:
+	var s := QuestState.new(QuestBook.QUESTS)
+	check(Fellows.with_hero(s).is_empty() and Fellows.boons(s).is_empty(), "one sets out alone")
+	for id: String in Fellows.ORDER:
+		var d: Dictionary = Fellows.ALL[id]
+		check(QuestBook.QUESTS.has(d.quest), "%s has an errand of their own" % id)
+		check(Fellows.BOONS.has(d.boon), "%s's company is worth something" % id)
+		check(QuestBook.DIALOGUES.has(FellowsBook.talk_of(id)), "%s can be talked to" % id)
+		for slot: String in d.worn:
+			check(Gear.is_gear(d.worn[slot]) and Gear.ALL[d.worn[slot]].slot == slot, "%s wears what there is" % id)
+		check(d.worn.has("blade") and d.worn.has("bow"), "%s has a blade and a bow" % id)
+	check(Fellows.ORDER.size() == Fellows.ALL.size(), "each has a place in the line")
+	s.apply([{"fellow": "hannar", "do": "join"}, {"fellow": "sorrel", "do": "join"}, {"fellow": "nat", "do": "join"}])
+	check(Fellows.with_hero(s) == ["sorrel", "hannar"], "two walk along, and no more: %s" % [Fellows.with_hero(s)])
+	check(s.check({"fellow": "nat", "is": "home"}), "the third waits at home until there is room")
+	check(not s.check({"room": true}), "there is no room")
+	var p := Prowess.new(s.people, s.calling, s.skills, s.worn)
+	var alone := [p.guard_cost(), p.quiet()]
+	p.friends = Fellows.boons(s)
+	check(p.guard_cost() < alone[0] and p.quiet() < alone[1], "their company helps")
+	s.apply([{"fellow": "hannar", "do": "bond"}])
+	var before := p.guard_cost()
+	p.friends = Fellows.boons(s)
+	check(p.guard_cost() < before, "and more once their errand is done")
+	s.apply([{"fellow": "sorrel", "do": "leave"}, {"fellow": "nat", "do": "join"}])
+	check(Fellows.with_hero(s) == ["nat", "hannar"], "one goes home and another comes")
+	# Gear passes from hand to hand, and none is made or lost.
+	s.set_out("men", "warrior")
+	s.items["mail_shirt"] = 1
+	var count := func() -> int:
+		var n := 0
+		for id: String in s.items:
+			n += int(s.items[id]) if Gear.is_gear(id) else 0
+		for id: String in s.fellows:
+			n += s.fellows[id].worn.size()
+		return n
+	var had: int = count.call()
+	check(Fellows.give(s, "hannar", "mail_shirt") and s.fellows.hannar.worn.body == "mail_shirt" and int(s.items.get("leather_coat", 0)) >= 1, "Hannar puts the mail on and gives his coat back")
+	check(not Fellows.give(s, "hannar", s.worn.blade) or int(s.items.get(s.worn.blade, 0)) > 0, "nobody is given what the hero is wearing")
+	check(not Fellows.take_back(s, "hannar", "blade"), "a friend is not left without a blade")
+	check(Fellows.take_back(s, "hannar", "body") and int(s.items.mail_shirt) == 1, "and gives a coat back when asked")
+	check(count.call() == had, "no piece is made or lost: %d, %d" % [had, count.call()])
+	# In the save.
+	var back := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(back, JSON.parse_string(JSON.stringify(SaveGame.story_data(s))))
+	check(Fellows.with_hero(back) == Fellows.with_hero(s) and back.fellows.hannar.worn == s.fellows.hannar.worn and int(back.fellows.hannar.bond) == 1, "they are there when the tale is taken up again")
+	SaveGame.put_story(back, {"fellows": {"somebody": {"with": true}, "nat": {"with": true, "worn": {"blade": "no_such"}}}})
+	check(not back.fellows.has("somebody") and back.fellows.nat.worn.blade == "long_knife", "a spoilt save is put right")
+	var old := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(old, {"quests": {"archet_wolves": {"stage": "talk", "done": true, "outcome": "road"}}})
+	check(Fellows.check(old, "nat", "home"), "Nat, who took the road in an older save, can be found")
+
+func test_friends_talk_and_have_errands() -> void:
+	var hm := HeightMap.new()
+	hm.load_baked()
+	for q: String in FellowsBook.QUESTS:
+		var d: Dictionary = FellowsBook.QUESTS[q]
+		for stage: String in d.stages:
+			var t: Array = QuestBook.TASKS[q].get(stage, [])
+			check(t.size() == 2 and t[0] != "", "%s, %s: the compass has a word for it" % [q, stage])
+			if t.size() == 2 and t[1] not in ["", "verse"]:
+				check(FellowsBook.spot(t[1], hm) != Vector2.INF, "%s, %s: there is such a place as %s" % [q, stage, t[1]])
+		for o: String in d.outcomes:
+			check(d.echoes.has(o), "%s, %s: it is heard of later" % [q, o])
+	for id: String in Fellows.ORDER:
+		var at := FellowsBook.spot(Fellows.ALL[id].home, hm)
+		check(at != Vector2.INF and Waters.depth(at, hm.height(at.x, at.y)) <= 0.0, "%s lives on dry land" % id)
+	for c: Array in FellowsBook.CLUES:
+		check(FellowsBook.spot(c[4], hm) != Vector2.INF, "%s lies somewhere" % c[0])
+		check(QuestBook.TRIGGERS.any(func(t: Dictionary) -> bool: return t.key == c[0]), "%s leads on" % c[0])
+	# Every errand can be begun, played to each of its ends, and ends with a friend.
+	var play := func(who: String, says: Array, s: QuestState) -> void:
+		var d := Dialogue.new(QuestBook.DIALOGUES[who], s)
+		for line: String in says:
+			var found := false
+			for o: Dictionary in d.options():
+				if not o.get("locked", false) and String(o.text).contains(line):
+					d.choose(o.index)
+					found = true
+					break
+			check(found, "%s: one can say \"%s\" (at %s: %s)" % [who, line, d.node_id, d.options().map(func(o): return o.text)])
+	var fire := func(s: QuestState, on: String, keys: Array) -> void:
+		for k: String in keys:
+			s.fire(QuestBook.TRIGGERS, on, k)
+	for o: String in FellowsBook.QUESTS.missing_things.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		play.call("sorrel", ["Who do you think", "I will look about"], s)
+		fire.call(s, "pickup", ["things_hedge"])
+		s.gold = 9
+		play.call("farm_buyer", ["Pay 8"], s)
+		check(s.gold == 1 and s.flags.has("farm_buyers_left"), "the buyers are bought out")
+		fire.call(s, "pickup", ["things_heap"])
+		play.call("sorrel", ["Tell Staddle" if o == "truth" else "Set the things"], s)
+		check(s.quests.missing_things.outcome == o, "Things Gone Missing ends: %s" % o)
+		play.call("sorrel", ["Then walk with me"], s)
+		check(Fellows.check(s, "sorrel", "with") and Fellows.check(s, "sorrel", "bonded"), "and Sorrel comes along")
+		play.call("sorrel", ["Wait for me here"], s)
+		check(Fellows.check(s, "sorrel", "waiting"), "she waits when asked")
+		play.call("sorrel", ["Come along", ], s)
+		play.call("sorrel", ["Go home for now"], s)
+		check(Dialogue.new(QuestBook.DIALOGUES.sorrel, s).node_id == "home", "and goes home, and is to be found there")
+	for o: String in FellowsBook.QUESTS.brothers_hammer.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		play.call("hannar", ["What happened to your knee", "What needs doing", "I will look"], s)
+		fire.call(s, "pickup", ["hammer_post"])
+		play.call("hannar", ["Then walk with me"], s)
+		if o == "sent":
+			s.skills.speech = 50.0
+			play.call("tower_man", ["Dwarf's hammer", "their father's"], s)
+		else:
+			fire.call(s, "struck", ["tower_men"])
+			fire.call(s, "cleared", ["tower_men"])
+		check(int(s.items.get("brother_hammer", 0)) == 1, "the hammer is won")
+		play.call("hannar", ["Send it after him" if o == "sent" else "Keep it until"], s)
+		check(s.quests.brothers_hammer.outcome == o and not s.items.has("brother_hammer") and Fellows.check(s, "hannar", "bonded"), "My Brother's Hammer ends: %s" % o)
+	var w := QuestState.new(QuestBook.QUESTS)
+	play.call("saerwen", ["You look tired", "What are you watching", "I will stand the watch"], w)
+	fire.call(w, "enter", ["steading_night"])
+	fire.call(w, "cleared", ["steading_wolves"])
+	play.call("saerwen", ["It suits you"], w)
+	play.call("saerwen", ["Then walk with me"], w)
+	check(Fellows.check(w, "saerwen", "with"), "Saerwen comes along")
+	for o: String in FellowsBook.QUESTS.old_verses.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		s.skills.lore = 25.0
+		play.call("thavrel", ["I like them well", "Then let us find it"], s)
+		var order := ["verse_1", "verse_2", "verse_3"]
+		order.shuffle()
+		check(FellowsBook.next_verse(s.flags, Vector2.ZERO, hm) != Vector2.INF, "there is a verse to look for")
+		fire.call(s, "pickup", order)
+		check(s.quests.old_verses.stage == "choose", "all three verses, in any order")
+		play.call("thavrel", [{"written": "Write it down", "mended": "stand here a while", "left": "Leave it"}[o]], s)
+		check(s.quests.old_verses.outcome == o, "Verses on Old Stones ends: %s" % o)
+	for o: String in FellowsBook.QUESTS.grey_cloak.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		s.apply([{"quest": "archet_wolves", "stage": "talk"}])
+		play.call("nat", ["The road", "Come with me"], s)
+		check(Fellows.check(s, "nat", "with"), "Nat takes the road")
+		s.apply([{"fellow": "saerwen", "do": "bond"}])
+		play.call("nat_road", ["grey cloak", "Let us look"], s)
+		fire.call(s, "pickup", ["cloak_ridge", "cloak_tower"])
+		play.call("nat_road", [{"mark": "Cut your mark", "own": "hunter of its own", "told": "Her name is"}[o]], s)
+		check(s.quests.grey_cloak.outcome == o and Fellows.check(s, "nat", "bonded"), "The Grey Cloak ends: %s" % o)
+	var all := FellowsBook.what_became(w)
+	check(all.size() == 1 and String(all[0]).contains("Saerwen"), "the end of the tale tells of those one knew")
+
+func test_under_the_keep() -> void:
+	var g := DeepFloor.new(Vector2(6065, 375))
+	var at := func(p: Vector2) -> Vector2: return p + g.middle
+	# One can walk from the stair to every wheel, writing, fire and find, but not past the gate until the cistern is dry.
+	var walks := func(a: Vector2, b: Vector2) -> bool:
+		var p: Vector2 = at.call(a)
+		var to: Vector2 = at.call(b)
+		for i in 900:
+			if p.distance_to(to) < 1.3:
+				return true
+			var n := g.way(p, to)
+			var step := g.within(p, (n - p).limit_length(0.5))
+			if step.length() < 0.001:
+				return false
+			p += step
+		return false
+	for w: Dictionary in DeepPlan.WHEELS:
+		check(walks.call(DeepPlan.ARRIVE, w.at + Vector2(-signf(w.at.x), 0)), "one can walk to %s" % w.label)
+	check(walks.call(DeepPlan.ARRIVE, DeepPlan.WRITING + Vector2(-1, 0)), "and to the writing that tells the order")
+	check(not walks.call(DeepPlan.ARRIVE, DeepPlan.SHAFT), "but not to the hall while the gate is down")
+	check(not g.stands(at.call(Vector2(0, -52))), "nor on the water")
+	var y0 := g.height(6065, 375 - 1.6)
+	g.drained = true
+	check(walks.call(DeepPlan.ARRIVE, DeepPlan.SHAFT) and walks.call(DeepPlan.ARRIVE, DeepPlan.BACK_STAIR), "with the cistern dry the way is open to the bottom, and out behind")
+	for f: Array in DeepPlan.FINDS:
+		check(walks.call(DeepPlan.ARRIVE, f[2]), "one can come to %s" % f[1])
+		for e: Dictionary in f[3]:
+			check(e.has("gold") or Gear.ALL.has(e.give) or Gear.GOODS.has(e.give), "what lies there has a name")
+	for h: Array in DeepPlan.HOLDERS:
+		check(FoeKinds.ALL.has(h[0]) and g.stands(at.call(h[1]), 0.4), "%s stands on the floor in the %s" % [h[0], h[2]])
+		check(DeepPlan.area_at(h[1]) == h[2], "and in the room they hold")
+	check(g.height(6065, 375 - 86.0) < y0 - 9.0, "it goes down")
+	check(not g.sees(at.call(Vector2(0, -20)), at.call(Vector2(-20, -24))) and g.sees(at.call(Vector2(0, -13)), at.call(Vector2(0, -22))), "nobody sees through a wall")
+	check(g.within(at.call(Vector2(-8.5, -14)), Vector2(-0.5, 0.0)) == Vector2.ZERO, "nor walks through one")
+	# Steps are ramps no steeper than a stair, and rooms meet at one height.
+	for i in DeepPlan.AREAS.size():
+		var a: Array = DeepPlan.AREAS[i]
+		check(absf(float(a[5]) - float(a[6])) / (float(a[4]) - float(a[2])) < 0.55, "%s is no steeper than a stair" % a[0])
+	# The wheels.
+	var done: Array = []
+	for w: String in DeepPlan.ORDER:
+		done = DeepPlan.turn(done, w)
+	check(done == DeepPlan.ORDER, "snow, rain, river")
+	check(DeepPlan.turn(["snow"], "river") == [] and DeepPlan.turn(["snow", "rain"], "snow") == ["snow"], "a wrong wheel lets them all run back")
+	for w: String in DeepPlan.ORDER:
+		check(DeepPlan.RHYME.to_lower().find(w) >= 0, "the writing names %s" % w)
+	check(DeepPlan.RHYME.to_lower().find("snow") < DeepPlan.RHYME.to_lower().find("rain ") and DeepPlan.RHYME.to_lower().find("rain ") < DeepPlan.RHYME.to_lower().find("river"), "in their order")
+	check(DeepPlan.sun_in_hall(true, true, DeepPlan.SHAFT) and not DeepPlan.sun_in_hall(true, false, DeepPlan.SHAFT) and not DeepPlan.sun_in_hall(false, true, DeepPlan.SHAFT), "the sun comes in by day, with the shutter open")
+	# The tale, down both ways.
+	for sunned: bool in [true, false]:
+		var st := QuestState.new(QuestBook.QUESTS)
+		for e: Array in [["enter", "deep_stair"], ["enter", "deep_cistern"], ["drained", "deep_cistern"], ["sunned" if sunned else "fell", "deep_troll"], ["pickup", "deep_sword"]]:
+			st.fire(QuestBook.TRIGGERS, e[0], e[1])
+		check(st.check({"quest": DeepBook.ID, "outcome": "sunned" if sunned else "slain"}), "the tale is told: %s" % ("sunned" if sunned else "slain"))
+
+func test_orcs_wargs_and_trolls() -> void:
+	# Each kind has moves of its own, a body and a blade.
+	var bodies := NightTale.bodies()
+	for kind: String in FoeKinds.ALL:
+		var k := FoeKinds.of(kind)
+		var f := Fighter.new()
+		FoeKinds.lay_on(f, kind)
+		check(f.health == f.health_max and f.weapon_damage > 0.0, "%s is fit to fight" % kind)
+		check(float(k.strike) < float(k.reach), "%s comes near enough to hit" % kind)
+		check(k.has("walk") and float(k.run) < 7.0, "%s can be outrun by a sprinting hero" % kind)
+		check(kind == "man" or bodies.has(kind) and ResourceLoader.exists(bodies[kind].model), "%s has a body" % kind)
+		var blade := WeaponFactory.blade(k.blade)
+		check(blade != null and float(blade.get_meta("tip", 0.0)) > 0.3, "%s has a blade with a point" % kind)
+		blade.free()
+	var troll := Fighter.new()
+	FoeKinds.lay_on(troll, "troll")
+	check(not troll.receive(Fighter.Blow.POWER, 20.0).get("staggers", false) and troll.act != Fighter.Act.STAGGER, "a troll does not reel from a heavy blow")
+	troll.receive(Fighter.Blow.GREAT, 20.0)
+	check(troll.act == Fighter.Act.STAGGER, "but a great blow makes him")
+	check(float(troll.timing_table[Fighter.Blow.QUICK][0]) > 0.8, "his sweeps can be seen coming")
+	# The sun: orcs are weaker in it, a Man is not, and a troll is stone.
+	check(FoeKinds.in_sun("orc", true)[0] < 1.0 and FoeKinds.in_sun("orc", false)[0] == 1.0 and FoeKinds.in_sun("man", true)[0] == 1.0, "orcs weaken in the sun")
+	check(FoeKinds.of("troll").sun == "stone", "and trolls turn to stone")
+	# Bands lose heart: the small ones first, sooner when their chief is down, and Men of the tale never by this rule.
+	check(FoeKinds.breaks("orc", 2, 3, false) and not FoeKinds.breaks("orc", 1, 3, false), "orcs run when most are down")
+	check(FoeKinds.breaks("orc", 2, 5, true) and not FoeKinds.breaks("man", 2, 3, true), "and sooner without their captain")
+	# The haunts: in the empty lands, off the Road, apart, dark hours only, the same on the same night.
+	var ids := {}
+	for h: Dictionary in NightBands.HAUNTS:
+		check(not ids.has(h.id), "%s is one of a kind" % h.id)
+		ids[h.id] = true
+		check(WildPlaces.is_wild(h.pos, 25.0) and WorldLayout.road_distance(h.pos) > 120.0, "%s is in the wilds, off the Road" % h.id)
+		check(float(h.pos.x) > 3600.0 and h.pos.distance_to(StoneTrolls.centre()) > 200.0, "%s is in the east, and not at the stone trolls" % h.id)
+		for kind: String in h.kinds:
+			check(kind == "warg" or FoeKinds.ALL.has(kind), "%s: %s is a kind" % [h.id, kind])
+		var nights := 0
+		for n in 200:
+			nights += 1 if NightBands.abroad(h, n) else 0
+		check(absf(nights / 200.0 - int(h.out) / 10.0) < 0.15, "%s is out on about its share of nights (%d in 200)" % [h.id, nights])
+		for n in range(50, 50 + NightBands.QUIET_NIGHTS):
+			check(not NightBands.abroad(h, n, 50), "%s stays quiet once cleared" % h.id)
+	check(NightBands.is_dark(23.0) and NightBands.is_dark(3.0) and not NightBands.is_dark(12.0), "only by night")
+	check(NightBands.night_of(280.9) == NightBands.night_of(281.1) and NightBands.night_of(281.1) != NightBands.night_of(281.9), "one night is one night, past midnight too")
+	# What they leave.
+	for kind: String in ["warg", "orc", "orc_captain", "troll"]:
+		for i in 12:
+			var got := Spoils.of(kind, "x%d" % i)
+			check(got == Spoils.of(kind, "x%d" % i), "the same foe leaves the same")
+			for id: String in got.items:
+				check(Gear.GOODS.has(id) or Gear.ALL.has(id), "%s leaves %s, which has a name" % [kind, id])
+
+func test_friends_in_a_fight() -> void:
+	# Whom they go for.
+	var foes := [[Vector2(5, 0), true, 0], [Vector2(6, 0), true, 0], [Vector2(3, 0), false, 0]]
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes) == 0, "the nearest one standing")
+	foes[0][2] = 1
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes) == 1, "rather one whom no other friend has")
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes, 0) == 0, "but the one they were sent at first")
+	check(Fellows.choose(Vector2.ZERO, Vector2(90, 0), foes) == -1, "and nobody far from the hero")
+	check(Fellows.pace_to(1.0, 2.0, 5.0) == 0.0 and Fellows.pace_to(6.0, 2.0, 5.0) > 5.0, "they stand when near, and run to catch up")
+	for id: String in Fellows.ORDER:
+		var f := Fighter.new()
+		Fellows.lay_on(f, id, Fellows.ALL[id].worn, Skills.begin())
+		var weak := f.weapon_damage
+		check(f.health == f.health_max and f.reach >= 1.1, "%s is fit to fight" % id)
+		var master := {}
+		for sk: String in Skills.ORDER:
+			master[sk] = 100.0
+		Fellows.lay_on(f, id, Fellows.ALL[id].worn, master)
+		check(f.weapon_damage > weak and f.health_max > float(Fellows.ALL[id].health), "%s grows with the hero" % id)
+	# A step into someone is not taken; a step away always is.
+	check(Crowd.halt(Vector2(1.5, 0), Vector2(-0.6, 0), Vector2.ZERO, 1.0) == Vector2.ZERO, "nobody walks into anybody")
+	check(Crowd.halt(Vector2(0.7, 0), Vector2(0.1, 0), Vector2.ZERO, 1.0) != Vector2.ZERO, "one who stands too close can step away")
+	# A rush of wolves loses heart by its own losses, and is over when the last has run off.
+	var one := Wolf.new()
+	var two := Wolf.new()
+	one.fighter.act = Fighter.Act.DOWN
+	check(one.is_beaten() and not two.is_beaten(), "a fallen wolf is beaten")
+	two.ran_off = true
+	check(two.is_beaten() and not two.is_down(), "and so is one that has run off")
+	one.free()
+	two.free()
+	# Foes share themselves out between the hero and the friends.
+	var all := [[Vector2(2, 0), true]]
+	check(Prey.pick(Vector2(3, 0), Vector2(30, 0), all, Prey.HERO, [0], Prey.MEN_ON_ALLY) == 0, "a foe goes for the one who is near")
+	check(Prey.pick(Vector2(3, 0), Vector2(30, 0), all, Prey.HERO, [2], Prey.MEN_ON_ALLY) == Prey.HERO, "but no more than two at a friend")
+
+func test_talks_ask_openly() -> void:
+	var asked := 0
+	for id: String in QuestBook.DIALOGUES:
+		for n: String in QuestBook.DIALOGUES[id].nodes:
+			for o: Dictionary in QuestBook.DIALOGUES[id].nodes[n].get("options", []):
+				if o.has("asks"):
+					asked += 1
+					check(Skills.ALL.has(o.asks[0]) and int(o.asks[1]) in Skills.RUNGS, "%s asks a skill there is" % id)
+	check(asked >= 7, "%d talks ask a skill" % asked)
+	var s := QuestState.new(QuestBook.QUESTS)
+	s.skills = Skills.begin()
+	s.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	var d := Dialogue.new(QuestBook.DIALOGUES["gate_keeper"], s)
+	var at: Dictionary = d.options().filter(func(o): return o.text.begins_with("(Speech 25)"))[0]
+	check(at.locked, "one who cannot talk sees what it would take")
+	d.choose(at.index)
+	check(d.node_id == "first", "and cannot take it")
+	s.skills.speech = 25.0
+	check(not d.options().filter(func(o): return o.text.begins_with("(Speech 25)"))[0].locked, "at 25 it is open")
+	d.choose(at.index)
+	_say(d, "Go through")
+	check(s.check({"quest": "bridge_gate", "outcome": "talked"}) and s.flags.has("gate_open"), "and the gate opens")
+
+## A hobbit, a Dwarf or an Elf is not greeted as a tall Man in boots.
+func test_no_talk_mistakes_the_hero() -> void:
+	var rx := RegEx.create_from_string("(?i)your (boots|beard)|you'?re a tall|big folk like you")
+	var all := {}
+	_gather(QuestBook.DIALOGUES, "text", all)
+	for t: String in all:
+		check(rx.search(t) == null, "says nothing of what the hero may not have: %s" % t.left(60))
+	for kind: String in ["man", "hobbit", "shire", "elf"]:
+		for p: String in Skills.PEOPLES:
+			for i in 6:
+				var d := TalkBook.to_hero(TalkBook.for_person(i, kind), p, i)
+				if p != "men":
+					check(not "boots" in d.hello and not "tall one" in d.hello and not "big folk" in d.hello, "a %s greets one of the %s as such" % [kind, p])
+	var s := QuestState.new(QuestBook.QUESTS)
+	s.people = "dwarves"
+	for id: String in QuestBook.DIALOGUES:
+		for n: String in QuestBook.DIALOGUES[id].nodes:
+			var d := Dialogue.new(QuestBook.DIALOGUES[id], s)
+			d.node_id = n
+			check(not "{" in d.said(), "%s, %s: nothing left unfilled" % [id, n])
+
+func test_the_fallen_can_be_searched() -> void:
+	var some := {}
+	for i in 60:
+		var a := Spoils.of("man", "band_%d" % i)
+		check(a == Spoils.of("man", "band_%d" % i) and int(a.gold) >= 1 and a.items.size() <= 2, "spoils are the same however often one looks")
+		for id: String in a.items:
+			some[id] = true
+		check(Spoils.words(a) != "nothing" and not "  " in Spoils.words(a), "and told in words: %s" % Spoils.words(a))
+	check(some.size() >= 5, "%d kinds of things found" % some.size())
+	check(Spoils.of("wolf", "x").items.has("wolf_pelt") and Traders.given("wolf_pelt", Skills.begin()) > 0, "a wolf's pelt is worth something")
+
+## The bag, the skills and the board open, show everything, and what is clicked is done.
+func test_the_pages_open() -> void:
+	var s := QuestState.new(QuestBook.QUESTS)
+	s.set_out("hobbits", "minstrel")
+	s.items["mail_shirt"] = 1
+	s.items["strongbox"] = 1
+	s.items["pasty"] = 2
+	var bag := BagPage.new()
+	var known := SkillsPage.new()
+	var board := TradePage.new()
+	for p: OpenPage in [bag, known, board]:
+		p.state = s
+		get_root().add_child(p)
+		if not p.is_node_ready():
+			p._ready()
+	bag.open()
+	check(bag.is_open(), "the bag opens")
+	var rows := bag._things.get_children().filter(func(c): return c is Button)
+	check(rows.size() == s.items.size(), "everything carried is in it (%d of %d)" % [rows.size(), s.items.size()])
+	bag.use_it("mail_shirt")
+	check(s.worn.get("body", "") == "mail_shirt", "a click puts it on")
+	check(BagPage.compare(s, "mail_shirt") == "", "nothing changes by putting on what is on")
+	bag.use_it("mail_shirt")
+	check(not s.worn.has("body") and "armour +" in BagPage.compare(s, "mail_shirt"), "and takes it off")
+	bag.use_it("arming_sword")
+	bag.use_it("arming_sword")
+	check(s.worn.has("blade"), "but not the last blade")
+	bag.close()
+	check(not bag.is_open() and not paused, "and shuts, and time goes on")
+	known.open()
+	for id: String in Skills.ORDER:
+		known._show_one(id)
+	known.close()
+	s.gold = 30
+	board.trade("bree_market")
+	board._buy("pasty")
+	check(int(s.items.pasty) == 3 and s.gold < 30, "bought off the board")
+	board._sell("pasty")
+	check(int(s.items.pasty) == 2, "and sold again")
+	board.close()
+	for p: OpenPage in [bag, known, board]:
+		get_root().remove_child(p)
+		p.free()
+
+## Hobbits, Dwarves and Elves: their build, the hobbits' bare feet, and no boots drawn into them.
+func test_every_people_has_a_body() -> void:
+	for people: String in Skills.PEOPLES:
+		for body: String in HeroShape.BODIES:
+			var p := Person.new()
+			p.look = Creator.plain(body, people)
+			get_root().add_child(p)
+			if not p.is_node_ready():
+				p._ready()
+			var feet: bool = Skills.people(people).get("bare_feet", false)
+			check(p.skeleton().get_node("Boots").visible != feet, "%s, %s: boots, or none" % [people, body])
+			check(is_equal_approx(p.scale.y, HeroShape.tall(p.look)), "%s, %s: as tall as they are" % [people, body])
+			var skin: MeshInstance3D = p.skeleton().get_node("Human_export")
+			var low := INF
+			for v: Vector3 in skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				low = minf(low, v.y)
+			check((low < 0.05) == feet, "%s, %s: skin down to the ground only when barefoot (%.2f)" % [people, body, low])
+			GearLook.dress(p, {"blade": "dwarf_axe", "bow": "war_bow", "shield": "dwarf_shield", "head": "dwarf_helm", "body": "dwarf_mail", "hands": "iron_bracers"})
+			check(p.skeleton().has_node("Helm") and p.skeleton().has_node("LeftBracer"), "%s, %s: a helm and bracers are on" % [people, body])
+			get_root().remove_child(p)
+			p.free()

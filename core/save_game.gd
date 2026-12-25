@@ -5,7 +5,7 @@
 class_name SaveGame
 extends RefCounted
 
-const VERSION := 1
+const VERSION := 2
 const FOLDER := "user://saves"
 const KINDS := ["auto", "hand"]
 const EVERY := 180.0             # seconds of play between saves the game makes by itself
@@ -15,7 +15,7 @@ const NEAR := 900.0              # a save's place is named by a place this near,
 ## What the story knows, as plain data.
 static func story_data(s: QuestState) -> Dictionary:
 	return {"quests": s.quests.duplicate(true), "flags": s.flags.duplicate(true), "items": s.items.duplicate(true),
-		"gold": s.gold, "time": s.time, "echoes": s.echoes.duplicate(true), "talks": s.talks.duplicate()}
+		"gold": s.gold, "worn": s.worn.duplicate(), "skills": s.skills.duplicate(), "people": s.people, "calling": s.calling, "fellows": s.fellows.duplicate(true), "time": s.time, "echoes": s.echoes.duplicate(true), "talks": s.talks.duplicate()}
 
 static func put_story(s: QuestState, d: Dictionary) -> void:
 	var w: Dictionary = whole(d)
@@ -23,6 +23,18 @@ static func put_story(s: QuestState, d: Dictionary) -> void:
 	s.flags = w.get("flags", {})
 	s.items = w.get("items", {})
 	s.gold = int(w.get("gold", 0))
+	s.worn = w.get("worn", {})
+	s.people = String(w.get("people", "men"))
+	s.calling = String(w.get("calling", "wanderer"))
+	s.skills = Skills.begin(s.people, s.calling)
+	for id: String in w.get("skills", {}):
+		if Skills.ALL.has(id):
+			s.skills[id] = clampf(float(w.skills[id]), 0.0, Skills.MOST)
+	Gear.outfit_out(s.items, s.worn)
+	Gear.settle(s.items, s.worn)
+	s.fellows = Fellows.sound(w.get("fellows", {}))
+	if s.check({"quest": "archet_wolves", "outcome": "road"}) and not s.fellows.has("nat"):      # (he took the road before anyone could walk along)
+		s.fellows["nat"] = Fellows.new_one("nat")
 	s.time = float(w.get("time", CanonDays.START))
 	s.echoes = w.get("echoes", [])
 	s.talks = w.get("talks", [])
@@ -143,6 +155,16 @@ static func up_to_date(d: Dictionary) -> Dictionary:
 	var v := int(d.get("version", 0))
 	if v < 1 or v > VERSION or not (d.get("story") is Dictionary and d.get("clock") is Dictionary and d.get("hero") is Dictionary):
 		return {}
+	if v < 2:      # (before skills and gear: a hero who has come so far has learnt something on the way)
+		var story: Dictionary = d.story
+		var done := 0
+		for q: String in story.get("quests", {}):
+			done += 1 if story.quests[q] is Dictionary and story.quests[q].get("done", false) else 0
+		var skills := Skills.begin()
+		for id: String in skills:
+			skills[id] = minf(45.0, float(skills[id]) + done * 1.1)
+		story["skills"] = skills
+		d["version"] = 2
 	return d
 
 ## Every save there is, the newest first.

@@ -162,8 +162,7 @@ func think(dt: float, hero: Node3D, sneaking: bool, quiet: float) -> void:
 				mind = Mind.FLEE if spent else Mind.CHARGE
 	_speed = move_toward(_speed, want if move.length() > 0.05 else 0.0, dt * (14.0 if mind == Mind.FLEE else 6.0))
 	var step := move.normalized() * _speed * dt if move.length() > 0.05 else Vector2.ZERO
-	if (ground_pos() + step).distance_to(hp) < 0.9:
-		step = Vector2.ZERO
+	step = Crowd.halt(ground_pos(), step, hp, 0.9)
 	if kind != "otter" and step != Vector2.ZERO and Quarry.is_wet(ground_pos() + step * 8.0, 1.0) and not Quarry.is_wet(ground_pos(), 1.0):
 		step = Vector2.ZERO if mind == Mind.GRAZE else step.rotated(PI * 0.5 if step.cross(to_hero) > 0.0 else -PI * 0.5)      # (it turns along the bank)
 		_wander = Vector2.INF

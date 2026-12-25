@@ -13,6 +13,9 @@ signal keys_requested
 signal journal_requested
 signal map_requested
 signal swam(from: Vector2, to: Vector2)      # out of deep water, and where they went into it
+signal bag_requested
+signal skills_requested
+signal friends_called
 signal came_to                 # on their feet again after a fall (world/main.gd says where)
 
 const STAND_HEIGHT := 1.8
@@ -24,6 +27,8 @@ const FALLEN_PITCH := -0.62
 const FALLEN_ZOOM := 3.6
 const MAX_ZOOM := 7.0
 const DEFAULT_ZOOM := 3.2
+const SHORT_SEAT := 0.6         # so much higher sits one of no height at all (short legs: world/mounts.gd)
+const WELL_FED := 1.2
 const COMES_TO := 0.6         # of full health, on waking after a fall
 
 var mouse_sensitivity := 1.0
@@ -70,6 +75,26 @@ var _heal_left := 0.0
 var _heal_rate := 0.0
 var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
 var _note_time := 0.0
+## What the hero knows and wears stands in the story's state; what it comes to, in `prowess`
+## (core/prowess.gd). `refresh` lays it on after any change.
+var state := QuestState.new():
+	set(s):
+		state = s
+		refresh()
+var prowess := Prowess.new()
+var ceiling := 1.0:               # the share of full health there is to be had (the barrow gold's cold)
+	set(c):
+		ceiling = c
+		refresh()
+var well_fed := false:            # with the last rung of wildcraft, a meal strengthens one while it lasts
+	set(f):
+		if f != well_fed:
+			well_fed = f
+			refresh()
+var size := 1.0                   # how tall beside a Man (hobbits, dwarves, elves)
+var ward_left := 0.0
+var _practice := {}               # walking, swimming, going softly: counted up, and learnt from now and then
+var _arrows_saved := 0
 ## What E would use now (spec section 8), and the prompt for it ("" when nothing).
 var steed: Steed               # the hero's own horse, once bought; ridden with E, whistled for with V
 var riding := false
@@ -81,8 +106,65 @@ var use_prompt := ""
 const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
 
 ## How easily foes notice you now (a hush makes it harder).
-func quiet() -> float:
-	return float(Arts.ARTS["hush"].mult) if hush_left > 0.0 else 1.0
+func quiet(beast := false) -> float:
+	return (float(Arts.ARTS["hush"].mult) if hush_left > 0.0 else 1.0) * prowess.quiet(beast)
+
+## What one is, knows and wears, laid on the body and the arm.
+func refresh() -> void:
+	prowess = Prowess.new(state.people, state.calling, state.skills, state.worn)
+	prowess.friends = Fellows.boons(state)
+	prowess.lay_on(fighter, ceiling * (WELL_FED if well_fed else 1.0))
+	arts.spirit_max = prowess.spirit_max()
+	arts.spirit = minf(arts.spirit, arts.spirit_max)
+	arts.regen = prowess.spirit_regen()
+	arts.rest = prowess.art_rest()
+	arts.learn(state.skills)
+	size = prowess.size()
+	if _shape:
+		_shape.radius = 0.32 * lerpf(1.0, size, 0.6)
+	if _body:
+		GearLook.dress(_body, state.worn, state.people)
+
+## A deed teaches (Skills.LEARN); a rung reached shows on the screen (world/story.gd).
+func learn(skill: String, points: float) -> void:
+	var was := Skills.level(state.skills, skill)
+	state.learn(skill, points)
+	if Skills.level(state.skills, skill) != was:
+		refresh()
+
+## Goods used out of the bag: "" when it is done, else why not.
+func use_goods(id: String) -> String:
+	if int(state.items.get(id, 0)) <= 0:
+		return "You have none left."
+	match id:
+		"salve":
+			if fighter.health >= fighter.health_max - 0.5:
+				return "You are not hurt."
+			if _heal_left > 0.0:
+				return "Give the last one time to work."
+			_heal_left = SALVE_OVER
+			_heal_rate = Gear.SALVE_HEALS / SALVE_OVER
+		"orc_draught":          # (foul, burning, and it does what it says)
+			fighter.health = maxf(1.0, fighter.health - 6.0)
+			fighter.breath = fighter.breath_max if "breath_max" in fighter else 100.0
+			_heal_left = SALVE_OVER
+			_heal_rate = Gear.DRAUGHT_HEALS / SALVE_OVER
+		"arrow_sheaf":
+			if quiver >= Gear.QUIVER_HOLDS:
+				return "Your quiver holds no more."
+			quiver = mini(Gear.QUIVER_HOLDS, quiver + Gear.SHEAF)
+		_:
+			return "It is of no use here."
+	state.apply([{"take": id}])
+	return ""
+const SALVE_OVER := 6.0
+
+## Practice that is counted by the second or the metre.
+func _practise(skill: String, points: float) -> void:
+	_practice[skill] = float(_practice.get(skill, 0.0)) + points
+	if _practice[skill] >= 3.0:
+		learn(skill, _practice[skill])
+		_practice[skill] = 0.0
 
 func _use_art(slot: int) -> void:
 	var why := arts.blocked(slot)
@@ -107,7 +189,14 @@ func _use_art(slot: int) -> void:
 			match d.kind:
 				"heal":
 					_heal_left = d.over
-					_heal_rate = float(d.amount) / float(d.over)
+					_heal_rate = float(d.amount) * prowess.mending() / float(d.over)
+				"ward":
+					ward_left = float(d["for"])
+				"command":
+					if director:
+						for foe in director.foes:
+							if foe.visible and not foe.is_down() and foe.alerted and foe.global_position.distance_to(global_position) < float(d["range"]):
+								foe.stagger()
 				"scare":
 					if director:
 						for w in director.pack:
@@ -116,6 +205,7 @@ func _use_art(slot: int) -> void:
 				"hush":
 					hush_left = float(d["for"])
 		_note(d.name)
+		learn("lore", Skills.LEARN.art)
 	elif why == "cooling":
 		_note("%s: not yet" % Arts.ARTS[arts.slots[slot]].name)
 	elif why == "spirit":
@@ -139,14 +229,14 @@ func _ready() -> void:
 	_col = CollisionShape3D.new()
 	_shape = CapsuleShape3D.new()
 	_shape.radius = 0.32
-	_shape.height = STAND_HEIGHT
+	_shape.height = STAND_HEIGHT * size
 	_col.shape = _shape
-	_col.position.y = STAND_HEIGHT * 0.5
+	_col.position.y = STAND_HEIGHT * 0.5 * size
 	add_child(_col)
 	put_on(SaveKeeper.look)
 	swimming = Swimming.new(self)
 	fighter.is_hero = true
-	fighter.weapon_damage = 14.0
+	refresh()
 	_pivot = Node3D.new()
 	_pivot.top_level = true
 	_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -249,6 +339,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				_dodge()
 			KEY_J:
 				journal_requested.emit()
+			KEY_I, KEY_TAB:
+				bag_requested.emit()
+			KEY_G:
+				friends_called.emit()
+			KEY_K:
+				skills_requested.emit()
 			KEY_M:
 				map_requested.emit()
 			KEY_V:
@@ -274,9 +370,9 @@ func _physics_process(dt: float) -> void:
 		_ground_speed = 0.0
 		return
 	# Stand up only if there is room above.
-	if not sneaking and _shape.height < STAND_HEIGHT and not _room_to_stand():
+	if not sneaking and _shape.height < STAND_HEIGHT * size and not _room_to_stand():
 		sneaking = true
-	var target_h := SNEAK_HEIGHT if sneaking else STAND_HEIGHT
+	var target_h := (SNEAK_HEIGHT if sneaking else STAND_HEIGHT) * size
 	_shape.height = move_toward(_shape.height, target_h, dt * 3.0)
 	_col.position.y = _shape.height * 0.5
 	_fight_step(dt)
@@ -288,6 +384,10 @@ func _physics_process(dt: float) -> void:
 		_swim(dt, dir, Waters.pace(input, Input.is_action_pressed("sprint")))
 		return
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
+	if spd > HeroMotion.WALK:
+		spd = lerpf(HeroMotion.WALK, spd * prowess.sprint(), 0.0 if spd * prowess.sprint() < HeroMotion.WALK else 1.0)
+	elif sneaking:
+		spd *= prowess.soft_step()
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
 	dread = 0.0
 	for v: float in dread_from.values():
@@ -314,6 +414,10 @@ func _physics_process(dt: float) -> void:
 		Sounds.play("land", global_position, clampf(-falling - 6.0, -6.0, 5.0))
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
 	_walked += ground_speed * dt
+	if is_on_floor() and ground_speed > 0.5:
+		_practise("wayfaring", ground_speed * dt * 0.01 * Skills.LEARN.hundred_metres * (1.5 if ground_speed > HeroMotion.WALK + 0.5 else 1.0))
+		if sneaking and director and director.unaware_near(global_position):
+			_practise("stealth", dt * Skills.LEARN.unseen_second)
 	# The body turns toward where it walks; in first person it faces where you look.
 	if is_first_person() or _drawing or (fighter.act in [Fighter.Act.WINDUP, Fighter.Act.STRIKE, Fighter.Act.BLOCK] or _lmb_down):
 		# Blows and the guard go where you look.
@@ -348,6 +452,7 @@ func _go_round_people() -> void:
 ## In deep water: nothing in the hands, no blows, no arts of fire.
 func _swim(dt: float, dir: Vector3, speed: float) -> void:
 	swimming.step(dt, dir, speed)
+	_practise("wayfaring", dt * Skills.LEARN.swum_second)
 	_ground_speed = 0.0
 	_walked = 0.0
 	if fighter.act == Fighter.Act.DOWN:
@@ -376,6 +481,7 @@ func put_on(look: Dictionary) -> void:
 		_body.rotation = was.rotation
 		_body.set_drawn(was.is_drawn())
 		_body.first_person = was.first_person
+	GearLook.dress(_body, state.worn, state.people)
 
 func hands_free() -> void:
 	_cancel_draw()
@@ -450,7 +556,7 @@ func get_off() -> void:
 
 ## Out under the sky (the insides lie deep under their houses).
 func sky_over() -> bool:
-	return hm == null or global_position.y > hm.height(global_position.x, global_position.z) - 8.0
+	return hm == null or not hm.roofed and global_position.y > hm.height(global_position.x, global_position.z) - 8.0
 
 func _ride(dt: float, input: Vector2) -> void:
 	if fighter.act == Fighter.Act.DOWN:
@@ -482,7 +588,8 @@ func _ride(dt: float, input: Vector2) -> void:
 	body_yaw = steed.facing
 	steed.go(global_position, dt)
 	var lean := steed.rotation.x
-	var seat := Mounts.SEAT * steed.size
+	var seat := Mounts.SEAT * steed.size + SHORT_SEAT * (1.0 - size)
+	_practise("wayfaring", absf(steed.speed) * dt * 0.004 * Skills.LEARN.hundred_metres)
 	_body.position = Basis.from_euler(Vector3(lean, body_yaw, 0)) * Vector3(0, seat, Mounts.SEAT_BACK * steed.size)
 	_body.rotation = Vector3(lean * 0.6, body_yaw, 0)
 	_body.animate(dt, clampf(absf(steed.speed) / 12.0 * (1.0 if absf(steed.speed) > 3.4 else 2.2), 0.05, 1.6), false, true)
@@ -526,7 +633,7 @@ func _press_attack() -> void:
 	_lmb_time = 0.0
 	_power_started = false
 	# Begin raising the sword; a quick release turns it into a quick blow.
-	if fighter.breath >= Fighter.BREATH_COST[Fighter.Blow.POWER]:
+	if fighter.breath >= fighter.cost_of(Fighter.Blow.POWER):
 		_body.play_action("attack_power", 1.0, 0.1, true)
 
 func _release_attack() -> void:
@@ -564,8 +671,15 @@ func _release_bow() -> void:
 	quiver -= 1
 	var from := _body.bow_grip() + Vector3(0, 0.02, 0)
 	var dir := (aim_point() - from).normalized()
-	arrows.loose(from, dir * Archery.speed(draw_amount), Archery.damage(draw_amount), sneaking)
+	arrows.loose(from, dir * Archery.speed(draw_amount), Archery.damage(draw_amount) * prowess.bow_damage(), sneaking, self)
 	draw_amount = 0.0
+
+## With skill, every other arrow that hits can be used again.
+func arrow_back() -> void:
+	if Skills.has(state.skills, "bow", 3):
+		_arrows_saved += 1
+		if _arrows_saved % 2 == 0:
+			quiver = mini(Gear.QUIVER_HOLDS, quiver + 1)
 
 func _cancel_draw() -> void:
 	_drawing = false
@@ -613,7 +727,7 @@ func frame_talk(face: Vector3) -> void:
 		_talk_cam.far = 6000.0
 		_talk_cam.top_level = true
 		add_child(_talk_cam)
-	var head := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
+	var head := global_position + Vector3.UP * (STAND_HEIGHT * 0.9 * size)
 	var back := Vector3(head.x - face.x, 0, head.z - face.z).normalized()
 	var side := back.cross(Vector3.UP).normalized()
 	var at := face + back * 2.0 + side * 0.6 + Vector3.UP * 0.1
@@ -633,7 +747,7 @@ func _find_use() -> void:
 		return
 	var list: Array = []
 	var nodes: Array = []
-	var eye := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
+	var eye := global_position + Vector3.UP * (STAND_HEIGHT * 0.9 * size)
 	for n in get_tree().get_nodes_in_group("usable"):
 		var u := n as Usable
 		if u == null or not u.is_visible_in_tree():
@@ -651,6 +765,9 @@ func _fight_step(dt: float) -> void:
 	fighter.update(dt)
 	arts.update(dt)
 	hush_left = maxf(0.0, hush_left - dt)
+	if ward_left > 0.0:
+		ward_left -= dt
+	fighter.armour = minf(0.7, prowess.armour_share() + (float(Arts.ARTS.staunch.turns) if ward_left > 0.0 else 0.0))
 	_note_time -= dt
 	if _note_time <= 0.0:
 		last_art_note = ""
@@ -659,8 +776,9 @@ func _fight_step(dt: float) -> void:
 		fighter.health = minf(fighter.health_max, fighter.health + _heal_rate * dt)
 	if _drawing:
 		_draw_time += dt
-		draw_amount = Archery.draw_amount(_draw_time)
-		if _draw_time > Archery.FULL_DRAW + Archery.HOLD_BREATH_AFTER:
+		var slow := prowess.draw_time()
+		draw_amount = Archery.draw_amount(_draw_time / slow)
+		if _draw_time > Archery.FULL_DRAW * slow + Archery.HOLD_BREATH_AFTER * prowess.hold_time():
 			fighter.breath = maxf(0.0, fighter.breath - Archery.HOLD_COST * dt)
 			if fighter.breath <= 0.0:
 				_cancel_draw()
@@ -682,7 +800,7 @@ func _fight_step(dt: float) -> void:
 				global_position = spawn
 			velocity = Vector3.ZERO
 			fighter.health = fighter.health_max * COMES_TO
-			fighter.breath = Fighter.BREATH_MAX
+			fighter.breath = fighter.breath_max
 			fighter.act = Fighter.Act.IDLE
 			_body.action = ""
 			_down_time = 0.0
@@ -691,6 +809,10 @@ func _fight_step(dt: float) -> void:
 ## A foe's blow reached the hero.
 func on_received(r: Dictionary) -> void:
 	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 1.2)
+	if r.timed or r.blocked:
+		learn("guard", Skills.LEARN.timed if r.timed else Skills.LEARN.guarded)
+	elif r.hit and fighter.armour > 0.05:
+		learn("guard", Skills.LEARN.armour_hit)
 	if not r.hit:
 		return
 	if fighter.act == Fighter.Act.DOWN:
@@ -717,9 +839,9 @@ func _room_to_stand() -> bool:
 	# down to the feet would touch the ground on any slope, and you could never stand up again.
 	var s := CapsuleShape3D.new()
 	s.radius = _shape.radius * 0.9
-	s.height = STAND_HEIGHT - SNEAK_HEIGHT + 2.0 * s.radius
+	s.height = (STAND_HEIGHT - SNEAK_HEIGHT) * size + 2.0 * s.radius
 	q.shape = s
-	q.transform = Transform3D(Basis(), global_position + Vector3(0, (SNEAK_HEIGHT + STAND_HEIGHT) * 0.5, 0))
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, (SNEAK_HEIGHT + STAND_HEIGHT) * 0.5 * size, 0))
 	q.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
@@ -727,8 +849,8 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	_zoom_smooth = lerpf(_zoom_smooth, zoom, 1.0 - exp(-dt * 12.0))
 	if absf(_zoom_smooth - zoom) < 0.01:
 		_zoom_smooth = zoom
-	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
-	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size if riding else 0.0, dt * 3.0)
+	_eye = move_toward(_eye, (EYE_SNEAK if sneaking else EYE) * size, dt * 2.5)
+	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size + SHORT_SEAT * (1.0 - size) if riding else 0.0, dt * 3.0)
 	# Fallen: the view draws back and looks down at you where you lie, and comes up again with you.
 	_fallen = move_toward(_fallen, 1.0 if fighter.act == Fighter.Act.DOWN and not swimming.on else 0.0, dt * 1.4)
 	var fp := is_first_person() and _fallen <= 0.0
@@ -758,6 +880,6 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 		up = minf(pitch, swimming.highest_pitch(_pivot.global_position.y, _zoom_smooth))
 	_pivot.rotation = Vector3(lerpf(up, FALLEN_PITCH, fell), yaw, 0)
 	# Over the right shoulder in third person.
-	_arm.position = Vector3(0.5 * shoulder * (1.0 - fell) + b.x, 0.12 * shoulder, 0)
-	_arm.spring_length = lerpf(_zoom_smooth, maxf(_zoom_smooth, FALLEN_ZOOM), fell) + (1.5 * _seat_up if not fp else 0.0)
+	_arm.position = Vector3(0.5 * shoulder * (1.0 - fell) * lerpf(1.0, size, 0.7) + b.x, 0.12 * shoulder, 0)
+	_arm.spring_length = lerpf(_zoom_smooth * lerpf(1.0, size, 0.7), maxf(_zoom_smooth, FALLEN_ZOOM), fell) + (1.5 * _seat_up if not fp else 0.0)
 	_body.visible = true

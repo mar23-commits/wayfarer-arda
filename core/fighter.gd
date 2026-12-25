@@ -35,6 +35,17 @@ var breath := BREATH_MAX
 var weapon_damage := 12.0
 var reach := 1.7
 var is_hero := false
+## What skill and gear make of a fighter (core/prowess.gd lays these on the hero; for all others they rest).
+var breath_max := BREATH_MAX
+var pace := 1.0                   # how quickly blows come
+var power_cost := 1.0
+var roll_cost := 1.0
+var armour := 0.0                 # the share of a blow that armour turns
+var guard_cost := 1.0
+var timed_block := TIMED_BLOCK
+var holds_great := false          # great blows do not break this guard while there is Breath behind it
+var breath_own := 1.0
+var steady := false               # so heavy that only a great blow, or its own turned aside, makes it reel
 var breath_regen := 1.0           # a meal leaves you fed: breath comes back faster (core/quarry.gd)
 var breath_env := 1.0             # where you are: midges in the Midgewater slow it (core/marsh.gd)
 var act := Act.IDLE
@@ -48,16 +59,25 @@ var _hit_done := false          # one hit per strike
 func timing(b: int) -> Array:
 	if not timing_table.is_empty():
 		return timing_table.get(b, timing_table.values()[0])
-	return (HERO_TIMING if is_hero else FOE_TIMING).get(b, FOE_TIMING[Blow.QUICK])
+	var plain: Array = (HERO_TIMING if is_hero else FOE_TIMING).get(b, FOE_TIMING[Blow.QUICK])
+	if pace == 1.0:
+		return plain
+	if b == Blow.QUICK:
+		return [plain[0] / pace, plain[1], plain[2] / pace]
+	return [plain[0], plain[1], plain[2] / pace]      # (a heavy blow is held as long as it is held)
 
 func can_act() -> bool:
 	return act in [Act.IDLE, Act.BLOCK]
+
+## What a blow costs in Breath.
+func cost_of(b: int) -> float:
+	return float(BREATH_COST.get(b, 0.0)) * power_cost
 
 ## Starts a blow. Returns false if busy or out of Breath for it.
 func start_blow(b: int) -> bool:
 	if not can_act() or act == Act.DOWN:
 		return false
-	var cost: float = BREATH_COST.get(b, 0.0)
+	var cost := cost_of(b)
 	if breath < cost:
 		return false
 	breath -= cost
@@ -82,9 +102,9 @@ func end_block() -> void:
 	block_since = -1.0
 
 func start_roll() -> bool:
-	if not can_act() or breath < ROLL_COST:
+	if not can_act() or breath < ROLL_COST * roll_cost:
 		return false
-	breath -= ROLL_COST
+	breath -= ROLL_COST * roll_cost
 	_rest = 0.0
 	act = Act.ROLL
 	t = 0.0
@@ -134,7 +154,7 @@ func update(dt: float) -> void:
 	if act in [Act.IDLE, Act.BLOCK, Act.RECOVER]:
 		_rest += dt
 		if _rest > BREATH_REST:
-			breath = minf(BREATH_MAX, breath + BREATH_REGEN * breath_regen * breath_env * dt * (0.5 if act == Act.BLOCK else 1.0))
+			breath = minf(breath_max, breath + BREATH_REGEN * breath_own * breath_regen * breath_env * dt * (0.5 if act == Act.BLOCK else 1.0))
 	else:
 		_rest = 0.0
 
@@ -148,7 +168,8 @@ func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
 	var out := {"hit": false, "damage": 0.0, "blocked": false, "timed": false, "guard_broken": false, "attacker_staggers": false}
 	if act == Act.DOWN or is_safe_in_roll():
 		return out
-	var dmg: float = attacker_damage * DAMAGE[b] * (SNEAK_MULT if unaware else 1.0)
+	var weight: float = attacker_damage * DAMAGE[b] * (SNEAK_MULT if unaware else 1.0)      # what falls on a guard
+	var dmg := weight * (1.0 - armour)      # what gets through to the body
 	if act == Act.BLOCK and b == Blow.KICK:
 		out.blocked = true
 		out.guard_broken = true
@@ -163,27 +184,27 @@ func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
 		return out
 	if act == Act.BLOCK:
 		out.blocked = true
-		if b != Blow.GREAT and block_since >= 0.0 and block_since <= TIMED_BLOCK:
+		if b != Blow.GREAT and block_since >= 0.0 and block_since <= timed_block:
 			out.timed = true
 			out.attacker_staggers = true
 			return out
 		var keep := GREAT_BLOCK_KEEPS if b == Blow.GREAT else BLOCK_KEEPS
-		var cost := dmg * (2.0 if b == Blow.GREAT else 1.0)
+		var cost := weight * (2.0 if b == Blow.GREAT else 1.0) * guard_cost
 		breath -= cost
-		if breath < 0.0 or b == Blow.GREAT:
+		if breath < 0.0 or b == Blow.GREAT and not holds_great:
 			out.guard_broken = true
 			breath = maxf(breath, 0.0)
 			act = Act.STAGGER
 			t = 0.0
 			block_since = -1.0
-		dmg *= keep
+		dmg *= BLOCK_KEEPS if holds_great and not out.guard_broken else keep
 	out.hit = true
 	out.damage = dmg
 	health = maxf(0.0, health - dmg)
 	if health <= 0.0:
 		act = Act.DOWN
 		t = 0.0
-	elif b != Blow.QUICK and act != Act.STAGGER:
+	elif b != Blow.QUICK and act != Act.STAGGER and (not steady or b == Blow.GREAT):
 		# Heavy blows interrupt what the fighter was doing.
 		act = Act.STAGGER
 		t = 0.0
@@ -196,14 +217,14 @@ func receive_missile(dmg: float, unaware := false) -> Dictionary:
 	var out := {"hit": false, "damage": 0.0, "blocked": false, "timed": false, "guard_broken": false, "attacker_staggers": false}
 	if act == Act.DOWN or is_safe_in_roll():
 		return out
-	dmg *= SNEAK_MULT if unaware else 1.0
+	dmg *= (SNEAK_MULT if unaware else 1.0) * (1.0 - armour)
 	out.hit = true
 	out.damage = dmg
 	health = maxf(0.0, health - dmg)
 	if health <= 0.0:
 		act = Act.DOWN
 		t = 0.0
-	elif dmg >= MISSILE_STAGGER and act != Act.STAGGER:
+	elif dmg >= MISSILE_STAGGER and act != Act.STAGGER and not steady:
 		act = Act.STAGGER
 		t = 0.0
 		block_since = -1.0
@@ -221,9 +242,9 @@ func reach_for(b: int) -> float:
 
 ## Does a blow from `from` facing `facing` (unit, on the ground plane) reach a target at `to`?
 ## Blows land where the blade goes: in front, within the weapon's reach and swing arc.
-static func in_arc(from: Vector2, facing: Vector2, to: Vector2, weapon_reach: float, half_angle_deg := 55.0) -> bool:
+static func in_arc(from: Vector2, facing: Vector2, to: Vector2, weapon_reach: float, half_angle_deg := 55.0, girth := 0.0) -> bool:
 	var d := to - from
-	if d.length() > weapon_reach:
+	if d.length() > weapon_reach + girth:
 		return false
 	if d.length() < 0.3:
 		return true

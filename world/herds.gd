@@ -30,10 +30,12 @@ func _physics_process(dt: float) -> void:
 	if hero == null:
 		return
 	for b: Beast in _free:
-		b.think(dt, hero, hero.sneaking, hero.quiet())
+		b.think(dt, hero, hero.sneaking, hero.quiet(true))
 	if fed_left > 0.0:
 		fed_left -= dt
 		hero.fighter.breath_regen = Quarry.FED_BREATH if fed_left > 0.0 else 1.0
+		if fed_left <= 0.0:
+			hero.well_fed = false
 	_check -= dt
 	if _check > 0.0:
 		return
@@ -106,14 +108,21 @@ func _on_dressed(b: Beast, got: Dictionary) -> void:
 		had = [_day(), 0]
 	had[1] = int(had[1]) + 1
 	taken[b.herd_id] = had
+	if Skills.has(state.skills, "wildcraft", 1) and b.kind in ["deer", "boar"]:
+		for k: String in got:
+			if Quarry.COOKS.has(k):
+				got[k] = int(got[k]) + 1
 	for k: String in got:
 		state.items[k] = int(state.items.get(k, 0)) + int(got[k])
+	hero.learn("wildcraft", Skills.LEARN.dressed)
 	if hud:
 		hud.say("You dress the %s: %s." % [Quarry.KINDS[b.kind].name, Quarry.list_words(got)], 4.0)
 
 ## E at a hearth or a fire: every raw meat you carry becomes a meal.
 func cook(_by: Node) -> void:
 	var made := Quarry.cook(state.items)
+	for m: String in made:
+		hero.learn("wildcraft", Skills.LEARN.cooked * int(made[m]))
 	if hud:
 		hud.say(("You cook %s over the fire. Q to eat." % Quarry.list_words(made)) if not made.is_empty() else "You have nothing to cook.", 4.0)
 
@@ -124,8 +133,14 @@ func eat_best() -> void:
 		if hud:
 			hud.say("You have nothing cooked to eat.", 2.5)
 		return
+	eat(m)
+
+func eat(m: String) -> void:
 	var meal := Quarry.eat(state.items, m)
-	hero.fighter.health = minf(hero.fighter.health_max, hero.fighter.health + float(meal.heal))
-	fed_left = maxf(fed_left, float(meal.fed))
+	if meal.is_empty():
+		return
+	fed_left = maxf(fed_left, float(meal.fed) * hero.prowess.meal_lasts())
+	hero.well_fed = Skills.has(state.skills, "wildcraft", 4)
+	hero.fighter.health = minf(hero.fighter.health_max, hero.fighter.health + float(meal.heal) * hero.prowess.meal_heals())
 	if hud:
-		hud.say("You eat %s, and feel the better for it." % (Quarry.ITEM_NAMES[m][0] as String).trim_prefix("a "), 3.0)
+		hud.say("You eat %s, and feel the better for it." % meal.name, 3.0)

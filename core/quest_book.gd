@@ -6,7 +6,10 @@ extends RefCounted
 
 const Q := "chetwood_thieves"
 
-const QUESTS := {
+## All the quests, talks and triggers there are: the hero's own, and those of the friends who walk along (core/fellows_book.gd).
+static var QUESTS: Dictionary = OWN_QUESTS.merged(FellowsBook.QUESTS).merged(DeepBook.QUESTS)
+static var TASKS: Dictionary = FellowsBook.TASKS.merged(DeepBook.TASKS)
+const OWN_QUESTS := {
 	"chetwood_thieves": {
 		"title": "Trouble on the Archet Road",
 		"stages": {
@@ -300,12 +303,14 @@ const QUESTS := {
 			"gate": "The Chief's Men have put a gate across the Road at the west end of the Brandywine Bridge, with a guard-house beside it and two of them keeping it. Nobody goes in or out of the Shire by the Road now without their leave.",
 		},
 		"outcomes": {
+			"talked": "I let the Chief's Men at the Brandywine Bridge believe that somebody would be asking after me, and they lifted their bar in a hurry and took no toll. The Shire has a gate on it now, and Men to keep it.",
 			"paid": "I paid the Chief's toll at the Brandywine Bridge, two pennies and a lie about my business, and they lifted their bar and let me by. The Shire has a gate on it now, and Men to keep it.",
 			"ferried": "I would not pay the Chief's toll at the Brandywine Bridge, nor fight two Men for it. I went down the river to the Bucklebury Ferry instead, and a Brandybuck poled me over on the raft and wanted nothing for it. The gate on the Bridge keeps the Road, but not the river.",
 			"swam": "I would not pay the Chief's toll at the Brandywine Bridge, nor fight two Men for it. I went down to the bank out of their sight, and swam. The river was cold and a good deal wider than it looks from the Bridge, and the gate on the Road does not keep it.",
 			"forced": "The keepers of the Chief's gate on the Brandywine Bridge would not let me by, and we fought. The one left standing ran off along the Road towards Hobbiton. The bar is up, for now; there will be others on it soon enough.",
 		},
 		"echoes": {
+			"talked": {"after_days": 3, "text": "A carter on the Road says the Men at the Bridge gate have been asking everybody who it is that they are to be afraid of, and nobody can tell them."},
 			"paid": {"after_days": 3, "text": "A carter on the Road says the Chief's Men have a list at the Bridge gate now, of who goes in and out of the Shire, and when."},
 			"ferried": {"after_days": 3, "text": "A carter on the Road says half the traffic for Bree has taken to going round by the Bucklebury Ferry, and the Men at the Bridge gate sit there all day with nobody to stop."},
 			"swam": {"after_days": 3, "text": "A carter on the Road says somebody swam the Brandywine under the noses of the Men at the Bridge gate, and left wet boots on their guard-house step, though that last may only be talk."},
@@ -816,7 +821,8 @@ const LETTER_ASK := {"text": "Have you remembered what you forgot?", "next": "le
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
-const DIALOGUES := {
+static var DIALOGUES: Dictionary = OWN_DIALOGUES.merged(FellowsBook.talks())
+const OWN_DIALOGUES := {
 	"elf_1": {"id": "elf_1", "speaker": "An Elf of the house",
 		"entries": [{"cond": {"quest": "the_council", "stage": "wait"}, "node": "steps"},
 			{"cond": {"all": [{"quest": "the_company", "stage": "winter"}, {"flag": "winter_rest", "not": true}]}, "node": "winter"},
@@ -856,6 +862,7 @@ const DIALOGUES := {
 				"options": [{"text": "Farewell."}]},
 		}},
 	"barliman": {"id": "barliman", "speaker": "Barliman Butterbur",
+		"always": [{"text": "I'd like something for the road.", "effects": [{"trade": "pony"}]}],
 		"entries": [{"cond": {"quest": Q, "done": true}, "node": "thanks"},
 			{"cond": {"all": [{"quest": Q, "done": false}, {"hasItem": "strongbox"}]}, "node": "return"},
 			{"cond": {"quest": Q, "done": false}, "node": "progress"},
@@ -950,6 +957,7 @@ const DIALOGUES := {
 				"options": [
 					# A visible threshold, no dice: it works once you have cut down one of his men.
 					{"text": "Me. You've seen what I did to your man. Try it. (One of his men is down)", "cond": {"flag": "ulbert_man_down"}, "next": "backs_down"},
+					{"text": "You are paid to watch the Road and not be seen. How long will they pay you once all Bree comes looking?", "asks": ["speech", 50], "next": "backs_down"},
 					{"text": "I'll pay you fifteen pennies for it. (15 pennies)", "cond": {"minGold": 15}, "next": "paid", "effects": [{"gold": -15}, {"give": "strongbox"}, {"quest": "chetwood_thieves", "stage": "have_box"}, {"setFlag": "ulbert_spared"}, {"msg": "Ulbert's men gather their things and melt into the trees."}]},
 					{"text": "What would it take for me to forget I ever found you?", "next": "bribe"},
 					{"text": "Then we fight.", "effects": [{"setFlag": "ulbert_hostile"}, {"msg": "\"Kill them,\" Ulbert says calmly."}]},
@@ -1088,7 +1096,7 @@ const DIALOGUES := {
 			"riders": {"text": "Nat is shaking, and grinning, and then not grinning. \"Riders,\" he says. \"Black ones. A carter from Combe saw them on the Road two nights ago and nobody believed him.\" He goes quiet. \"And there was a man in a grey cloak on the ridge, the whole time we fought. Watching. He was gone when it was over.\" He looks at you. \"Was he watching the wolves, do you think, or the road?\"",
 				"options": [{"text": "The road.", "next": "decide"}]},
 			"decide": {"text": "\"I could go on looking for them,\" Nat says. \"The Rangers. Or I could come with you, and learn the road properly.\"",
-				"options": [{"text": "Come with me, and learn the road.", "effects": [{"quest": W, "complete": "road"}, {"msg": "Nat tells Will he is going, and Will, to his surprise, embraces him."}]},
+				"options": [{"text": "Come with me, and learn the road.", "effects": [{"quest": W, "complete": "road"}, {"fellow": "nat", "do": "join"}, {"msg": "Nat tells Will he is going, and Will, to his surprise, embraces him. (G sends your friends at a foe, or bids them wait and come.)"}]},
 					{"text": "Keep watching the Chetwood. They will come to you.", "effects": [{"quest": W, "complete": "watch"}, {"msg": "Nat nods slowly, and looks east to the dark line of the Chetwood. \"Then that's where I'll be.\""}]}]},
 			"after": {"text": "\"We held it, didn't we? You and me, at Archet.\" Nat grins. \"Will still can't believe it.\"",
 				"options": [{"text": "Farewell."}]},
@@ -1213,7 +1221,7 @@ const DIALOGUES := {
 			"first": {"text": "A broad, red-faced hobbit in a leather apron straightens up from the gate, and looks you up and down, and then a good way further up. \"Morning. If it's mushrooms you're after, there's none for sale, and none for taking neither.\" Somewhere behind the barn, big dogs begin to bark.",
 				"options": [{"text": "I'm only passing through, from Bree.", "next": "bree"},
 					{"text": "Do you get many strangers here?", "next": "strangers"}]},
-			"bree": {"text": "\"Bree, is it? Then you'll have come by the Road and the Bridge, the long way round.\" He leans on the gate. \"I've nothing against big folk, mind, so long as they keep to the lanes. My dogs don't know that, so I'd keep to them if I were you.\"",
+			"bree": {"text": "\"Bree, is it? Then you'll have come by the Road and the Bridge, the long way round.\" He leans on the gate. \"I've nothing against {folk}, mind, so long as they keep to the lanes. My dogs don't know that, so I'd keep to them if I were you.\"",
 				"options": [{"text": "Do you get many strangers here?", "next": "strangers"},
 					{"text": "I'll keep to the lanes.", "effects": [{"setFlag": "met_maggot"}]}]},
 			"strangers": {"text": "His face darkens. \"One too many, this autumn. A great black fellow on a horse, all wrapped up so you couldn't see his face, asking at my own gate for Baggins. Hissing, he was. I told him there was no Bagginses here and to get off my land, and he went.\" He shakes his head. \"Young Mr Frodo came by after, with his friends. I gave them supper and drove them to the Ferry in my cart, in the fog. I hope they're safe, wherever they've got to.\"",
@@ -1237,6 +1245,7 @@ const DIALOGUES := {
 				"options": [{"text": "Farewell."}]},
 		}},
 	"dragon_landlord": {"id": "dragon_landlord", "speaker": "The landlord of the Green Dragon",
+		"always": [{"text": "I'd like something for the road.", "effects": [{"trade": "dragon"}]}],
 		"entries": [{"cond": {"quest": "bows_for_bywater", "done": true}, "node": "arms_after"},
 			{"cond": {"quest": "bows_for_bywater", "stage": ["go", "carry"]}, "node": "arms_wait"},
 			{"cond": {"all": [{"quest": "cotton_harvest", "done": true}, {"quest": "bows_for_bywater", "notStarted": true}]}, "node": "arms"},
@@ -1347,7 +1356,7 @@ const DIALOGUES := {
 				"options": [{"text": "Thank you."}]},
 			"mayor": {"text": "The landlord's face is grey. \"You heard about the Tooks' lane? Good. Then you'll not have heard the rest. Old Will Whitfoot, the Mayor, walked up to Bag End to tell Mr Lotho what he thought of him, and he never got there. They took him on the road and shut him in the Lockholes at Michel Delving, in the old store-tunnels, and there he sits.\"",
 				"options": [{"text": "Is there anything I can do?", "next": "mayor_basket"}, {"text": "I'm sorry to hear it. Farewell."}]},
-			"mayor_basket": {"text": "\"I've a basket packed: bread, cheese, a blanket, his pipe and a bit of leaf. Nobody from Michel Delving dares go near the door, with one of the Men sat by it. But a big folk from Bree, now...\" He looks at you hopefully. \"The Lockholes are the last door in the row under the White Downs. You can't miss the grating.\"",
+			"mayor_basket": {"text": "\"I've a basket packed: bread, cheese, a blanket, his pipe and a bit of leaf. Nobody from Michel Delving dares go near the door, with one of the Men sat by it. But somebody from Bree, now...\" He looks at you hopefully. \"The Lockholes are the last door in the row under the White Downs. You can't miss the grating.\"",
 				"options": [{"text": "Give me the basket.", "effects": [{"give": "mayor_basket"}, {"quest": "lockholes", "stage": "go"}]}, {"text": "Not now. Farewell."}]},
 			"mayor_wait": {"text": "\"Michel Delving, the last door under the White Downs,\" the landlord says. \"Mind the one at the grating.\"",
 				"options": [{"text": "I'm going."}]},
@@ -1374,8 +1383,11 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "A heavy Man with a broken nose gets up off his stool by the grating and puts his hand on his blade. \"Nobody goes near the Lockholes,\" he says. \"Chief's orders. What's in the basket?\"",
 				"options": [{"text": "A few things for the Mayor. And five pennies for your trouble. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "They have left you out here in the cold with one stool and no relief. Two pennies, for a hot drink. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 25], "next": "haggled"},
 					{"text": "Stand aside.", "next": "draw"},
 					{"text": "Nothing. I'm going."}]},
+			"haggled": {"text": "The guard looks at the stool, and at the empty road, and you can see him count the hours. \"Nobody else has asked,\" he says gruffly. He takes the pennies, and turns to look very hard at the White Downs.",
+				"options": [{"text": "(Go to the grating)", "effects": [{"gold": -2}, {"setFlag": "lock_bribed"}]}]},
 			"bribe": {"text": "He takes the money, counts it twice, and bites one penny. Then he sits back down on his stool and turns to look very hard at the White Downs. \"I never saw you,\" he says. \"Be quick about it.\"",
 				"options": [{"text": "(Go to the grating)", "effects": [{"gold": -5}, {"setFlag": "lock_bribed"}]}]},
 			"draw": {"text": "\"Make me,\" the Man says, and draws.",
@@ -1458,8 +1470,11 @@ const DIALOGUES := {
 				"options": [{"text": "(Let him go)", "effects": [{"setFlag": "row_stood"}]}]},
 			"first": {"text": "A big Man with a spade over his shoulder and a paper in his belt leans on a handcart. \"Chief's orders,\" he says. \"Every hole empty by Midsummer, and then the bank comes down. The old one at Number Three can go out the door on his feet or in the cart. Makes no odds to me.\"",
 				"options": [{"text": "Five pennies to leave him his garden till the potatoes are up. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "Your lads want their supper, and frost makes hard digging. Two pennies, and start at the other end. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 25], "next": "haggled"},
 					{"text": "Leave the old hobbit alone.", "next": "draw"},
 					{"text": "Nothing. Good day."}]},
+			"haggled": {"text": "The Man looks at the hard ground, and at his lads, who are looking at him. \"There's sense in that,\" he says, as if it were his own thought, and takes the two pennies. \"Till the potatoes are up, then.\"",
+				"options": [{"text": "(Go back to the old hobbit)", "effects": [{"gold": -2}, {"setFlag": "row_bought"}]}]},
 			"bribe": {"text": "He takes the money and weighs it in his hand. \"Till the potatoes are up,\" he says. \"We'll dig the ends first. Then he goes, and no more pennies'll stop it.\"",
 				"options": [{"text": "(Go back to the old hobbit)", "effects": [{"gold": -5}, {"setFlag": "row_bought"}]}]},
 			"draw": {"text": "\"Or what?\" the Man says, and drops the spade, and draws.",
@@ -1535,13 +1550,17 @@ const DIALOGUES := {
 		"nodes": {
 			"caught": {"text": "\"Here!\" The Gatherer is off the wall and across the yard with his stick up. \"That's a sack. That's a counted sack, that is, going somewhere it's not been counted.\" He looks you up and down. \"Now then. Either that's the Chief's barley, or it's mine. Which?\"",
 				"options": [{"text": "Yours, for five pennies. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "Who counts the counter? Two pennies, and nobody asks what became of last week's sacks. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 50], "next": "haggled"},
 					{"text": "It's neither. Stand back.", "next": "draw"}]},
 			"rosie": {"text": "The Gatherer does not even look round. Rosie Cotton has him by the sleeve and is telling him all about her aunt in Overhill, and he is nodding with his mouth a little open.",
 				"options": [{"text": "(Leave them to it)"}]},
 			"first": {"text": "A lean Man with a cart and a notched stick leans on Farmer Cotton's wall and watches the house. \"Fair shares,\" he says, without looking at you. \"Chief's orders. One for the farm, nine for the gathering, and all of it counted. I know how many sacks are in that barn, and I'll know how many are on that step.\"",
 				"options": [{"text": "Five pennies to count short. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "Who counts the counter? Two pennies, and nobody asks what became of last week's sacks. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 50], "next": "haggled"},
 					{"text": "Leave the farm alone.", "next": "draw"},
 					{"text": "Nothing. Good day."}]},
+			"haggled": {"text": "The Gatherer goes very still. Then he smiles with half his mouth and takes the two pennies. \"Barns get damp,\" he says. \"Everybody knows that.\" He notches his stick short, and turns his cart round.",
+				"options": [{"text": "(Go back to the farmer)", "effects": [{"gold": -2}, {"setFlag": "harvest_bribed"}]}]},
 			"bribe": {"text": "He looks at the pennies, and then up and down the lane. \"Barns get damp,\" he says, and takes them. \"Half of it's spoiled, I'd say. Half.\" He notches his stick, and turns his cart round.",
 				"options": [{"text": "(Go back to the farmer)", "effects": [{"gold": -5}, {"setFlag": "harvest_bribed"}]}]},
 			"draw": {"text": "\"Or what?\" the Man says, and lets the stick fall, and draws.",
@@ -1758,8 +1777,11 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "A thick-set Man with a cudgel stands square in the top lane, where nobody can get by him to the farms. \"Stopping everyone,\" he says. \"Chief's orders. Folk have been hiding things from the gathering.\" He looks at the long bundle under your arm. \"What's that, then? Open it.\"",
 				"options": [{"text": "Five pennies, and you never saw it. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "Two pennies buys more ale than the Chief ever stood you. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 25], "next": "haggled"},
 					{"text": "No.", "next": "draw"},
 					{"text": "(Turn back)"}]},
+			"haggled": {"text": "The Man thinks about that for some time. It is plainly true, and he plainly does not like it. \"Firewood,\" he says at last, and holds out his hand, and goes off towards the Green Dragon's back door.",
+				"options": [{"text": "(Go on up to the farm)", "effects": [{"gold": -2}, {"setFlag": "arms_bribed"}]}]},
 			"bribe": {"text": "He takes the pennies, and spits, and steps aside. \"Firewood,\" he says. \"Looked like firewood to me.\" He wanders off down the lane towards the Green Dragon's back door.",
 				"options": [{"text": "(Go on up to the farm)", "effects": [{"gold": -5}, {"setFlag": "arms_bribed"}]}]},
 			"draw": {"text": "\"No?\" The Man hefts his cudgel, and then thinks better of it and draws a long knife. \"We'll see.\"",
@@ -1790,25 +1812,21 @@ const DIALOGUES := {
 	"shepherd": {"id": "shepherd", "speaker": "Tam, a shepherd",
 		"entries": [{"cond": {"flag": "met_shepherd"}, "node": "again"}, {"node": "first"}],
 		"nodes": {
-			"first": {"text": "A grey old Man in a sheepskin coat looks up from mending his fold wall. \"Tam,\" he says. \"I keep a few sheep on the edge of the downs, and the downs keep me. They're off grazing the far slopes now; they come in to the fold at dusk. You'll be from Bree, by the look of your boots.\"",
+			"first": {"text": "A grey old Man in a sheepskin coat looks up from mending his fold wall. \"Tam,\" he says. \"I keep a few sheep on the edge of the downs, and the downs keep me. They're off grazing the far slopes now; they come in to the fold at dusk. You'll be from Bree, by the way you talk.\"",
 				"options": [{"text": "Is it lonely out here?", "next": "lone", "effects": [{"setFlag": "met_shepherd"}]}, {"text": "Do you buy hides?", "next": "trade", "effects": [{"setFlag": "met_shepherd"}]}, {"text": "Good day.", "effects": [{"setFlag": "met_shepherd"}]}]},
 			"again": {"text": "\"Back again,\" Tam says, and goes on with his mending. \"Anything for me?\"",
 				"options": [{"text": "Do you buy hides?", "next": "trade"}, {"text": "Is it lonely out here?", "next": "lone"}, {"text": "Just passing. Good day."}]},
 			"lone": {"text": "\"Lonely? No. There's the sheep, and the wind, and a Ranger now and then, passing.\" He looks south, up at the long green backs of the downs. \"Wolves come down in a hard winter, and then I sit up with a lantern. And I don't take the sheep up onto the high downs at all, where the old mounds are. They don't like it, and nor do I.\"",
 				"options": [{"text": "Do you buy hides?", "next": "trade"}, {"text": "Good day."}]},
-			"trade": {"text": "\"Hides? Aye, for my coats and the Bree tanner.\" He wipes his hands. \"Three pennies for a deer hide, four for a boar's, two for a goat's, if they're whole. A fox's pelt, three. There's a tailor likes them.\"",
-				"options": [{"text": "A deer hide. (Sell for 3)", "cond": {"hasItem": "deer_hide"}, "next": "trade", "effects": [{"take": "deer_hide"}, {"gold": 3}, {"msg": "Tam turns the hide over, grunts, and counts three pennies into your hand."}]},
-					{"text": "A boar hide. (Sell for 4)", "cond": {"hasItem": "boar_hide"}, "next": "trade", "effects": [{"take": "boar_hide"}, {"gold": 4}, {"msg": "Tam whistles at the boar hide and counts out four pennies."}]},
-					{"text": "A goat hide. (Sell for 2)", "cond": {"hasItem": "goat_hide"}, "next": "trade", "effects": [{"take": "goat_hide"}, {"gold": 2}, {"msg": "Tam rubs the goat hide between finger and thumb and gives you two pennies."}]},
-					{"text": "A fox pelt. (Sell for 3)", "cond": {"hasItem": "fox_pelt"}, "next": "trade", "effects": [{"take": "fox_pelt"}, {"gold": 3}, {"msg": "\"That's one less at my lambs,\" Tam says, and gives you three pennies."}]},
-					{"text": "That's all. Good day."}]},
+			"trade": {"text": "\"Hides? Aye, for my coats and the Bree tanner.\" He wipes his hands. \"Pelts too. There's a tailor likes a fox. Whole ones, mind.\"",
+				"options": [{"text": "Look at what I have.", "effects": [{"trade": "tam"}]}, {"text": "That's all. Good day."}]},
 		}},
 	"tower_warden": {"id": "tower_warden", "speaker": "The warden of the towers",
 		"entries": [{"cond": {"quest": "tower_wolves", "done": true}, "node": "after"},
 			{"cond": {"quest": "tower_wolves", "stage": "back"}, "node": "back"},
 			{"cond": {"quest": "tower_wolves", "stage": "fold"}, "node": "wait"}, {"node": "first"}],
 		"nodes": {
-			"first": {"text": "An Elf in grey stands at the foot of the tallest tower, so still that you take him at first for part of the stone. He turns his head. \"Few come up the hill,\" he says. \"Fewer each year. You are from the east, from Bree, by your boots.\" He looks down the slope, where a ring of stone wall stands empty on the hillside. \"Wolves have come down out of the north, out of the empty lands. Twice they have broken the shepherds' fold below. They come at dusk. I may not leave the towers.\"",
+			"first": {"text": "An Elf in grey stands at the foot of the tallest tower, so still that you take him at first for part of the stone. He turns his head. \"Few come up the hill,\" he says. \"Fewer each year. You are from the east, from Bree, by your speech.\" He looks down the slope, where a ring of stone wall stands empty on the hillside. \"Wolves have come down out of the north, out of the empty lands. Twice they have broken the shepherds' fold below. They come at dusk. I may not leave the towers.\"",
 				"options": [{"text": "I'll hold the fold tonight.", "effects": [{"quest": "tower_wolves", "stage": "fold"}]},
 					{"text": "What do the towers keep?", "next": "keep"},
 					{"text": "Good day."}]},
@@ -1958,7 +1976,7 @@ const DIALOGUES := {
 		"entries": [{"node": "first"}],
 		"nodes": {
 			"first": {"text": "Two dwarves with packs on their backs and mattocks lashed across them stop and look you up and down. The one in front, with a red-brown beard tucked into his belt, bows stiffly. \"Good day to you. We are for the Blue Mountains, westward, and we have walked from the far side of the Misty Mountains. Is the Road open past the river, by the Brandywine?\"",
-				"options": [{"text": "It's open. What news from the east?", "next": "news"}, {"text": "Safe road to you."}]},
+				"options": [{"text": "It's open. What news from the east?", "next": "news"}, {"text": "Do you sell what you make?", "effects": [{"trade": "dwarves"}]}, {"text": "Safe road to you."}]},
 			"news": {"text": "\"Little that is good.\" He spits. \"More orcs in the mountains than any dwarf can remember, and wolves bold on the passes. The Road on this side is empty. Too empty: there used to be dwarves on it every month of the year, going east and west.\" He hitches his pack. \"We'll not stop till we're behind our own doors. Good day to you.\"",
 				"options": [{"text": "Safe road to you."}]},
 		}},
@@ -1967,7 +1985,7 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "A wiry Man under a huge pack, with pots and ladles clanking on its straps, grins at you. \"Needles, thread, buttons, a fine tin cup! No? Then what about a bite for the road? Cold roast venison in a clean cloth, three pennies, and you'll not find cheaper this side of the Pony.\"",
 				"options": [{"text": "I'll take the venison. (Pay 3)", "cond": {"minGold": 3}, "next": "sold", "effects": [{"gold": -3}, {"give": "roast_venison"}]},
-					{"text": "Any news on the Road?", "next": "news"}, {"text": "Not today."}]},
+					{"text": "Open the pack.", "effects": [{"trade": "peddler"}]}, {"text": "Any news on the Road?", "next": "news"}, {"text": "Not today."}]},
 			"sold": {"text": "\"Good choice.\" He hands it over and tips his hat. \"Eat it before the crows do.\"",
 				"options": [{"text": "Safe road."}]},
 			"news": {"text": "\"News? There's always news.\" He leans closer. \"Folk say there are strangers about in Bree-land, rough southerners, and that the Rangers are up and down the Road more than they used to be. Me, I sell to all of them and ask no questions.\"",
@@ -2007,8 +2025,11 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "A heavy Man in a brown hood heaves himself up off an upturned bucket by the shed door. \"Chief's store,\" he says. \"Gathered for fair sharing. Nobody touches it till it's shared. Clear off.\"",
 				"options": [{"text": "Five pennies says you'd like a walk by the pool. (Pay 5)", "cond": {"minGold": 5}, "next": "bribe"},
+					{"text": "Two pennies, and I say I never saw you asleep. (Pay 2)", "cond": {"minGold": 2}, "asks": ["speech", 25], "next": "haggled"},
 					{"text": "Stand aside.", "next": "draw"},
 					{"text": "I'm going."}]},
+			"haggled": {"text": "The Man opens his mouth, and shuts it, and looks at the bucket he was sitting on. \"I was resting my eyes,\" he says. He takes the two pennies quickly, and goes to look at the pool.",
+				"options": [{"text": "(Lift the bar)", "effects": [{"gold": -2}, {"setFlag": "seed_bribed"}]}]},
 			"bribe": {"text": "He looks at the money, and at the empty lane, and takes it. \"I'm going to look at the pool,\" he says loudly to nobody, \"for a good long while.\" He wanders off down the bank with his back to the shed.",
 				"options": [{"text": "(Lift the bar)", "effects": [{"gold": -5}, {"setFlag": "seed_bribed"}]}]},
 			"draw": {"text": "\"Make me, little rat,\" the Man says, and draws.",
@@ -2041,10 +2062,13 @@ const DIALOGUES := {
 		"nodes": {
 			"first": {"text": "A big Man in a leather jerkin steps into the Road with a cudgel over his shoulder, and the other leans on the bar and grins. \"Gate's shut. Chief's orders: nobody in or out of the Shire without leave. Where are you going, and what for?\"",
 				"options": [{"text": "To Bree, on my own business.", "next": "toll"},
+					{"text": "I am looked for at the other end, by some who will ask which of you kept me.", "asks": ["speech", 25], "next": "talked"},
 					{"text": "Who gave Lotho leave to shut the Road?", "next": "who"},
 					{"text": "Open the gate.", "next": "fight"}]},
 			"who": {"text": "\"Mister Lotho, to you, or the Chief.\" He spits in the Road. \"He's master here. Him, and them as works for him. Now: where are you going?\"",
 				"options": [{"text": "To Bree, on my own business.", "next": "toll"}, {"text": "Open the gate.", "next": "fight"}]},
+			"talked": {"text": "The two of them look at each other. \"Looked for by who?\" says the one at the bar, and you say nothing at all, and look at the sun, as one does who is late. \"Not my name,\" he says to the other. \"You tell him your name.\" Between them they get the bar up in a hurry.",
+				"options": [{"text": "(Go through)", "effects": [{"setFlag": "gate_open"}, {"quest": "bridge_gate", "complete": "talked"}]}]},
 			"toll": {"text": "\"Own business costs two pennies,\" the Man says. \"Toll. For the upkeep of the gate.\" The other laughs. \"Unless you fancy swimming. Or the Bucklebury raft, if you want to walk ten mile round to it.\"",
 				"options": [{"text": "Here. (Pay 2)", "cond": {"minGold": 2}, "effects": [{"gold": -2}, {"setFlag": "gate_open"}, {"quest": "bridge_gate", "complete": "paid"}, {"msg": "They take your money and haul the bar up, and watch you all the way across the bridge."}]},
 					{"text": "Open the gate.", "next": "fight"},
@@ -2114,7 +2138,7 @@ const DIALOGUES := {
 			"letter": {"text": "The young Took has a folded paper in his hand, sealed with green wax. \"You got food to old Will in the Lockholes! The Thain heard of it.\" He holds the paper out. \"He's written to the Master of Buckland. Tookland and Buckland ought to stand together, he says, and he's right. But the Road's watched and they've a gate on the Bridge now. Farmer Maggot down in the Marish knows the Brandybucks, and he can get it over by the Ferry. Will you take it to him?\"",
 				"options": [{"text": "I'll take it.", "effects": [{"give": "thain_letter"}, {"quest": "word_buckland", "stage": "maggot"}]},
 					{"text": "Not now."}]},
-			"answer": {"text": "The young Took breaks into a grin at the sight of the red seal. \"Brandy Hall! I'll take it straight in.\" He is gone a long while, and comes back with a small purse. \"The Thain read it twice and laughed out loud. Buckland's with us: not a penny to the Chief from either side of the river. He says this is for your boots, and you're to come to supper at the Smials whenever you like.\" He holds out his hand. \"Near enough a Took, you are, now.\"",
+			"answer": {"text": "The young Took breaks into a grin at the sight of the red seal. \"Brandy Hall! I'll take it straight in.\" He is gone a long while, and comes back with a small purse. \"The Thain read it twice and laughed out loud. Buckland's with us: not a penny to the Chief from either side of the river. He says this is for the road, and you're to come to supper at the Smials whenever you like.\" He holds out his hand. \"Near enough a Took, you are, now.\"",
 				"options": [{"text": "Thank you.", "effects": [{"take": "buckland_reply"}, {"gold": 10}, {"quest": "buckland_answer", "complete": "carried"}]}]},
 			"bows": {"text": "The young Took hears you out with his chin on his fists, and then grins all over his face. \"Bywater wants bows? Bywater shall have them.\" He is gone into the Smials and back in no time with a long bundle in sacking. \"Twelve bows, old but sound, and four sheaves of arrows. My grandad shot wolves with that one in the Fell Winter. Tell Farmer Cotton the Tooks say: not yet. But soon.\"",
 				"options": [{"text": "Not yet. But soon.", "effects": [{"give": "bundle_of_bows"}, {"quest": "bows_for_bywater", "stage": "carry"}]}]},
@@ -2160,7 +2184,8 @@ const DIALOGUES := {
 }
 
 ## What happens in the world: entering the camp, picking up the box, killing Ulbert or his men.
-const TRIGGERS := [
+static var TRIGGERS: Array = OWN_TRIGGERS + FellowsBook.TRIGGERS + DeepBook.TRIGGERS
+const OWN_TRIGGERS := [
 	{"on": "enter", "key": "ulbert_camp", "cond": {"any": [{"quest": Q, "notStarted": true}, {"quest": Q, "stage": ["start", "camp_known"]}]},
 		"effects": [{"quest": Q, "stage": "found_camp"}]},
 	{"on": "pickup", "key": "strongbox", "cond": {"flag": "ulbert_dead", "not": true},

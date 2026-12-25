@@ -26,6 +26,17 @@ func _init() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.66, 0.74)
 	env.ambient_light_energy = 0.55
+	# (something for mail and steel to mirror)
+	var sky := Sky.new()
+	var day := ProceduralSkyMaterial.new()
+	day.sky_top_color = Color(0.5, 0.58, 0.7)
+	day.sky_horizon_color = Color(0.86, 0.82, 0.76)
+	day.ground_horizon_color = Color(0.5, 0.43, 0.36)
+	day.ground_bottom_color = Color(0.2, 0.16, 0.13)
+	day.energy_multiplier = 0.5
+	sky.sky_material = day
+	env.sky = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.ssao_enabled = true
 	we.environment = env
@@ -62,7 +73,7 @@ func _init() -> void:
 
 ## Changes the hero shown, or makes them if there is none, or if it is to be the other body.
 func show_hero(d: Dictionary) -> void:
-	if hero and hero.look.get("body", "") == d.body:
+	if hero and hero.made and HeroLook.same_model(hero.look, d):
 		hero.look = d
 		hero.made.change(d)
 		return
@@ -89,6 +100,8 @@ func _aim() -> void:
 		size *= 0.915
 	var far := _at.y * zoom
 	var high := _at.x * size
+	if hero and _at.y < 2.0:      # (a hobbit's head sits a little higher on them, being larger)
+		high *= 1.0 + 0.25 * (float(HeroShape.HEAD_SIZE.get(hero.look.get("people", "men"), 1.0)) - 1.0) * 0.4
 	cam.position = Vector3(0.0, high + far * (0.04 + over), far)
 	cam.look_at_from_position(cam.position, Vector3(0.0, high, 0.0))
 	cam.h_offset = side * far * tan(deg_to_rad(FOV) * 0.5) * 2.0
@@ -98,5 +111,6 @@ func _process(dt: float) -> void:
 	if hero:
 		hero.rotation.y = lerp_angle(hero.rotation.y, PI + turn, 1.0 - exp(-dt * 14.0))
 		hero.animate(dt, 0.0, false, true)
-		hero.made.tailor()
+		if hero.made:
+			hero.made.tailor()
 	_aim()

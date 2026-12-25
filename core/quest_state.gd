@@ -4,9 +4,9 @@
 ##
 ## Condition: {quest: id, stage: [ids] | done: bool | notStarted: true}, {flag: id, not: bool},
 ##   {hasItem: id}, {minGold: n}, {before: day.hour}, {after: day.hour}, {all: [...]}, {any: [...]},
-##   {not: cond}. An empty condition is true.
+##   {fellow: id, is: how}, {room: bool} (for one more to walk along), {skill: id, min: n}, {people: id}, {calling: id}, {wears: item}, {not: cond}. An empty condition is true.
 ## Effect: {quest: id, stage: id}, {quest: id, complete: outcome}, {setFlag: id}, {clearFlag: id},
-##   {give: item}, {take: item}, {gold: n}, {msg: text}.
+##   {give: item}, {take: item}, {gold: n}, {learn: skill, points: n}, {trade: shop}, {fellow: id, do: what} (core/fellows.gd), {msg: text}.
 class_name QuestState
 extends RefCounted
 
@@ -15,6 +15,14 @@ var quests := {}                   # quest id -> {stage, done, outcome}
 var flags := {}
 var items := {}                    # item id -> count
 var gold := 0
+var worn := {}                     # slot -> item id (core/gear.gd)
+var skills := Skills.begin()       # core/skills.gd
+var people := "men"                # of what people the hero comes
+var calling := "wanderer"          # and what they did before
+var lessons: Array = []            # rungs just reached, for the screen: [skill, rung]
+var trades: Array = []             # shops the story should open now
+var fellows := {}                  # those who walk along, or have (core/fellows.gd)
+var fittings: Array = []           # friends whose gear the story should open now
 var time := CanonDays.START         # day of year + hour/24 (268 = 25 September)
 var messages: Array = []           # what effects said, for the screen
 var talks: Array = []               # talks the story should open now (startDialogue)
@@ -60,6 +68,18 @@ func check(c: Variant) -> bool:
 		return flags.has(d.flag) != bool(d.get("not", false))
 	if d.has("hasItem"):
 		return int(items.get(d.hasItem, 0)) > 0
+	if d.has("skill"):
+		return Skills.level(skills, d.skill) >= int(d.min)
+	if d.has("people"):
+		return people == d.people
+	if d.has("calling"):
+		return calling == d.calling
+	if d.has("wears"):
+		return worn.values().has(d.wears)
+	if d.has("fellow"):
+		return Fellows.check(self, d.fellow, d.is)
+	if d.has("room"):
+		return Fellows.has_room(self) == bool(d.room)
 	if d.has("minGold"):
 		return gold >= int(d.minGold)
 	if d.has("dusk"):
@@ -83,6 +103,23 @@ func is_night() -> bool:
 	var hour := fposmod(time, 1.0) * 24.0
 	return hour >= 20.0 or hour < 5.5
 
+## Practice in a skill (Skills.LEARN has what each deed is worth).
+func learn(skill: String, points: float) -> void:
+	for r: int in Skills.train(skills, skill, points, calling, people):
+		lessons.append([skill, r])
+
+## A new hero, of this people and calling: what they know, and what they carry.
+func set_out(of_people: String, of_calling: String) -> void:
+	people = of_people if Skills.PEOPLES.has(of_people) else "men"
+	calling = of_calling if Skills.CALLINGS.has(of_calling) else "wanderer"
+	skills = Skills.begin(people, calling)
+	Gear.outfit_out(items, worn)
+	var c := Skills.calling(calling)
+	gold += int(c.gold)
+	for id: String in c.gear:
+		items[id] = int(items.get(id, 0)) + 1
+		Gear.put_on(id, items, worn)
+
 ## Applies effects in order.
 func apply(effects: Array) -> void:
 	for e: Dictionary in effects:
@@ -102,6 +139,13 @@ func apply(effects: Array) -> void:
 			items[e.take] = maxi(0, int(items.get(e.take, 0)) - 1)
 			if items[e.take] == 0:
 				items.erase(e.take)
+			Gear.settle(items, worn)
+		elif e.has("learn"):
+			learn(e.learn, float(e.points))
+		elif e.has("fellow"):
+			Fellows.apply(self, e.fellow, e.do)
+		elif e.has("trade"):
+			trades.append(String(e.trade))
 		elif e.has("gold"):
 			gold = maxi(0, gold + int(e.gold))
 		elif e.has("msg"):
@@ -129,6 +173,7 @@ func _complete(id: String, outcome: String) -> void:
 	q.outcome = outcome
 	quests[id] = q
 	messages.append("Quest done: %s" % title(id))
+	learn("speech", Skills.LEARN.quest_done)
 	# What you did comes back later: each ending's echo waits for its day.
 	var echo: Dictionary = book.get(id, {}).get("echoes", {}).get(outcome, {})
 	if not echo.is_empty():

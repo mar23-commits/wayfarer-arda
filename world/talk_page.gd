@@ -6,6 +6,7 @@ class_name TalkPage
 extends CanvasLayer
 
 signal closed(farewell: String)
+signal trade_asked(shop: String)
 
 var talk: Talk
 var dlg: Dialogue              # a story conversation (core/dialogue.gd), when not a plain Talk
@@ -99,7 +100,7 @@ func is_open() -> bool:
 ## The lines to pick from now, the same shape for both kinds of talk: [{id, text, asked}].
 func _choices() -> Array:
 	if dlg:
-		return dlg.options().map(func(o): return {"id": o.index, "text": o.text, "asked": o.asked})
+		return dlg.options().map(func(o): return {"id": o.index, "text": o.text, "asked": o.asked, "locked": o.locked})
 	return talk.choices()
 
 func _refresh() -> void:
@@ -120,6 +121,8 @@ func _refresh() -> void:
 		b.add_theme_color_override("font_color", col)
 		b.add_theme_color_override("font_hover_color", Color(0.6, 0.18, 0.06))
 		b.add_theme_color_override("font_pressed_color", Color(0.6, 0.18, 0.06))
+		b.disabled = ch.get("locked", false)      # (more is asked than the hero knows; it says what)
+		b.add_theme_color_override("font_disabled_color", Color(0.5, 0.42, 0.33, 0.75))
 		var id: Variant = ch.id
 		b.pressed.connect(func(): _choose(id))
 		_list.add_child(b)
@@ -142,6 +145,8 @@ func _choose(id: Variant) -> void:
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		closed.emit(last)
+		if talk and talk.trades:
+			trade_asked.emit(String(talk.data.shop))
 		return
 	_refresh()
 
@@ -154,9 +159,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_choose(ch[k - KEY_1].id)
 	elif (k == KEY_ESCAPE or k == KEY_E) and ch.size() > 0 and _is_goodbye(ch[-1]):
 		_choose(ch[-1].id)   # the one way out is goodbye, also from the keys
+	get_viewport().set_input_as_handled()
 
 func _is_goodbye(c: Dictionary) -> bool:
 	if dlg:
-		return Dialogue.is_goodbye(dlg.data.nodes[dlg.node_id].options[int(c.id)])
+		return dlg.is_way_out(int(c.id))
 	return c.id == Talk.GOODBYE
-	get_viewport().set_input_as_handled()

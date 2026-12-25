@@ -1,6 +1,6 @@
 ## Pictures of heroes as "Make your hero" can make them, side by side.
 ## godot --path . --script res://tools/look_shot.gd -- looks.json out.png [face|full|both] [columns] [yaw]
-## looks.json: a list of looks (core/hero_shape.gd; what is left out is as modelled), or a number: so many by chance.
+## looks.json: a list of looks (core/hero_shape.gd; what is left out is as one of that people is made), or a number: so many by chance.
 extends SceneTree
 
 func _init() -> void:
@@ -10,6 +10,7 @@ func _init() -> void:
 	get_root().add_child(root)
 	var stage := HeroStage.new()
 	root.add_child(stage)
+	await process_frame
 	var list = JSON.parse_string(FileAccess.get_file_as_string(a[0]) if FileAccess.file_exists(a[0]) else a[0])
 	if not list is Array:
 		var rng := RandomNumberGenerator.new()
@@ -24,7 +25,17 @@ func _init() -> void:
 	for d: Dictionary in list:
 		var body: String = d.get("body", "man")
 		var t0 := Time.get_ticks_msec()
-		stage.show_hero(HeroShape.sound(d, HeroLook.now(body)))
+		var whole := HeroShape.plain_kin(body, d.get("people", "men"), HeroLook.now(body))
+		whole.merge(d, true)
+		stage.show_hero(HeroShape.sound(whole, HeroLook.now(body)))
+		if d.has("worn"):      # {"worn": {"blade": "hand_axe", ...}, "drawn": true}: with this gear
+			if stage.hero.sword == null:
+				stage.hero.give_sword()
+				stage.hero.give_bow()
+			GearLook.dress(stage.hero, d.worn)
+			stage.hero.set_drawn(d.get("drawn", false))
+			if d.get("bow_out", false):
+				stage.hero.set_bow_out(true)
 		print("made in ", Time.get_ticks_msec() - t0, " ms")
 		stage.turn = deg_to_rad(float(a[4]) if a.size() > 4 else 20.0)
 		stage.over = float(OS.get_environment("OVER"))

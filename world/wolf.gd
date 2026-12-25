@@ -57,8 +57,28 @@ func setup(model: String, heights: HeightMap, at: Vector3, wolf_id: int, ring_in
 		_play("idle", 1.0)
 		_player.seek(rng.randf_range(0.0, 5.0))
 
+## A warg of the wilds: bigger than any wolf, darker, and far harder to bring down.
+const WARG_SIZE := 1.42
+var warg := false
+signal fell
+func make_warg() -> void:
+	warg = true
+	scale = Vector3.ONE * WARG_SIZE
+	fighter.health_max = 88.0
+	fighter.health = fighter.health_max
+	fighter.weapon_damage = 13.0
+	fighter.reach *= 1.12
+
 func is_down() -> bool:
 	return fighter.act == Fighter.Act.DOWN
+
+## Those it came with: when enough of these are beaten the rest lose heart (empty: the whole pack).
+var kin: Array = []
+var ran_off := false          # fled, and well away
+const AWAY := 45.0
+## Out of the fight for good: down, or run off. (A rush is over when every wolf of it is.)
+func is_beaten() -> bool:
+	return is_down() or ran_off
 
 func ground_pos() -> Vector2:
 	return Vector2(position.x, position.z)
@@ -90,18 +110,20 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 			mind = Mind.DOWN
 			turns.release(id)
 			_act("fall")
+			fell.emit()
 		return
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	var to_hero := hp - ground_pos()
 	var dist := to_hero.length()
 	if not alerted:
-		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, true, hero.quiet() if hero.has_method("quiet") else 1.0)
+		awareness = Awareness.step(awareness, dt, to_hero, forward(), sneaking, true, hero.quiet(true) if hero.has_method("quiet") else 1.0)
 		if awareness >= Awareness.SEEN or fighter.health < fighter.health_max:
 			alerted = true
 			awareness = Awareness.SEEN
 	var fighters: Array = []
-	for w: Wolf in pack:
-		fighters.append(w.fighter)
+	for w: Variant in (pack if kin.is_empty() else kin):
+		if is_instance_valid(w):
+			fighters.append(w.fighter)
 	if mind != Mind.FLEE and (WolfPack.should_flee(fighter) or WolfPack.pack_breaks(fighters)):
 		mind = Mind.FLEE
 		turns.release(id)
@@ -145,6 +167,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 		if mind == Mind.FLEE:
 			move = -to_hero.normalized() if dist < 80.0 else Vector2.ZERO
 			want = WolfPack.RUN_SPEED
+			ran_off = ran_off or dist > AWAY
 			if dist > 80.0:
 				visible = false
 		elif alerted and hero_fighter.act != Fighter.Act.DOWN:
@@ -199,8 +222,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var step := move.normalized() * _speed * dt if move.length() > 0.05 else Vector2.ZERO
 	# A spring stops at the hero; otherwise never walk into him.
 	var limit := 0.7 if fighter.act == Fighter.Act.STRIKE else 1.2
-	if (ground_pos() + step).distance_to(hp) < limit:
-		step = Vector2.ZERO
+	step = Crowd.halt(ground_pos(), step, hp, limit)
 	step = Waters.wade(ground_pos(), step, hm, 0.6)
 	position.x += step.x
 	position.z += step.y

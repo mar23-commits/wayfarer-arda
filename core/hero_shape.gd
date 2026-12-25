@@ -80,6 +80,7 @@ const SLIDERS := [
 	["Ears", "ear_out", "Stand", "Close", "Out", "ear-wing-decr", "ear-wing-incr"],
 	["Ears", "ear_lobe", "Lobes", "Small", "Large", "ear-lobe-decr", "ear-lobe-incr"],
 	["Ears", "ear_up", "Place", "Low", "High", "ear-trans-down", "ear-trans-up"],
+	["Ears", "ear_point", "Tips", "Round", "Pointed", "ear-shape-round", "ear-shape-pointed"],
 	["Ears", "ear_turn", "Turn", "Back", "Forward", "ear-rot-backward", "ear-rot-forward"],
 ]
 ## How far beyond MakeHuman's own ends these go: under a tunic its heaviest looks hardly heavy.
@@ -115,6 +116,18 @@ const CLOTHES := [["tunic", "Tunic"], ["breeches", "Breeches"], ["cloak", "Cloak
 const DYES := [["Undyed", [0.86, 0.8, 0.68]], ["Bleached", [0.93, 0.92, 0.88]], ["Yellow", [0.85, 0.74, 0.36]], ["Ochre", [0.74, 0.6, 0.34]], ["Russet", [0.62, 0.36, 0.26]],
 	["Madder", [0.66, 0.3, 0.27]], ["Dark red", [0.42, 0.17, 0.16]], ["Olive", [0.5, 0.5, 0.33]], ["Green", [0.36, 0.45, 0.3]], ["Dark green", [0.22, 0.3, 0.2]],
 	["Woad", [0.4, 0.47, 0.58]], ["Dark blue", [0.2, 0.26, 0.38]], ["Grey", [0.58, 0.57, 0.53]], ["Grey-brown", [0.36, 0.34, 0.27]], ["Brown", [0.47, 0.37, 0.28]], ["Dark brown", [0.28, 0.21, 0.16]], ["Black", [0.14, 0.13, 0.13]]]
+## What each people looks like when nothing has been chosen yet: over the plain hero, and what they never have.
+const KIN := {
+	"hobbits": {"shape": {"weight": 0.25, "belly": 0.12, "muscle": -0.25, "cheeks": 0.45, "fat": 0.4, "age": -0.1, "ear_point": 0.5, "nose_long": -0.2, "chin_tall": -0.3},
+		"head": "round", "hair": "hair_curls", "cloak": false, "no_beard": true, "clothes": {"tunic": [0.74, 0.6, 0.34], "breeches": [0.36, 0.45, 0.3]}},
+	"dwarves": {"shape": {"weight": 0.3, "muscle": 0.55, "shoulders": 0.9, "chest": 0.55, "neck": 0.8, "hips": 0.5, "nose_wide": 0.4, "nose_out": 0.35, "brow_out": 0.6, "cheekbones": 0.4, "age": 0.25},
+		"head": "square", "hair": "hair_long", "beard": "beard_long", "cloak": true, "clothes": {"tunic": [0.42, 0.17, 0.16], "cloak": [0.2, 0.26, 0.38]}},
+	"elves": {"shape": {"weight": -0.35, "muscle": -0.1, "age": -0.3, "ear_point": 0.55, "cheekbones": 0.4, "wide": -0.25, "eye_outer": 0.3, "nose_wide": -0.3, "jaw": -0.2},
+		"head": "oval", "hair": "hair_long", "skin": {"man": "elf_1", "woman": "elf_2"}, "cloak": true, "no_beard": true, "clothes": {"tunic": [0.58, 0.57, 0.53], "cloak": [0.36, 0.45, 0.3]}},
+}
+## Beside a Man's, the head and the feet of the small peoples (their bodies are drawn smaller as a whole).
+const HEAD_SIZE := {"hobbits": 1.2, "dwarves": 1.16}
+const FOOT_SIZE := {"hobbits": 1.25, "dwarves": 1.12}
 const TALL := [0.93, 1.07]        # how short and tall a hero may be, beside the one modelled
 
 static func slider(id: String) -> Array:
@@ -131,7 +144,7 @@ static func plain(body: String, now := {}) -> Dictionary:
 	var shape := {}
 	for s: Array in SLIDERS:
 		shape[s[1]] = float(now.get(s[6], 0.0)) - float(now.get(s[5], 0.0))
-	return {"body": body, "shape": shape, "head": "oval", "tall": 0.5, "skin": SKINS[body][0][0], "tone": 0.2, "eyes": "bluegreen" if body == "man" else "green",
+	return {"body": body, "people": "men", "calling": "wanderer", "shape": shape, "head": "oval", "tall": 0.5, "skin": SKINS[body][0][0], "tone": 0.2, "eyes": "bluegreen" if body == "man" else "green",
 		"hair": "hair_short" if body == "man" else "hair_braid", "hair_colour": [0.75, 0.6, 0.48], "beard": "", "brow": 1 if body == "man" else 4, "wears_cloak": true,
 		"clothes": {"tunic": [0.5, 0.5, 0.33], "breeches": [0.55, 0.47, 0.38], "cloak": [0.36, 0.34, 0.27], "trim": [0.42, 0.33, 0.24], "shirt": [0.86, 0.82, 0.72], "boots": [0.9, 0.85, 0.8]}}
 
@@ -141,6 +154,10 @@ static func sound(d: Dictionary, now := {}) -> Dictionary:
 	if not BODIES.has(body):
 		body = "man"
 	var out := plain(body, now)
+	if Skills.PEOPLES.has(str(d.get("people", "men"))):
+		out.people = str(d.get("people", "men"))
+	if Skills.CALLINGS.has(str(d.get("calling", ""))):
+		out.calling = str(d.calling)
 	var shape: Dictionary = d.get("shape", {}) if d.get("shape") is Dictionary else {}
 	for id: String in out.shape:
 		if shape.has(id):
@@ -153,7 +170,7 @@ static func sound(d: Dictionary, now := {}) -> Dictionary:
 		var want := str(d.get(pick[0], out[pick[0]]))
 		if (pick[1] as Array).any(func(o: Array) -> bool: return o[0] == want):
 			out[pick[0]] = want
-	if body == "woman":
+	if body == "woman" or KIN.get(out.people, {}).get("no_beard", false):
 		out.beard = ""
 	out.hair_colour = _colour(d.get("hair_colour"), out.hair_colour, 2.2)
 	var worn: Dictionary = d.get("clothes", {}) if d.get("clothes") is Dictionary else {}
@@ -177,13 +194,29 @@ static func ends(d: Dictionary, now := {}) -> Dictionary:
 		out["head-" + h[0]] = (HEAD_WEIGHT if h[0] == d.head else 0.0) - float(now.get("head-" + h[0], 0.0))
 	return out
 
+## The plain hero of a people: the same person, as one of them.
+static func plain_kin(body: String, people: String, now := {}) -> Dictionary:
+	var d := plain(body, now)
+	d.people = people
+	var k: Dictionary = KIN.get(people, {})
+	for id: String in k.get("shape", {}):
+		d.shape[id] = k.shape[id]
+	d.head = k.get("head", d.head)
+	d.hair = k.get("hair", d.hair)
+	d.beard = k.get("beard", "") if body == "man" else ""
+	d.skin = k.get("skin", {}).get(body, d.skin)
+	d.wears_cloak = k.get("cloak", true)
+	for c: String in k.get("clothes", {}):
+		d.clothes[c] = k.clothes[c]
+	return d
+
 static func tone(t: float) -> Color:
 	var at := clampf(t, 0.0, 1.0) * (TONES.size() - 1)
 	var i := mini(int(at), TONES.size() - 2)
 	return TONES[i].lerp(TONES[i + 1], at - i)
 
 static func tall(d: Dictionary) -> float:
-	return lerpf(TALL[0], TALL[1], float(d.get("tall", 0.5)))
+	return lerpf(TALL[0], TALL[1], float(d.get("tall", 0.5))) * float(Skills.people(d.get("people", "men")).size)
 
 static func tints(d: Dictionary) -> Dictionary:
 	var out := {}
@@ -200,7 +233,9 @@ static func _rgb(c: Array) -> Color:
 
 ## A face of chance: plain people, each their own (as make_townsfolk.py draws them), never a caricature.
 static func by_chance(body: String, rng: RandomNumberGenerator, keep := {}) -> Dictionary:
-	var d := plain(body)
+	var kin: String = keep.get("people", "men")
+	var d := plain_kin(body, kin)
+	d.calling = keep.get("calling", d.calling)
 	for s: Array in SLIDERS:
 		d.shape[s[1]] = clampf(rng.randfn(0.0, 0.3 if s[0] == "Body" else 0.26 if body == "man" else 0.18), -0.7, 0.7)
 	d.shape.belly = minf(d.shape.belly, 0.2)
@@ -215,6 +250,14 @@ static func by_chance(body: String, rng: RandomNumberGenerator, keep := {}) -> D
 	d.brow = 1 + rng.randi() % BROWS
 	if body == "man" and rng.randf() < 0.45:
 		d.beard = BEARDS[1 + rng.randi() % 4][0]
+	if KIN.has(kin):      # (one of that people all the same)
+		var k: Dictionary = KIN[kin]
+		for id: String in k.shape:
+			d.shape[id] = clampf(float(k.shape[id]) + d.shape[id] * 0.5, -1.0, 1.0)
+		if k.get("no_beard", false):
+			d.beard = ""
+		elif kin == "dwarves" and body == "man":
+			d.beard = BEARDS[3 + rng.randi() % 2][0]
 	d.clothes = keep.get("clothes", d.clothes)
 	d.wears_cloak = keep.get("wears_cloak", true)
 	return d

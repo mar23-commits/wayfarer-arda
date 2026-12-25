@@ -60,6 +60,7 @@ static func _lay_pictures(out: BaseMaterial3D, material_name: String, kind: Stri
 		out.albedo_texture = shared(bits[1])
 
 ## Returns a fixed copy of `m`. `tints` maps garment name -> Color that multiplies its fabric.
+## `tints.armour` (gear_look.gd's STUFFS) makes the tunic of other stuff.
 static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 	var out := m.duplicate() as BaseMaterial3D
 	out.metallic = 0.0
@@ -77,6 +78,8 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 			out.detail_normal = PORES
 			out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL   # no detail colour: white, so the skin keeps its own
+			if tints.has("skin"):      # (orcs and trolls: no Man's colour)
+				out.albedo_color = tints.skin
 			out.subsurf_scatter_enabled = true
 			out.subsurf_scatter_skin_mode = true
 			out.subsurf_scatter_strength = 0.22   # more washes the face's own shape away
@@ -140,6 +143,15 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 				out.albedo_color = tints[g]
 			elif g == "trim" and tints.has("tunic"):
 				out.albedo_color = (tints["tunic"] as Color).darkened(0.25)   # hems and edges without a colour of their own
+			if g == "tunic" and tints.has("armour"):
+				var a: Dictionary = tints.armour
+				out.albedo_texture = fabric(a.stuff, "diff")
+				out.normal_texture = fabric(a.stuff, "nor")
+				out.roughness_texture = fabric(a.stuff, "rough")
+				out.metallic = a.metal
+				out.albedo_color = a.colour
+				out.uv1_scale = m.uv1_scale * float(a.size)
+				out.normal_scale = a.get("bumps", 1.0)
 			if g == "beard":
 				out.albedo_color = under_beard(out.albedo_color)
 	return out

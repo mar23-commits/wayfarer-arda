@@ -44,6 +44,8 @@ func data() -> Dictionary:
 	var hero: Hero = main.walker
 	var room := _room()
 	var at := hero.global_position if room == null else room.outside_point()
+	if main.deep and main.deep.is_in:      # (a tale taken up again begins at the stair-head)
+		at = main.deep.outside_point()
 	return {
 		"story": SaveGame.story_data(main.story.state),
 		"clock": SaveGame.clock_data(main.sky.clock),
@@ -77,8 +79,8 @@ func put_hero(d: Dictionary) -> void:
 	hero.body_yaw = hero.yaw
 	hero.zoom = float(h.get("zoom", Hero.DEFAULT_ZOOM))
 	hero.fighter.health = clampf(float(h.get("health", 100.0)), 1.0, hero.fighter.health_max)
-	hero.fighter.breath = float(h.get("breath", Fighter.BREATH_MAX))
-	hero.arts.spirit = float(h.get("spirit", Arts.SPIRIT_MAX))
+	hero.fighter.breath = clampf(float(h.get("breath", Fighter.BREATH_MAX)), 0.0, hero.fighter.breath_max)
+	hero.arts.spirit = clampf(float(h.get("spirit", Arts.SPIRIT_MAX)), 0.0, hero.arts.spirit_max)
 	hero.quiver = int(h.get("quiver", Archery.QUIVER))
 	var horse: Dictionary = d.get("horse", {})
 	if not horse.is_empty():

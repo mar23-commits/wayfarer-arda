@@ -44,5 +44,6 @@ static func what_became(state: QuestState) -> Array:
 		lines.append("Sam and Rose lived at Bag End with a houseful of children, and the old folk of Hobbiton talked of the Bree-lander's toast in the Party Field for fifty years.")
 	if state.check({"quest": "the_last_ship", "done": true}):
 		lines.append("Frodo went over the Sea, and was not seen again in Middle-earth. Sam was Mayor of the Shire seven times, and in his old age he too went west, the last of the Ring-bearers.")
+	lines.append_array(FellowsBook.what_became(state))
 	lines.append("And the Bree-lander who held the Road went on walking it, and was welcome at every door from the Havens to Rivendell.")
 	return lines

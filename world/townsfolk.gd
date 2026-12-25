@@ -78,7 +78,7 @@ func _make_talkable(p: Person, talk_data: Dictionary) -> void:
 	u.position.y = 1.45
 	u.on_use = func(by: Node3D) -> void:
 		Usable.face_for_talk(p, by)
-		talk_requested.emit(Talk.new(talk_data))
+		talk_requested.emit(Talk.new(TalkBook.to_hero(talk_data, by.state.people if by is Hero else "men", people.find(p))))
 	p.add_child(u)
 
 func _place_walkers(dt: float) -> void:

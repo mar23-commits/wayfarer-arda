@@ -335,7 +335,7 @@ func _tower_wolves(st: QuestState, hp: Vector2) -> void:
 		_wave_no += 1
 		if _wave_no == 1:
 			st.apply([{"msg": "Out of the dusk on the hill above, grey shapes come loping down towards the fold, low and quick."}])
-	elif _waves.all(func(w): return not is_instance_valid(w) or w.is_down()):
+	elif _waves.all(func(w): return not is_instance_valid(w) or w.is_beaten()):
 		_waves = []
 		if _wave_no >= 2:
 			st.apply([{"quest": "tower_wolves", "stage": "back"}, {"msg": "The second rush breaks on the wall and is gone. Nothing more comes down the hill; far off on the crest the white towers stand pale in the dark."}])

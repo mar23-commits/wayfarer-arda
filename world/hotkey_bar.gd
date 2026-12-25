@@ -78,6 +78,19 @@ func _sign(id: String, c: Vector2, col: Color) -> void:
 			for i in 3:
 				var x := -5.0 + i * 5.0
 				draw_line(c + Vector2(x, 4.5), c + Vector2(x * 1.25, 8), col, 1.4, true)
+		"staunch":     # a shield with a bar across it
+			var sc := Color(0.7, 0.78, 0.92) if col.r > 0.9 else col
+			var s := PackedVector2Array([Vector2(-8, -9), Vector2(8, -9), Vector2(8, 0), Vector2(0, 11), Vector2(-8, 0), Vector2(-8, -9)])
+			for i in s.size():
+				s[i] += c
+			draw_polyline(s, sc, 1.7, true)
+			draw_line(c + Vector2(-8, -3), c + Vector2(8, -3), sc, 1.5, true)
+		"command":     # a raised hand's breadth of rays from one word
+			var wc := Color(1.0, 0.86, 0.5) if col.r > 0.9 else col
+			draw_arc(c + Vector2(0, 7), 4.0, PI, TAU, 10, wc, 1.7, true)
+			for i in 5:
+				var a := PI + PI * (i + 0.5) / 5.0
+				draw_line(c + Vector2(0, 7) + Vector2(cos(a), sin(a)) * 8.0, c + Vector2(0, 7) + Vector2(cos(a), sin(a)) * 17.0, wc, 1.5, true)
 		_:
 			var t := String(Arts.ARTS[id].name).left(2) if Arts.ARTS.has(id) else "?"
 			draw_string(HudLook.caps(), c + Vector2(-SLOT * 0.5, 5), t, HORIZONTAL_ALIGNMENT_CENTER, SLOT, 14, col)

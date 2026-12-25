@@ -10,6 +10,7 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 const FOG := 0.00045
 const POLE := Vector3(0.0, 0.766, -0.643)      # fifty degrees up in the north
+var under := 1.0          # how much of the room light there is (the deep places: more, there is no window)
 var indoors := false     # inside a building: no sun or moon, a dim warm room light, no fog
 var rain := 0.0          # the weather now (core/weather.gd): rain, cloud, how grey the light is, mist, wet ground
 var cloud := 0.42
@@ -21,6 +22,10 @@ var forced := ""         # this kind of weather, whatever the day's is (pictures
 var daylight := 1.0
 var _look_up := 0.0
 var moon_phase := 0.62   # waxing gibbous: in the books the moon was growing when the hobbits reached Bree
+
+## The sun shines on the land: it is up, and not behind rain or storm.
+func is_day() -> bool:
+	return clock.sun_direction().y > 0.04 and rain < 0.15
 
 func _ready() -> void:
 	sky_mat = ShaderMaterial.new()
@@ -175,12 +180,14 @@ func update_now() -> void:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_sky_contribution = 0.0
 		env.ambient_light_color = Color(0.4, 0.36, 0.32)
-		env.ambient_light_energy = 0.55
+		env.ambient_light_energy = 0.55 * under
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED      # (no sky to be mirrored)
 		env.fog_density = 0.0
 		env.volumetric_fog_density = 0.0
 		env.tonemap_exposure = 1.25
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		# A part of the light in the shade comes back from grass, earth and walls: shade is not blue.
 		env.ambient_light_sky_contribution = 0.72
 		# With the sun gone the eye opens to what is left: dusk is dim and violet, a night of stars alone is
