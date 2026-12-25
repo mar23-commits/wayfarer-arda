@@ -19,7 +19,6 @@ var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
 const WOLVES := 4
 var _overlay: Label
-var _help: Label
 var _loading: Label
 var _show_stats := false
 var _ready_done := false
@@ -41,6 +40,11 @@ const OPENING := "The twenty-fifth of September, in the year 3018. After many da
 
 ## A person at the game is asked which tale to go on with; a run for tests or pictures is not.
 func _wants_title() -> bool:
+	if Array(OS.get_cmdline_user_args()).has("--title"):      # (a play run that begins as a player does: Enter on the first page)
+		get_tree().create_timer(2.0).timeout.connect(func():
+			PlayThrough._key("enter", true)
+			PlayThrough._key("enter", false))
+		return true
 	return not TitlePage.chosen and DisplayServer.get_name() != "headless" and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot"))
 
 func _ready() -> void:
@@ -325,6 +329,7 @@ func _ready() -> void:
 	walker.menu_requested.connect(func():
 		menu.sync(quality, walker.cam.fov, walker.mouse_sensitivity)
 		menu.open_settings())
+	walker.keys_requested.connect(func(): menu.open_keys())
 	walker.pause_requested.connect(menu.toggle_pause)
 	var s := WorldLayout.start_position()
 	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
@@ -339,8 +344,6 @@ func _ready() -> void:
 	saves.set_process(false)
 	if not saved.is_empty():
 		saves.put_hero(saved)
-	else:
-		hud.say(OPENING, 14.0)
 	menu.save_asked.connect(func():
 		var why := saves.not_now()
 		if why == "":
@@ -357,6 +360,15 @@ func _ready() -> void:
 	while not terrain.near_ready():
 		await get_tree().process_frame
 	_loading.visible = false
+	if TitlePage.chosen:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		var card := HintCard.new()
+		card.hero = walker
+		card.director = fights
+		card.story = story
+		hud.add_child(card)
+	if saved.is_empty():
+		hud.say(OPENING, 14.0)
 	_ready_done = true
 	saves.set_process(TitlePage.chosen)      # (a run for pictures leaves the player's saves alone)
 	_maybe_screenshot()
@@ -458,7 +470,6 @@ func _maybe_screenshot() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if not args.has("shot"):
 		return
-	_help.visible = false
 	if args.has("lite"):
 		# Software rendering in the build workspace is slow: use the lowest effects.
 		quality = 0
@@ -711,8 +722,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			SettingsStore.set_value("fullscreen", not full)
-		KEY_H:
-			_help.visible = not _help.visible
 		KEY_Q:
 			if herds:
 				herds.eat_best()
@@ -726,20 +735,24 @@ func _build_ui() -> void:
 	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.add_theme_font_size_override("font_size", 32)
+	_loading.add_theme_font_override("font", HudLook.serif())
+	_loading.add_theme_color_override("font_color", HudLook.GOLD)
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.05, 0.04)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.add_child(bg)
 	bg.show_behind_parent = true
+	if ResourceLoader.exists(TitlePage.PICTURE):
+		var pic := TextureRect.new()
+		pic.texture = load(TitlePage.PICTURE)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.modulate = Color(0.32, 0.3, 0.28)
+		bg.add_child(pic)
 	layer.add_child(_loading)
 	_overlay = Label.new()
 	_overlay.position = Vector2(12, 10)
 	_overlay.visible = false
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
-	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   Q eat a meal   J journal   M map   V whistle for your horse   H hide this"
-	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_help.position = Vector2(12, -56)
-	_help.add_theme_color_override("font_shadow_color", Color.BLACK)
-	layer.add_child(_help)

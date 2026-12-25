@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5998,6 +5998,15 @@ func test_the_weather() -> void:
 	sky.clock.hour = 23.99
 	sky.clock.advance(5.0)
 	check(sky.clock.held == 1 and sky.clock.day_of_year == 268, "the calendar waits, the days go by")
+	# No hour is pitch black underfoot, and none after sunset is as light as day.
+	sky.forced = "fair" if Weather.KINDS.has("fair") else ""
+	for h in 48:
+		sky.clock.hour = h * 0.5
+		sky._weather(0.0)
+		sky.update_now()
+		var e := sky.env
+		var fill := e.ambient_light_color.get_luminance() * (1.0 - e.ambient_light_sky_contribution) * e.ambient_light_energy
+		check(fill > 0.045 and fill < 0.3, "at %.1f one sees the way (%.3f)" % [h * 0.5, fill])
 	sky.queue_free()
 	# In from the rain, seen by no one.
 	var life := TownLife.new()
@@ -6189,6 +6198,29 @@ func test_a_horse_of_ones_own() -> void:
 		for k in 120:
 			seen = seen or Riding.gait(k * 0.1, Riding.SIZE)[0] == clip
 		check(seen, "it goes at a %s" % clip)
+
+## A new player is told a key when it would help, one at a time, and not again once it is known.
+func test_hints_come_when_they_help() -> void:
+	var h := Hints.new()
+	check(h.step(0.25, {"free": true}).begins_with("W, A, S"), "first how to walk")
+	check(h.step(0.25, {"free": true, "did_walk": true}) == "", "walking, it goes")
+	check(h.step(0.25, {"free": true, "walked": true, "errand": true}) == "", "a rest between two")
+	check(h.step(Hints.REST, {"free": true, "walked": true, "errand": true}).begins_with("J "), "then the journal")
+	check(h.step(0.25, {"fighting": true, "sheathed": true}).begins_with("R "), "a fight does not wait for it")
+	check(h.step(0.25, {"fighting": true, "drawn": true, "did_draw": true}) == "" , "sword out")
+	var kept := Hints.new()
+	kept.from_data(JSON.parse_string(JSON.stringify(h.to_data())))
+	check(kept.learnt.has("walk") and kept.learnt.has("draw"), "what is learnt is kept")
+	for i in 400:
+		kept.step(1.0, {"free": true, "hurt": true, "food": true})
+	check(kept.times.eat == Hints.TIMES and kept.step(1.0, {"free": true, "hurt": true, "food": true}) == "", "and nobody is nagged")
+	var given := {}
+	for part: Array in Hints.KEYS:
+		for k: Array in part[1]:
+			check(not given.has(k[0]), "%s does one thing" % k[0])
+			given[k[0]] = true
+	for one: Array in Hints.ALL:
+		check(one[1].length() < 110, "%s: a line, not a page" % one[0])
 
 ## Nobody walks along the bed of a river: deep water turns the wader back, at every river in the land.
 func test_deep_water_turns_back() -> void:

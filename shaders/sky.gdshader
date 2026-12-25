@@ -11,6 +11,7 @@ uniform float cloud_speed = 0.004;
 uniform float grey = 0.0;                // an overcast sky: one lid of cloud, no blue, no sun or stars
 uniform float mist = 0.0;                // and mist hiding it, thickest low down
 uniform float exposure = 1.0;
+uniform mat3 star_turn = mat3(1.0);      // the heavens turning about the pole star
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -33,12 +34,40 @@ vec3 sky_colour(vec3 dir, vec3 sd) {
 	// Dawn and dusk glow toward the sun.
 	float toward = pow(max(dot(dir.xz, sd.xz) / max(length(dir.xz) * length(sd.xz), 0.0001), 0.0), 3.0);
 	c += vec3(1.0, 0.42, 0.15) * dusk * toward * (1.0 - up) * 1.4;
+	// The long afterglow, once the sun is under: deep blue overhead, paler low down, warm where it went.
+	float after = smoothstep(-0.32, -0.02, sun_h) * (1.0 - day);
+	c += mix(vec3(0.11, 0.115, 0.17), vec3(0.02, 0.045, 0.125), pow(up, 0.5)) * after;
+	c += vec3(0.42, 0.17, 0.06) * toward * pow(1.0 - up, 4.0) * after;
 	// Glow round the sun.
 	float mu = max(dot(dir, sd), 0.0);
 	c += vec3(1.0, 0.85, 0.6) * pow(mu, 12.0) * 0.5 * day;
 	// Below the horizon fades to the ground's haze.
 	if (dir.y < 0.0) {
 		c = mix(hor, hor * 0.6, clamp(-dir.y * 3.0, 0.0, 1.0));
+	}
+	return c;
+}
+
+// The stars: small round points, a few bright and many faint, thicker along the pale band of the
+// Milky Way. (They were once whole cells of a grid: big squares, and out before the sun was well down.)
+const float SHELL = 210.0;
+vec3 stars(vec3 dir) {
+	vec3 d = star_turn * dir;
+	float band = 1.0 - abs(dot(d, normalize(vec3(0.62, 0.35, -0.7))));
+	float drift = 0.5 * (texture(cloud_noise, d.xz * 0.6 + d.y * 0.31).r + texture(cloud_noise, d.zy * 0.8 + d.x * 0.43).r);
+	float milk = smoothstep(0.72, 1.0, band) * smoothstep(0.3, 0.68, drift);
+	vec3 c = vec3(0.021, 0.023, 0.03) * milk;
+	vec3 cell = floor(d * SHELL);
+	float s = hash(cell);
+	if (s > 0.978 - 0.03 * milk) {
+		vec3 at = cell + 0.5 + 0.25 * (vec3(hash(cell + 7.1), hash(cell + 3.7), hash(cell + 11.3)) - 0.5);
+		if (abs(length(at) - SHELL) < 0.32) {      // (only cells the dome goes well through: none is cut off)
+			float off = length(d - normalize(at)) * 1000.0;
+			float great = pow(hash(cell + 19.9), 9.0);
+			float wide = 0.75 + 0.55 * great;
+			float shine = (0.09 + 1.9 * great) * (0.85 + 0.15 * sin(TIME * (1.5 + fract(s * 91.0) * 3.0) + s * 400.0));
+			c += mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.87, 1.0), hash(cell + 5.3)) * shine * exp(-off * off / (wide * wide));
+		}
 	}
 	return c;
 }
@@ -51,10 +80,12 @@ void sky() {
 	if (!AT_HALF_RES_PASS || true) {
 		// Stars.
 		if (dir.y > 0.0) {
-			vec3 cell = floor(dir * 320.0);
-			float s = hash(cell);
-			float star = step(0.9965, s) * (0.5 + 0.5 * sin(TIME * (2.0 + s * 5.0) + s * 40.0));
-			c += vec3(star) * night * smoothstep(0.0, 0.2, dir.y) * 0.9;
+			// The first come out when the sun is some way down, all of them only in full dark; low down
+			// the air hides them.
+			float dark = 1.0 - smoothstep(-0.26, -0.09, sd.y);
+			if (dark > 0.0) {
+				c += stars(dir) * dark * smoothstep(0.02, 0.35, dir.y);
+			}
 		}
 		// Sun disc.
 		float sun = smoothstep(0.9994, 0.9997, dot(dir, sd));

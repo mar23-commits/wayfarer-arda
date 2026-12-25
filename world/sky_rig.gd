@@ -9,6 +9,7 @@ var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 const FOG := 0.00045
+const POLE := Vector3(0.0, 0.766, -0.643)      # fifty degrees up in the north
 var indoors := false     # inside a building: no sun or moon, a dim warm room light, no fog
 var rain := 0.0          # the weather now (core/weather.gd): rain, cloud, how grey the light is, mist, wet ground
 var cloud := 0.42
@@ -132,7 +133,11 @@ func update_now() -> void:
 	sky_mat.set_shader_parameter("sun_dir", sd)
 	sky_mat.set_shader_parameter("moon_dir", md)
 	sky_mat.set_shader_parameter("moon_phase", moon_phase)
-	env.ambient_light_energy = lerpf(0.25, 1.0, day)
+	# After sunset the whole sky still lights the land, and it goes dark slowly: the ground was black
+	# under a rosy sky (seen at the Havens, 25 Dec 2026).
+	var twilight := smoothstep(-0.3, 0.02, sun_h)
+	env.ambient_light_energy = lerpf(0.25, 1.0, twilight)
+	sky_mat.set_shader_parameter("star_turn", Basis(POLE, clock.hour / 24.0 * TAU))
 	var fog_day := Color(0.66, 0.74, 0.84)
 	var fog_dusk := Color(0.78, 0.56, 0.42)
 	var fog_night := Color(0.03, 0.04, 0.07)
@@ -172,7 +177,11 @@ func update_now() -> void:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		# A part of the light in the shade comes back from grass, earth and walls: shade is not blue.
 		env.ambient_light_sky_contribution = 0.72
-		env.ambient_light_color = Color(0.62, 0.6, 0.55) * lerpf(0.03, 1.0, day)
+		# With the sun gone the eye opens to what is left: dusk is dim and violet, a night of stars alone is
+		# blue and dark, but the way before one's feet is never black.
+		var dim := (Color(0.055, 0.075, 0.12)).lerp(Color(0.2, 0.185, 0.225), twilight) * (1.0 - 0.3 * grey)
+		var fill := (Color(0.62, 0.6, 0.55) * 0.28).lerp(dim, 1.0 - smoothstep(0.0, 0.5, day))
+		env.ambient_light_color = fill / ((1.0 - env.ambient_light_sky_contribution) * env.ambient_light_energy)
 		env.fog_density = FOG * (1.0 + 1.2 * grey + 4.0 * rain) + 0.011 * mist * mist
 		env.fog_sky_affect = lerpf(0.25, 0.9, mist)
 

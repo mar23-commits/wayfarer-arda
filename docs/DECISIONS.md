@@ -525,3 +525,5 @@ What was decided and why. Newest first.
 - **Deep water** turns the hero back at the chest (`core/waters.gd`). Swimming (spec section 9) waits for a swimming move.
 - **Horses' tails and riders' cloaks** (25 Dec 2026): `world/tail_carriage.gd` lets every horse's tail down from its model's arch; `world/cloak_room.gd` lays the cloak of anyone `astride` (set by `world/reins.gd`) over the horse's back. A whistled horse stops within `Riding.WAITS`/`NEAR`, and E mounts it from there without turning the view to it (`Usable.cone`).
 - **The first page's picture** is our own: the Prancing Pony at sunset, taken with `tools/land_shot.gd` (160,60 looking 60,-10, 17:24).
+- **Hints, not a manual** (25 Dec 2026): `core/hints.gd` holds each hint, the facts it waits for and when it is learnt; `world/hint_card.gd` shows it at the left. Kept with the player's settings, not the save. All the keys are on the page H opens (and the menu's Keys). Esc opens the menu at once.
+- **Dusk and night**: an afterglow after sunset, stars first when the sun is 5 degrees down, all of them in full dark; the ground always has a little light (`world/sky_rig.gd`), tested for every half hour.

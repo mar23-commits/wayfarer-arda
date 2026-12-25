@@ -1,4 +1,4 @@
-## The pause page and Settings (Esc, then Esc again; P pauses). Opening any page frees the
+## The pause page, Settings (Esc) and the keys (H; P pauses). Opening any page frees the
 ## mouse and stops time. Dark wood and parchment colours, in keeping with the game's look.
 class_name GameMenu
 extends CanvasLayer
@@ -18,6 +18,7 @@ var _fov_val: Label
 var _sens: HSlider
 var _full: CheckButton
 var _said: Label
+var _keys: PanelContainer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -34,6 +35,7 @@ func _ready() -> void:
 	add_child(_paused_label)
 
 	_panel = PanelContainer.new()
+	_panel.theme = HudLook.theme()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.17, 0.11, 0.07, 0.96)
 	sb.border_color = Color(0.72, 0.56, 0.27)
@@ -48,7 +50,7 @@ func _ready() -> void:
 	add_child(_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
-	v.custom_minimum_size = Vector2(460, 0)
+	v.custom_minimum_size = Vector2(560, 0)
 	_panel.add_child(v)
 	var title := Label.new()
 	title.text = "Settings"
@@ -106,7 +108,7 @@ func _ready() -> void:
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 20)
+	buttons.add_theme_constant_override("separation", 12)
 	var resume := Button.new()
 	resume.text = "Return to the road"
 	resume.pressed.connect(close)
@@ -119,7 +121,10 @@ func _ready() -> void:
 	var tales := Button.new()
 	tales.text = "Other tales"
 	tales.pressed.connect(func(): title_asked.emit())
-	for b: Button in [resume, keep, tales, quit]:
+	var keys := Button.new()
+	keys.text = "Keys"
+	keys.pressed.connect(open_keys)
+	for b: Button in [resume, keep, keys, tales, quit]:
 		buttons.add_child(b)
 	v.add_child(buttons)
 	_said = Label.new()
@@ -127,6 +132,59 @@ func _ready() -> void:
 	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_said.add_theme_color_override("font_color", Color(0.93, 0.86, 0.68))
 	v.add_child(_said)
+	_build_keys(sb)
+
+## Every key, in one place (core/hints.gd).
+func _build_keys(sb: StyleBox) -> void:
+	_keys = PanelContainer.new()
+	_keys.theme = HudLook.theme()
+	_keys.add_theme_stylebox_override("panel", sb)
+	_keys.set_anchors_preset(Control.PRESET_CENTER)
+	_keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_keys.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_keys.visible = false
+	add_child(_keys)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 22)
+	_keys.add_child(v)
+	var pages := GridContainer.new()
+	pages.columns = 2
+	pages.add_theme_constant_override("h_separation", 60)
+	pages.add_theme_constant_override("v_separation", 24)
+	v.add_child(pages)
+	for part: Array in Hints.KEYS:
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 22)
+		g.add_theme_constant_override("v_separation", 5)
+		var head := VBoxContainer.new()
+		head.add_child(_word(part[0], 22, HudLook.GOLD))
+		head.add_child(g)
+		pages.add_child(head)
+		for k: Array in part[1]:
+			var key := _word(k[0], 17, HudLook.DIM)
+			key.custom_minimum_size.x = 110
+			g.add_child(key)
+			g.add_child(_word(k[1], 17, HudLook.INK))
+	var back := Button.new()
+	back.text = "Back to the road"
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(close)
+	v.add_child(back)
+
+func _word(text: String, size: int, colour: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", HudLook.serif())
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	return l
+
+func open_keys() -> void:
+	_panel.visible = false
+	_paused_label.visible = false
+	_keys.visible = true
+	_stop()
 
 func _row(label: String, control: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -147,7 +205,7 @@ func sync(quality: int, fov: float, sens: float) -> void:
 	_full.set_pressed_no_signal(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func is_open() -> bool:
-	return _panel.visible or _paused_label.visible
+	return _panel.visible or _paused_label.visible or _keys.visible
 
 ## A line under the buttons (whether the game was saved).
 func say(what: String) -> void:
@@ -160,7 +218,7 @@ func open_settings() -> void:
 	_stop()
 
 func toggle_pause() -> void:
-	if _panel.visible:
+	if _panel.visible or _keys.visible:
 		return
 	if _paused_label.visible:
 		close()
@@ -174,6 +232,7 @@ func _stop() -> void:
 
 func close() -> void:
 	_panel.visible = false
+	_keys.visible = false
 	_paused_label.visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -181,7 +240,7 @@ func close() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.physical_keycode == KEY_ESCAPE and _panel.visible:
+	if e.physical_keycode == KEY_ESCAPE and (_panel.visible or _keys.visible) or e.physical_keycode == KEY_H and _keys.visible:
 		close()
 		get_viewport().set_input_as_handled()
 	elif e.physical_keycode == KEY_P and _paused_label.visible:

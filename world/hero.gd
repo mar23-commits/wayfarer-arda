@@ -9,6 +9,7 @@ extends CharacterBody3D
 
 signal pause_requested
 signal menu_requested
+signal keys_requested
 signal journal_requested
 signal map_requested
 signal came_to                 # on their feet again after a fall (world/main.gd says where)
@@ -208,12 +209,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				else:
-					menu_requested.emit()
+				menu_requested.emit()
 			KEY_P:
 				pause_requested.emit()
+			KEY_H:
+				keys_requested.emit()
 			KEY_C, KEY_CTRL:
 				# Ctrl+W closes a browser tab in the old game; here both keys work.
 				sneaking = not sneaking
