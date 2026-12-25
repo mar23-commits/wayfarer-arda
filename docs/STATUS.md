@@ -87,8 +87,16 @@
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
-- Natural people (25 Dec): `world/steady.gd` (steady stance and gait), `world/skirt_room.gd`, `world/cloak_room.gd`, `tools/people/cloak_drape.py` and `cloak_weights.py` (run both after
+- Natural people (25 Dec): `world/steady.gd` (steady stance and gait), `tools/people/cloak_drape.py` and `cloak_weights.py` (run both after
   building new people), `world/work_moves.gd`. Tests `test_everyone_stands_and_goes_steadily`, `test_loads_and_talk_look_natural`, `test_skirts_clear_the_legs`.
+- Your own hero (25 Dec): `world/creator.gd` is the page (new tale, and "Your hero" in the menu), `core/hero_shape.gd` every
+  choice and slider, `world/hero_look.gd` puts a look on the model, `world/hero_stage.gd` the view. The look is in the save ("look");
+  a save without one keeps the hero as he was. After a change to `hero.glb`, `heroine.glb` or `assets/people/pieces`: run
+  `tools/people/make_morphs.py` three times (its first lines say how), then `tools/bake_looks.gd`, then `tools/bake_moves.gd`.
+  Pictures: `tools/look_shot.gd`; in the game `--hero=look.json`. Test `test_making_a_hero`.
+- Clothes and hair (25 Dec): skirts and cloaks are cloth (`core/cloth_sim.gd`, `core/cloth_under.gd` the body under it, `world/outfit.gd`,
+  cut by `world/outfit_form.gd`), hair and soft bodies `world/sway.gd`. After a change to `outfit_form.gd` or a person's model:
+  `tools/bake_moves.gd` (`-- 1/4` to `4/4` side by side). Tests `test_limbs_never_cut_through_clothes`, `test_hair_sways_and_bodies_are_soft`.
 - Plots and paths (25 Dec): `core/plot_plan.gd`, baked by `tools/bake_plots.gd` (then `--import`, then `tools/bake_days.gd`); `world/crops.gd`.
 - Insides (25 Dec): `core/home_plan.gd` (homes, `common_room` for inns), `world/homes.gd` (the door that opens, who is in), `world/inside.gd`,
   `world/furniture.gd`. Inn signs: `world/inn_sign.gd`, painted by `tools/signs/paint_signs.py`. The doors are baked with the days (`homes`). By eye: `tools/inside_shot.gd`. Tests `test_every_home_can_be_entered`.
