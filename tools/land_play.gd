@@ -1,7 +1,7 @@
 ## Plays the hero on the bare land with real keys, by the steps of world/play_through.gd (those that need
 ## no tale: go, hold, tap, turn, zoom, wait, shot, hour, weather, strike, hurt). It takes a seventh of the
 ## memory of the whole game, and loads in half a minute.
-## godot --fixed-fps 20 --path . --script res://tools/land_play.gd -- steps.txt out.png [quality 0-3]
+## godot --fixed-fps 20 --path . --script res://tools/land_play.gd -- steps.txt out.png [quality 0-3] [hero.json]
 extends SceneTree
 
 class SmallWorld extends Node3D:
@@ -16,6 +16,8 @@ class SmallWorld extends Node3D:
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var level := int(a[2]) if a.size() > 2 else 0
+	if a.size() > 3:
+		SaveKeeper.look = JSON.parse_string(FileAccess.get_file_as_string(a[3]))
 	var w := SmallWorld.new()
 	get_root().add_child(w)
 	await process_frame

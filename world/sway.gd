@@ -39,6 +39,11 @@ var _roll := Vector3.ZERO
 static func moves(sk: Skeleton3D) -> bool:
 	return sk.find_bone("HairA1") >= 0 or sk.find_bone("BustL") >= 0
 
+## Whether long hair hangs open down the back, not in a braid or a tail: it would have to come out through
+## a hood lying there.
+static func loose(sk: Skeleton3D) -> bool:
+	return Person.hair_chains(sk).size() >= 3
+
 func set_up(sk: Skeleton3D, form: Dictionary, who: Person) -> void:
 	wearer = who
 	_form = form
@@ -46,7 +51,7 @@ func set_up(sk: Skeleton3D, form: Dictionary, who: Person) -> void:
 	_chest = sk.find_bone("Spine1")
 	_k = sk.get_bone_global_rest(_hips).origin.y / 0.976
 	_off = CLOAKED if form.has("cloak") else LIE
-	if form.has("cloak") and not sk.has_node("Hood"):
+	if form.has("cloak") and not sk.has_node("Hood") and not loose(sk):
 		_hood = HOOD * _k
 		_roll = sk.get_bone_global_rest(sk.find_bone("Neck")).origin + Vector3(0.0, -0.02, -0.055) * _k
 	for c: Array in Person.hair_chains(sk):
@@ -104,6 +109,8 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 	var turn := h * 60.0
 	var pull := (Vector3.DOWN * GRAVITY - _going.limit_length(12.0) * DRAG) * h * h
 	var back := base.affine_inverse()
+	var lies_on: PackedVector3Array = base * wearer.outfit.cloak_drawn if wearer and wearer.outfit and loose(sk) else PackedVector3Array()
+	var behind := (base.basis * Vector3(0, 0, -1)).normalized()
 	for l: Array in locks:
 		var bones: Array = l[0]
 		var combed: Array = [base * sk.get_bone_global_pose(bones[0]).origin]      # as it hangs from the head now
@@ -117,7 +124,6 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 			was = at.duplicate()
 		var from: Vector3 = combed[0]
 		at[0] = from
-		var over: bool = float(l[1][0]) < 0.12 * _k      # (hair tied high falls over a hood, the rest comes out from under it)
 		for i in range(1, at.size()):
 			var p := at[i]
 			var v := (p - was[i] - _going * h) * pow(LOSS, turn) + pull
@@ -128,7 +134,8 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 			for again in 2:
 				var d := p - at[i - 1]
 				p = at[i - 1] + d.normalized() * long
-				p = _off_body(under, p, over)
+				p = _off_body(under, p)
+				p += behind * _into_cloak(lies_on, p, behind)
 			at[i] = p
 		l[2] = at
 		l[3] = was
@@ -141,23 +148,35 @@ func _locks(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 				sk.set_bone_global_pose(bones[i], g)
 
 ## Off the back and the shoulders, by its own thickness.
-func _off_body(under: ClothUnder, p: Vector3, over: bool) -> Vector3:
+func _off_body(under: ClothUnder, p: Vector3) -> Vector3:
 	if under.slices.is_empty():
 		return p
 	var out := (p - under.chest * Vector3(0.0, 1.4 * _k, 0.0)) * Vector3(1, 0, 1)
 	var lie := out.normalized() * _off * _k if out.length() > 0.01 else Vector3.ZERO
 	p = under.off_trunk(p - lie, Vector3.ZERO) + lie
-	return _over_hood(under, p, BACK, _hood if over else _hood * UNDER)
+	return _over_hood(under, p, BACK)
 
-const UNDER := 0.3
+## How far this point must go back to lie on the cloak, that may be blown up from the back.
+func _into_cloak(cloak: PackedVector3Array, p: Vector3, behind: Vector3) -> float:
+	var most := 0.0
+	var near := 0.09 * _k
+	for q in cloak:
+		var d := q - p
+		if absf(d.y) > near:
+			continue
+		var deep := d.dot(behind)
+		if (d - behind * deep).length_squared() < near * near:
+			most = maxf(most, deep + 0.03 * _k)
+	return minf(most, 0.5 * _k)
+
 const BACK := Vector3(0.0, 0.45, -1.0)
 ## Over a hood lying down on the back, never through it.
-func _over_hood(under: ClothUnder, p: Vector3, way: Vector3, thick: float) -> Vector3:
+func _over_hood(under: ClothUnder, p: Vector3, way: Vector3) -> Vector3:
 	if _hood <= 0.0:
 		return p
 	var roll := under.chest * _roll
 	var out := (under.chest.basis * way).normalized()
-	return p + out * ClothUnder.off_limb(p, roll - Vector3(0, 0.001, 0), roll + Vector3(0, 0.001, 0), thick, thick, out, 1.0)
+	return p + out * ClothUnder.off_limb(p, roll - Vector3(0, 0.001, 0), roll + Vector3(0, 0.001, 0), _hood, _hood, out, 1.0)
 
 func _bust(sk: Skeleton3D, base: Transform3D, h: float) -> void:
 	if bust.is_empty():

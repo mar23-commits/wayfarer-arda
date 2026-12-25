@@ -1190,6 +1190,39 @@ func test_hair_sways_and_bodies_are_soft() -> void:
 			check(b[1].length() <= Sway.MOST * 1.001, "never far")
 	check(most - least > 0.04 and most - least < 0.7, "her hair swings (%.2f m)" % (most - least))
 	p.free()
+	# Long loose hair and a cloak: the cloak has no hood to come through, and blown back it stays under the hair.
+	Outfit.threads = false
+	for body: String in HeroShape.BODIES:
+		for hair: String in ["hair_long", "hair_braid", "hair_tail"]:
+			var d := Creator.plain(body)
+			d.hair = hair
+			p = Person.new()
+			p.look = d
+			get_root().add_child(p)
+			if not p.is_node_ready():
+				p._ready()
+			check(p.outfit._skins.hood.is_empty() == (hair == "hair_long"), "%s, %s: a hood or not" % [body, hair])
+			if hair != "hair_long":
+				p.free()
+				continue
+			a = p._player.get_animation(p._anim_key("run"))
+			var under := -INF
+			for i in 90:
+				_put_pose(p.skeleton(), a, fmod(i / 30.0, a.length))
+				p.skeleton().force_update_all_bone_transforms()
+				var base := Transform3D(Basis(Vector3.UP, smoothstep(40.0, 60.0, i) * 2.0), Vector3(0, 0, i * 5.0 / 30.0))
+				p.outfit._base = base
+				p.outfit.step(p.skeleton(), 1.0 / 30.0)
+				p.sway.step(p.skeleton(), base, 1.0 / 30.0)
+				for l: Array in p.sway.locks:
+					for at: Vector3 in l[2].slice(1):
+						var mine: Vector3 = base.basis.inverse() * at
+						for q: Vector3 in p.outfit.cloak_drawn:
+							if Vector2(q.x - mine.x, q.y - mine.y).length() < 0.05:
+								under = maxf(under, mine.z - q.z)
+			check(under < 0.0, "%s: the cloak never comes through long hair (%.3f m)" % [body, under])
+			p.free()
+	Outfit.threads = true
 
 ## Marcus, 25 Dec: small paths to every house and farm, and the plots behind the houses filled with what
 ## they would have.

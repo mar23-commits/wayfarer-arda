@@ -40,12 +40,18 @@ const OPENING := "The twenty-fifth of September, in the year 3018. After many da
 
 ## A person at the game is asked which tale to go on with; a run for tests or pictures is not.
 func _wants_title() -> bool:
-	if Array(OS.get_cmdline_user_args()).has("--title"):      # (a play run that begins as a player does: Enter on the first page)
-		get_tree().create_timer(2.0).timeout.connect(func():
-			PlayThrough._key("enter", true)
-			PlayThrough._key("enter", false))
+	if Array(OS.get_cmdline_user_args()).has("--title"):      # (a play run that begins as a player does)
+		_press_on()
 		return true
 	return not TitlePage.chosen and DisplayServer.get_name() != "headless" and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot"))
+
+## Enter, again and again until the tale is begun (the first page, then the page where the hero is made).
+func _press_on() -> void:
+	while not TitlePage.chosen:
+		await get_tree().create_timer(2.0).timeout
+		print("[main] enter")
+		PlayThrough._key("enter", true)
+		PlayThrough._key("enter", false)
 
 func _ready() -> void:
 	HudLook.fit(get_window())
@@ -55,8 +61,8 @@ func _ready() -> void:
 		if a.begins_with("--take="):
 			SaveKeeper.start = SaveGame.read(a.trim_prefix("--take=").get_slice(":", 0), a.get_slice(":", 1))
 			SaveKeeper.look = SaveKeeper.start.get("look", {})
-		if a.begins_with("--look="):      # --look=file.json: with this hero (core/hero_shape.gd), for pictures and trials
-			SaveKeeper.look = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--look=")))
+		if a.begins_with("--hero="):      # --hero=file.json: with this hero (core/hero_shape.gd), for pictures and trials
+			SaveKeeper.look = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--hero=")))
 	if _wants_title():
 		await TitlePage.ask(self)
 	await get_tree().process_frame

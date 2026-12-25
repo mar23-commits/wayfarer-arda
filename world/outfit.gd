@@ -35,6 +35,7 @@ var sheets: Array = []          # what is drawn
 var _task := -1
 var _given := {}
 var _made := {}
+var cloak_drawn: PackedVector3Array      # the cloak as it is seen now, by the wearer's own axes (hair lies on it: world/sway.gd)
 var _last_at := Vector3.INF
 var _last_ahead := Vector3.BACK
 var _late := 0.0
@@ -66,7 +67,7 @@ func set_up(sk: Skeleton3D, cut: Dictionary, who: Person) -> void:
 		_cloak_tie = form.cloak.tie.map(func(t): return _tied(sk, t))
 		var look := _look_of(sk, "Cloak")
 		_sheet(sk, "cloak", form.cloak, look, {"thick": 0.007 * float(form.k)}, 72, 40)
-		if not sk.has_node("Hood"):
+		if not sk.has_node("Hood") and not Sway.loose(sk):      # (long loose hair falls over a cloak cut without a hood)
 			_hood_tie = form.cloak.hood_tie.map(func(t): return _tied(sk, t))
 			_sheet(sk, "hood", {"cols": form.cloak.cols, "rows": OutfitForm.HOOD_ROWS, "at": form.cloak.hood}, look, {"thick": 0.007 * float(form.k), "folds": 0.0}, 56, 18)
 	for n: String in PARTS:
@@ -442,6 +443,7 @@ func _show() -> void:
 					m.set_shader_parameter("way_behind", _made.cloak_behind)
 	if not _given.is_empty():
 		_limbs_to(_given)
+	cloak_drawn = _made.get("cloak", cloak_drawn)
 	_made = {}
 
 ## The limbs as they are in this very frame, for the last word on what may show (shaders/cloth.gdshader).
