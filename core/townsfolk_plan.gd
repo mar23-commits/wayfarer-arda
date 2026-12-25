@@ -1,12 +1,11 @@
-## Where the townsfolk of Bree are and what they do: some walk up and down the Road through the
-## town (keeping to one side), the rest stand about by the inn, the gate and house doors.
+## Crowds and walks: a crowd made of the people we have, and the simple walk up and down a lane that
+## the Shire's hobbits still go. The folk of Bree-land have whole days instead: core/day_plan.gd.
 ## Deterministic and node-free, so the tests can check it.
 class_name TownsfolkPlan
 extends RefCounted
 
 const WALK_SPEED := 1.25       # m/s, an easy stroll (a hobbit's legs make it a little less)
 const HOBBIT_WALK := 1.0
-const KEEP_SIDE := 2.0         # metres from the Road's middle: walkers keep to one side
 
 ## The Road inside the town, as points every 3 m from the West-gate to the South-gate.
 static func town_road() -> PackedVector2Array:
@@ -26,41 +25,33 @@ static func offset_path(path: PackedVector2Array, by: float) -> PackedVector2Arr
 		out.append(path[i] + Vector2(-d.y, d.x) * by)
 	return out
 
-## One entry per person (index into the townsfolk list):
-## {person: int, mode: "walk"|"stand", path: PackedVector2Array (walkers), phase: float (0..1 along
-##  the path and back), speed: float, pos: Vector2 and facing: float (standers)}
-static func plan(people: Array, houses: Array) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2941
-	var road := town_road()
-	var out: Array = []
-	# Spots to stand: before the inn, inside the West-gate, and at house doors near the Road.
-	var spots: Array = []
-	for h: Dictionary in houses:
-		var fwd := Vector2(sin(h.facing), cos(h.facing))
-		var door: Vector2 = h.pos + fwd * (h.size.y * 0.5 + 1.6)
-		if h.kind == "inn":
-			spots.push_front([door + Vector2(-fwd.y, fwd.x) * 3.0, h.facing])
-			spots.push_front([door - Vector2(-fwd.y, fwd.x) * 2.0, h.facing])
-		elif h.kind == "lodge":
-			spots.push_front([door, h.facing])
-		elif WorldLayout.road_distance(h.pos) < 40.0:
-			spots.append([door, h.facing])
-	for i in people.size():
-		var hobbit: bool = people[i].get("kind", "") == "hobbit"
-		if i % 2 == 0 and road.size() > 20:
-			# Walk a stretch of the Road and back.
-			var n := road.size()
-			var length := mini(n - 1, rng.randi_range(20, 50))
-			var start := rng.randi_range(0, n - 1 - length)
-			var side := KEEP_SIDE * (1.0 if rng.randf() < 0.5 else -1.0)
-			var path := offset_path(road.slice(start, start + length + 1), side)
-			out.append({"person": i, "mode": "walk", "path": path, "phase": rng.randf(),
-				"speed": (HOBBIT_WALK if hobbit else WALK_SPEED) * rng.randf_range(0.9, 1.1)})
-		else:
-			var s: Array = spots[(i / 2) % spots.size()] if not spots.is_empty() else [WorldLayout.TOWN_CENTRE, 0.0]
-			out.append({"person": i, "mode": "stand", "pos": s[0] + Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6)),
-				"facing": float(s[1]) + rng.randf_range(-0.6, 0.6)})
+## A bigger crowd from the people we have: the list, then the same people again in the clothes and
+## hair of another of their kind, a little taller or shorter, up to `count`.
+const DYES := [[0.5, 0.24, 0.18], [0.36, 0.42, 0.26], [0.27, 0.34, 0.43], [0.58, 0.47, 0.25], [0.42, 0.33, 0.25], [0.62, 0.58, 0.49], [0.4, 0.27, 0.32],
+	[0.3, 0.38, 0.35], [0.54, 0.35, 0.2], [0.45, 0.45, 0.42], [0.33, 0.27, 0.22]]
+const BROWNS := [[0.42, 0.34, 0.27], [0.3, 0.28, 0.26], [0.5, 0.44, 0.34], [0.36, 0.3, 0.2], [0.44, 0.42, 0.4]]
+static func crowd(list: Array, count: int) -> Array:
+	var out := list.duplicate()
+	var i := 0
+	while out.size() < count and not list.is_empty():
+		var one: Dictionary = (list[i % list.size()] as Dictionary).duplicate(true)
+		var like := list.filter(func(e): return e.kind == one.kind and e.get("female", false) == one.get("female", false) and e.name != one.name)
+		if not like.is_empty():
+			var other: Dictionary = like[(i / list.size()) % like.size()]
+			for k: String in other.tints:
+				if one.tints.has(k):
+					one.tints[k] = other.tints[k]
+		# From the second round on, cloth out of another dye-pot: madder, weld, woad, walnut, undyed wool.
+		if i >= list.size():
+			var n := i - list.size()
+			one.tints["tunic"] = DYES[n % DYES.size()].duplicate()
+			one.tints["breeches"] = BROWNS[(n / 3) % BROWNS.size()].duplicate()
+			if one.tints.has("cloak"):
+				one.tints["cloak"] = DYES[(n * 5 + 3) % DYES.size()].map(func(c): return c * 0.7)
+		one["name"] = "%s_%d" % [one.name, i / list.size() + 2]
+		one["scale"] = float(one.get("scale", 1.0)) * (0.965 if i % 2 == 0 else 1.03)
+		out.append(one)
+		i += 1
 	return out
 
 ## Out by day, home by night: each person gets the hours they are about (rise 6 to 8.5, home 18.5

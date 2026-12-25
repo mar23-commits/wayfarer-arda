@@ -135,8 +135,8 @@ func _marker(kind: String, at: Vector2, shade: float) -> void:
 			draw_line(at + Vector2(-10, 0), at + Vector2(10, 0), line, 1.8)
 			draw_arc(at + Vector2(-5, 8), 4.0, PI, TAU, 8, line, 1.4, true)
 			draw_arc(at + Vector2(5, 8), 4.0, PI, TAU, 8, line, 1.4, true)
-		"quest":   # the quest you follow: a gold pin
-			var gold := Color(0.94, 0.75, 0.38, shade)
+		"quest", "mark":   # the quest you follow: a gold pin; your own mark on the map: a blue one
+			var gold := Color(0.94, 0.75, 0.38, shade) if kind == "quest" else Color(0.5, 0.69, 0.83, shade)
 			var pin := PackedVector2Array()
 			for i in 17:
 				var a := PI * 0.85 + (PI * 1.3) * i / 16.0
@@ -146,6 +146,8 @@ func _marker(kind: String, at: Vector2, shade: float) -> void:
 			pin.append(pin[0])
 			draw_polyline(pin, Color(0.17, 0.11, 0.06, shade), 1.4, true)
 			draw_circle(at + Vector2(0, -1), 2.2, Color(0.17, 0.11, 0.06, shade))
+		"horse":   # your horse: a horseshoe
+			draw_arc(at + Vector2(0, 1), 6.0, PI * 0.72, PI * 2.28, 18, line, 3.2, true)
 		"foe":
 			var d := PackedVector2Array([at + Vector2(0, -1), at + Vector2(6, 5), at + Vector2(0, 11), at + Vector2(-6, 5)])
 			draw_colored_polygon(d, Color(0.88, 0.29, 0.23, shade))

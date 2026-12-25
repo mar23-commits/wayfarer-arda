@@ -32,29 +32,34 @@ const BRANDYWINE_VALLEY := 420.0
 ## Buckland: the east bank south of the Bridge, between the river and the High Hay, a great hedge
 ## that keeps out the Old Forest. Brandy Hall stands on Buck Hill above the river.
 const BUCKLAND_Z := Vector2(170.0, 1250.0)      # its north and south ends
-const HIGH_HAY_OFF := 190.0                       # the Hay's distance east of the river
-const BRANDY_HALL := Vector2(-1480.0, 620.0)
+const HIGH_HAY_OFF := 390.0                       # the Hay's distance east of the river
+const BRANDY_HALL := Vector2(-1440.0, 620.0)     # the middle of its three front doors
 ## The Old Forest: old, close, unfriendly trees east of the Hay, west of the Barrow-downs.
-const OLD_FOREST := Vector2(-1090.0, 760.0)
-const OLD_FOREST_RADII := Vector2(300.0, 560.0)
+const OLD_FOREST := Vector2(-1010.0, 760.0)
+const OLD_FOREST_RADII := Vector2(265.0, 560.0)
 ## The Water: a small river that rises north-west of Hobbiton, runs past the Hill and through
 ## Bywater's pool, and east to the Brandywine north of the Bridge.
-const THE_WATER := [Vector2(-3560.0, -900.0), Vector2(-3300.0, -640.0), Vector2(-3110.0, -420.0), Vector2(-2980.0, -300.0),
-	Vector2(-2830.0, -205.0), Vector2(-2600.0, -175.0), Vector2(-2250.0, -215.0), Vector2(-1960.0, -270.0), Vector2(-1720.0, -300.0)]
+const THE_WATER := [Vector2(-3760.0, -900.0), Vector2(-3700.0, -610.0), Vector2(-3590.0, -380.0), Vector2(-3370.0, -341.0),
+	Vector2(-3060.0, -336.5), Vector2(-2932.0, -324.0), Vector2(-2779.0, -335.5), Vector2(-2626.0, -330.0),
+	Vector2(-2512.0, -315.0), Vector2(-2366.0, -305.0), Vector2(-1960.0, -270.0), Vector2(-1720.0, -300.0)]
 const WATER_WIDTH := 8.0
-## Hobbiton: the Hill, with Bag End dug into its south side, above the Water and the mill.
+## Hobbiton, laid out from Marcus's plan (docs/town_plans/hobbiton_bywater.md; core/village_plan.gd):
+## the wide Hill, with Bag End dug into its south side near the top; rows of holes round its foot;
+## the Water, the bridge and the mill below it.
 const HOBBITON_HILL := Vector2(-3060.0, -580.0)
-const HOBBITON_HILL_HEIGHT := 26.0
-const HOBBITON_HILL_RADIUS := 170.0
-const HOBBITON := Vector2(-3010.0, -410.0)
-## Bywater, by its pool on the Water, beside the Road a little south of Hobbiton.
-const BYWATER := Vector2(-2840.0, -120.0)
-const BYWATER_POOL := Vector2(-2860.0, -200.0)
-const BYWATER_POOL_RADIUS := 42.0
+const HOBBITON_HILL_HEIGHT := 32.0
+const HOBBITON_HILL_RADIUS := 250.0
+const BAG_END := HOBBITON_HILL + Vector2(0.0, 42.0)
+const HOBBITON := Vector2(-3036.0, -300.0)       # the crossroads by the bridge and the mill
+## Bywater, by its pool on the Water, between Hobbiton and the Road; the lane before the Green Dragon.
+const BYWATER := Vector2(-2552.0, -228.0)
+const BYWATER_POOL := Vector2(-2566.0, -328.0)
+const BYWATER_POOL_RADIUS := 44.0
 ## Frogmorton and the Three-Farthing Stone, and Michel Delving under the White Downs.
 const FROGMORTON := Vector2(-2240.0, 120.0)
-const MICHEL_DELVING := Vector2(-4300.0, 80.0)
-const WHITE_DOWNS := Vector2(-4450.0, -440.0)
+const MICHEL_DELVING := Vector2(-4300.0, -146.0)     # its market place
+const TOWN_HOLE := Vector2(-4300.0, -226.0)          # at the foot of the scarp, at the head of the street
+const WHITE_DOWNS := Vector2(-4450.0, -655.0)
 const WHITE_DOWNS_RADII := Vector2(760.0, 460.0)
 const WHITE_DOWNS_HEIGHT := 55.0
 ## The far west (22 Dec 2026; Marcus chose "Finish the tale to the last ship"): past Michel Delving
@@ -96,18 +101,26 @@ const TROLLSHAWS_END := 7600.0
 const TROLL_CLEARING := Vector2(6480.0, -560.0)
 const TROLL_CLEARING_RADIUS := 26.0
 ## Combe: the village in a deep valley east of Bree-hill.
-const COMBE := Vector2(820.0, -260.0)
+const COMBE := Vector2(1420.0, -160.0)   # the bridge over Combe's brook, in the dale's middle
 ## The Greenway: the old North-South Road, grass-grown, crossing the East Road just west of Bree.
-const GREENWAY := [Vector2(-640.0, -2300.0), Vector2(-470.0, -1300.0), Vector2(-360.0, -500.0), Vector2(-300.0, 42.0), Vector2(-380.0, 700.0), Vector2(-620.0, 1500.0), Vector2(-900.0, 2300.0)]
+const GREENWAY := [Vector2(-640.0, -2300.0), Vector2(-470.0, -1300.0), Vector2(-360.0, -500.0), Vector2(-380.0, 46.0), Vector2(-420.0, 700.0), Vector2(-620.0, 1500.0), Vector2(-900.0, 2300.0)]
 
+## Bree, laid out at full size from Marcus's plan (docs/town_plans, core/bree_sketch.gd; 24 Dec 2026).
+## The plan's origin, the Road before the Prancing Pony, stands here; the West-gate stays where it was.
+const BREE := Vector2(152.0, 62.0)
 ## Bree-hill: the town lies on its western slope, the Road bends round its foot.
-const HILL_TOP := Vector2(320.0, -160.0)
-const HILL_HEIGHT := 78.0
-const HILL_RADIUS := 420.0
+const HILL_TOP := BREE + Vector2(520.0, -150.0)
+const HILL_HEIGHT := 100.0
+const HILL_RADIUS := 640.0
+## Its height at so many metres from the top (the plan's contours; a tenth narrower north to south).
+const HILL_CUT := [Vector2(0.0, 100.0), Vector2(130.0, 92.0), Vector2(240.0, 75.0), Vector2(350.0, 55.0), Vector2(460.0, 33.0), Vector2(560.0, 11.0), Vector2(660.0, 0.0)]
 
-## The town of Bree, ringed by a deep dike with a thick hedge on its inner side.
-const TOWN_CENTRE := Vector2(40.0, 10.0)
-const TOWN_RADII := Vector2(250.0, 200.0)   # the dike's ellipse (east-west, north-south)
+## The town of Bree, ringed by a deep dike with a thick hedge on its inner side: more than half a
+## circle, from the hill and back to it. Its middle, and about how far the dike lies from it.
+const TOWN_CENTRE := BREE + Vector2(20.0, -40.0)
+const TOWN_RADII := Vector2(402.0, 430.0)
+## The town's edge on the hill, where there is no dike (from the dike's south end to its north end).
+const TOWN_HILL_SIDE := [Vector2(452.0, 60.0), Vector2(440.0, -60.0), Vector2(420.0, -180.0), Vector2(385.0, -290.0), Vector2(310.0, -380.0)]
 
 ## The Great East Road, west to east. It enters Bree by the West-gate, leaves by the South-gate,
 ## and bends round the southern foot of the hill before running on east.
@@ -133,13 +146,31 @@ const ROAD := [
 	Vector2(-700.0, 60.0),
 	Vector2(-260.0, 40.0),
 	Vector2(-210.0, 32.0),   # West-gate
-	Vector2(-60.0, 40.0),
-	Vector2(40.0, 90.0),
-	Vector2(90.0, 170.0),
-	Vector2(110.0, 210.0),   # South-gate
-	Vector2(200.0, 300.0),
-	Vector2(420.0, 330.0),
-	Vector2(800.0, 260.0),
+	Vector2(-107.3, 36.6),
+	Vector2(-48.0, 40.0),
+	Vector2(-8.9, 43.2),
+	Vector2(42.0, 48.7),
+	Vector2(92.0, 54.0),
+	Vector2(133.0, 57.5),
+	Vector2(152.0, 62.0),
+	Vector2(167.2, 67.0),
+	Vector2(182.6, 73.0),
+	Vector2(197.7, 81.5),
+	Vector2(212.0, 94.0),
+	Vector2(225.4, 111.5),
+	Vector2(244.4, 144.9),
+	Vector2(262.0, 182.0),
+	Vector2(272.7, 208.0),
+	Vector2(297.0, 277.4),
+	Vector2(321.2, 346.6),
+	Vector2(343.0, 396.0),   # South-gate
+	Vector2(370.6, 443.5),
+	Vector2(412.0, 482.0),
+	Vector2(478.8, 514.8),
+	Vector2(572.0, 532.0),
+	Vector2(712.0, 514.0),
+	Vector2(852.0, 480.0),
+	Vector2(1152.0, 352.0),
 	Vector2(1400.0, 180.0),
 	Vector2(2100.0, 120.0),
 	Vector2(2700.0, 90.0),
@@ -160,7 +191,11 @@ const ROAD := [
 const ROAD_WIDTH := 7.0
 const OLD_ROAD_START := 6       # where the Road began before the far west (its swings keep their places)
 const WEST_GATE_INDEX := 20
-const SOUTH_GATE_INDEX := 24
+const SOUTH_GATE_INDEX := 38
+## The Road's long swings are laid out by distance along it. Bree's longer way through must not move
+## the swings of the whole Road east of it, so between the West-gate and here they are stretched.
+const SWING_KEEP := Vector2(2100.0, 120.0)
+const SWING_KEEP_AT := 8578.92
 
 ## Chapter 2's land east of Bree (scale: the Road from Hobbiton to Rivendell is a 45-60 minute walk).
 ## Weathertop: a bald hill just north of the Road, about 3 km east of Bree, a ring of stone on top.
@@ -178,7 +213,7 @@ const WEATHER_HILLS_WIDTH := 230.0
 const MIDGEWATER := Vector2(2150.0, -560.0)
 const MIDGEWATER_RADII := Vector2(520.0, 330.0)
 ## The Forsaken Inn: the roofless shell of an old inn, a day east of Bree on the Road.
-const FORSAKEN_INN := Vector2(1000.0, 252.0)
+const FORSAKEN_INN := Vector2(1560.0, 186.0)
 ## The Mitheithel (the Hoarwell) runs south across the Road, crossed by the Last Bridge.
 const RIVER_X := 5300.0
 const RIVER_WIDTH := 34.0
@@ -199,7 +234,8 @@ const FORD_REACH := 26.0        # along the Road either side of the Ford, the ba
 ## Ford; the house of Elrond on a shelf above the east bank.
 const RIVENDELL_HIGH := Vector2(8010.0, -780.0)   # the middle of the high land round the valley
 const RIVENDELL_HOUSE := Vector2(8082.0, -590.0)
-const RIVENDELL_SHELF := 24.0                       # the shelf's radius
+const RIVENDELL_SHELF := 24.0                       # its middle, where the house itself stands
+const RIVENDELL_FLOOR := LOUDWATER_LEVEL + 12.0     # how high the house stands: terraces go down from it
 
 ## The Chetwood lies east and north-east of the hill.
 const CHETWOOD_CENTRE := Vector2(1200.0, -900.0)
@@ -221,8 +257,8 @@ static func start_position() -> Vector2:
 ## ponies (Ponies off the Tether) on the south-west edge of the Chetwood. Each is a level clearing.
 const CAMP_CLEARING := 16.0      # metres kept free of trees round a camp
 const CAMPS := {
-	"ulbert": Vector2(900.0, -560.0),
-	"pony_thieves": Vector2(700.0, 80.0),
+	"ulbert": Vector2(925.0, -585.0),
+	"pony_thieves": Vector2(1150.0, -95.0),
 }
 static func camp(id: String) -> Vector2:
 	return CAMPS[id]
@@ -236,10 +272,114 @@ static func wolf_den() -> Vector2:
 	var c: Vector2 = road_closest(Vector2(-820.0, 0.0))[1]
 	return c + Vector2(0, 38.0)
 
-## Signed distance-like value for the town's dike ellipse: < 1 inside, 1 on the dike, > 1 outside.
+## The town's edge round its middle, as a distance for each of RING_STEPS directions.
+const RING_STEPS := 1440
+static var _ring := PackedFloat32Array()
+static var _dike := PackedVector2Array()
+
+## The dike's line, from the hill's north side round the west and south and back to the hill.
+static func dike_line() -> PackedVector2Array:
+	if _dike.is_empty():
+		var out := PackedVector2Array()
+		for l: Array in BreeSketch.LINES:
+			if l[0] == "dike":
+				for p: Vector2 in l[3]:
+					out.append(BREE + p)
+		_dike = out
+	return _dike
+
+static func _build_ring() -> void:
+	var edge := dike_line().duplicate()
+	for p: Vector2 in TOWN_HILL_SIDE:
+		edge.append(BREE + p)
+	var ring := PackedFloat32Array()
+	for k in RING_STEPS:
+		var a := TAU * k / RING_STEPS
+		var dir := Vector2(cos(a), sin(a))
+		var best := 0.0
+		for i in edge.size():
+			var hit: Variant = Geometry2D.segment_intersects_segment(TOWN_CENTRE, TOWN_CENTRE + dir * 2000.0, edge[i], edge[(i + 1) % edge.size()])
+			if hit != null:
+				best = maxf(best, TOWN_CENTRE.distance_to(hit))
+		ring.append(best)
+	_ring = ring
+
+## How far out p lies as a share of the way to the town's edge: < 1 inside, 1 on the dike, > 1 outside.
 static func town_ellipse(p: Vector2) -> float:
-	var d := (p - TOWN_CENTRE) / TOWN_RADII
-	return d.length()
+	if _ring.is_empty():
+		_build_ring()
+	var d := p - TOWN_CENTRE
+	var f := fposmod(d.angle() / TAU, 1.0) * RING_STEPS
+	var i := int(f) % RING_STEPS
+	return d.length() / lerpf(_ring[i], _ring[(i + 1) % RING_STEPS], f - floorf(f))
+
+## Metres from p to the dike's line (not the open side on the hill).
+static func dike_distance(p: Vector2) -> float:
+	var line := dike_line()
+	var best := INF
+	for i in line.size() - 1:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
+	return best
+
+## The hedge on the dike's inner side, points about a metre apart.
+const HEDGE_IN := 0.972
+static func hedge_line() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var line := dike_line()
+	for i in line.size() - 1:
+		var a := TOWN_CENTRE + (line[i] - TOWN_CENTRE) * HEDGE_IN
+		var b := TOWN_CENTRE + (line[i + 1] - TOWN_CENTRE) * HEDGE_IN
+		var n := maxi(1, int(round(a.distance_to(b))))
+		for k in n:
+			out.append(a.lerp(b, float(k) / n))
+	return out
+
+## Bree's streets, lanes and paths (not the Road): [{kind, id, half (width), pts, box}].
+static var _streets: Array = []
+static func streets() -> Array:
+	if _streets.is_empty():
+		var out: Array = []
+		for l: Array in BreeSketch.LINES:
+			if not l[0] in ["street", "lane", "path"] or l[1] == "R3":   # R3 is the Greenway
+				continue
+			var pts := PackedVector2Array()
+			var box := Rect2(BREE + (l[3][0] as Vector2), Vector2.ZERO)
+			for p: Vector2 in l[3]:
+				pts.append(BREE + p)
+				box = box.expand(BREE + p)
+			out.append({"kind": l[0], "id": l[1], "half": float(l[2]) * 0.5, "pts": pts, "box": box})
+		_streets = out
+	return _streets
+
+## The nearest point on a line of points: [distance, point].
+static func line_closest(pts: PackedVector2Array, p: Vector2) -> Array:
+	var best := INF
+	var at := Vector2.ZERO
+	for i in pts.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1])
+		var d := p.distance_squared_to(q)
+		if d < best:
+			best = d
+			at = q
+	return [sqrt(best), at]
+
+## Metres from p to the edge of the nearest street, lane or path of Bree (negative on it); INF if
+## none is within `reach`.
+## The nearest point of the Road's or a street's middle.
+static func nearest_way(p: Vector2) -> Vector2:
+	var at: Vector2 = road_closest(p)[1]
+	for s: Dictionary in streets():
+		var c := line_closest(s.pts, p)
+		if (c[1] as Vector2).distance_to(p) < at.distance_to(p):
+			at = c[1]
+	return at
+
+static func street_distance(p: Vector2, reach := 60.0) -> float:
+	var best := INF
+	for s: Dictionary in streets():
+		if (s.box as Rect2).grow(reach).has_point(p):
+			best = minf(best, float(line_closest(s.pts, p)[0]) - float(s.half))
+	return best if best <= reach else INF
 
 static func is_inside_town(p: Vector2) -> bool:
 	return town_ellipse(p) < 1.0
@@ -262,7 +402,7 @@ static func road_path() -> PackedVector2Array:
 
 ## How far the Road may swing from its line here: none in and near Bree or on the Last Bridge.
 static func meander_amount(p: Vector2) -> float:
-	var town := smoothstep(450.0, 900.0, p.distance_to(TOWN_CENTRE))
+	var town := smoothstep(450.0, 900.0, minf(p.distance_to(TOWN_CENTRE), p.distance_to(Vector2(40.0, 10.0))))
 	var bridge := smoothstep(110.0, 260.0, p.distance_to(LAST_BRIDGE))
 	var edge := smoothstep(0.0, 200.0, rim_distance(p))
 	return town * bridge * edge
@@ -295,6 +435,15 @@ static func _build_path() -> void:
 	# Swing it: long curves with shorter bends on them, by distance along the Road.
 	var s := 0.0
 	var s0 := 0.0
+	var gate_s := 0.0
+	var keep_s := 0.0
+	for j in range(1, raw.size()):
+		s += raw[j].distance_to(raw[j - 1])
+		if raw[j].distance_to(ROAD[WEST_GATE_INDEX]) < 0.01:
+			gate_s = s
+		elif raw[j].distance_to(SWING_KEEP) < 0.01:
+			keep_s = s
+	s = 0.0
 	for j in range(1, start_j + 1):
 		s0 += raw[j].distance_to(raw[j - 1])
 	_path.resize(raw.size())
@@ -309,6 +458,9 @@ static func _build_path() -> void:
 			var dir := (b - a).normalized()
 			var side := Vector2(-dir.y, dir.x)
 			var sw := s - s0
+			if s > gate_s:
+				var gate_sw := gate_s - s0
+				sw = SWING_KEEP_AT + s - keep_s if s > keep_s else remap(s, gate_s, keep_s, gate_sw, SWING_KEEP_AT)
 			var w := sin(sw / 170.0 + 1.3) * 0.5 + sin(sw / 70.0 + 0.4) * 0.33 + sin(sw / 31.0 + 2.1) * 0.17
 			q += side * w * MEANDER * meander_amount(q)
 		_path[j] = q
@@ -381,7 +533,10 @@ static func road_distance(p: Vector2) -> float:
 
 ## Distance along the Road from its west end to the point of it nearest p.
 static func road_along(p: Vector2) -> float:
-	var rc := road_closest(p)
+	return road_along_at(road_closest(p))
+
+## The same, from what road_closest gave.
+static func road_along_at(rc: Array) -> float:
 	var j: int = rc[2]
 	return lerpf(_path_s[j], _path_s[mini(j + 1, _path_s.size() - 1)], rc[3])
 
@@ -510,7 +665,8 @@ static var _ford := Vector2.INF
 ## How much the valley is Rivendell's gorge here (0 down by the Ford, 1 among the high moors).
 ## Paved ground where no grass grows (x, z, radius): the house of Elrond, its porch and terraces.
 static func paved_spots() -> Array[Vector3]:
-	return [Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y, 30.0)]
+	return [Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y, 30.0),
+		Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y - 34.0, 13.0), Vector3(RIVENDELL_HOUSE.x, RIVENDELL_HOUSE.y + 35.0, 13.0)]
 
 static func rivendell_gorge(p: Vector2) -> float:
 	return 1.0 - smoothstep(330.0, 650.0, p.distance_to(RIVENDELL_HIGH))
@@ -602,7 +758,7 @@ static func forest_density(p: Vector2, noise: float) -> float:
 	dens = maxf(dens, old_forest(p) * (0.85 + noise * 0.15))
 	# Rivendell's valley sides are wooded (pines and birches on the slopes).
 	dens = maxf(dens, rivendell_gorge(p) * smoothstep(0.2, 0.55, noise + 0.2) * 0.75)
-	if greenway_distance(p) < 6.0 or p.distance_to(COMBE) < 90.0:
+	if greenway_distance(p) < 6.0 or VillagePlan.near_village(p):
 		dens = 0.0
 	if road_distance(p) < 14.0:
 		dens = 0.0
@@ -614,6 +770,6 @@ static func forest_density(p: Vector2, noise: float) -> float:
 		dens = 0.0
 	if absf(p.x - high_hay_x(p.y)) < 8.0 and p.y > BUCKLAND_Z.x and p.y < BUCKLAND_Z.y:
 		dens = 0.0
-	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0:
+	if p.distance_to(TROLL_CLEARING) < TROLL_CLEARING_RADIUS + 6.0 or p.distance_to(RIVENDELL_HOUSE) < RIVENDELL_SHELF + 16.0 or p.x > RIVENDELL_HOUSE.x - 250.0 and (RivendellPlan.is_grounds(p) or RivendellPlan.path_distance(p) < 5.0):
 		dens = 0.0
 	return dens

@@ -53,6 +53,7 @@ func _ready() -> void:
 	_model.rotation.y = PI       # the model faces +Z after export; the game's forward is -Z
 	_model.scale = Vector3.ONE * size
 	add_child(_model)
+	_model.find_children("*", "Skeleton3D", true, false)[0].add_child(TailCarriage.new())
 	_apply_tint()
 	var found := _model.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():

@@ -22,22 +22,25 @@ static func pony() -> Dictionary:
 		{"kind": "barrel", "at": Vector2(7.4, -4.6), "size": Vector3(0.8, 1.0, 0.8)},
 		{"kind": "barrel", "at": Vector2(7.4, -3.6), "size": Vector3(0.8, 1.0, 0.8)},
 		{"kind": "barrel", "at": Vector2(7.4, 2.8), "size": Vector3(0.8, 1.0, 0.8)},
-		{"kind": "shelf", "at": Vector2(7.75, -0.6), "size": Vector3(0.4, 2.0, 3.0)},
-		{"kind": "table", "at": Vector2(-4.6, 2.4), "size": Vector3(2.0, 0.78, 0.9)},
+		{"kind": "bookcase", "at": Vector2(7.72, -1.4), "size": Vector3(0.45, 2.0, 1.4), "turn": -PI * 0.5, "laid": 3},
+		{"kind": "bookcase", "at": Vector2(7.72, 0.2), "size": Vector3(0.45, 2.0, 1.4), "turn": -PI * 0.5, "laid": 8},
+		{"kind": "table", "at": Vector2(-4.6, 2.4), "size": Vector3(2.0, 0.78, 0.9), "laid": 11},
 		{"kind": "bench", "at": Vector2(-4.6, 3.35), "size": Vector3(2.0, 0.45, 0.35)},
 		{"kind": "bench", "at": Vector2(-4.6, 1.45), "size": Vector3(2.0, 0.45, 0.35)},
-		{"kind": "table", "at": Vector2(-0.4, 1.6), "size": Vector3(2.0, 0.78, 0.9)},
+		{"kind": "table", "at": Vector2(-0.4, 1.6), "size": Vector3(2.0, 0.78, 0.9), "laid": 12},
 		{"kind": "bench", "at": Vector2(-0.4, 2.55), "size": Vector3(2.0, 0.45, 0.35)},
 		{"kind": "bench", "at": Vector2(-0.4, 0.65), "size": Vector3(2.0, 0.45, 0.35)},
-		{"kind": "table", "at": Vector2(1.4, -2.6), "size": Vector3(1.6, 0.78, 0.9)},
+		{"kind": "table", "at": Vector2(1.4, -2.6), "size": Vector3(1.6, 0.78, 0.9), "laid": 13},
 		{"kind": "bench", "at": Vector2(1.4, -1.65), "size": Vector3(1.6, 0.45, 0.35)},
 		{"kind": "bench", "at": Vector2(1.4, -3.55), "size": Vector3(1.6, 0.45, 0.35)},
 		# The corner by the hearth, out of the light, where a stranger sits with his back to the wall.
-		{"kind": "table", "at": Vector2(-6.6, -3.0), "size": Vector3(0.9, 0.78, 0.9)},
-		{"kind": "bench", "at": Vector2(-7.6, -3.0), "size": Vector3(0.35, 0.45, 1.4)},
+		{"kind": "table", "at": Vector2(-6.6, -3.0), "size": Vector3(0.9, 0.78, 0.9), "laid": 14},
+		{"kind": "bench", "at": Vector2(-7.6, -3.0), "size": Vector3(0.35, 0.45, 1.4), "turn": PI * 0.5},
 	]
 	return {
-		"name": "The Prancing Pony",
+		"name": "The Prancing Pony", "style": "inn", "seed": 1050,
+		"windows": [Vector2(-6.2, 1.5), Vector2(-4.2, 1.5), Vector2(-2.2, 1.5), Vector2(2.4, 1.5), Vector2(4.4, 1.5), Vector2(6.4, 1.5)], "window_size": Vector2(1.0, 1.0),
+		"rug": [Vector2(-3.0, -2.9), Vector2(2.6, 1.7), 0],
 		"size": Vector3(w, 3.3, d),
 		"door": Vector2(0.0, d * 0.5),        # in the front wall
 		"door_size": Vector2(1.4, 2.2),
@@ -45,6 +48,14 @@ static func pony() -> Dictionary:
 		"things": things,
 		"fire": Vector2(-3.0, -4.75),
 		"lamps": [Vector2(-4.6, 2.4), Vector2(1.4, -2.6), Vector2(4.6, -0.6), Vector2(-0.4, 1.6)],
+		# Where the evening's guests sit, or stand at the bar (world/inn_guests.gd), filled from the first.
+		"seats": [
+			{"at": Vector2(-0.8, 2.55), "facing": PI, "seat": 0.45}, {"at": Vector2(-0.8, 0.65), "facing": 0.0, "seat": 0.45},
+			{"at": Vector2(-5.0, 3.35), "facing": PI, "seat": 0.45}, {"at": Vector2(0.0, 2.55), "facing": PI, "seat": 0.45},
+			{"at": Vector2(-4.1, 3.35), "facing": PI, "seat": 0.45}, {"at": Vector2(3.7, 0.5), "facing": PI * 0.5},
+			{"at": Vector2(0.0, 0.65), "facing": 0.0, "seat": 0.45}, {"at": Vector2(3.7, -1.3), "facing": PI * 0.6},
+			{"at": Vector2(-5.4, 1.45), "facing": 0.0, "seat": 0.45},
+		],
 		# Where the story's people stand, and the way they face (toward +Z is 0, as house facing).
 		"people": {
 			"barliman": {"at": Vector2(5.8, -0.6), "facing": -PI * 0.5},   # behind the bar, facing the room
@@ -83,8 +94,8 @@ static func barrow() -> Dictionary:
 			# The bier, and what lies on it under rotted cloth.
 			{"kind": "bier", "at": Vector2(0.0, -3.0), "size": Vector3(1.3, 0.7, 2.4)},
 			# Grave-goods: two chests of stone and a heap of fallen stones in a corner.
-			{"kind": "chest", "at": Vector2(-2.0, -3.6), "size": Vector3(0.9, 0.6, 0.6)},
-			{"kind": "chest", "at": Vector2(2.0, -1.4), "size": Vector3(0.7, 0.55, 0.9)},
+			{"kind": "stone_chest", "at": Vector2(-2.0, -3.6), "size": Vector3(0.9, 0.6, 0.6)},
+			{"kind": "stone_chest", "at": Vector2(2.0, -1.4), "size": Vector3(0.7, 0.55, 0.9)},
 			{"kind": "stones", "at": Vector2(-2.1, -0.6), "size": Vector3(0.8, 0.5, 1.0)},
 		],
 		"lamps": [],

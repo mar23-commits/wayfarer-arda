@@ -2,7 +2,7 @@
 ## the foot of the view says. A thing can be used when it is near and the view points at it, or
 ## when it is right beside the hero (so people can be talked to without walking into them).
 ## Pure rules, no nodes: candidates are dictionaries {pos: Vector3, verb: String, name: String,
-## reach: float (optional)}.
+## reach: float, cone: float (both optional; a big thing such as a horse is meant from wider)}.
 class_name UsePick
 extends RefCounted
 
@@ -14,7 +14,6 @@ const BESIDE := 1.3        # metres: this close counts even outside the cone (no
 static func pick(eye: Vector3, look: Vector3, candidates: Array) -> int:
 	var best := -1
 	var best_score := INF
-	var cos_cone := cos(deg_to_rad(CONE))
 	var flat_look := Vector3(look.x, 0, look.z).normalized()
 	for i in candidates.size():
 		var c: Dictionary = candidates[i]
@@ -26,7 +25,7 @@ static func pick(eye: Vector3, look: Vector3, candidates: Array) -> int:
 		var along := to.normalized().dot(look)
 		var flat := Vector3(to.x, 0, to.z)
 		var beside := flat.length() < BESIDE and (flat.length() < 0.01 or flat_look.length() < 0.01 or flat.normalized().dot(flat_look) > 0.0)
-		if along < cos_cone and not beside:
+		if along < cos(deg_to_rad(float(c.get("cone", CONE)))) and not beside:
 			continue
 		var score := (1.0 - along) * 10.0 + d / reach
 		if score < best_score:

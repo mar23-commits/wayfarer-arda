@@ -3,6 +3,7 @@
 extends SceneTree
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()

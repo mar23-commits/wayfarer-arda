@@ -7,7 +7,12 @@ const DAY_SECONDS := 1800.0
 const LATITUDE_DEG := 50.0     # Bree-land lies about as far north as southern England
 
 var hour := CanonDays.start_hour()   # 0..24
-var day_of_year := CanonDays.start_day()   # 25 September 3018: the hero comes to Bree days before the hobbits
+var held := 0      # how many days the calendar has waited on this one (core/weather.gd)
+var day_of_year := CanonDays.start_day():   # 25 September 3018: the hero comes to Bree days before the hobbits
+	set(v):
+		if v != day_of_year:
+			held = 0
+		day_of_year = v
 var running := true
 ## The tale holds the calendar here until the hero moves the story on (core/tale.gd); the hours
 ## still turn. days_lived counts every day that passes, held or not (for echoes, herds...).
@@ -23,6 +28,8 @@ func advance(real_seconds: float) -> void:
 		days_lived += 1
 		if day_of_year < day_cap:
 			day_of_year += 1   # counts on past the year's end (366 is 1 January 3019); see Places.date
+		else:
+			held += 1
 
 ## The sun's declination for the day of the year (degrees).
 func declination_deg() -> float:

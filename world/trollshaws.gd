@@ -23,6 +23,9 @@ var _said := {}
 var _fire: Node3D
 var _was_in := {}
 static var start_at := -1.0     # pictures only (--party=seconds)
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, quests: QuestState, the_sky: SkyRig, info: Dictionary) -> void:
 	hm = heights
@@ -40,11 +43,13 @@ func _ground(p: Vector2) -> float:
 ## Stone: weathered grey rock, mossy, the same all over (skin, rags and all).
 static func stone_material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	var p := "res://assets/textures/rocky_terrain_02/rocky_terrain_02"
-	m.albedo_color = Color(0.4, 0.4, 0.37)   # weathered grey rock; the picture's moss-greens would read as skin
+	var p := "res://assets/textures/dressed_stone/dressed_stone"
+	m.albedo_texture = load(p + "_diff.jpg")
+	m.albedo_color = Color(0.78, 0.78, 0.72)   # weathered grey rock
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * 0.9

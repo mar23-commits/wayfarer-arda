@@ -23,6 +23,9 @@ var _t := -1.0                 # seconds since the white rider was first seen
 var _said := {}
 var _deck_y := 0.0
 static var start_at := -1.0    # pictures only (--white=seconds)
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, quests: QuestState, the_sky: SkyRig, info: Dictionary) -> void:
 	hm = heights

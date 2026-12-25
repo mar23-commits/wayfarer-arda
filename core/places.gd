@@ -31,6 +31,7 @@ static func all() -> Array:
 		{"id": "last_bridge", "name": "the Last Bridge", "kind": "bridge", "pos": WorldLayout.LAST_BRIDGE, "found_within": 70.0},
 		{"id": "brandywine_bridge", "name": "the Brandywine Bridge", "kind": "bridge", "pos": WorldLayout.brandywine_bridge(), "found_within": 70.0},
 		{"id": "buckland", "name": "Buckland", "kind": "town", "pos": WorldLayout.BRANDY_HALL, "found_within": 260.0},
+		{"id": "bucklebury", "name": "Bucklebury", "kind": "town", "pos": ShirePlan.VILLAGES.bucklebury.centre, "found_within": 90.0},
 		{"id": "high_hay", "name": "the High Hay", "kind": "wood", "pos": Vector2(WorldLayout.high_hay_x(640.0), 640.0), "found_within": 60.0},
 		{"id": "old_forest", "name": "the Old Forest", "kind": "wood", "pos": WorldLayout.OLD_FOREST, "found_within": 320.0},
 		{"id": "bonfire_glade", "name": "the Bonfire Glade", "kind": "wood", "pos": OldForest.glade(), "found_within": 30.0},

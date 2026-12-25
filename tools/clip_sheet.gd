@@ -40,6 +40,7 @@ func _init() -> void:
 	cam.look_at(Vector3(0, 0.9, 0))
 	cam.current = true
 	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+	Steady.put(ap, a[0])      # (as the game plays them)
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var grip := WeaponFactory.GRIP_XFORM()
 	if a.size() > 5:   # x,y,z degrees then x,y,z metres
@@ -50,7 +51,7 @@ func _init() -> void:
 		if a.size() > 5:
 			bxf = grip
 		WeaponFactory.put_in_left_hand(sk, WeaponFactory.bow(), bxf)
-	elif sk.find_bone("RightHand") >= 0:
+	elif sk.find_bone("RightHand") >= 0 and OS.get_environment("BARE") == "":
 		WeaponFactory.put_in_hand(sk, WeaponFactory.sword(), grip)
 	var times := (a[4] as String).split(",")
 	var sheet: Image = null

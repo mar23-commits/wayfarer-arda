@@ -12,14 +12,13 @@ var wilds: Wilds
 var shire: Shire
 var marsh: Midgewater
 var horizon: Horizon
-var townsfolk: Townsfolk
+var townsfolk: TownLife
 var shirefolk: Townsfolk
 const SHIREFOLK := "res://assets/people/shirefolk.json"
 var fights: FightDirector
 const WOLF_MODEL := "res://assets/creatures/wolf.glb"
 const WOLVES := 4
 var _overlay: Label
-var _help: Label
 var _loading: Label
 var _show_stats := false
 var _ready_done := false
@@ -30,12 +29,42 @@ var menu: GameMenu
 var hud: GameHud
 var talk_page: TalkPage
 var story: Story
+var homes: Homes
 var journal: JournalPage
 var herds: Herds
+var birds: Birds
+var saves: SaveKeeper
+var map: MapPage
+
+const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
+
+## A person at the game is asked which tale to go on with; a run for tests or pictures is not.
+func _wants_title() -> bool:
+	if Array(OS.get_cmdline_user_args()).has("--title"):      # (a play run that begins as a player does)
+		_press_on()
+		return true
+	return not TitlePage.chosen and DisplayServer.get_name() != "headless" and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot"))
+
+## Enter, again and again until the tale is begun (the first page, then the page where the hero is made).
+func _press_on() -> void:
+	while not TitlePage.chosen:
+		await get_tree().create_timer(2.0).timeout
+		print("[main] enter")
+		PlayThrough._key("enter", true)
+		PlayThrough._key("enter", false)
 
 func _ready() -> void:
+	HudLook.fit(get_window())
 	_build_ui()
 	print("[main] start")
+	for a in OS.get_cmdline_user_args():      # --take=journey:kind, that save without asking
+		if a.begins_with("--take="):
+			SaveKeeper.start = SaveGame.read(a.trim_prefix("--take=").get_slice(":", 0), a.get_slice(":", 1))
+			SaveKeeper.look = SaveKeeper.start.get("look", {})
+		if a.begins_with("--hero="):      # --hero=file.json: with this hero (core/hero_shape.gd), for pictures and trials
+			SaveKeeper.look = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--hero=")))
+	if _wants_title():
+		await TitlePage.ask(self)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not heights.load_baked():
@@ -47,12 +76,15 @@ func _ready() -> void:
 		mask_img.decompress()
 	sky = SkyRig.new()
 	add_child(sky)
+	var saved: Dictionary = SaveKeeper.start
+	if not saved.is_empty():
+		SaveGame.put_clock(sky.clock, saved.clock)
 	terrain = TerrainWorld.new()
 	add_child(terrain)
 	terrain.setup(heights)
 	grass = GrassField.new()
 	add_child(grass)
-	grass.setup(heights, mask_tex)
+	grass.setup(heights, mask_tex, terrain.material.get_shader_parameter("macro_noise"))
 	flora = Flora.new()
 	add_child(flora)
 	flora.setup(heights, mask_img)
@@ -62,6 +94,8 @@ func _ready() -> void:
 	bree = Bree.new()
 	add_child(bree)
 	bree.setup(heights)
+	for c: Vector2i in bree.tree_solids:   # the town's trees are solid like the wild ones
+		flora.solids[c] = flora.solids.get(c, []) + bree.tree_solids[c]
 	east = EastLand.new()
 	add_child(east)
 	east.setup(heights)
@@ -89,14 +123,19 @@ func _ready() -> void:
 	solids.flora = flora
 	solids.focus = walker
 	add_child(solids)
-	townsfolk = Townsfolk.new()
+	# The folk of Bree and its villages, each with a home, a trade and a day of their own.
+	# Before anything that hums or crackles.
+	var sounds := Sounds.new()
+	add_child(sounds)
+	sounds.setup(heights, walker, sky, mask_tex)
+	townsfolk = TownLife.new()
 	add_child(townsfolk)
-	townsfolk.setup(heights, TownPlan.houses(heights), walker)
+	townsfolk.setup(heights, walker, DayPlan.places())
 	# The hobbits who live in the Shire's villages: the same crowd code, their own list and places.
 	shirefolk = Townsfolk.new()
 	add_child(shirefolk)
 	var shire_list := Townsfolk.read_list(SHIREFOLK)
-	shirefolk.setup(heights, [], walker, SHIREFOLK, ShirePlan.folk_plan(heights, shire_list.size()))
+	shirefolk.setup(heights, walker, SHIREFOLK, ShirePlan.folk_plan(heights, shire_list.size()))
 	# Stage 3: a band of brigands lying in wait by the Road west of Bree.
 	fights = FightDirector.new()
 	add_child(fights)
@@ -105,6 +144,7 @@ func _ready() -> void:
 	var arrows := Arrows.new()
 	arrows.hm = heights
 	arrows.director = fights
+	arrows.sky = sky
 	add_child(arrows)
 	walker.arrows = arrows
 	walker.hm = heights
@@ -112,9 +152,13 @@ func _ready() -> void:
 	walker.world_root = self
 	# Chapter 1: the story's people, Ulbert's band in the Chetwood, and the quests.
 	story = Story.new()
+	if not saved.is_empty():      # before anything of the story is built from it
+		SaveGame.put_story(story.state, saved.story)
+		fights.fallen = SaveGame.whole(saved.get("fallen", {}))
 	add_child(story)
 	story.arrows = arrows
 	story.setup(heights, walker, fights)
+	sounds.state = story.state
 	story.sky = sky
 	story.pony.sky = sky
 	# The small places in the wilds: ruins, huts, cairns, milestones.
@@ -126,6 +170,19 @@ func _ready() -> void:
 	add_child(travellers)
 	travellers.setup(heights, story)
 	story.pony.outdoors = [terrain, grass, flora, bree, townsfolk, shirefolk, shire, east, horizon, wilds]   # (the marsh is added once built)
+	var guests := InnGuests.new()
+	add_child(guests)
+	guests.setup(story.pony, townsfolk, "bree")
+	var rain := Rain.new()
+	add_child(rain)
+	rain.setup(sky)
+	var thunder := Thunder.new()
+	add_child(thunder)
+	thunder.setup(sky, walker, heights)
+	homes = Homes.new()
+	add_child(homes)
+	homes.story = story
+	homes.setup(heights, walker, [townsfolk], fights, sky, story.pony.outdoors)
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -135,17 +192,23 @@ func _ready() -> void:
 	# Stage 5: E on a townsperson opens the talk page; time stops while you talk.
 	talk_page = TalkPage.new()
 	add_child(talk_page)
-	for crowd: Townsfolk in [townsfolk, shirefolk]:
+	for crowd: Node3D in [townsfolk, shirefolk]:
 		crowd.talk_requested.connect(func(t: Talk):
 			hud.visible = false     # a page hides the HUD
 			talk_page.open(t))
 	story.hud = hud
+	homes.hud = hud
 	story.talk_page = talk_page
 	# Hunting and the hearth: deer and boar on the land, cooking at fires, Q to eat.
 	herds = Herds.new()
 	add_child(herds)
 	herds.setup(heights, walker, fights, story.state)
 	herds.hud = hud
+	# The birds in the sky, on the fields and on the water.
+	birds = Birds.new()
+	add_child(birds)
+	birds.setup(heights, walker, sky.clock)
+	story.pony.outdoors.append(birds)
 	# Chapter 2: the Midgewater's reeds, plank way, lamps and midges; Cobb Fenn on his step.
 	marsh = Midgewater.new()
 	add_child(marsh)
@@ -225,6 +288,7 @@ func _ready() -> void:
 	var seasons := SeasonRig.new()
 	seasons.sky = sky
 	seasons.grass = grass
+	seasons.ground = terrain.material
 	seasons.shire = shire
 	add_child(seasons)
 	# January 3019: the Chief's Men in the Shire; the gatherers; word to the Tooks.
@@ -242,6 +306,20 @@ func _ready() -> void:
 	walker.journal_requested.connect(func():
 		if not talk_page.is_open() and not menu.is_open():
 			journal.toggle())
+	map = MapPage.new()
+	map.hud = hud
+	map.hero = walker
+	map.story = story
+	map.may_travel = _may_travel
+	map.travel.connect(_travel)
+	add_child(map)
+	walker.map_requested.connect(func():
+		if not talk_page.is_open() and not menu.is_open() and not journal.is_open():
+			map.toggle())
+	walker.came_to.connect(_come_to)
+	walker.swam.connect(func(from: Vector2, to: Vector2):
+		if story and story.state and from.distance_to(to) < 200.0 and signf(from.x - WorldLayout.brandywine_x(from.y)) != signf(to.x - WorldLayout.brandywine_x(to.y)):
+			story.state.fire(QuestBook.TRIGGERS, "swam", "brandywine"))
 	talk_page.closed.connect(func(farewell: String):
 		walker.end_talk()
 		hud.visible = true
@@ -266,6 +344,7 @@ func _ready() -> void:
 	walker.menu_requested.connect(func():
 		menu.sync(quality, walker.cam.fov, walker.mouse_sensitivity)
 		menu.open_settings())
+	walker.keys_requested.connect(func(): menu.open_keys())
 	walker.pause_requested.connect(menu.toggle_pause)
 	var s := WorldLayout.start_position()
 	walker.global_position = Vector3(s.x, heights.height(s.x, s.y) + 1.0, s.y)
@@ -274,15 +353,145 @@ func _ready() -> void:
 	var to := WorldLayout.TOWN_CENTRE - s
 	walker.yaw = atan2(-to.x, -to.y)
 	walker.body_yaw = walker.yaw
+	saves = SaveKeeper.new()
+	add_child(saves)
+	saves.setup(self)
+	saves.set_process(false)
+	if not saved.is_empty():
+		saves.put_hero(saved)
+	menu.save_asked.connect(func():
+		var why := saves.not_now()
+		if why == "":
+			why = "Saved: " + SaveGame.line(saves.data()) if saves.save("hand") else "The save could not be written. Is the disk full?"
+		menu.say(why))
+	menu.hero_asked.connect(func():
+		var why := saves.not_now()
+		if why == "" and (walker.riding or walker.swimming.on):
+			why = "Not from the saddle." if walker.riding else "Not in the water."
+		if why != "":
+			menu.say(why)
+			return
+		var made: Dictionary = await Creator.ask(self, SaveKeeper.look, "So be it")
+		if not made.is_empty():
+			SaveKeeper.look = made
+			walker.put_on(made))
+	menu.title_asked.connect(func():
+		saves.save("auto")
+		SaveKeeper.leave(get_tree()))
+	menu.leave_asked.connect(func():
+		saves.save("auto")
+		get_tree().quit())
 	terrain.focus = walker.global_position
 	print("[main] world built")
 	while not terrain.near_ready():
 		await get_tree().process_frame
 	_loading.visible = false
+	if TitlePage.chosen:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		var card := HintCard.new()
+		card.hero = walker
+		card.director = fights
+		card.story = story
+		hud.add_child(card)
+	if saved.is_empty():
+		hud.say(OPENING, 14.0)
 	_ready_done = true
+	saves.set_process(TitlePage.chosen)      # (a run for pictures leaves the player's saves alone)
 	_maybe_screenshot()
 
+## The hero's own horse, standing at p.
+func give_horse(p: Vector2, facing: float) -> void:
+	if walker.steed == null:
+		walker.steed = Steed.make(self, heights, walker, p, facing)
+
+## Bought from Brannock (core/quest_book.gd): it is led out to stand before his stable.
+func _bought_horse() -> void:
+	if walker.steed == null and story.state.flags.has("own_horse") and not story.stable.is_empty():
+		var out := Vector2(sin(story.stable.facing), cos(story.stable.facing))
+		var side := Vector2(out.y, -out.x)
+		give_horse(story.stable.pos + out * 4.2 - side * 1.6, atan2(-side.x, -side.y))
+
+## Why the hero cannot set out on a long walk now, or "".
+func _may_travel() -> String:
+	if fights.any_fighting() or walker.fighter.act == Fighter.Act.DOWN:
+		return "Not with a fight on your heels."
+	if sky.indoors:
+		return "Go outside first."
+	return ""
+
+## Back on foot to a place already found (core/travels.gd): the walk is not played, but its hours pass.
+func _travel(id: String) -> void:
+	if _may_travel() != "" or not hud.found_ids.has(id):
+		return
+	var here := Vector2(walker.global_position.x, walker.global_position.z)
+	var to: Vector2 = hud.found_ids[id]
+	var mounted := walker.riding
+	await _dark(1.0)
+	Travels.pass_time(sky.clock, Travels.hours(here, to, mounted))
+	if mounted:
+		walker.get_off()
+	await _stand(to)
+	if mounted:
+		walker.steed.global_position = walker.global_position
+		walker.get_on(walker.steed)
+	# Facing the place.
+	for pl: Dictionary in Places.all():
+		if pl.id == id:
+			var look: Vector2 = pl.pos - to
+			if look.length() > 1.0:
+				walker.yaw = atan2(-look.x, -look.y)
+				walker.body_yaw = walker.yaw
+				if mounted:
+					walker.steed.facing = walker.yaw
+			hud.say("%s to %s." % ["You come in the %s" % SaveGame.part_of_day(sky.clock.hour) if SaveGame.part_of_day(sky.clock.hour) != "night" else "You come at night", pl.name], 5.0)
+	await _dark(0.0)
+
+## After a fall: found by the wayside and carried to the nearest place with folk that the hero knows.
+func _come_to() -> void:
+	var p := Vector2(walker.global_position.x, walker.global_position.z)
+	var to := Travels.shelter(p, hud.found_ids)
+	var drowned := Waters.depth(p, heights.height(p.x, p.y)) > Waters.STANDS and walker.sky_over() and walker.global_position.y < Waters.level_at(p)
+	await _dark(1.0)
+	Travels.pass_time(sky.clock, 8.0)
+	await _stand(Vector2(walker.spawn.x, walker.spawn.z) if to.is_empty() else hud.found_ids[to.id])
+	var by := "" if to.is_empty() else " to %s" % to.name
+	hud.say(("You wake by the way%s, soaked through and coughing up water. Somebody has pulled you out, and gone on." if drowned
+		else "You wake with an aching head by the way%s. Somebody has bound your hurts and gone on, and left you your things.") % by, 8.0)
+	await _dark(0.0)
+
+func _stand(p: Vector2) -> void:
+	p = Waters.ashore(p, heights)
+	walker.velocity = Vector3.ZERO
+	walker.global_position = Vector3(p.x, heights.height(p.x, p.y) + 0.1, p.y)
+	terrain.focus = walker.global_position
+	await get_tree().process_frame
+	while not terrain.near_ready():
+		await get_tree().process_frame
+
+var _curtain: ColorRect
+func _dark(a: float) -> void:
+	if _curtain == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 4
+		add_child(layer)
+		_curtain = ColorRect.new()
+		_curtain.color = Color(0, 0, 0, 0)
+		_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_curtain)
+	var tw := create_tween()
+	tw.tween_property(_curtain, "color:a", a, 0.4)
+	await tw.finished
+
 ## For checking the look without a person at the keys:
+## Someone of Bree or its villages, wherever this hour has them (--folk=i).
+func _townsperson(i: int) -> Node3D:
+	var one: Dictionary = townsfolk.folk[i]
+	walker.position = Vector3(one.pos.x, heights.height(one.pos.x, one.pos.y) + 1.0, one.pos.y + 3.0)
+	while one.body == null:
+		await get_tree().physics_frame
+	return one.body
+
 ## godot --path . -- --shot=out.png --hour=10 --at=x,z --look=x,z --height=1.7 [--fly] [--zoom=0 --pitch=-60] [--drawn] [--sneak] [--bow] [--draw] [--shoot=frame] [--art=slot,frame] [--folk=i] [--e=frame] [--flash]
 func _maybe_screenshot() -> void:
 	var args := {}
@@ -291,7 +500,6 @@ func _maybe_screenshot() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if not args.has("shot"):
 		return
-	_help.visible = false
 	if args.has("lite"):
 		# Software rendering in the build workspace is slow: use the lowest effects.
 		quality = 0
@@ -330,6 +538,14 @@ func _maybe_screenshot() -> void:
 		walker.global_position = room.world_point(room.plan.arrive, 0.05)
 		walker.yaw = room.world_facing(0.0)
 		walker.body_yaw = walker.yaw
+	if args.has("home"):   # --home=x,z: just inside the home whose door is nearest there
+		var by: PackedStringArray = String(args.home).split(",")
+		var h := homes.nearest(Vector2(float(by[0]), float(by[1])), 40.0)
+		homes.build(h)
+		homes.room.set_in(true)
+		walker.global_position = homes.room.world_point(homes.room.plan.arrive, 0.05)
+		walker.yaw = homes.room.world_facing(0.0)
+		walker.body_yaw = walker.yaw
 	if args.has("dread"):   # --dread=seconds: the black shapes at Weathertop start this far on (pictures)
 		WeathertopNight.start_at = float(args.dread)
 	if args.has("white"):   # --white=seconds: the white rider at the Last Bridge starts this far on (pictures)
@@ -346,6 +562,9 @@ func _maybe_screenshot() -> void:
 		story.args_tale = int(args.tale)
 	if args.has("day"):   # --day=272: the day of the year (272 = 29 September)
 		sky.clock.day_of_year = int(args.day)
+	if args.has("weather"):   # --weather=rain: this weather, whatever the day's is (core/weather.gd, KINDS)
+		sky.forced = String(args.weather)
+		sky._weather(0.0)
 	if args.has("hour"):
 		sky.clock.hour = float(args.hour)
 	sky.clock.running = false
@@ -378,7 +597,7 @@ func _maybe_screenshot() -> void:
 	if args.has("health"):   # --health=n: start hurt, to see the bars
 		walker.fighter.health = float(args.health)
 	if args.has("folk") or args.has("person"):   # --folk=i or --person=barliman: stand in front of them
-		var p: Node3D = townsfolk.people[int(args.folk)] if args.has("folk") else story._people[args.person]
+		var p: Node3D = await _townsperson(int(args.folk)) if args.has("folk") else story._people[args.person]
 		if p.get_parent() == story.pony:
 			story.pony.set_in(true)
 		var fwd := -p.global_transform.basis.z
@@ -424,6 +643,10 @@ func _maybe_screenshot() -> void:
 		if args.has("art") and i == int(String(args.art).get_slice(",", 1)):   # --art=slot,frame
 			walker._use_art(int(String(args.art).get_slice(",", 0)))
 			print("art note: ", walker.last_art_note, " spirit ", walker.arts.spirit)
+	if args.has("play"):   # --play=steps.txt: the game played from a list of steps (world/play_through.gd)
+		await PlayThrough.run(self, String(args.play), String(args.shot))
+		get_tree().quit()
+		return
 	if args.has("tour"):   # --tour=views.txt: many pictures in one run (one load), see _tour
 		await _tour(String(args.tour), String(args.shot), int(args.get("tour_wait", "40")))
 		get_tree().quit()
@@ -472,19 +695,24 @@ func _tour(path: String, shot: String, wait: int) -> void:
 			await get_tree().process_frame
 			terrain.focus = walker.cam.global_position
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [base, w[0]])
-		print("tour saved ", w[0])
+		print("tour saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 func _process(_dt: float) -> void:
 	if not _ready_done:
 		return
 	terrain.focus = walker.cam.global_position
+	_bought_horse()
 	var night := 1.0 - smoothstep(-0.08, 0.06, sky.clock.sun_direction().y)
 	bree.set_night(night)
 	shire.set_night(night)
 	if wilds:
 		wilds.set_night(night)
 	townsfolk.hour = sky.clock.hour
+	townsfolk.rain = sky.rain
 	shirefolk.hour = sky.clock.hour
+	var inn := FarmPlan.bridge_inn_up(Tale.beat(story.state))
+	bree.set_bridge_inn(inn)
+	townsfolk.gone = [] if inn else ["bridge_inn"]
 	if _show_stats:
 		_overlay.text = "%d fps   %.1f ms   draw calls %d   objects %d   %s   quality %s (F5)\n%s   time %s%s" % [
 			Engine.get_frames_per_second(),
@@ -501,6 +729,7 @@ func apply_quality() -> void:
 	Quality.apply(quality, sky.env, sky.sun, get_viewport())
 	grass.set_quality(quality)
 	flora.set_quality(quality)
+	bree.set_quality(quality)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed):
@@ -510,6 +739,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			sky.clock.hour = fmod(sky.clock.hour + 23.5, 24.0)
 		KEY_BRACKETRIGHT:
 			sky.clock.hour = fmod(sky.clock.hour + 0.5, 24.0)
+		KEY_Y:      # for trying things out: the weather, whatever the day's own is
+			var kinds := ["", "storm", "rain", "mist", "clear"]
+			sky.forced = kinds[(kinds.find(sky.forced) + 1) % kinds.size()]
+			hud.say("The weather: %s." % {"": "the day's own again", "storm": "a thunderstorm comes up", "rain": "rain", "mist": "mist", "clear": "clear skies"}[sky.forced], 3.0)
 		KEY_T:
 			sky.clock.running = not sky.clock.running
 		KEY_F5:
@@ -523,8 +756,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			SettingsStore.set_value("fullscreen", not full)
-		KEY_H:
-			_help.visible = not _help.visible
 		KEY_Q:
 			if herds:
 				herds.eat_best()
@@ -538,20 +769,24 @@ func _build_ui() -> void:
 	_loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.add_theme_font_size_override("font_size", 32)
+	_loading.add_theme_font_override("font", HudLook.serif())
+	_loading.add_theme_color_override("font_color", HudLook.GOLD)
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.05, 0.04)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.add_child(bg)
 	bg.show_behind_parent = true
+	if ResourceLoader.exists(TitlePage.PICTURE):
+		var pic := TextureRect.new()
+		pic.texture = load(TitlePage.PICTURE)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.modulate = Color(0.32, 0.3, 0.28)
+		bg.add_child(pic)
 	layer.add_child(_loading)
 	_overlay = Label.new()
 	_overlay.position = Vector2(12, 10)
 	_overlay.visible = false
 	_overlay.add_theme_color_override("font_shadow_color", Color.BLACK)
 	layer.add_child(_overlay)
-	_help = Label.new()
-	_help.text = "Click to look around   WASD walk   Shift sprint   Space jump   Ctrl or C sneak   Wheel zoom (all the way in: first person)\nEsc free the mouse, Esc again: Settings   P pause   F11 full screen   F3 performance   F5 quality   [ ] hour   T clock   F fly (test)   Q eat a meal   H hide this"
-	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_help.position = Vector2(12, -56)
-	_help.add_theme_color_override("font_shadow_color", Color.BLACK)
-	layer.add_child(_help)

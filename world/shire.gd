@@ -13,7 +13,7 @@ var on_ferry: Callable          # (by: Node3D, to: Vector2) -> void: carries the
 
 func setup(heights: HeightMap) -> void:
 	hm = heights
-	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.6, 0.78, 0.44))   # as the terrain shader tints its grass
+	_mats["turf"] = _tex_mat("leafy_grass", 0.25, Color(0.55, 0.72, 0.59))   # as the terrain shader tints its grass
 	(_mats["turf"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["earth"] = _tex_mat("brown_mud_02", 0.3, Color(0.8, 0.72, 0.6))
 	_mats["bed"] = _tex_mat("brown_mud_02", 0.5, Color(0.55, 0.45, 0.36))
@@ -29,15 +29,21 @@ func setup(heights: HeightMap) -> void:
 	# Bagshot Row's holes go in their own group: torn out for the quarry while Sharkey's Men hold the
 	# Shire (world/shire_tale.gd hides them then), dug out fresh in the spring of 3020.
 	var row_smoke: Array = []
-	for h: Dictionary in ShirePlan.holes():
-		var n0 := get_child_count()
-		var s0 := _smoke.size()
-		_build_hole(h)
-		if ShirePlan.in_bagshot_row(h):
-			for i in range(n0, get_child_count()):
-				get_child(i).add_to_group("bagshot_row")
-			row_smoke.append_array(_smoke.slice(s0))
-			_smoke.resize(s0)
+	for row: bool in [false, true]:
+		_batch.clear()
+		for h: Dictionary in ShirePlan.holes():
+			if ShirePlan.in_bagshot_row(h) != row:
+				continue
+			var s0 := _smoke.size()
+			_cell = Vector2i(((h.pos as Vector2) / QUARTER).floor())
+			var n0 := get_child_count()
+			_build_hole(h)
+			if row:
+				for i in range(n0, get_child_count()):
+					get_child(i).add_to_group("bagshot_row")
+				row_smoke.append_array(_smoke.slice(s0))
+				_smoke.resize(s0)
+		_draw_batch("bagshot_row" if row else "")
 	_build_crickhollow()
 	Bree.add_smoke(self, _smoke)
 	var n1 := get_child_count()
@@ -52,7 +58,6 @@ func set_night(amount: float) -> void:
 	window_mat.emission_energy_multiplier = amount * 1.3   # warm, not a white blaze under the glow
 
 const FLOWERS := [Color(0.85, 0.2, 0.25), Color(0.95, 0.8, 0.25), Color(0.95, 0.95, 0.9), Color(0.6, 0.35, 0.8), Color(0.95, 0.55, 0.2), Color(0.95, 0.6, 0.7)]
-var _flower_mats := {}
 var _blooms: Array[Node3D] = []
 var _smoke: Array = []
 
@@ -61,10 +66,78 @@ func set_blooms(on: bool) -> void:
 	for b in _blooms:
 		b.visible = on
 
-func _flower_mat(c: Color) -> StandardMaterial3D:
-	if not _flower_mats.has(c):
-		_flower_mats[c] = _plain(c, 0.0, 0.8)
-	return _flower_mats[c]
+func _flower_mat() -> StandardMaterial3D:
+	if not _mats.has("flower"):
+		var m := _plain(Color.WHITE, 0.0, 0.85)
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats["flower"] = m
+	return _mats["flower"]
+
+const BED_KINDS := 6           # so many different flower beds, shared by all the holes
+var _shared := {}
+
+## The leaves in a flower bed: low clumps, denser in the middle.
+func _bed_leaves(kind: int) -> Mesh:
+	var key := ["leaves", kind]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 900 + kind
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 34:
+			var x := rng.randf_range(-0.68, 0.68)
+			var z := rng.randf_range(-0.46, 0.46)
+			TreeFactory._card(st, rng, Vector3(x, rng.randf_range(0.04, 0.2), z), rng.randf_range(0.2, 0.36), Vector3(rng.randf_range(-0.8, 0.8), 0.8, rng.randf_range(-0.8, 0.8)).normalized())
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
+
+## Its flowers: small five-petalled heads of two or three colours, standing a hand over the leaves.
+func _bed_flowers(kind: int) -> Mesh:
+	var key := ["flowers", kind]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 950 + kind
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var colours := [FLOWERS[kind % FLOWERS.size()], FLOWERS[(kind * 2 + 1) % FLOWERS.size()], FLOWERS[(kind + 3) % FLOWERS.size()]]
+		for k in 30:
+			var x := rng.randf_range(-0.66, 0.66)
+			var c: Color = colours[clampi(int((x + 0.66) / 0.45 + rng.randf_range(-0.4, 0.4)), 0, 2)]
+			var at := Vector3(x, rng.randf_range(0.2, 0.36), rng.randf_range(-0.46, 0.46))
+			var up := Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(-0.1, 0.8)).normalized()
+			var a := up.cross(Vector3.RIGHT).normalized()
+			var b := up.cross(a)
+			var r := rng.randf_range(0.035, 0.06)
+			st.set_normal(up)
+			for q in 5:
+				var t := TAU * q / 5.0
+				var side := (a * cos(t) + b * sin(t)) * r
+				var wide := (b * cos(t) - a * sin(t)) * r * 0.5
+				st.set_color(c * rng.randf_range(0.85, 1.05))
+				for v: Vector3 in [at, at + side + wide, at + side - wide]:
+					st.add_vertex(v)
+			st.set_color(Color(0.8, 0.6, 0.15))
+			for q in 3:
+				st.add_vertex(at + up * 0.01 + (a * cos(TAU * q / 3.0) + b * sin(TAU * q / 3.0)) * r * 0.35)
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
+
+## Weeds and long grass over a hole's hood, thickest along its brow.
+func _hood_greens(rx: float, ry: float) -> Mesh:
+	var key := ["hood", rx, ry]
+	if not _shared.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 990
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in int(rx * 55.0):
+			var t := PI * rng.randf_range(0.02, 0.98)
+			var n := Vector3(cos(t) / rx, sin(t) / ry, 0.0).normalized()
+			var z := rng.randf_range(-0.1, 0.06) if k % 3 != 0 else -rng.randf() * ShirePlan.HOOD
+			TreeFactory._card(st, rng, Vector3(cos(t) * rx, sin(t) * ry, z) + n * 0.06, rng.randf_range(0.22, 0.42), (n + Vector3(rng.randf_range(-0.3, 0.3), 0.2, 0.5 if z > -0.15 else 0.0)).normalized())
+		_shared[key] = MeshKit.finish(st)
+	return _shared[key]
 
 func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -74,6 +147,7 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale
@@ -94,6 +168,48 @@ func _mesh(mesh: Mesh, mat: Material, xf: Transform3D) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+const QUARTER := 95.0          # metres of holes drawn as one mesh
+const FINE := 140.0            # knobs, panes, frames and flowers are not drawn from further off
+var _batch := {}               # [quarter, "", "fine", "greens" or "blooms"] -> {material: [[mesh, transform], ...]}
+var _cell := Vector2i.ZERO
+
+## A part of a hole, to be drawn together with its neighbours' by _draw_batch: what is small, and
+## the plants, go in meshes of their own that are left out from afar.
+func _part(mesh: Mesh, mat: Material, xf: Transform3D, kind := "") -> void:
+	if kind == "" and mesh.get_aabb().get_longest_axis_size() < 1.2:
+		kind = "fine"
+	var key := [_cell, kind]
+	if not _batch.has(key):
+		_batch[key] = {}
+	if not _batch[key].has(mat):
+		_batch[key][mat] = []
+	_batch[key][mat].append([mesh, xf])
+
+func _draw_batch(group: String) -> void:
+	for key: Array in _batch:
+		var mesh := ArrayMesh.new()
+		for mat: Material in _batch[key]:
+			var st := SurfaceTool.new()
+			for part: Array in _batch[key][mat]:
+				st.append_from(part[0], 0, part[1])
+			MeshKit.finish(st, mesh)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.visibility_range_end = 900.0 if key[1] == "" else FINE + QUARTER * 0.5
+		if key[1] in ["greens", "blooms"]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key[1] == "blooms":
+			_blooms.append(mi)
+		if group != "":
+			mi.add_to_group(group)
+		add_child(mi)
+
+func _paint(c: Color) -> StandardMaterial3D:
+	if not _mats.has(c):
+		_mats[c] = _plain(c, 0.0, 0.55)
+	return _mats[c]
+
 func _solid(xf: Transform3D, size: Vector3) -> void:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -106,12 +222,59 @@ func _solid(xf: Transform3D, size: Vector3) -> void:
 
 ## A disc facing +z in the frame `xf`, at `at`, radius r, thickness t.
 func _disc(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> void:
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = t
-	cm.radial_segments = 28
-	_mesh(cm, mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+	_mesh(_disc_mesh(r, t), mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+
+## The same as a part of a hole.
+func _round(xf: Transform3D, at: Vector3, r: float, t: float, mat: Material) -> void:
+	_part(_disc_mesh(r, t), mat, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+
+func _disc_mesh(r: float, t: float) -> CylinderMesh:
+	var key := ["disc", r, t]
+	if not _shared.has(key):
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = t
+		cm.radial_segments = 24
+		cm.rings = 0
+		_shared[key] = cm
+	return _shared[key]
+
+## A hole's face and its hood, as _build_hole places them. Their triangles run clockwise seen from
+## outside: the other way round they are lit from within, and turf turns dark blue.
+static func face_mesh(rx: float, ry: float) -> ArrayMesh:
+	var nt := 20
+	var face := SurfaceTool.new()
+	face.begin(Mesh.PRIMITIVE_TRIANGLES)
+	face.set_normal(Vector3(0, 0.2, 0.98))
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01)]:   # clockwise: the side that is lit
+			face.set_uv(Vector2(v.x, v.y) * 0.25)
+			face.add_vertex(v)
+	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(rx, -0.6, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(-rx, 0.0, 0.01), Vector3(rx, 0.0, 0.01)]:
+		face.set_uv(Vector2(v.x, v.y) * 0.25)
+		face.add_vertex(v)
+	return MeshKit.finish(face)
+
+static func hood_mesh(rx: float, ry: float) -> ArrayMesh:
+	var nt := 20
+	var hood := SurfaceTool.new()
+	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := -ShirePlan.HOOD - 0.6
+	for i in nt:
+		var a0 := PI * i / nt
+		var a1 := PI * (i + 1) / nt
+		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
+		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
+		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
+		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
+		for q in [[p0, n0, 0.0], [p1, n1, 0.0], [p1, n1, back], [p0, n0, 0.0], [p1, n1, back], [p0, n0, back]]:
+			hood.set_normal((q[1] as Vector3).lerp(Vector3.UP, 0.75).normalized())   # lit as the grass round it is
+			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
+			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
+	return MeshKit.finish(hood)
 
 ## One hole: the bank (the back half of a low dome, turfed), its face (earth and stone, a half
 ## ellipse), the round door with its frame and knob, round windows, and a chimney pot on top.
@@ -128,35 +291,12 @@ func _build_hole(h: Dictionary) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, float(h.facing)), Vector3(p.x, floor_y, p.y))
 	# The face: a half ellipse of earth from below the yard to the bank's brow, with a stone front
 	# round the door.
-	var nt := 20
-	var face := SurfaceTool.new()
-	face.begin(Mesh.PRIMITIVE_TRIANGLES)
-	face.set_normal(Vector3(0, 0, 1))
-	for i in nt:
-		var a0 := PI * i / nt
-		var a1 := PI * (i + 1) / nt
-		for v in [Vector3(0, -0.6, 0.01), Vector3(cos(a0) * rx, maxf(sin(a0) * ry, -0.6), 0.01), Vector3(cos(a1) * rx, maxf(sin(a1) * ry, -0.6), 0.01)]:
-			face.add_vertex(v)
-	for v in [Vector3(-rx, -0.6, 0.01), Vector3(rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, -0.6, 0.01), Vector3(rx, 0.0, 0.01), Vector3(-rx, 0.0, 0.01)]:
-		face.add_vertex(v)
-	_mesh(MeshKit.finish(face), _mats["earth"], xf)
+	_part(face_mesh(rx, ry), _mats["turf" if big else "earth"], xf)
 	# The hood: the face's half ellipse carried back into the bank, turfed on top, so the bank
 	# runs on unbroken from the face's brow (the land rises to meet it ShirePlan.HOOD m back).
-	var hood := SurfaceTool.new()
-	hood.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var back := -ShirePlan.HOOD - 0.6
-	for i in nt:
-		var a0 := PI * i / nt
-		var a1 := PI * (i + 1) / nt
-		var p0 := Vector3(cos(a0) * rx, sin(a0) * ry, 0.0)
-		var p1 := Vector3(cos(a1) * rx, sin(a1) * ry, 0.0)
-		var n0 := Vector3(cos(a0) / rx, sin(a0) / ry, 0.0).normalized()
-		var n1 := Vector3(cos(a1) / rx, sin(a1) / ry, 0.0).normalized()
-		for q in [[p0, n0, 0.0], [p1, n1, back], [p1, n1, 0.0], [p0, n0, 0.0], [p0, n0, back], [p1, n1, back]]:
-			hood.set_normal(q[1])
-			hood.set_uv(Vector2((q[0] as Vector3).x, float(q[2])) * 0.25)
-			hood.add_vertex((q[0] as Vector3) + Vector3(0, 0, float(q[2])))
-	_mesh(MeshKit.finish(hood), _mats["turf"], xf)
+	_part(hood_mesh(rx, ry), _mats["turf"], xf)
+	# Grass and weeds on it, hanging over the brow.
+	_part(_hood_greens(rx, ry), Bree.weed_material(), xf, "greens")
 	_solid(xf * Transform3D(Basis(), Vector3(0, ry * 0.5, -0.4)), Vector3(rx * 1.7, ry, 0.8))
 	# Where the front, doors and windows go: ShirePlan.hole_layout (tested).
 	var lay := ShirePlan.hole_layout(h)
@@ -167,67 +307,75 @@ func _build_hole(h: Dictionary) -> void:
 	# The great warrens have a long stone front; a small hole only a ring of stone round its door,
 	# its windows set straight into the earth of the face.
 	if big:
-		var front := BoxMesh.new()
-		front.size = Vector3(front_w, front_h, 0.5)
-		_mesh(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, front_h * 0.5, 0.2)))
 		# Dressed work on the long front: a plinth along its foot, a cornice under the turf, and
-		# pilasters at its ends, so it reads as built, not as a slab.
-		for band: Array in [[0.2, Vector3(front_w + 0.3, 0.4, 0.7)], [front_h - 0.12, Vector3(front_w + 0.5, 0.26, 0.8)]]:
-			var bm := BoxMesh.new()
-			bm.size = band[1]
-			_mesh(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
-		for px: float in [-front_w * 0.5 + 0.25, front_w * 0.5 - 0.25]:
-			var pm := BoxMesh.new()
-			pm.size = Vector3(0.5, front_h - 0.4, 0.66)
-			_mesh(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, front_h * 0.5, 0.25)))
+		# pilasters at its ends (and every bay of the longest), so it reads as built, not as a slab. A
+		# front that goes up the hill does so in steps (`tiers`).
+		var under := 0.0
+		for tier: Array in lay.tiers:
+			var tw := float(tier[0])
+			var th := float(tier[1])
+			var front := BoxMesh.new()
+			front.size = Vector3(tw, th - under, 0.5)
+			_part(front, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, (under + th) * 0.5, 0.2)))
+			var bands: Array = [[th - 0.12, Vector3(tw + 0.5, 0.26, 0.8)]]
+			if under == 0.0:
+				bands.append([0.2, Vector3(tw + 0.3, 0.4, 0.7)])
+			for band: Array in bands:
+				var bm := BoxMesh.new()
+				bm.size = band[1]
+				_part(bm, _mats["stone"], xf * Transform3D(Basis(), Vector3(0, float(band[0]), 0.25)))
+			for px: float in [-tw * 0.5 + 0.25, tw * 0.5 - 0.25]:
+				var pm := BoxMesh.new()
+				pm.size = Vector3(0.5, th - under - (0.4 if under == 0.0 else 0.0), 0.66)
+				_part(pm, _mats["stone"], xf * Transform3D(Basis(), Vector3(px, (under + th) * 0.5, 0.25)))
+			under = th
 	else:
-		_disc(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
+		_round(xf, Vector3(0, door_r + 0.05, 0.22), door_r + 0.6, 0.42, _mats["stone"])
 	var win_z := 0.47 if big else 0.06
 	# Doors: round, painted, in a dark wooden frame; a brass knob (Bag End's in the very middle).
 	for dx: float in lay.doors:
 		var dc := door_r + 0.05
 		var dz := 0.12 if big else 0.0   # great doors sit out on their stone rings
 		if big:   # a ring of dressed stone round each great door, standing proud of the front
-			_disc(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
-		_disc(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
-		_disc(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _plain(h.door, 0.0, 0.55))
+			_round(xf, Vector3(dx, dc, 0.5), door_r + 0.5, 0.12, _mats["stone"])
+		_round(xf, Vector3(dx, dc, 0.47 + dz), door_r + 0.14, 0.08, _mats["wood"])
+		_round(xf, Vector3(dx, dc, 0.52 + dz), door_r, 0.06, _paint(h.door))
+		for k in range(-2, 3):      # the door's boards
+			var gx := door_r * 0.36 * k
+			var seam := BoxMesh.new()
+			seam.size = Vector3(0.025, 2.0 * sqrt(door_r * door_r - gx * gx) - 0.1, 0.02)
+			_part(seam, _mats["wood"], xf * Transform3D(Basis(), Vector3(dx + gx, dc, 0.555 + dz)))
 		var knob := SphereMesh.new()
 		knob.radius = 0.08
 		knob.height = 0.16
 		var kx := dx if h.kind == "bag_end" else dx + door_r * 0.6
-		_mesh(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
+		_part(knob, _mats["brass"], xf * Transform3D(Basis(), Vector3(kx, dc, 0.6 + dz)))
 		# A step and a little path out from the door.
 		var step := BoxMesh.new()
 		step.size = Vector3(1.6, 0.18, 0.8)
-		_mesh(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
+		_part(step, _mats["stone"], xf * Transform3D(Basis(), Vector3(dx, 0.1, 0.85)))
 	# Round windows either side of the doors, in one row (two rows at the greatest warrens).
 	for wpos: Vector2 in lay.windows:
 		if big:   # a ring of dressed stone round each window of a stone front
-			_disc(xf, Vector3(wpos.x, wpos.y, win_z - 0.01), 0.66, 0.06, _mats["stone"])
-		_disc(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
-		_disc(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
+			_round(xf, Vector3(wpos.x, wpos.y, win_z - 0.01), 0.66, 0.06, _mats["stone"])
+		_round(xf, Vector3(wpos.x, wpos.y, win_z), 0.5, 0.08, _mats["wood"])
+		_round(xf, Vector3(wpos.x, wpos.y, win_z + 0.03), 0.42, 0.06, window_mat)
 		# Glazing bars: a cross over the glass, so a lit window reads as a window and not a lamp.
 		for bar_size: Vector3 in [Vector3(0.06, 0.84, 0.05), Vector3(0.84, 0.06, 0.05)]:
 			var bar := BoxMesh.new()
 			bar.size = bar_size
-			_mesh(bar, _mats["wood"], xf * Transform3D(Basis(), Vector3(wpos.x, wpos.y, win_z + 0.07)))
+			_part(bar, _mats["wood"], xf * Transform3D(Basis(), Vector3(wpos.x, wpos.y, win_z + 0.07)))
 	# A garden: flower beds either side of the door and stepping stones down the yard.
 	if not big:
 		var bed_x := front_w * 0.5 + 0.9
 		for side in [-1.0, 1.0]:
 			var bed := BoxMesh.new()
 			bed.size = Vector3(1.5, 0.22, 1.1)
-			_mesh(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
-			var rng := RandomNumberGenerator.new()
-			rng.seed = int(p.x * 13.0 + p.y * 7.0 + side * 3.0)
-			for f in 9:
-				var bloom := SphereMesh.new()
-				bloom.radius = rng.randf_range(0.09, 0.15)
-				bloom.height = bloom.radius * 1.6
-				bloom.radial_segments = 6
-				bloom.rings = 3
-				var c: Color = FLOWERS[rng.randi() % FLOWERS.size()]
-				_blooms.append(_mesh(bloom, _flower_mat(c), xf * Transform3D(Basis(), Vector3(side * bed_x + rng.randf_range(-0.6, 0.6), 0.28 + rng.randf() * 0.12, 1.2 + rng.randf_range(-0.4, 0.4)))))
+			_part(bed, _mats["bed"], xf * Transform3D(Basis(), Vector3(side * bed_x, 0.06, 1.2)))
+			var kind := posmod(int(p.x * 13.0 + p.y * 7.0 + side * 3.0), BED_KINDS)
+			var at := xf * Transform3D(Basis(), Vector3(side * bed_x, 0.17, 1.2))
+			_part(_bed_leaves(kind), Bree.weed_material(), at, "greens")
+			_part(_bed_flowers(kind), _flower_mat(), at, "blooms")
 		var sh2 := ShirePlan.hole_shape(h)
 		for k in int(float(sh2.yard) / 1.1):
 			var stone := CylinderMesh.new()
@@ -235,7 +383,7 @@ func _build_hole(h: Dictionary) -> void:
 			stone.bottom_radius = 0.34
 			stone.height = 0.08
 			stone.radial_segments = 8
-			_mesh(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
+			_part(stone, _mats["stone"], xf * Transform3D(Basis(), Vector3(sin(k * 1.7) * 0.15, 0.03, 1.6 + k * 1.1)))
 	# Chimney pots poking up through the turf.
 	for k in (3 if big else 1):
 		var cx := lerpf(-rx * 0.4, rx * 0.4, 0.5 if k == 0 and not big else float(k) / 2.0)
@@ -244,7 +392,7 @@ func _build_hole(h: Dictionary) -> void:
 		pot.top_radius = 0.22
 		pot.bottom_radius = 0.28
 		pot.height = 1.4
-		_mesh(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
+		_part(pot, _mats["pot"], xf * Transform3D(Basis(), Vector3(cx, top + 0.5, -rz * 0.4)))
 		if k == 0:   # lived in: smoke from the first pot (Bree's smoke)
 			_smoke.append(xf * Vector3(cx, top + 1.3, -rz * 0.4))
 
@@ -265,63 +413,8 @@ func _build_mill_wheel() -> void:
 		var water_y := hm.height(w.x, w.y) + 0.95   # the stream's surface over its bed
 		var r := 2.3
 		var hub_y := water_y + r - 0.55              # the lowest paddles dip in the water
-		var side := Vector2(dir.y, -dir.x)
-		# Local frame (right-handed): Z along the axle (out from the wall), X along the stream.
-		var bs := Basis(Vector3(side.x, 0, side.y), Vector3.UP, Vector3(dir.x, 0, dir.y))
-		var frame := Node3D.new()
-		frame.transform = Transform3D(bs, Vector3(at.x, hub_y, at.y))
-		add_child(frame)
-		var wood: Material = _mats["wood"]
-		# The axle, from the wall through the hub.
-		var axle_len := wheel_out - wall + 0.6
-		var axle := CylinderMesh.new()
-		axle.top_radius = 0.16
-		axle.bottom_radius = 0.16
-		axle.height = axle_len
-		_part(frame, axle, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -axle_len * 0.5 + 0.6)))
-		# A bearing block on the wall and a post holding the axle's outer end.
-		var block := BoxMesh.new()
-		block.size = Vector3(0.6, 0.6, 0.4)
-		_part(frame, block, wood, Transform3D(Basis(), Vector3(0, 0, -(wheel_out - wall) + 0.2)))
-		var post := BoxMesh.new()
-		post.size = Vector3(0.3, hub_y - water_y + 1.4, 0.3)
-		_part(frame, post, wood, Transform3D(Basis(), Vector3(0, -post.size.y * 0.5 + 0.15, 0.75)))
-		# The turning wheel.
-		var spin := Node3D.new()
-		frame.add_child(spin)
-		var hub := CylinderMesh.new()
-		hub.top_radius = 0.38
-		hub.bottom_radius = 0.38
-		hub.height = 0.95
-		_part(spin, hub, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-		for z: float in [-0.4, 0.4]:
-			var rim := TorusMesh.new()
-			rim.inner_radius = r - 0.16
-			rim.outer_radius = r
-			rim.rings = 32
-			rim.ring_segments = 6
-			_part(spin, rim, wood, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, z)))
-			for k in 8:   # spokes, one set to each rim
-				var a := TAU * float(k) / 8.0
-				var spoke := BoxMesh.new()
-				spoke.size = Vector3(0.12, r - 0.3, 0.1)
-				_part(spin, spoke, wood, Transform3D(Basis(Vector3.BACK, a), Vector3(0, 0, z)).translated_local(Vector3(0, (r - 0.3) * 0.5 + 0.2, 0)))
-		for k in 16:   # paddles between the rims, standing out past them
-			var a := TAU * (float(k) + 0.5) / 16.0
-			var paddle := BoxMesh.new()
-			paddle.size = Vector3(0.07, 0.55, 0.95)
-			_part(spin, paddle, wood, Transform3D(Basis(Vector3.BACK, a), Vector3.ZERO).translated_local(Vector3(0, r - 0.05, 0)))
-		# The current pushes the low paddles downstream; the wheel turns once in about fourteen seconds.
-		var down := WorldLayout.water_closest(at + side * 5.0).y > WorldLayout.water_closest(at).y
-		var tw := spin.create_tween().set_loops()
-		tw.tween_property(spin, "rotation:z", TAU * (1.0 if down else -1.0), 14.0).from(0.0)
-
-func _part(parent: Node3D, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.transform = xf
-	parent.add_child(mi)
+		var down := WorldLayout.water_closest(at + Vector2(dir.y, -dir.x) * 5.0).y > WorldLayout.water_closest(at).y
+		MillWheel.build(self, at, dir, hub_y, wheel_out - wall, hub_y - water_y, down, _mats["wood"])
 
 ## The Party Tree: a great old tree alone in the Party Field.
 func _build_party_tree() -> void:

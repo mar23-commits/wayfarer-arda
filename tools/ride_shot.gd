@@ -1,5 +1,5 @@
 ## Renders a rider on a horse, as the Last Bridge sets them (world/last_bridge_riders.gd), from the
-## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate] [horse size] [seat] [back]
+## side, for checking the seat: godot --path . --script res://tools/ride_shot.gd -- who out.png [yaw] [rate] [horse size] [seat] [back] [frames] [move] [frames of it]
 extends SceneTree
 
 class StillHorse extends Pony:
@@ -7,6 +7,7 @@ class StillHorse extends Pony:
 		pass
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var who := a[0]
 	var root := Node3D.new()
@@ -33,7 +34,7 @@ func _init() -> void:
 	horse.rotation.y = horse.facing
 	horse._apply_tint()
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
-	var info: Dictionary = story[who]
+	var info: Dictionary = story[who] if story.has(who) else {"model": "res://assets/people/%s.glb" % who, "tints": {}}
 	var rider := Person.new()
 	rider.model_path = info.model
 	rider.tints = Townsfolk.to_tints(info.tints)
@@ -44,17 +45,28 @@ func _init() -> void:
 	rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	rider.rotation.y = horse.facing
 	var rate := float(a[3]) if a.size() > 3 else 0.15
-	if rate > 0.5:
-		horse._play("canter", 1.0)
 	var cam := Camera3D.new()
-	cam.fov = 35.0
+	cam.fov = 24.0
 	cam.position = Vector3(0, 1.5, 6.5)
 	root.add_child(cam)
 	await process_frame
+	if rate > 0.05:
+		horse._play("run" if rate > 1.2 else "canter" if rate > 0.5 else "walk", 1.0)
+	Saddle.put_on(horse)
+	Reins.on(horse, rider)
 	cam.look_at(Vector3(0, 1.3, 0))
-	for i in 40:
+	if a.size() > 8:      # [move] made in the saddle, that many frames from its start
+		rider.give_sword()
+		rider.set_drawn(true)
+		rider.stance = "ride"
+	for i in int(a[7]) if a.size() > 7 else 40:
 		rider.animate(1.0 / 30.0, rate, false, true)
 		await process_frame
+	if a.size() > 8 and a[8] != "":
+		rider.play_action(a[8], 1.0, 0.08)
+		for i in int(a[9]):
+			rider.animate(1.0 / 30.0, rate, false, true)
+			await process_frame
 	await RenderingServer.frame_post_draw
 	get_root().get_texture().get_image().save_png(a[1])
 	print("saved ", a[1])

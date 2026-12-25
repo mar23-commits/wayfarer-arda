@@ -32,6 +32,7 @@ var _glint: MeshInstance3D
 ## Story: which band this foe belongs to (e.g. "ulbert"), and what the quests call it when it falls.
 var group := ""
 var quest_key := ""
+var nth := 0                    # which one of the band this is
 ## A foe who will talk first: they watch you with hands on their weapons, and only fight once the
 ## story says so (or once you strike one of them).
 var parley := false
@@ -75,6 +76,18 @@ func setup(model: String, tints: Dictionary, heights: HeightMap, at: Vector3, fo
 	_glint.top_level = true
 	_glint.visible = false
 	add_child(_glint)
+
+## Already down where they fell (a saved game taken up again), or gone, if they had fled.
+func lie_down(at: Vector3, face: float, fled: bool) -> void:
+	position = at
+	home = at
+	facing = face
+	person.rotation.y = face
+	fighter.health = 0.0
+	fighter.act = Fighter.Act.DOWN
+	mind = Mind.DOWN
+	visible = not fled
+	person.play_action("fall", 1.0, 0.0, true)
 
 func is_down() -> bool:
 	return fighter.act == Fighter.Act.DOWN
@@ -169,6 +182,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	# Never walk into the hero.
 	if (ground_pos() + step).distance_to(hp) < 1.0:
 		step = Vector2.ZERO
+	step = Waters.wade(ground_pos(), step, hm)
 	position.x += step.x
 	position.z += step.y
 	position.y = hm.height(position.x, position.z)
@@ -190,7 +204,7 @@ func _flee(dt: float, to_hero: Vector2) -> void:
 	var away := -to_hero.normalized() if to_hero.length() > 0.01 else forward()
 	facing = HeroMotion.turn_toward(facing, atan2(-away.x, -away.y), 6.0, dt)
 	_speed = move_toward(_speed, RUN, dt * 8.0)
-	var step := forward() * _speed * dt
+	var step := Waters.wade(ground_pos(), forward() * _speed * dt, hm)
 	position.x += step.x
 	position.z += step.y
 	position.y = hm.height(position.x, position.z)
@@ -223,6 +237,7 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 	if hero_fighter.act == Fighter.Act.BLOCK and dist < Fighter.KICK_REACH + 0.2 and rng.randf() < KICK_CHANCE:
 		if fighter.start_blow(Fighter.Blow.KICK):
 			person.stance = "guard"
+			Sounds.play("cloth", global_position + Vector3.UP, 6.0)
 			person.play_action("kick", 0.42 / float(fighter.timing(Fighter.Blow.KICK)[0]))
 			return
 	var great := rng.randf() < GREAT_CHANCE
@@ -237,6 +252,7 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 ## What happens when the hero's blow reaches this foe.
 func react(r: Dictionary) -> void:
 	alerted = true
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 1.2)
 	if not person.is_drawn():
 		person.set_drawn(true)
 	if is_down():

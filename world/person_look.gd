@@ -79,7 +79,7 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL   # no detail colour: white, so the skin keeps its own
 			out.subsurf_scatter_enabled = true
 			out.subsurf_scatter_skin_mode = true
-			out.subsurf_scatter_strength = 0.35
+			out.subsurf_scatter_strength = 0.22   # more washes the face's own shape away
 		"hair":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			if m.resource_name.to_lower().begins_with("hair_cards"):
@@ -117,6 +117,8 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.clearcoat_enabled = true
 			out.clearcoat = 1.0
 			out.clearcoat_roughness = 0.02
+			# The lids and lashes shade the eye; without that the whites shine and everyone stares.
+			out.albedo_color = Color(0.74, 0.71, 0.69)
 		"teeth":
 			out.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			out.roughness = 0.3
@@ -131,8 +133,15 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 1.0
 			var g := garment_of(m.resource_name)
+			if g == "cloak":      # let out a little: a sleeve or robe moving under it showed through in patches
+				out.grow = true
+				out.grow_amount = 0.018
 			if tints.has(g):
 				out.albedo_color = tints[g]
+			elif g == "trim" and tints.has("tunic"):
+				out.albedo_color = (tints["tunic"] as Color).darkened(0.25)   # hems and edges without a colour of their own
+			if g == "beard":
+				out.albedo_color = under_beard(out.albedo_color)
 	return out
 
 ## A person's own colours from the people lists (story, townsfolk, brigands), or {} if not listed.
@@ -163,6 +172,14 @@ static func apply(root: Node, tints: Dictionary) -> PackedStringArray:
 				continue
 			mi.set_surface_override_material(s, fix(m, tints))
 	return unknown
+
+## The solid shape under a beard's strands: the shade between the hairs, so darker than they are.
+## Strands are the hair picture's brown (STRAND) times the tint, or greyed when the tint is grey.
+const STRAND := Color(0.42, 0.31, 0.22)
+static func under_beard(c: Color) -> Color:
+	if absf(c.r - c.g) < 0.05 and absf(c.g - c.b) < 0.05 and c.r > 0.7:   # grey and white beards
+		return Color(0.4, 0.4, 0.4)
+	return Color(c.r * STRAND.r, c.g * STRAND.g, c.b * STRAND.b) * 0.5
 
 ## Hair colour. A plain tint multiplies the hair picture, which is brown, so a "grey" tint (equal
 ## channels above 1) cannot lighten it: grey hair gets a greyed, lightened copy of the picture.

@@ -21,20 +21,57 @@ const KINDS := {
 		"tusk": 13.0,           # a charge's gore, before the hero's guard
 		"close": 4.0,           # come this near and it turns on you
 	},
+	# The smaller folk of the wilds (small_in): `look` is a CreatureModel, `hours` when they are about,
+	# `roam` how far they stray, `until` how far from you they run. Those that give nothing are not hunted.
+	"hare": {
+		"name": "hare", "look": "hare", "health": 8.0, "walk": 0.7, "run": 9.0, "herd": [1, 4], "body": Vector2(0.35, 0.2),
+		"nose": 17.0, "nose_sneak": 6.0, "brave": false, "hours": Vector2(4.5, 21.5), "roam": 7.0, "until": 45.0,
+		"gives": {"coney": 1},
+	},
+	"fox": {
+		"name": "fox", "look": "fox", "health": 18.0, "walk": 0.9, "run": 8.0, "herd": [1, 1], "body": Vector2(0.5, 0.25),
+		"nose": 26.0, "nose_sneak": 10.0, "brave": false, "hours": Vector2(16.0, 9.5), "roam": 30.0, "until": 60.0,
+		"gives": {"fox_pelt": 1},
+	},
+	"goat": {
+		"name": "wild goat", "look": "goat", "health": 40.0, "walk": 0.8, "run": 7.0, "herd": [4, 7], "body": Vector2(0.95, 0.35),
+		"nose": 24.0, "nose_sneak": 10.0, "brave": false, "hours": Vector2(0.0, 24.0), "roam": 12.0, "until": 60.0,
+		"gives": {"goat_meat": 2, "goat_hide": 1},
+	},
+	"badger": {
+		"name": "badger", "model": "res://assets/creatures/badger.glb", "look": "badger", "health": 30.0, "walk": 0.6, "run": 3.5, "herd": [1, 2], "body": Vector2(0.35, 0.25),
+		"nose": 12.0, "nose_sneak": 5.0, "brave": false, "hours": Vector2(19.5, 5.5), "roam": 14.0, "until": 35.0, "gives": {},
+	},
+	"otter": {
+		"name": "otter", "model": "res://assets/creatures/otter.glb", "look": "otter", "health": 20.0, "walk": 0.6, "run": 4.0, "herd": [1, 2], "body": Vector2(0.3, 0.2),
+		"nose": 15.0, "nose_sneak": 6.0, "brave": false, "hours": Vector2(4.0, 22.0), "roam": 8.0, "until": 35.0, "gives": {},
+	},
+	"squirrel": {
+		"name": "squirrel", "look": "squirrel", "health": 4.0, "walk": 0.8, "run": 5.5, "herd": [1, 3], "body": Vector2(0.24, 0.1),
+		"nose": 9.0, "nose_sneak": 4.0, "brave": false, "hours": Vector2(6.5, 18.5), "roam": 9.0, "until": 25.0, "gives": {},
+	},
+	"hedgehog": {
+		"name": "hedgehog", "look": "hedgehog", "health": 5.0, "walk": 0.12, "run": 0.4, "herd": [1, 1], "body": Vector2(0.15, 0.1),
+		"nose": 2.0, "nose_sneak": 1.0, "brave": false, "hours": Vector2(20.0, 5.5), "roam": 5.0, "until": 4.0, "gives": {},
+	},
 }
 
 ## Hearths turn raw meat into meals (one each).
-const COOKS := {"venison": "roast_venison", "boar_meat": "roast_boar"}
+const COOKS := {"venison": "roast_venison", "boar_meat": "roast_boar", "goat_meat": "roast_goat", "coney": "stewed_coney"}
 ## A meal heals at once and leaves you fed for a while: breath comes back faster.
 const MEALS := {
 	"roast_venison": {"name": "roast venison", "heal": 35.0, "fed": 300.0},
 	"roast_boar": {"name": "roast boar", "heal": 50.0, "fed": 420.0},
+	"roast_goat": {"name": "roast goat", "heal": 30.0, "fed": 300.0},
+	"stewed_coney": {"name": "stewed coney", "heal": 25.0, "fed": 240.0},
 }
 const FED_BREATH := 1.6         # breath regains this much faster while fed
 const ITEM_NAMES := {
 	"venison": ["a haunch of venison", "haunches of venison"], "deer_hide": ["a deer hide", "deer hides"],
 	"boar_meat": ["a side of boar", "sides of boar"], "boar_hide": ["a boar hide", "boar hides"],
 	"roast_venison": ["a roast of venison", "roasts of venison"], "roast_boar": ["a roast of boar", "roasts of boar"],
+	"goat_meat": ["a side of goat", "sides of goat"], "goat_hide": ["a goat hide", "goat hides"], "roast_goat": ["a roast of goat", "roasts of goat"],
+	"coney": ["a coney", "coneys"], "stewed_coney": ["a dish of stewed coney", "dishes of stewed coney"], "fox_pelt": ["a fox pelt", "fox pelts"],
 }
 
 const FLEE_UNTIL := 70.0        # a fleeing beast runs till it is this far from you
@@ -65,8 +102,10 @@ static func kind_at(p: Vector2) -> String:
 		return ""
 	if WorldLayout.town_ellipse(p) < 1.8 or WorldLayout.road_distance(p) < 60.0:
 		return ""
+	if VillagePlan.near_village(p):
+		return ""
 	for v: Dictionary in VillagePlan.VILLAGES.values():
-		if p.distance_to(v.centre) < float(v.radius) + 120.0:
+		if p.distance_to(v.centre) < float(v.radius) + 80.0:
 			return ""
 	for c: Vector2 in WorldLayout.CAMPS.values():
 		if p.distance_to(c) < 120.0:
@@ -76,6 +115,60 @@ static func kind_at(p: Vector2) -> String:
 	if p.distance_to(WorldLayout.CHETWOOD_CENTRE) < WorldLayout.CHETWOOD_RADIUS * 0.8:
 		return "boar"
 	return "deer"
+
+const SMALL_GRID := 90.0        # one place at most for the smaller beasts per cell of this size
+const SMALL_WITHIN := 125.0
+const SMALL_BEYOND := 175.0
+
+## The smaller beasts of a cell of the land: {id, kind, pos, count}, or {} where there are none. The same
+## every game. Each keeps to its own country: squirrels and badgers in the woods, hares on open grass,
+## goats on the high bare hills, otters by the rivers, foxes nearly anywhere, hedgehogs by the farms.
+static func small_in(c: Vector2i) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(c * 15485863)
+	var p := WorldLayout.MIN + (Vector2(c) + Vector2(r.randf_range(0.15, 0.85), r.randf_range(0.15, 0.85))) * SMALL_GRID
+	var roll := r.randf()
+	var kind := small_kind_at(p, roll)
+	if kind == "":
+		return {}
+	var span: Array = KINDS[kind].herd
+	return {"id": "small_%d_%d" % [c.x, c.y], "kind": kind, "pos": p, "count": r.randi_range(span[0], span[1])}
+
+static func small_kind_at(p: Vector2, roll: float) -> String:
+	if WorldLayout.rim_distance(p) < WorldLayout.EDGE_WALL + 10.0 or WorldLayout.sea_depth(p) > -2.0 or is_wet(p, 4.0):
+		return ""
+	if WorldLayout.town_ellipse(p) < 1.15 or WorldLayout.road_distance(p) < 14.0 or WorldLayout.is_inside_town(p):
+		return ""
+	if VillagePlan.near_village(p) or RivendellPlan.is_grounds(p):
+		return ""
+	for camp: Vector2 in WorldLayout.CAMPS.values():
+		if p.distance_to(camp) < 60.0:
+			return ""
+	if is_wet(p, 26.0):
+		return "otter" if roll < 0.5 else ""
+	var woods := WorldLayout.forest_density(p, 0.5)
+	if woods > 0.3:
+		return "squirrel" if roll < 0.4 else "badger" if roll < 0.6 else "fox" if roll < 0.7 else ""
+	if WorldLayout.weather_hills_distance(p) < WorldLayout.WEATHER_HILLS_WIDTH * 1.2 or WorldLayout.rim_distance(p) < WorldLayout.EDGE_RISE * 0.8:
+		return "goat" if roll < 0.22 else "hare" if roll < 0.45 else "fox" if roll < 0.52 else ""
+	if WorldLayout.marsh(p) > 0.2:
+		return "otter" if roll < 0.15 else ""
+	return "hare" if roll < 0.5 else "fox" if roll < 0.6 else "hedgehog" if roll < 0.68 else ""
+
+## Whether p is in a river, stream or pool, or within `more` metres of one.
+static func is_wet(p: Vector2, more := 0.0) -> bool:
+	return WorldLayout.brandywine_distance(p) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + more or WorldLayout.river_distance(p) < WorldLayout.RIVER_WIDTH * 0.5 + more \
+		or WorldLayout.loudwater_distance(p) < WorldLayout.LOUDWATER_WIDTH * 0.5 + more or WorldLayout.water_closest(p).x < WorldLayout.WATER_WIDTH * 0.5 + more \
+		or p.distance_to(WorldLayout.BYWATER_POOL) < WorldLayout.BYWATER_POOL_RADIUS + more or p.distance_to(VillagePlan.mere()) < VillagePlan.MERE_RADIUS + more
+
+## Whether a kind is about at an hour of the day.
+static func is_out(kind: String, hour: float) -> bool:
+	var h: Vector2 = KINDS[kind].get("hours", Vector2(0.0, 24.0))
+	return hour >= h.x and hour < h.y if h.x < h.y else hour >= h.x or hour < h.y
+
+## Whether hero and arrows can bring it down: only those worth the eating or the hide.
+static func is_hunted(kind: String) -> bool:
+	return not (KINDS[kind].gives as Dictionary).is_empty()
 
 ## How aware a beast is of you after dt: by scent and sound, all round (no field of view).
 static func notice(kind: String, a: float, dt: float, to_hero: Vector2, sneaking: bool, quiet := 1.0) -> float:

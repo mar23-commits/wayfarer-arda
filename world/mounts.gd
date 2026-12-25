@@ -5,7 +5,7 @@ extends RefCounted
 
 const SEAT := 0.78             # the rider's root above the horse's feet (a full-sized horse)
 const HOBBIT_SEAT := 1.0       # a hobbit on a full-sized horse (shorter legs, lower hips)
-const SEAT_BACK := -0.1        # behind the horse's origin (negative: ahead of it, behind the withers)
+const SEAT_BACK := 0.16         # behind the horse's origin: in the dip of its back
 
 ## A horse (coat colour) with story person `id` on it, under `parent`. Returns [Pony, Person].
 ## seat: the rider's root above the horse's feet (a hobbit sits higher: HOBBIT_SEAT).
@@ -24,6 +24,8 @@ static func make(parent: Node, hm: HeightMap, story_info: Dictionary, id: String
 		rider.stance = "ride"
 		parent.add_child(rider)
 		rider.scale = Vector3.ONE * float(info.get("scale", 1.0))
+	Saddle.put_on(horse, Color(0.05, 0.05, 0.055) if coat.v < 0.3 else Color(0.2, 0.27, 0.22), Color(0.03, 0.03, 0.035) if coat.v < 0.3 else Color(0.5, 0.52, 0.48))
+	Reins.on(horse, rider)
 	return [horse, rider, seat]
 
 ## Sets the horse at `at` on ground height y, facing `facing`, moving at `speed` m/s.
