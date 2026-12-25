@@ -180,8 +180,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	_speed = move_toward(_speed, want_speed if move.length() > 0.05 else 0.0, dt * 8.0)
 	var step := move.normalized() * _speed * dt if move.length() > 0.05 else Vector2.ZERO
 	# Never walk into the hero.
-	if (ground_pos() + step).distance_to(hp) < 1.0:
-		step = Vector2.ZERO
+	step = Crowd.halt(ground_pos(), step, hp, 1.0)
 	step = Waters.wade(ground_pos(), step, hm)
 	position.x += step.x
 	position.z += step.y

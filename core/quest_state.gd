@@ -4,9 +4,9 @@
 ##
 ## Condition: {quest: id, stage: [ids] | done: bool | notStarted: true}, {flag: id, not: bool},
 ##   {hasItem: id}, {minGold: n}, {before: day.hour}, {after: day.hour}, {all: [...]}, {any: [...]},
-##   {skill: id, min: n}, {people: id}, {calling: id}, {wears: item}, {not: cond}. An empty condition is true.
+##   {fellow: id, is: how}, {room: bool} (for one more to walk along), {skill: id, min: n}, {people: id}, {calling: id}, {wears: item}, {not: cond}. An empty condition is true.
 ## Effect: {quest: id, stage: id}, {quest: id, complete: outcome}, {setFlag: id}, {clearFlag: id},
-##   {give: item}, {take: item}, {gold: n}, {learn: skill, points: n}, {trade: shop}, {msg: text}.
+##   {give: item}, {take: item}, {gold: n}, {learn: skill, points: n}, {trade: shop}, {fellow: id, do: what} (core/fellows.gd), {msg: text}.
 class_name QuestState
 extends RefCounted
 
@@ -21,6 +21,8 @@ var people := "men"                # of what people the hero comes
 var calling := "wanderer"          # and what they did before
 var lessons: Array = []            # rungs just reached, for the screen: [skill, rung]
 var trades: Array = []             # shops the story should open now
+var fellows := {}                  # those who walk along, or have (core/fellows.gd)
+var fittings: Array = []           # friends whose gear the story should open now
 var time := CanonDays.START         # day of year + hour/24 (268 = 25 September)
 var messages: Array = []           # what effects said, for the screen
 var talks: Array = []               # talks the story should open now (startDialogue)
@@ -74,6 +76,10 @@ func check(c: Variant) -> bool:
 		return calling == d.calling
 	if d.has("wears"):
 		return worn.values().has(d.wears)
+	if d.has("fellow"):
+		return Fellows.check(self, d.fellow, d.is)
+	if d.has("room"):
+		return Fellows.has_room(self) == bool(d.room)
 	if d.has("minGold"):
 		return gold >= int(d.minGold)
 	if d.has("dusk"):
@@ -136,6 +142,8 @@ func apply(effects: Array) -> void:
 			Gear.settle(items, worn)
 		elif e.has("learn"):
 			learn(e.learn, float(e.points))
+		elif e.has("fellow"):
+			Fellows.apply(self, e.fellow, e.do)
 		elif e.has("trade"):
 			trades.append(String(e.trade))
 		elif e.has("gold"):

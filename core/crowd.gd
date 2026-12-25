@@ -34,3 +34,9 @@ static func clear_of(at: Vector2, others: Array, mounted: bool) -> Vector2:
 		if d.length() < touch:
 			at = o + (d.normalized() if d.length() > 0.01 else Vector2.RIGHT) * touch
 	return at
+
+## A step that would end nearer to someone than `limit` is not taken. One who already stands closer than that
+## can always step away from them (a wolf whose spring ends at one's very feet must be able to run).
+static func halt(at: Vector2, step: Vector2, whom: Vector2, limit: float) -> Vector2:
+	var after := (at + step).distance_to(whom)
+	return Vector2.ZERO if after < limit and after <= at.distance_to(whom) else step

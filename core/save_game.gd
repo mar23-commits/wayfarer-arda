@@ -15,7 +15,7 @@ const NEAR := 900.0              # a save's place is named by a place this near,
 ## What the story knows, as plain data.
 static func story_data(s: QuestState) -> Dictionary:
 	return {"quests": s.quests.duplicate(true), "flags": s.flags.duplicate(true), "items": s.items.duplicate(true),
-		"gold": s.gold, "worn": s.worn.duplicate(), "skills": s.skills.duplicate(), "people": s.people, "calling": s.calling, "time": s.time, "echoes": s.echoes.duplicate(true), "talks": s.talks.duplicate()}
+		"gold": s.gold, "worn": s.worn.duplicate(), "skills": s.skills.duplicate(), "people": s.people, "calling": s.calling, "fellows": s.fellows.duplicate(true), "time": s.time, "echoes": s.echoes.duplicate(true), "talks": s.talks.duplicate()}
 
 static func put_story(s: QuestState, d: Dictionary) -> void:
 	var w: Dictionary = whole(d)
@@ -32,6 +32,9 @@ static func put_story(s: QuestState, d: Dictionary) -> void:
 			s.skills[id] = clampf(float(w.skills[id]), 0.0, Skills.MOST)
 	Gear.outfit_out(s.items, s.worn)
 	Gear.settle(s.items, s.worn)
+	s.fellows = Fellows.sound(w.get("fellows", {}))
+	if s.check({"quest": "archet_wolves", "outcome": "road"}) and not s.fellows.has("nat"):      # (he took the road before anyone could walk along)
+		s.fellows["nat"] = Fellows.new_one("nat")
 	s.time = float(w.get("time", CanonDays.START))
 	s.echoes = w.get("echoes", [])
 	s.talks = w.get("talks", [])

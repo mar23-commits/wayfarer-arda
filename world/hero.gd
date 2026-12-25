@@ -15,6 +15,7 @@ signal map_requested
 signal swam(from: Vector2, to: Vector2)      # out of deep water, and where they went into it
 signal bag_requested
 signal skills_requested
+signal friends_called
 signal came_to                 # on their feet again after a fall (world/main.gd says where)
 
 const STAND_HEIGHT := 1.8
@@ -111,6 +112,7 @@ func quiet(beast := false) -> float:
 ## What one is, knows and wears, laid on the body and the arm.
 func refresh() -> void:
 	prowess = Prowess.new(state.people, state.calling, state.skills, state.worn)
+	prowess.friends = Fellows.boons(state)
 	prowess.lay_on(fighter, ceiling * (WELL_FED if well_fed else 1.0))
 	arts.spirit_max = prowess.spirit_max()
 	arts.spirit = minf(arts.spirit, arts.spirit_max)
@@ -334,6 +336,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				journal_requested.emit()
 			KEY_I, KEY_TAB:
 				bag_requested.emit()
+			KEY_G:
+				friends_called.emit()
 			KEY_K:
 				skills_requested.emit()
 			KEY_M:

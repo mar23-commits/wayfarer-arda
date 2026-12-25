@@ -26,7 +26,7 @@ const ALL := [
 ]
 
 const KEYS := [
-	["Going about", [["W A S D", "walk"], ["Shift", "run, gallop"], ["Space", "jump"], ["C", "go softly"], ["Wheel", "nearer or further, and your own eyes"], ["E", "use, talk, mount, get down"], ["V", "whistle for your horse"], ["Q", "eat your best meal"]]],
+	["Going about", [["W A S D", "walk"], ["Shift", "run, gallop"], ["Space", "jump"], ["C", "go softly"], ["Wheel", "nearer or further, and your own eyes"], ["E", "use, talk, mount, get down"], ["V", "whistle for your horse"], ["G", "friends: at that foe, or wait and come"], ["Q", "eat your best meal"]]],
 	["Fighting", [["R", "sword out or away"], ["B", "bow or sword"], ["Left button", "strike, hold for a heavy blow; draw the bow"], ["Right button", "guard"], ["Alt", "spring aside"], ["1 to 0, - =", "your arts"]]],
 	["Pages", [["I or Tab", "your bag"], ["K", "your skills"], ["J", "journal"], ["M", "map"], ["P", "pause"], ["Esc", "this menu"], ["H", "these keys"], ["F11", "full screen"]]],
 	["For trying things out", [["[ and ]", "the hour back or on"], ["T", "stop the clock"], ["Y", "the weather: storm, rain, mist, clear"], ["F", "fly"], ["F3", "how fast it runs"], ["F5", "graphics quality"]]],

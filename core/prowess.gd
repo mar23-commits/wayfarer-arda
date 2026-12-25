@@ -9,6 +9,7 @@ var people := "men"
 var calling := "wanderer"
 var skills := {}
 var worn := {}
+var friends := {}                 # what those who walk along are worth: kind -> share (core/fellows.gd)
 
 func _init(p := "men", c := "wanderer", s := {}, w := {}) -> void:
 	people = p if Skills.PEOPLES.has(p) else "men"
@@ -21,6 +22,9 @@ func _has(id: String, rung: int) -> bool:
 
 func _share(id: String) -> float:
 	return Skills.share(skills, id)
+
+func _friend(kind: String) -> float:
+	return float(friends.get(kind, 0.0))
 
 func kin() -> Dictionary:
 	return Skills.people(people)
@@ -38,7 +42,7 @@ func spirit_max() -> float:
 	return float(kin().spirit) + 30.0 * _share("lore")
 
 func spirit_regen() -> float:
-	return Arts.SPIRIT_REGEN * (1.25 if Gear.boon(worn) == "spirit" else 1.0)
+	return Arts.SPIRIT_REGEN * (1.25 if Gear.boon(worn) == "spirit" else 1.0) * (1.0 + _friend("spirit"))
 
 func weapon_damage() -> float:
 	return float(Gear.piece(worn, "blade").get("damage", 6.0)) * (1.0 + 0.4 * _share("blades"))
@@ -59,7 +63,7 @@ func bow_damage() -> float:
 
 ## Seconds to a full draw, beside the plain bow's.
 func draw_time() -> float:
-	return float(Gear.piece(worn, "bow").get("draw", 1.0)) * (0.9 if _has("bow", 1) else 1.0)
+	return float(Gear.piece(worn, "bow").get("draw", 1.0)) * (0.9 if _has("bow", 1) else 1.0) * (1.0 - _friend("draw"))
 
 func hold_time() -> float:
 	return 2.0 if _has("bow", 2) else 1.0
@@ -71,7 +75,7 @@ func armour_share() -> float:
 func guard_cost() -> float:
 	var c := 1.0 - _share("guard") / 3.0
 	c *= 1.0 - float(Gear.piece(worn, "shield").get("guard", 0.0))
-	return c * (0.9 if Gear.boon(worn) == "guard" else 1.0)
+	return c * (0.9 if Gear.boon(worn) == "guard" else 1.0) * (1.0 - _friend("guard"))
 
 func timed_window() -> float:
 	return Fighter.TIMED_BLOCK * (1.3 if _has("guard", 1) else 1.0)
@@ -83,7 +87,7 @@ func burdened() -> bool:
 	return Gear.is_heavy(worn) and not kin().get("bears_armour", false) and not _has("guard", 2)
 
 func breath_regen() -> float:
-	return (1.2 if _has("wayfaring", 3) else 1.0) * (0.8 if burdened() else 1.0)
+	return (1.2 if _has("wayfaring", 3) else 1.0) * (0.8 if burdened() else 1.0) * (1.0 + _friend("breath"))
 
 func roll_cost() -> float:
 	return (0.75 if _has("wayfaring", 1) else 1.0) * (1.25 if burdened() else 1.0)
@@ -105,6 +109,7 @@ func quiet(beast := false) -> float:
 		q *= 1.4
 	if Gear.boon(worn) == "quiet":
 		q *= 0.9
+	q *= 1.0 - _friend("quiet")
 	return q * (0.5 if beast and _has("stealth", 4) else 1.0)
 
 func unseen_blow() -> float:

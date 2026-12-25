@@ -816,8 +816,8 @@ func _archet(dt: float) -> void:
 	var q: Dictionary = state.quests.get(W, {})
 	var at_farm: bool = not q.is_empty() and not q.done and q.stage in ["go", "hold", "search", "talk"]
 	var want := _nat_farm if at_farm else _nat_bree
-	if q.get("done", false) and q.get("outcome", "") == "watch":
-		nat.visible = false
+	if q.get("done", false) and (q.get("outcome", "") == "watch" or state.fellows.has("nat")):
+		nat.visible = false      # (once he walks along, he is world/follower.gd's)
 	if nat.global_position.distance_to(want) > 1.0 and not talk_page.is_open():
 		nat.global_position = want
 	if hero == null:
@@ -839,7 +839,7 @@ func _archet(dt: float) -> void:
 				nat_fighter.health_max = NAT_HEALTH
 			if nat_fighter.act != Fighter.Act.DOWN:
 				director.add_ally(nat, nat_fighter)
-		elif _waves.all(func(w): return w.is_down()):
+		elif _waves.all(func(w): return w.is_beaten()):
 			var first_dead: Node3D = _waves[0]
 			_waves = []
 			_event("cleared", "wolves_wave_%d" % _wave_no)
@@ -1128,6 +1128,11 @@ func followed() -> Dictionary:
 		if j.done:
 			continue
 		var q: Dictionary = state.quests[j.id]
+		if FellowsBook.TASKS.has(j.id):
+			var t: Array = FellowsBook.TASKS[j.id].get(q.stage, ["", ""])
+			var hp := Vector2(hero.global_position.x, hero.global_position.z) if hero else Vector2.ZERO
+			var to := FellowsBook.next_verse(state.flags, hp, hm) if t[1] == "verse" else Vector2.INF if t[1] == "" else FellowsBook.spot(t[1], hm)
+			return {"title": j.title, "task": t[0], "pos": null if to == Vector2.INF else Vector3(to.x, 0, to.y)}
 		var place: String = TARGETS.get(j.id, {}).get(q.stage, "")
 		return {"title": j.title, "task": _task(j.id, q.stage), "pos": place_pos(place)}
 	return {}

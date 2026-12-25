@@ -70,6 +70,7 @@ const GOODS := {
 	"date_stone": ["the old mill's date-stone", "", 0, "tale"], "bundle_of_bows": ["a bundle of old bows", "", 0, "tale"], "seed_corn": ["Bywater's seed corn", "", 0, "tale"],
 	"mayor_basket": ["a basket for the Mayor", "", 0, "tale"], "thain_letter": ["the Thain's letter", "", 0, "tale"], "buckland_reply": ["the Master of Buckland's reply", "", 0, "tale"],
 	"ranger_letter": ["the Ranger's letter", "", 0, "tale"], "ulbert_letter": ["Ulbert's letter", "", 0, "tale"], "spy_letter": ["a letter signed F.", "", 0, "tale"],
+	"brother_hammer": ["Hannin's hammer", "", 0, "tale"],
 	"southern_coin": ["a southern coin", "southern coins", 0, "tale"],
 }
 const SALVE_HEALS := 55.0

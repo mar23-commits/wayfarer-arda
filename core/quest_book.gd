@@ -6,7 +6,9 @@ extends RefCounted
 
 const Q := "chetwood_thieves"
 
-const QUESTS := {
+## All the quests, talks and triggers there are: the hero's own, and those of the friends who walk along (core/fellows_book.gd).
+static var QUESTS: Dictionary = OWN_QUESTS.merged(FellowsBook.QUESTS)
+const OWN_QUESTS := {
 	"chetwood_thieves": {
 		"title": "Trouble on the Archet Road",
 		"stages": {
@@ -818,7 +820,8 @@ const LETTER_ASK := {"text": "Have you remembered what you forgot?", "next": "le
 const TELL_BARLIMAN := {"text": "I overheard Ferny and the southerner plotting. (Tell him)", "cond": {"quest": "squint_eyed", "stage": ["tell", "overheard"]},
 	"effects": [{"quest": "squint_eyed", "complete": "told_barliman"}, {"msg": "Barliman goes pale, then red. \"In my town! Under my nose!\" He lowers his voice. \"I'll have the gate watched, and I'll tell that Strider, if I can find him. Thank you. I won't forget it.\""}]}
 
-const DIALOGUES := {
+static var DIALOGUES: Dictionary = OWN_DIALOGUES.merged(FellowsBook.talks())
+const OWN_DIALOGUES := {
 	"elf_1": {"id": "elf_1", "speaker": "An Elf of the house",
 		"entries": [{"cond": {"quest": "the_council", "stage": "wait"}, "node": "steps"},
 			{"cond": {"all": [{"quest": "the_company", "stage": "winter"}, {"flag": "winter_rest", "not": true}]}, "node": "winter"},
@@ -1092,7 +1095,7 @@ const DIALOGUES := {
 			"riders": {"text": "Nat is shaking, and grinning, and then not grinning. \"Riders,\" he says. \"Black ones. A carter from Combe saw them on the Road two nights ago and nobody believed him.\" He goes quiet. \"And there was a man in a grey cloak on the ridge, the whole time we fought. Watching. He was gone when it was over.\" He looks at you. \"Was he watching the wolves, do you think, or the road?\"",
 				"options": [{"text": "The road.", "next": "decide"}]},
 			"decide": {"text": "\"I could go on looking for them,\" Nat says. \"The Rangers. Or I could come with you, and learn the road properly.\"",
-				"options": [{"text": "Come with me, and learn the road.", "effects": [{"quest": W, "complete": "road"}, {"msg": "Nat tells Will he is going, and Will, to his surprise, embraces him."}]},
+				"options": [{"text": "Come with me, and learn the road.", "effects": [{"quest": W, "complete": "road"}, {"fellow": "nat", "do": "join"}, {"msg": "Nat tells Will he is going, and Will, to his surprise, embraces him. (G sends your friends at a foe, or bids them wait and come.)"}]},
 					{"text": "Keep watching the Chetwood. They will come to you.", "effects": [{"quest": W, "complete": "watch"}, {"msg": "Nat nods slowly, and looks east to the dark line of the Chetwood. \"Then that's where I'll be.\""}]}]},
 			"after": {"text": "\"We held it, didn't we? You and me, at Archet.\" Nat grins. \"Will still can't believe it.\"",
 				"options": [{"text": "Farewell."}]},
@@ -2180,7 +2183,8 @@ const DIALOGUES := {
 }
 
 ## What happens in the world: entering the camp, picking up the box, killing Ulbert or his men.
-const TRIGGERS := [
+static var TRIGGERS: Array = OWN_TRIGGERS + FellowsBook.TRIGGERS
+const OWN_TRIGGERS := [
 	{"on": "enter", "key": "ulbert_camp", "cond": {"any": [{"quest": Q, "notStarted": true}, {"quest": Q, "stage": ["start", "camp_known"]}]},
 		"effects": [{"quest": Q, "stage": "found_camp"}]},
 	{"on": "pickup", "key": "strongbox", "cond": {"flag": "ulbert_dead", "not": true},

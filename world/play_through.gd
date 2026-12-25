@@ -21,11 +21,13 @@
 ##   wear id                   given a piece of gear, and it is put on
 ##   skill id n                so much of a skill
 ##   trade shop                a trader's board (core/traders.gd)
+##   do [effects]              effects of the tale, as JSON (core/quest_state.gd)
+##   who                       prints how the friends and the foes near by stand
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
 const KEYS := {"w": KEY_W, "a": KEY_A, "s": KEY_S, "d": KEY_D, "shift": KEY_SHIFT, "space": KEY_SPACE, "e": KEY_E, "r": KEY_R,
-	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "y": KEY_Y, "i": KEY_I, "k": KEY_K, "enter": KEY_ENTER,
+	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "y": KEY_Y, "i": KEY_I, "k": KEY_K, "g": KEY_G, "enter": KEY_ENTER,
 	"1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4, "5": KEY_5}
 
 static func run(main: Node, path: String, out: String) -> void:
@@ -98,6 +100,15 @@ static func run(main: Node, path: String, out: String) -> void:
 				_key(a, true)
 				await _wait(main, 0.2)
 				_key(a, false)
+			"do":
+				main.story.state.apply(JSON.parse_string(line.strip_edges().trim_prefix("do ")))
+				await _wait(main, 0.2)
+			"who":
+				for f: Follower in main.fellows.made.values():
+					print("play: %s at %.1f of the hero, health %.0f/%.0f, act %d, at %s" % [f.id, f.global_position.distance_to(hero.global_position), f.fighter.health, f.fighter.health_max, f.fighter.act, f.target])
+				for f: Node3D in main.fights.foes:
+					if f.global_position.distance_to(hero.global_position) < 80.0:
+						print("play: foe %s %.1f off, health %.0f, prey %d, alerted %s" % [f.name, f.global_position.distance_to(hero.global_position), f.fighter.health, f.get_meta("prey", -1), f.alerted])
 			"foe":
 				var best: Node3D
 				for f: Node3D in main.fights.foes if main.fights else []:
@@ -163,7 +174,7 @@ static func run(main: Node, path: String, out: String) -> void:
 
 ## Out of whatever room it is in, as by its door.
 static func _out(main: Node) -> void:
-	for room: Variant in [main.story.pony, main.homes.room]:
+	for room: Variant in [main.story.pony, main.homes.room if main.homes else null]:
 		if room and room.is_in:
 			room.set_in(false)
 

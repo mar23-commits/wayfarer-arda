@@ -38,6 +38,7 @@ var map: MapPage
 var bag: BagPage
 var skills_page: SkillsPage
 var trade_page: TradePage
+var fellows: FellowsTale
 
 const OPENING := "The twenty-fifth of September, in the year 3018. After many days on the road you see the smoke of Bree ahead. There is an inn there, the Prancing Pony, and in an inn there is always work for someone who asks."
 
@@ -306,6 +307,11 @@ func _ready() -> void:
 	add_child(ff)
 	ff.setup(heights, walker, story.state, sky, story._story_info)
 	ff.hud = hud
+	# Those who walk with the hero.
+	fellows = FellowsTale.new()
+	add_child(fellows)
+	fellows.setup(heights, walker, story, arrows, hud, sky)
+	story.pony.outdoors.append(fellows)
 	journal = JournalPage.new()
 	journal.story = story
 	add_child(journal)
@@ -326,7 +332,8 @@ func _ready() -> void:
 	bag.eat = herds.eat
 	skills_page = SkillsPage.new()
 	trade_page = TradePage.new()
-	for page: OpenPage in [bag, skills_page, trade_page]:
+	fellows.gear_page = FellowGearPage.new()
+	for page: OpenPage in [bag, skills_page, trade_page, fellows.gear_page]:
 		page.hud = hud
 		page.hero = walker
 		page.state = story.state

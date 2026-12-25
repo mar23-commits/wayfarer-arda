@@ -9,6 +9,7 @@ var arrows: Arrows
 var reach := 35.0          # shoots at nothing farther than this
 var aim_height := 0.45     # how high on the target to aim (a wolf's chest; a man's is higher)
 var damage := 0.8          # Archery.damage of a shot
+var strength := 1.0        # the bow's, beside the hero's plain one
 var draw_time := 0.9
 var cool_time := 2.8
 var _cool := 0.0
@@ -55,7 +56,7 @@ func loose_at(aim: Vector3) -> void:
 	var flat := Vector2(d.x, d.z).length()
 	var v := Archery.speed(1.0)
 	var dir := (d + Vector3(0, flat * flat * 4.9 / (v * v), 0)).normalized()
-	arrows.loose(from + dir * 0.6, dir * v, Archery.damage(damage), false)
+	arrows.loose(from + dir * 0.6, dir * v, Archery.damage(damage) * strength, false)
 
 ## Stops a draw in hand (the archer was hit or the fight is over).
 func stop() -> void:

@@ -178,7 +178,7 @@ func _init() -> void:
 		"test_what_is_worn_is_what_one_is_worth",
 		"test_old_saves_know_their_hero",
 		"test_traders_deal_fairly",
-		"test_talks_ask_openly",
+		"test_friends_walk_along", "test_friends_talk_and_have_errands", "test_friends_in_a_fight", "test_talks_ask_openly",
 		"test_no_talk_mistakes_the_hero",
 		"test_the_fallen_can_be_searched",
 		"test_the_pages_open",
@@ -6857,6 +6857,189 @@ func test_traders_deal_fairly() -> void:
 	check(shops.size() >= 5, "%d of the tale's people trade" % shops.size())
 
 ## What a talk asks of a skill is shown, and cannot be taken with less.
+## Those who walk with the hero (core/fellows.gd, core/fellows_book.gd, world/follower.gd).
+func test_friends_walk_along() -> void:
+	var s := QuestState.new(QuestBook.QUESTS)
+	check(Fellows.with_hero(s).is_empty() and Fellows.boons(s).is_empty(), "one sets out alone")
+	for id: String in Fellows.ORDER:
+		var d: Dictionary = Fellows.ALL[id]
+		check(QuestBook.QUESTS.has(d.quest), "%s has an errand of their own" % id)
+		check(Fellows.BOONS.has(d.boon), "%s's company is worth something" % id)
+		check(QuestBook.DIALOGUES.has(FellowsBook.talk_of(id)), "%s can be talked to" % id)
+		for slot: String in d.worn:
+			check(Gear.is_gear(d.worn[slot]) and Gear.ALL[d.worn[slot]].slot == slot, "%s wears what there is" % id)
+		check(d.worn.has("blade") and d.worn.has("bow"), "%s has a blade and a bow" % id)
+	check(Fellows.ORDER.size() == Fellows.ALL.size(), "each has a place in the line")
+	s.apply([{"fellow": "hannar", "do": "join"}, {"fellow": "sorrel", "do": "join"}, {"fellow": "nat", "do": "join"}])
+	check(Fellows.with_hero(s) == ["sorrel", "hannar"], "two walk along, and no more: %s" % [Fellows.with_hero(s)])
+	check(s.check({"fellow": "nat", "is": "home"}), "the third waits at home until there is room")
+	check(not s.check({"room": true}), "there is no room")
+	var p := Prowess.new(s.people, s.calling, s.skills, s.worn)
+	var alone := [p.guard_cost(), p.quiet()]
+	p.friends = Fellows.boons(s)
+	check(p.guard_cost() < alone[0] and p.quiet() < alone[1], "their company helps")
+	s.apply([{"fellow": "hannar", "do": "bond"}])
+	var before := p.guard_cost()
+	p.friends = Fellows.boons(s)
+	check(p.guard_cost() < before, "and more once their errand is done")
+	s.apply([{"fellow": "sorrel", "do": "leave"}, {"fellow": "nat", "do": "join"}])
+	check(Fellows.with_hero(s) == ["nat", "hannar"], "one goes home and another comes")
+	# Gear passes from hand to hand, and none is made or lost.
+	s.set_out("men", "warrior")
+	s.items["mail_shirt"] = 1
+	var count := func() -> int:
+		var n := 0
+		for id: String in s.items:
+			n += int(s.items[id]) if Gear.is_gear(id) else 0
+		for id: String in s.fellows:
+			n += s.fellows[id].worn.size()
+		return n
+	var had: int = count.call()
+	check(Fellows.give(s, "hannar", "mail_shirt") and s.fellows.hannar.worn.body == "mail_shirt" and int(s.items.get("leather_coat", 0)) >= 1, "Hannar puts the mail on and gives his coat back")
+	check(not Fellows.give(s, "hannar", s.worn.blade) or int(s.items.get(s.worn.blade, 0)) > 0, "nobody is given what the hero is wearing")
+	check(not Fellows.take_back(s, "hannar", "blade"), "a friend is not left without a blade")
+	check(Fellows.take_back(s, "hannar", "body") and int(s.items.mail_shirt) == 1, "and gives a coat back when asked")
+	check(count.call() == had, "no piece is made or lost: %d, %d" % [had, count.call()])
+	# In the save.
+	var back := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(back, JSON.parse_string(JSON.stringify(SaveGame.story_data(s))))
+	check(Fellows.with_hero(back) == Fellows.with_hero(s) and back.fellows.hannar.worn == s.fellows.hannar.worn and int(back.fellows.hannar.bond) == 1, "they are there when the tale is taken up again")
+	SaveGame.put_story(back, {"fellows": {"somebody": {"with": true}, "nat": {"with": true, "worn": {"blade": "no_such"}}}})
+	check(not back.fellows.has("somebody") and back.fellows.nat.worn.blade == "long_knife", "a spoilt save is put right")
+	var old := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(old, {"quests": {"archet_wolves": {"stage": "talk", "done": true, "outcome": "road"}}})
+	check(Fellows.check(old, "nat", "home"), "Nat, who took the road in an older save, can be found")
+
+func test_friends_talk_and_have_errands() -> void:
+	var hm := HeightMap.new()
+	hm.load_baked()
+	for q: String in FellowsBook.QUESTS:
+		var d: Dictionary = FellowsBook.QUESTS[q]
+		for stage: String in d.stages:
+			var t: Array = FellowsBook.TASKS[q].get(stage, [])
+			check(t.size() == 2 and t[0] != "", "%s, %s: the compass has a word for it" % [q, stage])
+			if t.size() == 2 and t[1] not in ["", "verse"]:
+				check(FellowsBook.spot(t[1], hm) != Vector2.INF, "%s, %s: there is such a place as %s" % [q, stage, t[1]])
+		for o: String in d.outcomes:
+			check(d.echoes.has(o), "%s, %s: it is heard of later" % [q, o])
+	for id: String in Fellows.ORDER:
+		var at := FellowsBook.spot(Fellows.ALL[id].home, hm)
+		check(at != Vector2.INF and Waters.depth(at, hm.height(at.x, at.y)) <= 0.0, "%s lives on dry land" % id)
+	for c: Array in FellowsBook.CLUES:
+		check(FellowsBook.spot(c[4], hm) != Vector2.INF, "%s lies somewhere" % c[0])
+		check(QuestBook.TRIGGERS.any(func(t: Dictionary) -> bool: return t.key == c[0]), "%s leads on" % c[0])
+	# Every errand can be begun, played to each of its ends, and ends with a friend.
+	var play := func(who: String, says: Array, s: QuestState) -> void:
+		var d := Dialogue.new(QuestBook.DIALOGUES[who], s)
+		for line: String in says:
+			var found := false
+			for o: Dictionary in d.options():
+				if not o.get("locked", false) and String(o.text).contains(line):
+					d.choose(o.index)
+					found = true
+					break
+			check(found, "%s: one can say \"%s\" (at %s: %s)" % [who, line, d.node_id, d.options().map(func(o): return o.text)])
+	var fire := func(s: QuestState, on: String, keys: Array) -> void:
+		for k: String in keys:
+			s.fire(QuestBook.TRIGGERS, on, k)
+	for o: String in FellowsBook.QUESTS.missing_things.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		play.call("sorrel", ["Who do you think", "I will look about"], s)
+		fire.call(s, "pickup", ["things_hedge"])
+		s.gold = 9
+		play.call("farm_buyer", ["Pay 8"], s)
+		check(s.gold == 1 and s.flags.has("farm_buyers_left"), "the buyers are bought out")
+		fire.call(s, "pickup", ["things_heap"])
+		play.call("sorrel", ["Tell Staddle" if o == "truth" else "Set the things"], s)
+		check(s.quests.missing_things.outcome == o, "Things Gone Missing ends: %s" % o)
+		play.call("sorrel", ["Then walk with me"], s)
+		check(Fellows.check(s, "sorrel", "with") and Fellows.check(s, "sorrel", "bonded"), "and Sorrel comes along")
+		play.call("sorrel", ["Wait for me here"], s)
+		check(Fellows.check(s, "sorrel", "waiting"), "she waits when asked")
+		play.call("sorrel", ["Come along", ], s)
+		play.call("sorrel", ["Go home for now"], s)
+		check(Dialogue.new(QuestBook.DIALOGUES.sorrel, s).node_id == "home", "and goes home, and is to be found there")
+	for o: String in FellowsBook.QUESTS.brothers_hammer.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		play.call("hannar", ["What happened to your knee", "What needs doing", "I will look"], s)
+		fire.call(s, "pickup", ["hammer_post"])
+		play.call("hannar", ["Then walk with me"], s)
+		if o == "sent":
+			s.skills.speech = 50.0
+			play.call("tower_man", ["Dwarf's hammer", "their father's"], s)
+		else:
+			fire.call(s, "struck", ["tower_men"])
+			fire.call(s, "cleared", ["tower_men"])
+		check(int(s.items.get("brother_hammer", 0)) == 1, "the hammer is won")
+		play.call("hannar", ["Send it after him" if o == "sent" else "Keep it until"], s)
+		check(s.quests.brothers_hammer.outcome == o and not s.items.has("brother_hammer") and Fellows.check(s, "hannar", "bonded"), "My Brother's Hammer ends: %s" % o)
+	var w := QuestState.new(QuestBook.QUESTS)
+	play.call("saerwen", ["You look tired", "What are you watching", "I will stand the watch"], w)
+	fire.call(w, "enter", ["steading_night"])
+	fire.call(w, "cleared", ["steading_wolves"])
+	play.call("saerwen", ["It suits you"], w)
+	play.call("saerwen", ["Then walk with me"], w)
+	check(Fellows.check(w, "saerwen", "with"), "Saerwen comes along")
+	for o: String in FellowsBook.QUESTS.old_verses.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		s.skills.lore = 25.0
+		play.call("thavrel", ["I like them well", "Then let us find it"], s)
+		var order := ["verse_1", "verse_2", "verse_3"]
+		order.shuffle()
+		check(FellowsBook.next_verse(s.flags, Vector2.ZERO, hm) != Vector2.INF, "there is a verse to look for")
+		fire.call(s, "pickup", order)
+		check(s.quests.old_verses.stage == "choose", "all three verses, in any order")
+		play.call("thavrel", [{"written": "Write it down", "mended": "stand here a while", "left": "Leave it"}[o]], s)
+		check(s.quests.old_verses.outcome == o, "Verses on Old Stones ends: %s" % o)
+	for o: String in FellowsBook.QUESTS.grey_cloak.outcomes:
+		var s := QuestState.new(QuestBook.QUESTS)
+		s.apply([{"quest": "archet_wolves", "stage": "talk"}])
+		play.call("nat", ["The road", "Come with me"], s)
+		check(Fellows.check(s, "nat", "with"), "Nat takes the road")
+		s.apply([{"fellow": "saerwen", "do": "bond"}])
+		play.call("nat_road", ["grey cloak", "Let us look"], s)
+		fire.call(s, "pickup", ["cloak_ridge", "cloak_tower"])
+		play.call("nat_road", [{"mark": "Cut your mark", "own": "hunter of its own", "told": "Her name is"}[o]], s)
+		check(s.quests.grey_cloak.outcome == o and Fellows.check(s, "nat", "bonded"), "The Grey Cloak ends: %s" % o)
+	var all := FellowsBook.what_became(w)
+	check(all.size() == 1 and String(all[0]).contains("Saerwen"), "the end of the tale tells of those one knew")
+
+func test_friends_in_a_fight() -> void:
+	# Whom they go for.
+	var foes := [[Vector2(5, 0), true, 0], [Vector2(6, 0), true, 0], [Vector2(3, 0), false, 0]]
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes) == 0, "the nearest one standing")
+	foes[0][2] = 1
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes) == 1, "rather one whom no other friend has")
+	check(Fellows.choose(Vector2.ZERO, Vector2.ZERO, foes, 0) == 0, "but the one they were sent at first")
+	check(Fellows.choose(Vector2.ZERO, Vector2(90, 0), foes) == -1, "and nobody far from the hero")
+	check(Fellows.pace_to(1.0, 2.0, 5.0) == 0.0 and Fellows.pace_to(6.0, 2.0, 5.0) > 5.0, "they stand when near, and run to catch up")
+	for id: String in Fellows.ORDER:
+		var f := Fighter.new()
+		Fellows.lay_on(f, id, Fellows.ALL[id].worn, Skills.begin())
+		var weak := f.weapon_damage
+		check(f.health == f.health_max and f.reach >= 1.1, "%s is fit to fight" % id)
+		var master := {}
+		for sk: String in Skills.ORDER:
+			master[sk] = 100.0
+		Fellows.lay_on(f, id, Fellows.ALL[id].worn, master)
+		check(f.weapon_damage > weak and f.health_max > float(Fellows.ALL[id].health), "%s grows with the hero" % id)
+	# A step into someone is not taken; a step away always is.
+	check(Crowd.halt(Vector2(1.5, 0), Vector2(-0.6, 0), Vector2.ZERO, 1.0) == Vector2.ZERO, "nobody walks into anybody")
+	check(Crowd.halt(Vector2(0.7, 0), Vector2(0.1, 0), Vector2.ZERO, 1.0) != Vector2.ZERO, "one who stands too close can step away")
+	# A rush of wolves loses heart by its own losses, and is over when the last has run off.
+	var one := Wolf.new()
+	var two := Wolf.new()
+	one.fighter.act = Fighter.Act.DOWN
+	check(one.is_beaten() and not two.is_beaten(), "a fallen wolf is beaten")
+	two.ran_off = true
+	check(two.is_beaten() and not two.is_down(), "and so is one that has run off")
+	one.free()
+	two.free()
+	# Foes share themselves out between the hero and the friends.
+	var all := [[Vector2(2, 0), true]]
+	check(Prey.pick(Vector2(3, 0), Vector2(30, 0), all, Prey.HERO, [0], Prey.MEN_ON_ALLY) == 0, "a foe goes for the one who is near")
+	check(Prey.pick(Vector2(3, 0), Vector2(30, 0), all, Prey.HERO, [2], Prey.MEN_ON_ALLY) == Prey.HERO, "but no more than two at a friend")
+
 func test_talks_ask_openly() -> void:
 	var asked := 0
 	for id: String in QuestBook.DIALOGUES:

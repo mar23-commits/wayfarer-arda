@@ -50,6 +50,8 @@ func add_wave(parent: Node, model: String, count: int, centre: Vector2, heights:
 		pack.append(w)
 		foes.append(w)
 		made.append(w)
+	for w: Wolf in made:
+		w.kin = made
 	return made
 
 ## A band of men, each a Foe. Returns the foes made. `group` names the band for the story.
@@ -201,7 +203,7 @@ var allies: Array = []
 
 func add_ally(node: Node3D, f: Fighter) -> void:
 	remove_ally(node)
-	allies.append({"node": node, "fighter": f})
+	allies.append({"node": node, "fighter": f, "turns": FightTurns.new()})
 
 func remove_ally(node: Node3D) -> void:
 	allies = allies.filter(func(a): return a.node != node)
@@ -212,7 +214,7 @@ func _ally_pos(a: Dictionary) -> Vector2:
 	var n: Node3D = a.node
 	return Vector2(n.global_position.x, n.global_position.z)
 
-## Whom each wolf goes for this frame: the hero, or an ally standing nearer.
+## Whom each foe goes for this frame: the hero, or a friend standing nearer.
 func _choose_prey() -> void:
 	var view: Array = []
 	for a in allies:
@@ -222,21 +224,54 @@ func _choose_prey() -> void:
 	taken.fill(0)
 	for f in foes:
 		var c: int = f.get_meta("prey", Prey.HERO)
-		if f is Wolf and not f.is_down() and c >= 0 and c < taken.size():
+		if not f.is_down() and c >= 0 and c < taken.size():
 			taken[c] += 1
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	for f in foes:
-		if not (f is Wolf) or f.is_down():
+		if f.is_down():
 			continue
 		var cur: int = f.get_meta("prey", Prey.HERO)
 		if cur >= taken.size():
 			cur = Prey.HERO
 		if cur >= 0:
 			taken[cur] -= 1     # the others on my prey, not counting me
-		var p := Prey.pick(f.ground_pos(), hp, view, cur, taken) if f.alerted else Prey.HERO
+		var angry: bool = f.alerted and not (f is Foe and (f.parley or f.fleeing))
+		var p := Prey.pick(f.ground_pos(), hp, view, cur, taken, Prey.MAX_ON_ALLY if f is Wolf else Prey.MEN_ON_ALLY) if angry else Prey.HERO
+		if p != cur and f is Foe:
+			(turns if cur < 0 else allies[cur].turns as FightTurns).release(f.id)
 		f.set_meta("prey", p)
 		if p >= 0:
 			taken[p] += 1
+
+## Whom a foe goes for now: the friend's entry, or {} for the hero.
+func _prey_of(f: Node3D) -> Dictionary:
+	var p: int = f.get_meta("prey", Prey.HERO)
+	return allies[p] if p >= 0 and p < allies.size() else {}
+
+## A blow that reaches a friend.
+func _on_friend(al: Dictionary, f: Node3D, blow: int) -> void:
+	var r: Dictionary = (al.fighter as Fighter).receive(blow, f.fighter.weapon_damage)
+	if r.attacker_staggers:
+		f.stagger()
+	if al.node.has_method("on_blow"):
+		al.node.on_blow(r)
+	if r.hit:
+		ally_hit.emit(al.node, (al.fighter as Fighter).act == Fighter.Act.DOWN)
+
+## The blade of a friend who fights hand to hand (world/follower.gd).
+func _friends_blade(al: Dictionary) -> void:
+	if not al.node.has_method("forward") or not (al.fighter as Fighter).strike_ready():
+		return
+	var f: Fighter = al.fighter
+	Sounds.play("swing", al.node.global_position + Vector3.UP * 1.3)
+	for foe in foes:
+		if foe.is_down() or not foe.visible or foe is Foe and foe.parley or not Fighter.in_arc(_ally_pos(al), al.node.forward(), foe.ground_pos(), f.reach):
+			continue
+		var r: Dictionary = foe.fighter.receive(f.blow, f.weapon_damage)
+		foe.react(r)
+		if r.attacker_staggers:
+			al.node.on_blow({"hit": false, "attacker_staggers": false, "staggered": true})
+		return      # (one at a time)
 
 func _physics_process(dt: float) -> void:
 	if hero == null:
@@ -247,6 +282,7 @@ func _physics_process(dt: float) -> void:
 	var band: Array = foes.filter(func(f): return f is Foe)
 	for a in allies:
 		(a.fighter as Fighter).update(dt)
+		(a.turns as FightTurns).update(dt)
 	if not allies.is_empty():
 		_choose_prey()
 	for f in foes:
@@ -256,14 +292,14 @@ func _physics_process(dt: float) -> void:
 			_spoils(f)
 		elif f.alerted:
 			_harden(f)
+		var al := _prey_of(f)
+		var at: Node3D = hero if al.is_empty() else al.node
+		var whom: Fighter = hero.fighter if al.is_empty() else al.fighter
+		var low: bool = hero.sneaking and al.is_empty()
 		if f is Wolf:
-			var p: int = f.get_meta("prey", Prey.HERO)
-			if p >= 0 and p < allies.size():
-				f.think(dt, allies[p].node, allies[p].fighter, false, wolf_turns, pack, time)
-			else:
-				f.think(dt, hero, hero.fighter, hero.sneaking, wolf_turns, pack, time)
+			f.think(dt, at, whom, low, wolf_turns, pack, time)
 		else:
-			f.think(dt, hero, hero.fighter, hero.sneaking, turns, band)
+			f.think(dt, at, whom, low, turns if al.is_empty() else al.turns, band)
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	for f in foes.duplicate():
 		if f is Foe and f.fled_from(hp):
@@ -314,18 +350,16 @@ func _physics_process(dt: float) -> void:
 				f.set_meta("ridden_down", time)
 				Sounds.play("hit_body", f.global_position + Vector3.UP)
 				f.react(f.fighter.receive(Fighter.Blow.POWER, Riding.TRAMPLES / Fighter.DAMAGE[Fighter.Blow.POWER]))
+	for al: Dictionary in allies:
+		_friends_blade(al)
 	# The foes' blades.
 	for f in foes:
+		var al := _prey_of(f)
 		if f is Wolf:
-			var prey: int = f.get_meta("prey", Prey.HERO)
-			if prey >= 0 and prey < allies.size():
-				var al: Dictionary = allies[prey]
+			if not al.is_empty():
 				if f.bite_ready(_ally_pos(al)):
-					var ab: Dictionary = (al.fighter as Fighter).receive(Fighter.Blow.QUICK, f.fighter.weapon_damage)
-					if ab.hit:
-						ally_hit.emit(al.node, (al.fighter as Fighter).act == Fighter.Act.DOWN)
-				continue
-			if f.bite_ready(hp):
+					_on_friend(al, f, Fighter.Blow.QUICK)
+			elif f.bite_ready(hp):
 				var b: Dictionary = hero.fighter.receive(Fighter.Blow.QUICK, f.fighter.weapon_damage)
 				if b.attacker_staggers:
 					f.stagger()
@@ -334,7 +368,11 @@ func _physics_process(dt: float) -> void:
 		if not f.fighter.strike_ready():
 			continue
 		Sounds.play("swing", f.global_position + Vector3.UP * 1.3)
-		if Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
+		var long: float = f.fighter.reach_for(f.fighter.blow)
+		if not al.is_empty():
+			if Fighter.in_arc(f.ground_pos(), f.forward(), _ally_pos(al), long):
+				_on_friend(al, f, f.fighter.blow)
+		elif Fighter.in_arc(f.ground_pos(), f.forward(), hp, long):
 			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()
