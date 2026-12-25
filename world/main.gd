@@ -335,6 +335,7 @@ func _ready() -> void:
 		quality = l
 		Quality.save_level(l)
 		apply_quality())
+	menu.graphics_changed.connect(apply_quality)
 	menu.fov_changed.connect(func(f):
 		walker.cam.fov = f
 		SettingsStore.set_value("fov", f))
@@ -726,10 +727,12 @@ func _process(_dt: float) -> void:
 			"" if sky.clock.running else " (paused)"]
 
 func apply_quality() -> void:
-	Quality.apply(quality, sky.env, sky.sun, get_viewport())
-	grass.set_quality(quality)
-	flora.set_quality(quality)
-	bree.set_quality(quality)
+	var v := Graphics.values(quality)
+	Graphics.apply(v, sky.env, sky.sun, get_viewport())
+	Graphics.apply_window(v, get_window())
+	grass.set_quality(v.grass)
+	flora.set_quality(v.far)
+	bree.set_quality(v.far)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed):

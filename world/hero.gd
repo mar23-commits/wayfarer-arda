@@ -620,6 +620,13 @@ func frame_talk(face: Vector3) -> void:
 	_talk_cam.global_position = at
 	# Aim below the face so it sits in the upper part of the view, above the talk page.
 	_talk_cam.look_at(face + side * 0.1 - Vector3.UP * 0.5, Vector3.UP)
+	# The one spoken with is sharp, and the land behind them soft.
+	var lens := CameraAttributesPractical.new()
+	lens.dof_blur_far_enabled = Graphics.talk_blur
+	lens.dof_blur_far_distance = at.distance_to(face) + 1.2
+	lens.dof_blur_far_transition = 9.0
+	lens.dof_blur_amount = 0.07
+	_talk_cam.attributes = lens
 	_talk_cam.current = true
 
 func end_talk() -> void:

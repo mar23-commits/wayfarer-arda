@@ -6,7 +6,7 @@
 ## place instead: "name bree:i metres,side 1.7 hour" stands that far before its door, looking at it.
 ## FOLK=1 adds the townsfolk (TownLife) as they are at each view's hour; a view may then start from one of
 ## them: "name folk:town:trade[:number] metres,degrees 1.5 hour" stands that far off, that much round from their front.
-## WATER=1 adds the rivers with their bridges, the marsh and the sea; MARCH=n follows reflections in n steps.
+## WATER=1 adds the rivers with their bridges, the marsh and the sea.
 ## BIRDS=1 adds the birds and the smaller beasts of the wilds that are about at that hour.
 ## Pictures are saved as out_<name>.png, and the triangles drawn are printed.
 extends SceneTree
@@ -89,7 +89,6 @@ func _init() -> void:
 	var rain := Rain.new()
 	root.add_child(rain)
 	rain.setup(sky)
-	WaterLook.set_quality(int(OS.get_environment("MARCH")), true)
 	var cam := Camera3D.new()
 	cam.far = 6000.0
 	cam.fov = 70.0
@@ -154,7 +153,18 @@ func _init() -> void:
 						var b := Beast.new()
 						beasts.add_child(b)
 						b.setup(small.kind, hm, small.pos + Vector2.from_angle(TAU * i / float(small.count)) * 2.5, hash(small.id) + i, small.id)
+		# A seventh word: graphics choices of its own (world/graphics.gd), and pan=2 turns the camera 2 degrees a frame.
+		var picked := Graphics.of_preset(level)
+		var pan := 0.0
+		if w.size() > 6:
+			for one: String in w[6].split(","):
+				if one.begins_with("pan="):
+					pan = float(one.get_slice("=", 1))
+				else:
+					picked[one.get_slice("=", 0)] = int(one.get_slice("=", 1))
+		Graphics.apply(picked, sky.env, sky.sun, get_root())
 		for i in 8 if sky.rain == 0.0 else 30:
+			cam.rotate_y(deg_to_rad(pan))
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])
 		print("saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

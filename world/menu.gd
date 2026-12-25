@@ -10,6 +10,7 @@ signal save_asked              # answered through say()
 signal title_asked
 signal hero_asked
 signal leave_asked
+signal graphics_changed         # a part of the picture was chosen by itself (world/graphics_page.gd)
 
 var _panel: PanelContainer
 var _paused_label: Label
@@ -20,6 +21,7 @@ var _sens: HSlider
 var _full: CheckButton
 var _said: Label
 var _keys: PanelContainer
+var graphics: GraphicsPage
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -64,7 +66,27 @@ func _ready() -> void:
 	for n in Quality.NAMES:
 		_quality.add_item(n)
 	_quality.item_selected.connect(func(i): quality_changed.emit(i))
-	v.add_child(_row("Graphics quality", _quality))
+	var picture := HBoxContainer.new()
+	picture.add_theme_constant_override("separation", 12)
+	_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picture.add_child(_quality)
+	var more := Button.new()
+	more.text = "All graphics settings"
+	more.pressed.connect(open_graphics)
+	picture.add_child(more)
+	v.add_child(_row("Graphics quality", picture))
+	graphics = GraphicsPage.new()
+	add_child(graphics)
+	graphics.preset_chosen.connect(func(l: int) -> void:
+		quality_changed.emit(l)
+		_quality.select(l)
+		graphics.fill(l))
+	graphics.choice_made.connect(func() -> void:
+		graphics_changed.emit()
+		graphics.fill(graphics.level))
+	graphics.closed.connect(func() -> void:
+		graphics.visible = false
+		_panel.visible = true)
 
 	var fov_box := HBoxContainer.new()
 	_fov = HSlider.new()
@@ -184,6 +206,10 @@ func _word(text: String, size: int, colour: Color) -> Label:
 	l.add_theme_color_override("font_color", colour)
 	return l
 
+func open_graphics() -> void:
+	_panel.visible = false
+	graphics.open(_quality.selected)
+
 func open_keys() -> void:
 	_panel.visible = false
 	_paused_label.visible = false
@@ -209,7 +235,7 @@ func sync(quality: int, fov: float, sens: float) -> void:
 	_full.set_pressed_no_signal(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func is_open() -> bool:
-	return _panel.visible or _paused_label.visible or _keys.visible
+	return _panel.visible or _paused_label.visible or _keys.visible or graphics.visible
 
 ## A line under the buttons (whether the game was saved).
 func say(what: String) -> void:
@@ -222,7 +248,7 @@ func open_settings() -> void:
 	_stop()
 
 func toggle_pause() -> void:
-	if _panel.visible or _keys.visible:
+	if _panel.visible or _keys.visible or graphics.visible:
 		return
 	if _paused_label.visible:
 		close()
@@ -237,6 +263,7 @@ func _stop() -> void:
 func close() -> void:
 	_panel.visible = false
 	_keys.visible = false
+	graphics.visible = false
 	_paused_label.visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -244,7 +271,7 @@ func close() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.physical_keycode == KEY_ESCAPE and (_panel.visible or _keys.visible) or e.physical_keycode == KEY_H and _keys.visible:
+	if e.physical_keycode == KEY_ESCAPE and (_panel.visible or _keys.visible or graphics.visible) or e.physical_keycode == KEY_H and _keys.visible:
 		close()
 		get_viewport().set_input_as_handled()
 	elif e.physical_keycode == KEY_P and _paused_label.visible:

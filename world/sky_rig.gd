@@ -73,6 +73,10 @@ func _ready() -> void:
 	env.adjustment_contrast = 1.04
 	var we := WorldEnvironment.new()
 	we.environment = env
+	var effects := CameraEffects.new()
+	Graphics.effects = effects
+	we.compositor = Compositor.new()
+	we.compositor.compositor_effects = [effects]
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
@@ -191,6 +195,7 @@ func update_now() -> void:
 		env.ambient_light_color = fill / ((1.0 - env.ambient_light_sky_contribution) * env.ambient_light_energy)
 		env.fog_density = FOG * (1.0 + 1.2 * grey + 4.0 * rain) + 0.011 * mist * mist
 		env.fog_sky_affect = lerpf(0.25, 0.9, mist)
+	env.tonemap_exposure *= Graphics.brightness
 
 func _point(light: DirectionalLight3D, dir: Vector3) -> void:
 	if dir.length() < 0.001:
