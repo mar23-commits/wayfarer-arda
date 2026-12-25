@@ -491,9 +491,10 @@ func _barrow_cold() -> void:
 	if hero == null or sky == null:
 		return
 	var cap := FallenBarrow.health_max(state.flags, sky.clock.hour)
-	if hero.fighter.health_max != cap:
-		hero.fighter.health_max = cap
-		hero.fighter.health = minf(hero.fighter.health, cap)
+	if hero.ceiling != cap / 100.0:
+		var now := hero.fighter.health
+		hero.ceiling = cap / 100.0
+		hero.fighter.health = minf(now, hero.fighter.health_max)
 		if cap < 100.0 and not _cold_said:
 			_cold_said = true
 			state.apply([{"msg": "Night comes down, and with it the cold of the barrow gold in your pack, creeping into your arms."}])
@@ -1088,6 +1089,11 @@ func _process(_dt: float) -> void:
 		for m in state.messages:
 			hud.say(m, 4.0)
 		state.messages.clear()
+		for l: Array in state.lessons:
+			var sk: Dictionary = Skills.ALL[l[0]]
+			hud.say("%s %d: %s" % [sk.name, l[1], sk.rungs[Skills.RUNGS.find(l[1])]], 7.0)
+			hero.refresh()
+		state.lessons.clear()
 		for e: Dictionary in state.due_echoes():
 			hud.say(String(e.text), 9.0)
 

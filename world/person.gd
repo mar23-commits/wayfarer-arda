@@ -140,6 +140,7 @@ func _ready() -> void:
 		_skel.add_child(_fp_arms)
 		if not look.is_empty():
 			made = HeroLook.new(self, look)
+			_kin()
 		_dress(_skel)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
@@ -165,6 +166,20 @@ static func hair_chains(sk: Skeleton3D) -> Array:
 		if not row.is_empty():
 			out.append(row)
 	return out
+
+## The small peoples' heads and feet are larger beside their bodies than a Man's (core/hero_shape.gd).
+var _frame: KinShape
+func _kin() -> void:
+	if _frame == null:
+		_frame = KinShape.new()
+		_skel.add_child(_frame)
+		_skel.move_child(_frame, 0)      # (before the head is hidden, in the first person's view)
+	_frame.head = float(HeroShape.HEAD_SIZE.get(look.people, 1.0))
+	_frame.feet = float(HeroShape.FOOT_SIZE.get(look.people, 1.0))
+	bare_feet = bool(Skills.people(look.people).get("bare_feet", false))
+	for m: MeshInstance3D in _skel.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh and m.mesh.get_surface_count() > 0 and m.mesh.surface_get_material(0) and PersonLook.garment_of(m.mesh.surface_get_material(0).resource_name) == "boots":
+			m.visible = not bare_feet
 
 var outfit: Outfit             # loose clothes, as cloth
 var sway: Sway                 # long hair
@@ -392,16 +407,67 @@ static func hip_xform() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(194), 0, deg_to_rad(-8))), Vector3(0.17, 0.05, 0.07))
 
 
-func give_sword() -> void:
+func give_sword(shape := "sword") -> void:
 	if _skel == null or sword != null:
 		return
-	sword = WeaponFactory.sword()
+	sword = WeaponFactory.blade(shape)
 	_hand = WeaponFactory.put_in_hand(_skel, Node3D.new())
 	_hip = BoneAttachment3D.new()
 	_hip.bone_name = "Hips"
 	_skel.add_child(_hip)
 	_hip.add_child(sword)
 	sword.transform = hip_xform()
+
+## Another blade in place of this one, in the hand or at the hip as it was.
+func change_blade(shape: String) -> void:
+	if sword == null or sword.get_meta("shape", "") == shape:
+		return
+	var at := sword.get_parent()
+	var xf := sword.transform
+	sword.free()
+	sword = WeaponFactory.blade(shape)
+	at.add_child(sword)
+	sword.transform = xf
+
+func change_bow(size: float, wood: Color) -> void:
+	if bow == null:
+		return
+	_bow_size = size
+	WeaponFactory.stain(bow, wood)
+	bow.transform = _bow_at(is_bow_out())
+
+var _bow_size := 1.0
+func _bow_at(out: bool) -> Transform3D:
+	return (WeaponFactory.BOW_XFORM() if out else BACK_XFORM).scaled_local(Vector3(1.0, _bow_size, 1.0))
+
+## The shield: on the left arm while the blade is out, else on the back.
+var shield: Node3D
+var _arm_at: BoneAttachment3D
+func give_shield(made_one: Node3D) -> void:
+	if shield:
+		shield.free()
+	shield = made_one
+	if shield == null or _skel == null:
+		return
+	if _arm_at == null:
+		_arm_at = BoneAttachment3D.new()
+		_arm_at.bone_name = "LeftForeArm"
+		_skel.add_child(_arm_at)
+	if _shield_back == null:
+		_shield_back = BoneAttachment3D.new()
+		_shield_back.bone_name = "Spine1"
+		_skel.add_child(_shield_back)
+	_shield_back.add_child(shield)
+	_carry_shield()
+
+var _shield_back: BoneAttachment3D
+func _carry_shield() -> void:
+	if shield == null:
+		return
+	var on_arm := is_drawn()
+	shield.get_parent().remove_child(shield)
+	(_arm_at if on_arm else _shield_back).add_child(shield)
+	shield.transform = WeaponFactory.SHIELD_ARM if on_arm else WeaponFactory.SHIELD_BACK
 
 func set_drawn(drawn: bool) -> void:
 	if sword == null:
@@ -415,6 +481,7 @@ func set_drawn(drawn: bool) -> void:
 	else:
 		_hip.add_child(sword)
 		sword.transform = hip_xform()
+	_carry_shield()
 	stance = "guard" if drawn else ""
 
 func is_drawn() -> bool:
@@ -424,7 +491,7 @@ func is_drawn() -> bool:
 func blade_tip() -> Vector3:
 	if sword == null:
 		return global_position + Vector3(0, 1.4, 0)
-	return sword.global_transform * Vector3(0, WeaponFactory.GRIP * 0.5 + WeaponFactory.BLADE_LENGTH * 0.85, 0)
+	return sword.global_transform * Vector3(0, float(sword.get_meta("tip", WeaponFactory.GRIP * 0.5 + WeaponFactory.BLADE_LENGTH * 0.85)), 0)
 
 ## A Shirriff's cap: a small round felt cap with a feather stuck in its band (the Shirriffs'
 ## only uniform). On the head bone, so it moves with the head.
@@ -511,12 +578,12 @@ func set_bow_out(out: bool) -> void:
 	bow.get_parent().remove_child(bow)
 	if out:
 		_left_hand.add_child(bow)
-		bow.transform = WeaponFactory.BOW_XFORM()
+		bow.transform = _bow_at(true)
 		if is_drawn():
 			set_drawn(false)
 	else:
 		_back.add_child(bow)
-		bow.transform = BACK_XFORM
+		bow.transform = _bow_at(false)
 	stance = "bow" if out else ("guard" if is_drawn() else "")
 
 func is_bow_out() -> bool:

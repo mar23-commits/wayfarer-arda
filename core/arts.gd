@@ -18,16 +18,24 @@ const ARTS := {
 		"range": 20.0, "for": 8.0},
 	"hush": {"name": "Hush", "cost": 15.0, "cooldown": 25.0, "kind": "hush",
 		"for": 15.0, "mult": 0.4},
+	"staunch": {"name": "Song of Staunchness", "cost": 35.0, "cooldown": 40.0, "kind": "ward",
+		"for": 15.0, "turns": 0.35, "rung": 1},
+	"command": {"name": "Word of Command", "cost": 45.0, "cooldown": 45.0, "kind": "command",
+		"range": 9.0, "rung": 3},
 }
 const KEYS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="]
+## Arts with a `rung` are learnt: they come to the hand when Lore reaches that rung (core/skills.gd).
 const DEFAULT_SLOTS := ["heal_song", "kindle", "beast_cry", "hush", "", "", "", "", "", "", "", ""]
 
 var slots: Array = DEFAULT_SLOTS.duplicate()
 var spirit := SPIRIT_MAX
+var spirit_max := SPIRIT_MAX      # with one's people and lore (core/prowess.gd)
+var regen := SPIRIT_REGEN
+var rest := 1.0                   # how long the arts rest, beside their own time
 var _cool := {}                  # art id -> seconds left
 
 func update(dt: float) -> void:
-	spirit = minf(SPIRIT_MAX, spirit + SPIRIT_REGEN * dt)
+	spirit = minf(spirit_max, spirit + regen * dt)
 	for k in _cool.keys():
 		_cool[k] = maxf(0.0, float(_cool[k]) - dt)
 
@@ -57,8 +65,16 @@ func use(slot: int) -> String:
 		return ""
 	var id: String = slots[slot]
 	spirit -= float(ARTS[id].cost)
-	_cool[id] = float(ARTS[id].cooldown)
+	_cool[id] = float(ARTS[id].cooldown) * rest
 	return id
+
+## Puts every art that this much lore has learnt in the first free slot.
+func learn(skills: Dictionary) -> void:
+	for id: String in ARTS:
+		if ARTS[id].has("rung") and Skills.has(skills, "lore", int(ARTS[id].rung)) and not slots.has(id):
+			var free := slots.find("")
+			if free >= 0:
+				slots[free] = id
 
 static func slot_for_key(key: String) -> int:
 	return KEYS.find(key)

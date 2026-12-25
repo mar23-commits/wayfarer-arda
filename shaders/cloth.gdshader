@@ -24,6 +24,8 @@ uniform float scale = 1.0;
 
 uniform vec3 dye : source_color = vec3(1.0);
 uniform vec3 lining : source_color = vec3(1.0);
+uniform float finer = 1.0;       // how much closer the stuff is woven than cloth
+uniform float metal = 0.0;       // mail
 uniform sampler2D weave : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D weave_nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D weave_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -171,7 +173,7 @@ void vertex() {
 	NORMAL = inner > 0.5 ? -n : n;
 	TANGENT = normalize(tu);
 	BINORMAL = normalize(cross(NORMAL, TANGENT));
-	UV = vec2(across * metres.x, down * metres.y) / 0.35;
+	UV = vec2(across * metres.x, down * metres.y) / 0.35 * finer;
 }
 
 void fragment() {
@@ -180,5 +182,6 @@ void fragment() {
 	NORMAL_MAP = texture(weave_nor, UV).xyz;
 	ROUGHNESS = texture(weave_rough, UV).g;
 	SPECULAR = 0.3;
+	METALLIC = metal;
 	AO = mix(1.0, 0.75, inner);
 }

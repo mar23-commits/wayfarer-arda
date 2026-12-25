@@ -1,0 +1,52 @@
+{
+ "gender": 0.0,
+ "age": 0.52,
+ "muscle": 0.55,
+ "weight": 0.45,
+ "height": 0.55,
+ "proportions": 0.7,
+ "caucasian": 1.0,
+ "african": 0.0,
+ "asian": 0.0,
+ "skin": "young_caucasian_female",
+ "hair": "braid01",
+ "eyebrows": "eyebrow004",
+ "clothes": {
+  "tunic": "rough_linen",
+  "breeches": "poly_wool_herringbone",
+  "boots": "none",
+  "belt": "fabric_leather_02",
+  "hem": "thigh",
+  "cloak": "wool_boucle",
+  "hood": "down",
+  "pouch": true,
+  "knife": true
+ },
+ "eye_color": "green",
+ "targets": {
+  "head/head-oval.target.gz": 0.5,
+  "cheek/l-cheek-bones-incr.target.gz": 0.3,
+  "cheek/r-cheek-bones-incr.target.gz": 0.31,
+  "nose/nose-scale-vert-incr.target.gz": 0.1,
+  "nose/nose-point-width-decr.target.gz": 0.2,
+  "chin/chin-prominent-incr.target.gz": 0.12,
+  "mouth/mouth-angles-up.target.gz": 0.12,
+  "eyes/l-eye-bag-decr.target.gz": 0.2,
+  "eyes/r-eye-bag-decr.target.gz": 0.21,
+  "torso/measure-shoulder-dist-incr.target.gz": 0.08
+ },
+ "complexion": {
+  "tint": [
+   0.95,
+   0.89,
+   0.83
+  ],
+  "ruddy": 0.8
+ },
+ "animations": false,
+ "skin_detail": false,
+ "only": [
+  "Human_export",
+  "Breeches"
+ ]
+}

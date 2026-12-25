@@ -43,6 +43,8 @@ func _init(who: Person, d: Dictionary) -> void:
 	person = who
 	_of = _file(d.body)
 	_head_at = (_of.head.at as PackedVector3Array).duplicate()
+	if Skills.people(d.get("people", "men")).get("bare_feet", false):
+		_go_bare(d.body)
 	for m: MeshInstance3D in who.skeleton().find_children("*", "MeshInstance3D", true, false):
 		var stuff := m.mesh.surface_get_material(0)
 		if _of.parts.has(String(m.name)):
@@ -54,6 +56,27 @@ func _init(who: Person, d: Dictionary) -> void:
 	change(d, false)
 	cut = _cut_now()
 	_stale = false
+
+## The skin and the breeches of one who wears no boots, in place of the model's own.
+func _go_bare(body: String) -> void:
+	var theirs := (load(PIECES.path_join("bare_%s.glb" % body)) as PackedScene).instantiate()
+	var points: Dictionary = _file("bare_" + body).parts
+	_of = _of.duplicate()
+	_of.parts = _of.parts.duplicate()
+	for m: MeshInstance3D in theirs.find_children("*", "MeshInstance3D", true, false):
+		var on: MeshInstance3D = person.skeleton().get_node(String(m.name))
+		var stuff := on.get_surface_override_material(0)
+		var named := on.mesh.surface_get_material(0)
+		on.mesh = m.mesh.duplicate()
+		on.mesh.surface_set_material(0, named)
+		on.skin = m.skin
+		on.set_surface_override_material(0, stuff)
+		_of.parts[String(m.name)] = points[String(m.name)]
+	theirs.free()
+
+## Whether the other can be made of this one without a new model.
+static func same_model(a: Dictionary, b: Dictionary) -> bool:
+	return a.get("body", "man") == b.get("body", "man") and Skills.people(a.get("people", "men")).get("bare_feet", false) == Skills.people(b.get("people", "men")).get("bare_feet", false)
 
 ## Everything as `d` has it. Only what has changed is worked on.
 func change(d: Dictionary, dress := true) -> void:
@@ -73,6 +96,9 @@ func change(d: Dictionary, dress := true) -> void:
 			_fit(slot)
 	_colour(was)
 	person.scale = Vector3.ONE * HeroShape.tall(d)
+	if not was.is_empty() and was.get("people", "men") != d.get("people", "men"):
+		person.look = d
+		person._kin()
 	if not was.is_empty() and was.wears_cloak != d.wears_cloak and dress:
 		person.dress()
 	_stale = _stale or moved.body
@@ -267,9 +293,13 @@ func _colour(was: Dictionary) -> void:
 			m.visible = look.wears_cloak
 		if String(m.name) == "ShirtCollar":      # (a full beard lies over it)
 			m.visible = look.beard in ["", "beard_moustache"]
+	if person.tints.has("armour"):      # (what is worn over it stays: world/gear_look.gd)
+		tints["armour"] = person.tints.armour
 	person.tints = tints
 	if person.outfit and dyed:
 		person.outfit.dye(tints)
+	if dyed:
+		GearLook.stuff(person, tints.get("armour", {}))
 
 static var _skins := {}
 ## The skin of one of the people of the game: [colour, bumps, shine].

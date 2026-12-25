@@ -9,6 +9,8 @@ Run with Blender's Python (as make_person.py, docs/STATUS.md), once for each bod
 the game with tools/bake_looks.gd:
   make_morphs.py -- tools/people/specs/hero.json assets/people/hero.glb out/man
   make_morphs.py -- tools/people/specs/heroine.json assets/people/heroine.glb out/woman
+  the same for bare_man and bare_woman (specs/bare_*.json built by make_person.py: skin and breeches of one who
+  goes barefoot; the skin's pictures are taken out of the file, the game lays the hero's own on)
   make_morphs.py -- tools/people/specs/hero.json pieces assets/people/pieces out/pieces
 """
 import ast, bpy, glob, gzip, importlib, json, os, sys
@@ -53,6 +55,8 @@ BODY = [
     ("buttocks/buttocks-volume-decr", "buttocks/buttocks-volume-incr"),
 ]
 # The whole body's own sliders: [name, MakeHuman's setting, its least and most].
+# The tips of the ears, for hobbits and Elves (not among the axes the townsfolk are drawn on).
+TIPS = [("ears/{s}-ear-shape-round", "ears/{s}-ear-shape-pointed")]
 WHOLE = [("weight", "weight", 0.12, 1.0), ("muscle", "muscle", 0.15, 1.0), ("age", "age", 0.5, 0.97), ("bust", "cupsize", 0.15, 0.85)]
 JOINTS = {"LeftArm": "l-shoulder", "LeftForeArm": "l-elbow", "LeftHand": "l-hand", "LeftUpLeg": "l-upper-leg", "LeftLeg": "l-knee",
           "LeftFoot": "l-ankle", "LeftToeBase": "l-toe-3-1", "LThumb": "l-finger-1-1", "LeftFingerBase": "l-hand-3", "LeftHandFinger1": "l-finger-2-1",
@@ -145,7 +149,7 @@ class Body:
 def ends(body):
     """Every slider's two ends: {name: how each point of the base moves}."""
     out = {}
-    for neg, pos in FACE_AXES + BODY:
+    for neg, pos in FACE_AXES + TIPS + BODY:
         if neg in LEFT_OUT:
             continue
         for rel in (neg, pos):

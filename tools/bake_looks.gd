@@ -10,7 +10,8 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	var from: String = OS.get_cmdline_user_args()[0]
 	for body: String in HeroShape.BODIES:
-		_body(from.path_join(body), body)
+		_body(from.path_join(body), body, HeroShape.BODIES[body].model)
+		_body(from.path_join("bare_" + body), "bare_" + body, HeroLook.PIECES.path_join("bare_%s.glb" % body))      # (hobbits' bare feet)
 	_pieces(from.path_join("pieces"))
 	quit()
 
@@ -80,9 +81,9 @@ func _mesh_of(root: Node, called: String) -> MeshInstance3D:
 			return m
 	return null
 
-func _body(path: String, body: String) -> void:
+func _body(path: String, body: String, of: String) -> void:
 	_open(path)
-	var model := (load(HeroShape.BODIES[body].model) as PackedScene).instantiate()
+	var model := (load(of) as PackedScene).instantiate()
 	var look := {"parts": {}, "head": {"at": _points("head/at"), "ends": {}}, "bones": {}, "now": _head.now, "ends": _head.ends}
 	for e: String in _head.bones:
 		look.bones[e] = {}

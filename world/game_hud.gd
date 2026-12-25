@@ -156,16 +156,16 @@ func _process(dt: float) -> void:
 		return
 	var f := hero.fighter
 	# Bars: Breath and Health fade in when not full or in a fight; Spirit shows with them.
-	var calm := f.health >= f.health_max and f.breath >= Fighter.BREATH_MAX and f.act == Fighter.Act.IDLE \
-		and hero.arts.spirit >= Arts.SPIRIT_MAX and not (director and director.any_fighting())
+	var calm := f.health >= f.health_max and f.breath >= f.breath_max and f.act == Fighter.Act.IDLE \
+		and hero.arts.spirit >= hero.arts.spirit_max and not (director and director.any_fighting())
 	_bars_alpha = move_toward(_bars_alpha, 0.0 if calm else 1.0, dt * (0.7 if calm else 4.0))
 	_bars.modulate.a = _bars_alpha
 	_health_text.modulate.a = _bars_alpha
-	_breath.max_value = Fighter.BREATH_MAX
+	_breath.max_value = f.breath_max
 	_breath.value = f.breath
 	_health.max_value = f.health_max
 	_health.value = f.health
-	_spirit.max_value = Arts.SPIRIT_MAX
+	_spirit.max_value = hero.arts.spirit_max
 	_spirit.value = hero.arts.spirit
 	for b in [_breath, _health, _spirit]:
 		b.queue_redraw()

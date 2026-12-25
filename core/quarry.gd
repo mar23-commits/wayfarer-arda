@@ -64,6 +64,8 @@ const MEALS := {
 	"roast_boar": {"name": "roast boar", "heal": 50.0, "fed": 420.0},
 	"roast_goat": {"name": "roast goat", "heal": 30.0, "fed": 300.0},
 	"stewed_coney": {"name": "stewed coney", "heal": 25.0, "fed": 240.0},
+	"pasty": {"name": "a mutton pasty", "heal": 22.0, "fed": 180.0}, "loaf": {"name": "brown bread", "heal": 12.0, "fed": 60.0},
+	"cheese": {"name": "cheese", "heal": 10.0, "fed": 60.0}, "pears": {"name": "pears", "heal": 8.0, "fed": 60.0},
 }
 const FED_BREATH := 1.6         # breath regains this much faster while fed
 const ITEM_NAMES := {

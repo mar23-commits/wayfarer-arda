@@ -68,7 +68,7 @@ func step(dt: float, dir: Vector3, speed: float) -> void:
 		speed = 0.0
 	else:
 		var toll := Waters.toll(speed, h.fighter.breath)
-		h.fighter.breath = clampf(h.fighter.breath + float(toll.breath) * dt, 0.0, Fighter.BREATH_MAX)
+		h.fighter.breath = clampf(h.fighter.breath + float(toll.breath) * (h.prowess.swim_cost() if float(toll.breath) < 0.0 else 1.0) * dt, 0.0, h.fighter.breath_max)
 		h.fighter.rest()
 		if float(toll.health) > 0.0:
 			_under += dt

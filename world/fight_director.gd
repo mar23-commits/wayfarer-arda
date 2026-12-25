@@ -131,6 +131,33 @@ func any_fighting() -> bool:
 			return true
 	return false
 
+## What a blow or an arrow that told has taught the hero.
+func _taught(f: Node3D, r: Dictionary, skill: String, unseen: bool, heavy := false) -> void:
+	if not r.hit:
+		return
+	hero.learn(skill, Skills.LEARN.arrow_hit if skill == "bow" else Skills.LEARN.heavy_hit if heavy else Skills.LEARN.hit)
+	if unseen:
+		hero.learn("stealth", Skills.LEARN.unseen_blow)
+	if f.is_down():
+		hero.learn(skill, Skills.LEARN.felled)
+
+## Whether anyone who has not seen the hero is near enough to learn stealth by.
+func unaware_near(p: Vector3) -> bool:
+	for f in foes + game:
+		if is_instance_valid(f) and f.visible and not f.is_down() and not f.alerted and f.global_position.distance_to(p) < 25.0:
+			return true
+	return false
+
+## Foes harden with the hero (spec section 7): once, when they first take notice.
+func _harden(f: Node3D) -> void:
+	if f.has_meta("hardened"):
+		return
+	f.set_meta("hardened", true)
+	var k := Skills.foe_health(hero.state.skills)
+	f.fighter.health_max *= k
+	f.fighter.health *= k
+	f.fighter.weapon_damage *= Skills.foe_harm(hero.state.skills)
+
 func _far(f: Node3D) -> float:
 	return Vector2(f.position.x - hero.position.x, f.position.z - hero.position.z).length()
 
@@ -195,6 +222,8 @@ func _physics_process(dt: float) -> void:
 	for f in foes:
 		if not f.is_inside_tree():
 			continue
+		if f.alerted and not f.is_down():
+			_harden(f)
 		if f is Wolf:
 			var p: int = f.get_meta("prey", Prey.HERO)
 			if p >= 0 and p < allies.size():
@@ -210,7 +239,7 @@ func _physics_process(dt: float) -> void:
 			foes.erase(f)
 			turns.release(f.id)
 			f.queue_free()
-	var quiet: float = hero.quiet() if hero.has_method("quiet") else 1.0
+	var quiet: float = hero.quiet(true) if hero.has_method("quiet") else 1.0
 	for g in game:
 		if is_instance_valid(g) and g.is_inside_tree():
 			g.think(dt, hero, hero.sneaking, quiet)
@@ -228,10 +257,18 @@ func _physics_process(dt: float) -> void:
 				continue
 			var mounted: bool = hero.riding
 			if Riding.strikes(hp, fwd, f.ground_pos()) if mounted else Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
-				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage * (Riding.weight(hero.steed.speed) if mounted else 1.0), not f.alerted and hero.sneaking)
+				var unseen: bool = not f.alerted and hero.sneaking
+				var heavy: bool = hero.fighter.blow != Fighter.Blow.QUICK
+				var harm := hero.fighter.weapon_damage * (Riding.weight(hero.steed.speed) if mounted else 1.0) * (hero.prowess.unseen_blow() if unseen else 1.0)
+				if Skills.has(hero.state.skills, "blades", 4) and f.fighter.health >= f.fighter.health_max:
+					harm *= 1.5
+				var r: Dictionary = f.fighter.receive(hero.fighter.blow, harm, unseen)
 				if r.attacker_staggers:
 					hero.on_staggered()
+				elif r.blocked and heavy and Skills.has(hero.state.skills, "blades", 3):
+					f.stagger()
 				f.react(r)
+				_taught(f, r, "blades", unseen, heavy)
 		for g in game:
 			if is_instance_valid(g) and not g.is_down() and (Riding.strikes(hp, fwd, g.ground_pos()) if hero.riding else Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3)):
 				g.react(g.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not g.alerted and hero.sneaking))
