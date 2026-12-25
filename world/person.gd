@@ -141,6 +141,10 @@ const SPRING := {
 	"Cloak": {"stiffness": 2.5, "drag": 0.6, "gravity": 0.9, "radius": 0.07},
 }
 
+## What a cloak lies over: [bone, radius, length].
+const OVER_CLOAK := [["LeftUpLeg", 0.1, 0.5], ["RightUpLeg", 0.1, 0.5], ["LeftLeg", 0.08, 0.46], ["RightLeg", 0.08, 0.46],
+	["LeftArm", 0.055, 0.28], ["RightArm", 0.055, 0.28], ["LeftForeArm", 0.05, 0.3], ["RightForeArm", 0.05, 0.3], ["Spine1", 0.13, 0.32]]
+
 static func spring_chains(sk: Skeleton3D) -> Array:
 	var out: Array = []   # [prefix, root bone, end bone]
 	for i in sk.get_bone_count():
@@ -194,7 +198,6 @@ func _add_springs(sk: Skeleton3D) -> void:
 	sk.add_child(sim)
 	_springs = sim
 	sim.setting_count = chains.size()
-	var has_skirt := false
 	for i in chains.size():
 		var c: Array = chains[i]
 		var cfg: Dictionary = SPRING[c[0]]
@@ -208,29 +211,30 @@ func _add_springs(sk: Skeleton3D) -> void:
 		sim.set_radius(i, cfg.radius)
 		sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
 		sim.set_center_node(i, sim.get_path_to(self))
-		if c[0] == "Skirt" or c[0] == "Cloak":
-			has_skirt = true
-	# The legs push the skirt and the cloak; the head and shoulders keep hair outside the body.
-	var colliders := [["LeftUpLeg", 0.12, 0.5], ["RightUpLeg", 0.12, 0.5], ["LeftLeg", 0.1, 0.46], ["RightLeg", 0.1, 0.46]] if has_skirt else []
-	if chains.any(func(c): return c[0] == "Cloak"):      # and the arms are under it, not through it
-		colliders += [["LeftArm", 0.055, 0.28], ["RightArm", 0.055, 0.28]]
-	colliders += [["Spine1", 0.13, 0.32], ["Head", 0.1, 0.12]]
-	for c: Array in colliders:
-		if sk.find_bone(c[0]) < 0:
-			continue
-		var cap := SpringBoneCollisionCapsule3D.new()
-		cap.bone_name = c[0]
-		cap.radius = c[1]
-		cap.height = c[2]
-		# Capsules lie along the bone (bones point along +Y).
-		cap.position_offset = Vector3(0, c[2] * 0.5, 0)
-		sim.add_child(cap)
+	# What each kind of cloth is kept off. A cloak is worn over the arms and legs. A skirt is kept off the
+	# legs by SkirtRoom, which gives it no more than it needs, and hair was cut to lie on the back: pushed
+	# by the body's capsules, skirts stood out like pumpkins and long hair like a board (seen 25 Dec 2026).
+	if chains.any(func(c): return c[0] == "Cloak"):
+		for c: Array in OVER_CLOAK:
+			if sk.find_bone(c[0]) < 0:
+				continue
+			var cap := SpringBoneCollisionCapsule3D.new()
+			cap.name = "Under_" + String(c[0])
+			cap.bone_name = c[0]
+			cap.radius = c[1]
+			cap.height = c[2]
+			# Capsules lie along the bone (bones point along +Y).
+			cap.position_offset = Vector3(0, c[2] * 0.5, 0)
+			sim.add_child(cap)
+	var cloaked := chains.any(func(c): return c[0] == "Cloak")
 	for i in chains.size():
-		sim.set_enable_all_child_collisions(i, true)
+		sim.set_enable_all_child_collisions(i, chains[i][0] == "Cloak")
+		if cloaked and chains[i][0] == "Hair":      # long hair is worn under the cloak, not half through it
+			sim.set_gravity_direction(i, Vector3(0.0, -1.0, -0.4).normalized())
 	if chains.any(func(c): return c[0] == "Skirt"):
 		var room := SkirtRoom.new()
 		room.name = "SkirtRoom"
-		room.set_up(sk)
+		room.set_up(sk, Steady.cloth_of(model_path))
 		_room = room
 		sk.add_child(room)
 

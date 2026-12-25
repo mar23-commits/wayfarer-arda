@@ -18,7 +18,7 @@ func _init() -> void:
 	we.environment = env
 	root.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-35, 30, 0)
+	sun.rotation_degrees = Vector3(-35, 30 if OS.get_environment("SUN") == "" else float(OS.get_environment("SUN")), 0)
 	sun.light_energy = 2.0
 	sun.shadow_enabled = true
 	root.add_child(sun)
@@ -42,6 +42,10 @@ func _init() -> void:
 	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
 	var t := 0.0
 	var dt := 1.0 / 60.0
+	await process_frame
+	if OS.get_environment("HIDE") != "":   # look under a cloak: HIDE=Cloak
+		for m in p.find_children(OS.get_environment("HIDE") + "*", "MeshInstance3D", true, false):
+			m.visible = false
 	RenderingServer.render_loop_enabled = false
 	while t < secs:
 		p.animate(dt, speed, false, true)

@@ -19,7 +19,11 @@ func _init() -> void:
 			for k in ap.get_animation_list():
 				if k.get_file() == clip:
 					clips[clip] = ap.get_animation(k)
-		ResourceSaver.save(Steady.library(sk, clips), Steady.path_of(files[i]), ResourceSaver.FLAG_COMPRESS)
+		var lib := Steady.library(sk, clips)
+		lib.set_meta("cloth", SkirtRoom.measure(model, sk))
+		if OS.get_environment("SAY") != "":
+			print(lib.get_meta("cloth"))
+		ResourceSaver.save(lib, Steady.path_of(files[i]), ResourceSaver.FLAG_COMPRESS)
 		print(files[i], " ", clips.keys())
 		model.free()
 	quit()

@@ -41,8 +41,9 @@ func _init() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	root.add_child(cam)
-	cam.position = Vector3(x * 0.5, 1.0 + x * 0.3, x * 1.25)
-	cam.look_at(Vector3(x * 0.5, 0.5, 0))
+	await process_frame
+	cam.position = Vector3(x * 0.5, (1.0 if x > 5.0 else 0.5) + x * 0.3, x * (1.25 if x > 5.0 else 0.8))
+	cam.look_at(Vector3(x * 0.5, 0.5 if x > 5.0 else 0.15, 0))
 	for i in 4:
 		await process_frame
 	get_root().get_texture().get_image().save_png(a[1 - 1])

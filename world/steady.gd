@@ -15,6 +15,7 @@ const GAITS := ["walk", "jog", "run", "sprint", "sneak"]
 const FPS := 30.0
 const SWAY_MOST := 0.035       # metres, for a grown body: the hips to either side
 const STAND_SECS := 16.0
+const DROP := 11.0             # degrees the shoulders are let down, standing and going
 
 static func path_of(model_path: String) -> String:
 	return "res://world/data/moves/%s.res" % model_path.get_file().get_basename()
@@ -38,9 +39,12 @@ static func stand(sk: Skeleton3D, old: Animation) -> Animation:
 	var elbow := sk.get_bone_global_rest(sk.find_bone("LeftForeArm")).origin
 	var wrist := sk.get_bone_global_rest(sk.find_bone("LeftHand")).origin
 	var long := (elbow - arm).length() + (wrist - elbow).length()
+	# (where the let-down shoulder is)
+	var collar := sk.get_bone_global_rest(sk.find_bone("LeftShoulder")).origin
+	arm = collar + WorkMoves.shoulder_drop("Left", DROP) * (arm - collar)
 	var hang := Vector3(arm.x + 0.045 * k, arm.y - long * 0.955, arm.z + 0.045 * k) / k
 	var right := hang * Vector3(-1, 1, 1)
-	var m := {"secs": STAND_SECS, "breath": 0.9, "keys": [
+	var m := {"secs": STAND_SECS, "breath": 0.9, "drop": DROP, "keys": [
 		[0.0, {"L": hang, "R": right, "bend": 0.5, "look": 0.0, "turn": 0.0, "elbow": 0.12,
 			"FL": Vector3(wide, ankle.y / k, ankle.z / k + 0.02), "FR": Vector3(-wide, ankle.y / k, ankle.z / k - 0.02), "hips": Vector3(0.016, -0.014, 0.0)}],
 		[0.2, {"turn": 5.0, "look": -1.0}],
@@ -84,6 +88,9 @@ static func even(sk: Skeleton3D, old: Animation) -> Animation:
 		var b := sk.find_bone(String(path.get_concatenated_subnames()))
 		if b >= 0 and not b in bones:
 			bones.append(b)
+	for side_: String in ["LeftShoulder", "RightShoulder"]:
+		if not sk.find_bone(side_) in bones:
+			bones.append(sk.find_bone(side_))
 	for b: int in bones.duplicate():      # (a bone that was only keyed on one side)
 		var o := sk.find_bone(_other(sk.get_bone_name(b)))
 		if not o in bones:
@@ -103,6 +110,9 @@ static func even(sk: Skeleton3D, old: Animation) -> Animation:
 		local[bones[0]] = Transform3D(Basis(), Vector3(0.0, at.y, at.z))
 		for i in bones.size():
 			var q: Quaternion = (a[0][i] as Quaternion).slerp(_mirror(b[0][pair[i]]), 0.5)
+			var called := sk.get_bone_name(bones[i])
+			if called.ends_with("Shoulder"):
+				q = WorkMoves.shoulder_drop(called.trim_suffix("Shoulder"), DROP) * q
 			WorkMoves._set_global(sk, local, bones[i], Basis(q) * sk.get_bone_global_rest(bones[i]).basis.orthonormalized())
 		poses.append(local)
 		var l := WorkMoves._global(sk, local, sk.find_bone("LeftFoot")).origin
@@ -151,6 +161,11 @@ static func even(sk: Skeleton3D, old: Animation) -> Animation:
 		for i in bones.size():
 			out.rotation_track_insert_key(tracks[i], t, (local[bones[i]] as Transform3D).basis.get_rotation_quaternion())
 	return out
+
+## How far the skirt's cloth lies outside its bones (SkirtRoom.measure).
+static func cloth_of(model_path: String) -> Array:
+	var file := path_of(model_path)
+	return (load(file) as AnimationLibrary).get_meta("cloth", []) if ResourceLoader.exists(file) else []
 
 ## In place of the captures, for every person of a model (they share the clips).
 static func put(p: AnimationPlayer, model_path: String) -> void:

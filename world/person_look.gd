@@ -133,6 +133,9 @@ static func fix(m: BaseMaterial3D, tints: Dictionary) -> BaseMaterial3D:
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out.roughness = 1.0
 			var g := garment_of(m.resource_name)
+			if g == "cloak":      # let out a little: a sleeve or robe moving under it showed through in patches
+				out.grow = true
+				out.grow_amount = 0.018
 			if tints.has(g):
 				out.albedo_color = tints[g]
 			elif g == "trim" and tints.has("tunic"):

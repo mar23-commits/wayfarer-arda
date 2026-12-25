@@ -98,16 +98,14 @@ static func mesh(kind: String) -> ArrayMesh:
 	rng.seed = kind.hash()
 	match kind:
 		"cabbage":
-			for ring in 3:
-				var n: int = [7, 6, 4][ring]
+			# A tight pale head, wrapped in leaves that open out round it, wide and ruffled at the rim.
+			_heart(st, Vector3(0, 0.1, 0), 0.088, Color(0.4, 0.52, 0.29))
+			for ring in 2:
+				var n: int = [6, 5][ring]
 				for i in n:
-					var a := TAU * (i + ring * 0.4) / n + rng.randf_range(-0.15, 0.15)
-					var out := Vector3(cos(a), 0, sin(a))
-					var green := Color(0.23, 0.34, 0.2).lerp(Color(0.45, 0.56, 0.32), ring / 2.0)
-					var r: float = [0.24, 0.17, 0.1][ring]
-					var h: float = [0.09, 0.15, 0.2][ring]
-					# out and up, then the edge turned over
-					_leaf(st, [Vector3.ZERO, out * r * 0.55 + Vector3.UP * h * 0.55, out * r + Vector3.UP * h, out * r * (1.12 if ring < 2 else 0.7) + Vector3.UP * h * (0.9 if ring < 2 else 1.15)], [0.03, 0.09, 0.1, 0.045], green)
+					var a := TAU * (i + ring * 0.5) / n + rng.randf_range(-0.15, 0.15)
+					_broad_leaf(st, a, [0.25, 0.165][ring] * rng.randf_range(0.88, 1.1), [0.07, 0.16][ring] * rng.randf_range(0.85, 1.15), [0.125, 0.105][ring],
+						[Color(0.2, 0.32, 0.22), Color(0.3, 0.43, 0.27)][ring], rng.randf() * TAU)
 		"leek":
 			for i in 7:
 				var a := TAU * i / 7.0 + rng.randf_range(-0.3, 0.3)
@@ -172,6 +170,46 @@ static func mesh(kind: String) -> ArrayMesh:
 	out_mesh.surface_set_material(0, m)
 	_meshes[kind] = out_mesh
 	return out_mesh
+
+## A cabbage's heart: a ball a little flattened, creased where one leaf wraps over the next.
+static func _heart(st: SurfaceTool, at: Vector3, r: float, c: Color) -> void:
+	const ROUND := 9
+	const UP := 4
+	var point := func(i: int, j: int) -> Vector3:
+		var a := TAU * i / ROUND
+		var b := lerpf(-0.6, PI * 0.5, float(j) / UP)
+		return Vector3(cos(a) * cos(b), sin(b) * 0.9, sin(a) * cos(b)) * r * (1.0 + 0.07 * sin(a * 3.0 + b * 2.4))
+	for j in UP:
+		for i in ROUND:
+			for k: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+				var v: Vector3 = point.call(k.x, k.y)
+				st.set_normal(v.normalized())
+				st.set_color(c.darkened(0.3 * (1.0 - float(k.y) / UP)).lightened(0.09 * float(k.x % 3)))
+				st.add_vertex(at + v)
+
+## A wide leaf from the foot of the plant, `long` out and `high` up, hollowed along its rib and wavy at the rim.
+static func _broad_leaf(st: SurfaceTool, a: float, long: float, high: float, wide: float, c: Color, wave: float) -> void:
+	const ALONG := 4
+	const ACROSS := 4
+	var out := Vector3(cos(a), 0, sin(a))
+	var side := Vector3(-out.z, 0, out.x)
+	var point := func(i: int, j: int) -> Vector3:
+		var t := float(i) / ALONG
+		var s := float(j) / ACROSS * 2.0 - 1.0
+		var w: float = wide * sin(PI * (0.14 + 0.72 * t)) * (1.0 - 0.25 * t * t)
+		# up beside the head, then over and down towards the tip
+		var up := high * (sin(PI * 0.62 * t) / sin(PI * 0.62 * 0.8)) + absf(s) * 0.045 * t
+		var rim := 0.016 * t * sin(wave + s * 5.0 + t * 7.0) * (0.3 + absf(s))
+		return out * (long * (t - 0.12 * absf(s) * t)) + side * w * s + Vector3.UP * (up + rim + 0.012)
+	for i in ALONG:
+		for j in ACROSS:
+			for k: Vector2i in [Vector2i(i, j), Vector2i(i, j + 1), Vector2i(i + 1, j + 1), Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i + 1, j)]:
+				var here: Vector3 = point.call(k.x, k.y)
+				var nor: Vector3 = ((point.call(k.x + 1, k.y) as Vector3) - point.call(k.x - 1, k.y)).cross((point.call(k.x, k.y + 1) as Vector3) - point.call(k.x, k.y - 1)).normalized()
+				st.set_normal((nor if nor.y > 0.0 else -nor).lerp(Vector3.UP, 0.25).normalized())
+				var rib := 1.0 - absf(float(k.y) / ACROSS * 2.0 - 1.0)
+				st.set_color(c.lightened(0.16 if rib > 0.9 else 0.04 + 0.08 * float(k.x) / ALONG))
+				st.add_vertex(here)
 
 ## A leaf along a line of points, so wide at each, a little lighter to its tip.
 static func _leaf(st: SurfaceTool, line: Array, wide: Array, c: Color) -> void:

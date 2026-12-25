@@ -154,7 +154,7 @@ const MOVES := {
 	# On the move: the arms hold something while the legs walk. A tool's way is the body's.
 	"carry_pails": {"base": "walk", "fist": true, "keys": [[0.0, {"L": Vector3(0.36, 0.76, 0.06), "R": Vector3(-0.36, 0.76, 0.06), "tool": Vector3(0.0, 0.0, 1.0), "elbow": 0.4}]]},
 	"carry_basket": {"base": "walk", "keys": [[0.0, {"L": Vector3(0.17, 0.98, 0.3), "R": Vector3(-0.17, 0.98, 0.3), "elbow": 0.4}]]},
-	"carry_sack": {"base": "walk", "fist": true, "keys": [[0.0, {"R": Vector3(-0.155, 1.2, 0.2), "bend": 11.0, "lean": 2.0, "elbow": 0.3}]]},
+	"carry_sack": {"base": "walk", "fist": true, "keys": [[0.0, {"R": Vector3(-0.16, 1.17, 0.215), "bend": 11.0, "lean": 2.0, "elbow": 0.3}]]},
 	"carry_tool": {"base": "walk", "fist": true, "keys": [[0.0, {"R": Vector3(-0.18, 1.13, 0.22), "tool": Vector3(-0.1, 0.7, -0.7), "elbow": 0.25}]]},
 	"carry_light": {"base": "walk", "keys": [[0.0, {"R": Vector3(-0.27, 1.12, 0.34), "tool": Vector3(0.0, 0.0, 1.0), "elbow": 0.35}]]},
 }
@@ -238,7 +238,7 @@ static func _build(m: Dictionary, sk: Skeleton3D, base: Animation, at_rest := fa
 	for i in base.get_track_count():
 		if base.track_get_type(i) == Animation.TYPE_ROTATION_3D:
 			bones[sk.find_bone(String(base.track_get_path(i).get_concatenated_subnames()))] = -1
-	for b: String in SPINE + HANDS.L + HANDS.R + LEGS.L + LEGS.R + ["Neck", "Neck1", "Head", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"]:
+	for b: String in SPINE + HANDS.L + HANDS.R + LEGS.L + LEGS.R + ["LeftShoulder", "RightShoulder", "Neck", "Neck1", "Head", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"]:
 		bones[sk.find_bone(b)] = -1
 	if m.get("sit", false) or m.keys[0][1].has("toes"):
 		for b in sk.get_bone_count():
@@ -258,6 +258,10 @@ static func _build(m: Dictionary, sk: Skeleton3D, base: Animation, at_rest := fa
 			out.rotation_track_insert_key(bones[b], t, (local[b] as Transform3D).basis.get_rotation_quaternion())
 		out.position_track_insert_key(at, t, (local[hips] as Transform3D).origin)
 	return out
+
+## The people are modelled with the arms held out, and the shoulders raised with them: let down again.
+static func shoulder_drop(side: String, degrees: float) -> Quaternion:
+	return Quaternion(Vector3.BACK, deg_to_rad(-degrees if side == "Left" else degrees))
 
 ## The base clip's pose at time t, each bone in its parent's space.
 static func _base_pose(sk: Skeleton3D, base: Animation, t: float) -> Array:
@@ -364,6 +368,10 @@ static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, se
 		var step := Quaternion(want * head_now.inverse())
 		_set_global(sk, local, neck, Basis(Quaternion.IDENTITY.slerp(step, 0.5)) * now)
 		_set_global(sk, local, i, want)
+	if m.has("drop"):
+		for s: String in ["Left", "Right"]:
+			var i := sk.find_bone(s + "Shoulder")
+			_set_global(sk, local, i, Basis(shoulder_drop(s, float(m.drop))) * _global(sk, local, i).basis.orthonormalized())
 	for s: String in HANDS:
 		if not v.has(s):
 			continue
