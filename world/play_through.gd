@@ -97,6 +97,8 @@ static func run(main: Node, path: String, out: String) -> void:
 						while not main.terrain.near_ready():
 							await tree.process_frame
 					_look(hero, best.global_position)
+					if hero.riding:
+						hero.steed.facing = hero.yaw
 			"tale":
 				main.story.state.flags["tale"] = int(a)
 			"flag":

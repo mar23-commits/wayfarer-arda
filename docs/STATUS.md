@@ -817,3 +817,7 @@
 - Tests: `test_the_game_is_saved`, `test_the_fallen_stay_down`, `test_the_map_and_the_way_back`, `test_a_horse_of_ones_own`,
   `test_deep_water_turns_back`.
 - Next: swimming, fighting from the saddle, food on long journeys, thunder.
+- Hints, keys and nights (25 Dec, morning): `core/hints.gd` + `world/hint_card.gd` (one hint at a time, when it helps), the keys page in
+  `world/menu.gd` (H), one theme for all pages (`HudLook.theme`). Night: `shaders/sky.gdshader` `stars`, the afterglow in `sky_colour`,
+  the least light in `world/sky_rig.gd`. The sword from the saddle: `Riding.strikes/weight/tramples`, `world/seated_legs.gd`. By eye:
+  `tools/ride_shot.gd` (`[frames] [move] [frames of it]`). Playing from the first page: `--title` with `--play`.
