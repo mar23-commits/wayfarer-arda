@@ -14,12 +14,15 @@
 ##   mem                       prints what memory it uses
 ##   ride                      up on one's own horse, here
 ##   found id x,z, travel id    a place found, and the way back to it by the map
+##   weather kind              storm, rain, mist, clear or fair (at once)
+##   strike metres degrees     a stroke of lightning, so far off, that way round from where you look (+ is right)
+##   breath n                  so much Breath left
 ##   hurt n                    a blow taken
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
 const KEYS := {"w": KEY_W, "a": KEY_A, "s": KEY_S, "d": KEY_D, "shift": KEY_SHIFT, "space": KEY_SPACE, "e": KEY_E, "r": KEY_R,
-	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "enter": KEY_ENTER,
+	"b": KEY_B, "c": KEY_C, "alt": KEY_ALT, "j": KEY_J, "esc": KEY_ESCAPE, "m": KEY_M, "v": KEY_V, "h": KEY_H, "q": KEY_Q, "p": KEY_P, "y": KEY_Y, "enter": KEY_ENTER,
 	"1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4, "5": KEY_5}
 
 static func run(main: Node, path: String, out: String) -> void:
@@ -52,6 +55,12 @@ static func run(main: Node, path: String, out: String) -> void:
 				hero.global_position = p.global_position + Vector3(f.x, 0.05, f.z)
 				_look(hero, p.global_position)
 				await _wait(main, 0.5)
+			"weather":
+				main.sky.forced = a
+				main.sky._weather(0.0)
+			"strike":
+				main.find_children("*", "Thunder", false, false)[0].strike(float(a), -hero.yaw + deg_to_rad(float(b)))
+				await _wait(main, 0.05)
 			"hour":
 				main.sky.clock.hour = float(a)
 			"hold":
@@ -113,6 +122,8 @@ static func run(main: Node, path: String, out: String) -> void:
 			"found":
 				var spot := b.split_floats(",")
 				main.hud.found_ids[a] = Vector2(spot[0], spot[1])
+			"breath":
+				hero.fighter.breath = float(a)
 			"hurt":        # a blow as heavy as said
 				hero.on_received(hero.fighter.receive(Fighter.Blow.POWER, float(a) / Fighter.DAMAGE[Fighter.Blow.POWER]))
 			"tale":
@@ -130,15 +141,16 @@ static func run(main: Node, path: String, out: String) -> void:
 					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20,
 					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20, OS.get_static_memory_usage() >> 20, tree.get_node_count()])
 			"shot":
-				await RenderingServer.frame_post_draw
-				main.get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out.trim_suffix(".png"), a])
-				print("play: saved %s at %.0f,%.0f act %d health %.0f" % [a, hero.global_position.x, hero.global_position.z, hero.fighter.act, hero.fighter.health])
+				if DisplayServer.get_name() != "headless":      # (without a screen it only says how things stand)
+					await RenderingServer.frame_post_draw
+					main.get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out.trim_suffix(".png"), a])
+				print("play: saved %s at %.1f,%.2f,%.1f act %d health %.0f breath %.0f" % [a, hero.global_position.x, hero.global_position.y, hero.global_position.z, hero.fighter.act, hero.fighter.health, hero.fighter.breath], " '%s'" % main.hud._line.text if "hud" in main else "")
 			_:
 				push_error("play: no step called " + w[0])
 
 ## Out of whatever room it is in, as by its door.
 static func _out(main: Node) -> void:
-	for room: Inside in [main.story.pony, main.homes.room]:
+	for room: Variant in [main.story.pony, main.homes.room]:
 		if room and room.is_in:
 			room.set_in(false)
 

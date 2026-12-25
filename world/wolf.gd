@@ -201,6 +201,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	var limit := 0.7 if fighter.act == Fighter.Act.STRIKE else 1.2
 	if (ground_pos() + step).distance_to(hp) < limit:
 		step = Vector2.ZERO
+	step = Waters.wade(ground_pos(), step, hm, 0.6)
 	position.x += step.x
 	position.z += step.y
 	var ground := hm.height(position.x, position.z)

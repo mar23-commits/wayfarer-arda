@@ -152,6 +152,21 @@ const MOVES := {
 		[0.5, {"look": -7.0, "bend": 1.6}],
 		[0.75, {"look": -9.0, "lean": -0.8}],
 		[1.0, {}]]},
+	# In deep water, made as if upright: Hero lays the body down upon the water (world/swimming.gd).
+	"swim": {"secs": 2.3, "afloat": true, "keys": [      # the breaststroke: a glide, the arms round, the knees up, and a kick
+		[0.0, {"L": Vector3(0.09, 1.83, 0.2), "R": Vector3(-0.09, 1.83, 0.2), "look": 50.0, "bend": 0.0, "FL": Vector3(0.09, 0.05, -0.06), "FR": Vector3(-0.09, 0.05, -0.06), "point": 34.0, "elbow": 0.6}],
+		[0.16, {}],
+		[0.4, {"L": Vector3(0.44, 1.5, 0.26), "R": Vector3(-0.44, 1.5, 0.26), "look": 56.0, "bend": -5.0}],
+		[0.58, {"L": Vector3(0.12, 1.2, 0.27), "R": Vector3(-0.12, 1.2, 0.27), "look": 56.0, "bend": -7.0, "FL": Vector3(0.17, 0.42, -0.1), "FR": Vector3(-0.17, 0.42, -0.1), "point": 46.0}],
+		[0.74, {"L": Vector3(0.08, 1.6, 0.27), "R": Vector3(-0.08, 1.6, 0.27), "FL": Vector3(0.36, 0.24, -0.06), "FR": Vector3(-0.36, 0.24, -0.06), "point": 26.0}],
+		[0.88, {"FL": Vector3(0.14, 0.07, -0.06), "FR": Vector3(-0.14, 0.07, -0.06), "point": 34.0}],
+		[1.0, {}]]},
+	"tread": {"secs": 2.0, "afloat": true, "keys": [     # upright, the hands sculling and the legs going round
+		[0.0, {"L": Vector3(0.44, 1.14, 0.24), "R": Vector3(-0.44, 1.14, 0.24), "bend": 8.0, "look": 6.0, "FL": Vector3(0.13, 0.3, 0.16), "FR": Vector3(-0.15, 0.12, -0.12), "point": 20.0, "elbow": 0.7}],
+		[0.25, {"L": Vector3(0.22, 1.1, 0.36), "R": Vector3(-0.22, 1.1, 0.36), "FL": Vector3(0.2, 0.18, 0.08), "FR": Vector3(-0.12, 0.26, -0.1)}],
+		[0.5, {"FL": Vector3(0.15, 0.12, -0.12), "FR": Vector3(-0.13, 0.3, 0.16)}],
+		[0.75, {"L": Vector3(0.22, 1.1, 0.36), "R": Vector3(-0.22, 1.1, 0.36), "FL": Vector3(0.12, 0.26, -0.1), "FR": Vector3(-0.2, 0.18, 0.08)}],
+		[1.0, {}]]},
 	"sing": {"secs": 7.0, "keys": [
 		[0.0, {"L": Vector3(0.12, 1.0, 0.24), "R": Vector3(-0.12, 1.0, 0.24), "look": 10.0, "elbow": 0.35}],
 		[0.4, {"L": Vector3(0.32, 1.12, 0.32), "R": Vector3(-0.3, 1.1, 0.32), "bend": -5.0, "look": 18.0}],
@@ -354,6 +369,7 @@ static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, se
 			var lift: float = 0.0
 			if v.has("toes"):
 				lift = v.toes.x if s == "L" else v.toes.y
+			lift += float(v.get("point", 0.0))
 			var turned: Basis = Basis(Vector3.RIGHT, deg_to_rad(lift)) * (foot_turn[s] as Basis)
 			_limb(sk, local, LEGS[s], feet[s], Vector3(0.0, 0.0, 1.0) + Vector3(0.25 if s == "L" else -0.25, 0, 0), Vector3.RIGHT)
 			_set_global(sk, local, sk.find_bone(LEGS[s][2]), turned)

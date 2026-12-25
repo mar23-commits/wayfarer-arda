@@ -9,8 +9,11 @@ uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 uniform float cloud_cover = 0.45;
 uniform float cloud_speed = 0.004;
 uniform float grey = 0.0;                // an overcast sky: one lid of cloud, no blue, no sun or stars
+uniform float gloom = 0.0;               // thunder about: the cloud is slate-dark, darkest overhead
 uniform float mist = 0.0;                // and mist hiding it, thickest low down
 uniform float exposure = 1.0;
+uniform float flash = 0.0;               // lightning (world/thunder.gd): the cloud lit from within, most where it is
+uniform vec3 flash_dir = vec3(0.0, 0.3, -1.0);
 uniform mat3 star_turn = mat3(1.0);      // the heavens turning about the pole star
 
 float hash(vec3 p) {
@@ -121,8 +124,14 @@ void sky() {
 		float n = texture(cloud_noise, uv).r * 0.6 + texture(cloud_noise, uv * 2.3 + 0.4).r * 0.4;
 		vec3 low = lid * mix(1.12, mix(0.62, 1.05, smoothstep(0.25, 0.75, n)), smoothstep(0.02, 0.3, up));
 		low += lid * 0.35 * pow(max(dot(dir, sd), 0.0), 6.0) * day;      // brighter where the sun is behind it
+		low *= mix(vec3(1.0), vec3(0.34, 0.37, 0.43) * mix(1.5, 0.85, smoothstep(0.0, 0.5, up)), gloom);
 		c = mix(c, low, clamp(grey * 1.05, 0.0, 1.0));
-		c = mix(c, lid * 1.08, mist * mix(1.0, 0.75, up));
+		c = mix(c, lid * 1.08 * (1.0 - 0.5 * gloom), mist * mix(1.0, 0.75, up));
+	}
+	if (flash > 0.0 && dir.y > -0.05) {
+		float near = max(dot(normalize(vec3(dir.x, dir.y * 0.7, dir.z)), normalize(flash_dir)), 0.0);
+		float folds = texture(cloud_noise, dir.xz / (max(dir.y, 0.0) + 0.25) * 0.8).r;
+		c += vec3(0.5, 0.56, 0.72) * flash * (0.12 + 0.85 * pow(near, 7.0)) * (0.45 + folds);
 	}
 	COLOR = c * exposure;
 }

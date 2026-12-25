@@ -815,8 +815,8 @@
 - `core/waters.gd`: where water stands and how deep.
 - Things moved in `_process` (birds, riders, travellers) have physics interpolation off, or they shake.
 - Tests: `test_the_game_is_saved`, `test_the_fallen_stay_down`, `test_the_map_and_the_way_back`, `test_a_horse_of_ones_own`,
-  `test_deep_water_turns_back`.
-- Next: swimming, food on long journeys, thunder.
+  `test_deep_water_is_swum`.
+- Next: what Marcus picks (his own hero with bag and gear, companions, music, or the next region).
 - Hints, keys and nights (25 Dec, morning): `core/hints.gd` + `world/hint_card.gd` (one hint at a time, when it helps), the keys page in
   `world/menu.gd` (H), one theme for all pages (`HudLook.theme`). Night: `shaders/sky.gdshader` `stars`, the afterglow in `sky_colour`,
   the least light in `world/sky_rig.gd`. The sword from the saddle: `Riding.strikes/weight/tramples`, `world/seated_legs.gd`. By eye:
@@ -824,3 +824,5 @@
 - 25 Dec, later: people make room (`core/crowd.gd`), passers on every main street, the view when you fall, a bowstring that takes the
   light. `--play` steps new: `travel id`, `found id x,z`, `hurt n`. The whole game in play needs some 13.8 GB with the software
   renderer: run nothing beside it.
+- 25 Dec, noon: swimming (`world/swimming.gd`, `tools/swim_shot.gd` shows the strokes) and thunderstorms (`world/thunder.gd`,
+  sounds from `tools/sounds/make_sounds.py ... --made-only --only thunder,swimming`). `--play` steps new: `weather kind`, `strike metres degrees`.

@@ -237,11 +237,65 @@ def moves(out):
         y = np.sin(2 * np.pi * (95 + 8 * i) * t * (1 - t)) * np.exp(-t * 38) + noise(0.16, (250, 1500))[:t.size] * np.exp(-t * 70) * 0.4
         save("hoof_%d" % i, y, -21, out)
 
+def swimming(out):
+    def bubbles(y, count, lo, hi, first, last, loud):
+        for _ in range(count):
+            d = rng.uniform(0.025, 0.09)
+            f = rng.uniform(lo, hi)
+            b = np.sin(glide([f, f * rng.uniform(1.2, 1.7)], d))
+            at = int(rng.uniform(first, last) * RATE)
+            y[at:at + b.size] += b[: y.size - at] * np.exp(-np.linspace(0, 5, b.size))[: y.size - at] * rng.uniform(0.2, 1.0) * loud
+    for i in range(4):      # an arm's pull through the water
+        s = 1.15
+        t = np.arange(int(s * RATE)) / RATE
+        y = noise(s, (180, 1500), -4)[:t.size] * np.exp(-((t - 0.34 - 0.03 * i) / 0.2) ** 2)
+        y += noise(s, (900, 5200), -4)[:t.size] * np.exp(-((t - 0.52) / 0.13) ** 2) * 0.35
+        bubbles(y, 26, 260, 1100, 0.25, 0.95, 0.55)
+        save("stroke_%d" % i, y, -27, out)
+    for i in range(2):      # someone falling into it
+        s = 1.9
+        t = np.arange(int(s * RATE)) / RATE
+        y = noise(s, (90, 700), -3)[:t.size] * np.exp(-t * 7) * np.clip(t * 60, 0, 1) * 1.4
+        y += noise(s, (700, 7000), -3)[:t.size] * (np.exp(-((t - 0.16) / 0.11) ** 2) + 0.4 * np.exp(-((t - 0.62) / 0.24) ** 2))
+        bubbles(y, 60, 200, 1300, 0.2, 1.6, 0.6)
+        save("splash_%d" % i, y, -17, out)
+
+def thunder(out):
+    def roll(s, peals, dark, first):
+        """Many blows of one long stroke, each from further off, later, lower and softer."""
+        t = np.arange(int(s * RATE)) / RATE
+        y = np.zeros(t.size)
+        for k in range(peals):
+            at = first + (s * 0.62) * rng.uniform(0, 1) ** 1.4 if k else first
+            far = at / s
+            hi = dark * (1.0 - 0.75 * far) + 45
+            long = rng.uniform(0.5, 1.5) * (0.6 + far)
+            n = min(int(long * 3 * RATE), t.size - int(at * RATE))
+            u = np.arange(n) / RATE
+            swellup = np.clip(u / (0.02 + 0.25 * far), 0, 1)
+            y[int(at * RATE):int(at * RATE) + n] += noise(long * 3 + 0.1, (28, hi), -3)[:n] * swellup * np.exp(-u / long * 1.7) * rng.uniform(0.35, 1.0) * (1.0 - 0.75 * far)
+        return y * np.clip((s - t) / 1.6, 0, 1)
+    for i in range(2):      # close by: a tearing crack, and the roll after it
+        s = 9.0 + i
+        y = roll(s, 13, 420, 0.1)
+        t = np.arange(y.size) / RATE
+        tear = np.zeros(y.size)
+        for k in range(22):
+            at = 0.02 + 0.42 * rng.uniform(0, 1) ** 1.5
+            n = int(0.09 * RATE)
+            j = int(at * RATE)
+            tear[j:j + n] += noise(0.1, (300, 6000), -4)[:n] * np.exp(-np.arange(n) / RATE * 45) * rng.uniform(0.4, 1.4)
+        save("thunder_near_%d" % i, y * 0.8 + tear * 1.5 * np.exp(-t * 1.5), -11, out, 3)
+    for i in range(3):      # far off: only the roll
+        save("thunder_far_%d" % i, roll(10.0 + i, 11, 150, 0.3), -17, out, 3)
+
 if __name__ == "__main__":
     impact, rpg, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
     if not "--made-only" in sys.argv:
         packs(impact, rpg, out)
-    for make in (wind, rain, stream, fire, crickets, birds, wolves, moves):
-        make(out)
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else []      # (e.g. thunder,swimming)
+    for make in (wind, rain, stream, fire, crickets, birds, wolves, moves, swimming, thunder):
+        if not only or make.__name__ in only:
+            make(out)
     print(len(glob.glob(os.path.join(glob.escape(out), "*.ogg"))), "sounds")

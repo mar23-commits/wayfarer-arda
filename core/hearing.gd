@@ -7,7 +7,8 @@ extends RefCounted
 ## Every kind of sound: how many recordings, how far off it is heard (m), how much its pitch varies.
 const KINDS := {
 	"step_grass": [5, 22.0, 0.08], "step_hard": [5, 26.0, 0.06], "step_wood": [5, 26.0, 0.06], "step_bare": [5, 14.0, 0.08],
-	"step_leaves": [5, 24.0, 0.08], "step_water": [4, 28.0, 0.1], "hoof": [4, 45.0, 0.08],
+	"step_leaves": [5, 24.0, 0.08], "step_water": [4, 28.0, 0.1], "hoof": [4, 45.0, 0.08], "stroke": [4, 26.0, 0.08], "splash": [2, 60.0, 0.05],
+	"thunder_near": [2, 9000.0, 0.05], "thunder_far": [3, 9000.0, 0.08],
 	"hit_body": [5, 45.0, 0.08], "hit_soft": [5, 40.0, 0.08], "kick": [5, 40.0, 0.06], "parry": [5, 60.0, 0.05], "clash": [5, 60.0, 0.05],
 	"swing": [4, 24.0, 0.1], "draw": [3, 24.0, 0.04], "sheathe": [2, 20.0, 0.04], "bow_draw": [3, 16.0, 0.05], "bow_loose": [3, 40.0, 0.04],
 	"arrow_wood": [5, 45.0, 0.06], "arrow_earth": [5, 30.0, 0.06], "land": [5, 24.0, 0.06], "cloth": [4, 14.0, 0.06],
@@ -62,6 +63,10 @@ static func struck(move: String, a: float, b: float) -> bool:
 	if not WORK_BLOWS.has(move):
 		return false
 	var at: float = WORK_BLOWS[move][0]
+	return passed(at, a, b)
+
+## Whether the share `at` of a move lies between two moments of it.
+static func passed(at: float, a: float, b: float) -> bool:
 	return a < at and b >= at and b - a < 0.5
 
 ## What is heard when a blow is taken (Fighter.receive's answer).

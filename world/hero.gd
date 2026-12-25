@@ -12,6 +12,7 @@ signal menu_requested
 signal keys_requested
 signal journal_requested
 signal map_requested
+signal swam(from: Vector2, to: Vector2)      # out of deep water, and where they went into it
 signal came_to                 # on their feet again after a fall (world/main.gd says where)
 
 const STAND_HEIGHT := 1.8
@@ -72,6 +73,7 @@ var _note_time := 0.0
 ## What E would use now (spec section 8), and the prompt for it ("" when nothing).
 var steed: Steed               # the hero's own horse, once bought; ridden with E, whistled for with V
 var riding := false
+var swimming: Swimming          # in deep water (world/swimming.gd)
 var _seat_up := 0.0            # the camera rises into the saddle and down again
 var _fallen := 0.0            # how far the view has come down to you, fallen
 var current_use: Usable
@@ -145,6 +147,7 @@ func _ready() -> void:
 	add_child(_body)
 	_body.give_sword()
 	_body.give_bow()
+	swimming = Swimming.new(self)
 	fighter.is_hero = true
 	fighter.weapon_damage = 14.0
 	_pivot = Node3D.new()
@@ -196,7 +199,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			else:
 				_press_attack()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE and not riding:
+			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE and not riding and not swimming.on:
 				fighter.start_block()
 				_body.stance = "block"
 				body_yaw = yaw
@@ -211,6 +214,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		yaw -= e.relative.x * s
 		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.35)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if swimming.on and (e.physical_keycode in [KEY_R, KEY_B, KEY_C, KEY_CTRL, KEY_ALT] or ART_KEYS.has(e.physical_keycode)):
+			_note("Not in the water")
+			return
 		match e.physical_keycode:
 			KEY_ESCAPE:
 				menu_requested.emit()
@@ -281,6 +287,9 @@ func _physics_process(dt: float) -> void:
 		_ride(dt, input)
 		return
 	var dir := HeroMotion.move_direction(input, yaw)
+	if swimming.look(dt):
+		_swim(dt, dir, Waters.pace(input, Input.is_action_pressed("sprint")))
+		return
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
 	dread = 0.0
@@ -339,20 +348,47 @@ func _go_round_people() -> void:
 	if to != Vector2.ZERO:
 		move_and_collide(Vector3(to.x, 0.0, to.y))
 
-## Deep water turns one back (core/waters.gd), unless on a bridge or a boat above it.
+## In deep water: nothing in the hands, no blows, no arts of fire.
+func _swim(dt: float, dir: Vector3, speed: float) -> void:
+	swimming.step(dt, dir, speed)
+	_ground_speed = 0.0
+	_walked = 0.0
+	if fighter.act == Fighter.Act.DOWN:
+		return
+	if fighter.breath <= 0.0:
+		_note("You are going under! Stop, and tread water.")
+	elif fighter.breath < 30.0 and speed > 0.1:
+		_note("You are tiring. Make for the bank, or rest a while on the water.")
+
+func body() -> Person:
+	return _body
+
+func hands_free() -> void:
+	_cancel_draw()
+	_lmb_down = false
+	if fighter.act == Fighter.Act.BLOCK:
+		fighter.end_block()
+	_body.set_bow_out(false)
+	_body.set_drawn(false)
+	_body.action = ""
+	_at_rest()
+	sneaking = false
+
+## The body at a move on the water ("" once it stands on its feet again).
+func lie_on_water(move: String, rate: float) -> void:
+	_body.work = move
+	_body.work_rate = rate
+	if move == "":
+		_body.transform = Transform3D(Basis(Vector3.UP, body_yaw), Vector3.ZERO)
+
+## Water holds the legs (core/waters.gd), unless on a bridge or a boat above it.
 func _wade(v: Vector3) -> Vector3:
 	if hm == null or _bridged() or v.length() < 0.01 or not sky_over():
 		return v
 	var at := Vector2(global_position.x, global_position.z)
 	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
 	var d := Waters.depth(at, land.call(at))
-	var ahead := Vector2(v.x, v.z).normalized() * 0.5
-	var free := Waters.wade(at, ahead, land)
-	if free == ahead:
-		return v * Waters.drag(d)
-	last_art_note = "The water is too deep here."
-	_note_time = 1.5
-	return Vector3(free.x, 0, free.y) * 2.0 * Vector2(v.x, v.z).length() * Waters.drag(d)
+	return v * Waters.drag(d)
 
 ## Riding ---------------------------------------------------------------------------------
 func get_on(s: Steed) -> void:
@@ -456,6 +492,8 @@ func _at_rest() -> void:
 	_body.stance = "ride" if riding else "guard" if _body.is_drawn() else ""
 
 func _press_attack() -> void:
+	if swimming.on:
+		return
 	if not _body.is_drawn():
 		if fighter.can_act():
 			_body.set_drawn(true)
@@ -489,7 +527,7 @@ func _release_attack() -> void:
 		_body.action = ""
 
 func _press_bow() -> void:
-	if riding or not fighter.can_act() or quiver <= 0:
+	if riding or swimming.on or not fighter.can_act() or quiver <= 0:
 		return
 	if fighter.act == Fighter.Act.BLOCK:
 		fighter.end_block()
@@ -677,13 +715,15 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
 	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size if riding else 0.0, dt * 3.0)
 	# Fallen: the view draws back and looks down at you where you lie, and comes up again with you.
-	_fallen = move_toward(_fallen, 1.0 if fighter.act == Fighter.Act.DOWN else 0.0, dt * 1.4)
+	_fallen = move_toward(_fallen, 1.0 if fighter.act == Fighter.Act.DOWN and not swimming.on else 0.0, dt * 1.4)
 	var fp := is_first_person() and _fallen <= 0.0
 	var fell := smoothstep(0.0, 1.0, _fallen)
 	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
 	var b := HeroMotion.bob(_walked, ground_speed)
 	var xf := get_global_transform_interpolated()
 	_body.first_person = fp and not flying
+	if _body.bow:      # (it would cross the eyes of one lying on the water)
+		_body.bow.visible = not (fp and swimming.on)
 	var bow_out := _body.is_bow_out()
 	_body.set_view(fp and not flying and (_body.is_drawn() or bow_out), pitch, 0.0 if bow_out else FirstPersonArms.BASE_RAISE)
 	if fp and not flying:
@@ -697,7 +737,11 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 		_fp_eye = Vector3.ZERO
 		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y + _seat_up, 0)
 	_pivot.global_position.y -= fell * (_eye - FALLEN_EYE)
-	_pivot.rotation = Vector3(lerpf(pitch, FALLEN_PITCH, fell), yaw, 0)
+	var up := pitch
+	if swimming.on:      # over the water, always
+		_pivot.global_position.y = maxf(_pivot.global_position.y, swimming.level + (0.2 if fp else 0.45))
+		up = minf(pitch, swimming.highest_pitch(_pivot.global_position.y, _zoom_smooth))
+	_pivot.rotation = Vector3(lerpf(up, FALLEN_PITCH, fell), yaw, 0)
 	# Over the right shoulder in third person.
 	_arm.position = Vector3(0.5 * shoulder * (1.0 - fell) + b.x, 0.12 * shoulder, 0)
 	_arm.spring_length = lerpf(_zoom_smooth, maxf(_zoom_smooth, FALLEN_ZOOM), fell) + (1.5 * _seat_up if not fp else 0.0)

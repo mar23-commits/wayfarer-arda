@@ -270,7 +270,8 @@ func eye_point_local(pitch := 0.0) -> Vector3:
 			chain = (n as Node3D).transform * chain
 		n = n.get_parent()
 	var local := transform * chain * _skel.get_bone_global_pose(_head).origin
-	var fwd := (transform.basis * Vector3(0, 0, -1)).normalized()
+	var fwd := transform.basis * Vector3(0, 0, -1)
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()      # (level, though the body lies on the water)
 	# Looking down bends the neck: the eyes move forward and a little down, past the chest,
 	# so you can see your own belly, legs and feet.
 	var down := maxf(0.0, -sin(pitch))
@@ -399,6 +400,11 @@ var work := "":
 				_room.seated = WorkMoves.lays_skirt(v)
 
 const WORK := "work"
+var work_rate := 1.0       # how briskly it is done
+
+## How far through the piece of work (0..1).
+func work_share() -> float:
+	return _player.current_animation_position / maxf(_player.current_animation_length, 0.01) if _player and _player.current_animation.begins_with(WORK) else 0.0
 
 func _play_work(speed: float) -> void:
 	var walk := speed > 0.1
@@ -413,7 +419,7 @@ func _play_work(speed: float) -> void:
 		WorkThings.hold(self, work, WorkMoves.grip(move, model_path))
 		if not walk:      # no two people hoe in step
 			_player.seek(fposmod(float(get_instance_id() % 977) * 0.37, _player.get_animation(key).length), true)
-	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else 1.0
+	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else work_rate
 	choice = work
 	if Sounds.now and Hearing.WORK_BLOWS.has(work):
 		var share := _player.current_animation_position / _player.current_animation_length
@@ -432,8 +438,9 @@ func skeleton() -> Skeleton3D:
 var sword: Node3D
 var _hand: BoneAttachment3D
 var _hip: BoneAttachment3D
+## At the left hip, the hilt to the front and the point down behind the leg.
 static func hip_xform() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(160), 0, deg_to_rad(-10))), Vector3(0.17, 0.05, 0.06))
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(194), 0, deg_to_rad(-8))), Vector3(0.17, 0.05, 0.07))
 
 
 func give_sword() -> void:

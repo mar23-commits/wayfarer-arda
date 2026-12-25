@@ -16,6 +16,7 @@ const ALL := [
 	["walk", "W, A, S and D to walk, the mouse to look about. Hold Shift to run.", ["free"]],
 	["journal", "J opens your journal, where your errands are written down.", ["free", "errand", "walked"]],
 	["map", "M opens your map. You can walk back from it to any place you have found.", ["free", "walked", "far"]],
+	["swim", "You swim as you walk. Shift swims harder, and tires you. Lie still to get your breath back.", ["swimming"]],
 	["eat", "You are hurt. Q eats the best meal you carry.", ["free", "hurt", "food"]],
 	["horse", "V whistles for your horse, E mounts and gets down. Shift urges him to a gallop.", ["free", "own_horse", "on_foot", "far"]],
 	["sneak", "C to go softly. The eye over the bars opens as they notice you.", ["free", "foe_near"]],
@@ -26,7 +27,7 @@ const KEYS := [
 	["Going about", [["W A S D", "walk"], ["Shift", "run, gallop"], ["Space", "jump"], ["C", "go softly"], ["Wheel", "nearer or further, and your own eyes"], ["E", "use, talk, mount, get down"], ["V", "whistle for your horse"], ["Q", "eat your best meal"]]],
 	["Fighting", [["R", "sword out or away"], ["B", "bow or sword"], ["Left button", "strike, hold for a heavy blow; draw the bow"], ["Right button", "guard"], ["Alt", "spring aside"], ["1 to 0, - =", "your arts"]]],
 	["Pages", [["J", "journal"], ["M", "map"], ["P", "pause"], ["Esc", "this menu"], ["H", "these keys"], ["F11", "full screen"]]],
-	["For trying things out", [["[ and ]", "the hour back or on"], ["T", "stop the clock"], ["F", "fly"], ["F3", "how fast it runs"], ["F5", "graphics quality"]]],
+	["For trying things out", [["[ and ]", "the hour back or on"], ["T", "stop the clock"], ["Y", "the weather: storm, rain, mist, clear"], ["F", "fly"], ["F3", "how fast it runs"], ["F5", "graphics quality"]]],
 ]
 
 var learnt := {}             # id: true

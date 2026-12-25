@@ -66,6 +66,7 @@ func facts() -> Dictionary:
 	f.did_zoom = not is_equal_approx(_zoom, hero.zoom)
 	f.did_guard = f.get("did_guard", false) or fighting and hero.fighter.act == Fighter.Act.BLOCK
 	f.hurt = hero.fighter.health < hero.fighter.health_max * 0.7
+	f.swimming = hero.swimming.on
 	f.on_foot = not hero.riding
 	f.own_horse = hero.steed != null
 	f.foe_near = director != null and not fighting and director.foes.any(func(x: Node3D) -> bool: return x.visible and not x.is_down() and x.global_position.distance_to(here) < 45.0)

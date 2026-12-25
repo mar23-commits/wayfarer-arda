@@ -182,6 +182,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 	# Never walk into the hero.
 	if (ground_pos() + step).distance_to(hp) < 1.0:
 		step = Vector2.ZERO
+	step = Waters.wade(ground_pos(), step, hm)
 	position.x += step.x
 	position.z += step.y
 	position.y = hm.height(position.x, position.z)
@@ -203,7 +204,7 @@ func _flee(dt: float, to_hero: Vector2) -> void:
 	var away := -to_hero.normalized() if to_hero.length() > 0.01 else forward()
 	facing = HeroMotion.turn_toward(facing, atan2(-away.x, -away.y), 6.0, dt)
 	_speed = move_toward(_speed, RUN, dt * 8.0)
-	var step := forward() * _speed * dt
+	var step := Waters.wade(ground_pos(), forward() * _speed * dt, hm)
 	position.x += step.x
 	position.z += step.y
 	position.y = hm.height(position.x, position.z)

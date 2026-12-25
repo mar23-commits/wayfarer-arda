@@ -138,6 +138,10 @@ func update(dt: float) -> void:
 	else:
 		_rest = 0.0
 
+## No breath is won back by itself for a while yet (in swimming, which has its own count).
+func rest() -> void:
+	_rest = 0.0
+
 ## Result of a blow reaching this fighter. Returns a Dictionary:
 ## {hit: bool, damage: float, blocked: bool, timed: bool, guard_broken: bool, attacker_staggers: bool}
 func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:

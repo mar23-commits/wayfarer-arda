@@ -16,6 +16,7 @@ var cloud := 0.42
 var grey := 0.0
 var mist := 0.0
 var wet := 0.0
+var storm := 0.0         # thunder about (world/thunder.gd)
 var forced := ""         # this kind of weather, whatever the day's is (pictures)
 var daylight := 1.0
 var _look_up := 0.0
@@ -111,6 +112,7 @@ func _weather(dt: float) -> void:
 	var now: Dictionary = Weather.KINDS[forced] if forced != "" else Weather.at(clock.day_of_year, clock.held, clock.hour)
 	var most := dt / 20.0 if dt > 0.0 else INF
 	rain = move_toward(rain, now.rain, most)
+	storm = move_toward(storm, now.get("storm", 0.0), most)
 	cloud = move_toward(cloud, now.cloud, most)
 	grey = move_toward(grey, now.grey, most)
 	mist = move_toward(mist, now.mist, most)
@@ -155,13 +157,17 @@ func update_now() -> void:
 	sun.light_energy *= 1.0 - 0.93 * grey
 	sun.light_color = sun.light_color.lerp(Color(0.8, 0.86, 0.95), grey * 0.8)
 	sun.shadow_opacity = 1.0 - 0.55 * grey
+	sun.light_specular = 1.0 - grey      # (no glint of a hidden sun on the water)
 	moon.light_energy *= 1.0 - 0.85 * grey
 	env.ambient_light_energy *= 1.0 + 0.25 * grey - 0.1 * rain
-	env.fog_light_color = env.fog_light_color.lerp(Color(0.58, 0.62, 0.66) * lerpf(0.05, 1.0, day), maxf(grey, mist) * 0.85)
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.58, 0.62, 0.66) * lerpf(0.05, 1.0, day) * (1.0 - 0.5 * storm), maxf(grey, mist) * 0.85)
+	sun.light_energy *= 1.0 - 0.6 * storm
+	env.ambient_light_energy *= 1.0 - 0.25 * storm
 	env.volumetric_fog_albedo = env.fog_light_color.lerp(Color.WHITE, 0.5)
 	env.volumetric_fog_density += 0.004 * rain + 0.02 * mist
 	sky_mat.set_shader_parameter("cloud_cover", cloud)
 	sky_mat.set_shader_parameter("grey", grey)
+	sky_mat.set_shader_parameter("gloom", storm)
 	sky_mat.set_shader_parameter("mist", clampf(mist * 0.75 + rain * 0.2, 0.0, 1.0))
 	if indoors:
 		sun.visible = false

@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -907,7 +907,7 @@ func test_work_moves() -> void:
 				var v := WorkMoves._values(WorkMoves.move_of(move), t / a.length)
 				for side: String in ["L", "R"]:
 					var foot := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.LEGS[side][2])).origin
-					check(foot.y > -0.02 and foot.y < 0.17, "%s %s: feet on the ground (%.2f)" % [m, move, foot.y])
+					check(WorkMoves.MOVES.get(move, {}).get("afloat", false) or foot.y > -0.02 and foot.y < 0.17, "%s %s: feet on the ground (%.2f)" % [m, move, foot.y])
 					if v.has(side):
 						var hand := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.HANDS[side][2])).origin
 						check(hand.distance_to((v[side] as Vector3) * k) < 0.17, "%s %s: the %s hand gets where it works (%.2f off)" % [m, move, side, hand.distance_to((v[side] as Vector3) * k)])
@@ -1791,6 +1791,9 @@ func test_sneaking_and_being_seen() -> void:
 	check(Awareness.eye_open([0.2, 0.7, 0.1]) == 0.7, "the eye shows the most watchful foe")
 
 func test_bow_and_arrows() -> void:
+	# A sheathed sword hangs with its point behind the leg, never out before it (seen in play, 25 Dec).
+	var point: Vector3 = Person.hip_xform().basis * Vector3.UP
+	check(point.y < -0.9 and point.z < -0.1 and point.z > -0.45, "the sheathed sword points down and a little behind %s" % point)
 	check(not Archery.can_loose(0.1), "a tap does not loose an arrow")
 	check(Archery.draw_amount(Archery.FULL_DRAW) == 1.0 and Archery.draw_amount(Archery.FULL_DRAW * 0.5) > 0.5, "drawing eases in to full")
 	check(Archery.damage(1.0) > Archery.damage(0.5) * 2.0, "a full draw hits much harder")
@@ -6020,6 +6023,37 @@ func test_the_weather() -> void:
 			most = maxf(most, absf(float(now[part]) - float(last[part])))
 		last = now
 	check(most < 0.25, "one weather runs into the next (%.2f)" % most)
+	# Thunder (Marcus, 25 Dec): in the hot half of the year now and then, seldom in winter, never on a
+	# day the tale tells of, and seen before it is heard.
+	var storms := {}
+	for day in range(1, 366):
+		for held in range(1, 9):
+			if Weather.spells(day, held).any(func(q): return q[2] == "storm"):
+				var m := BirdLife.month_of(day)
+				storms[m] = int(storms.get(m, 0)) + 1
+	check(int(storms.get(7, 0)) > 15 and int(storms.get(9, 0)) > 12 and int(storms.get(1, 0)) < int(storms.get(7, 0)) / 3, "thunder comes with the heat %s" % [storms])
+	check(Weather.CANON.values().all(func(d): return d.all(func(q): return q[2] != "storm")), "no thunder the book does not tell of")
+	check(Weather.flash(0.0) == 0.0 and Weather.flash(0.04) > 0.6 and Weather.flash(0.8) == 0.0, "a flash is up in a moment and gone in less than one")
+	var turns := 0
+	for i in range(1, 80):
+		turns += 1 if Weather.flash(i * 0.01) > Weather.flash((i - 1) * 0.01) and (i == 1 or Weather.flash((i - 1) * 0.01) <= Weather.flash(maxf(i - 2, 0) * 0.01)) else 0
+	check(turns <= 2 and Weather.between(1.0, 0.0) >= 5.0, "never more than two flickers to a stroke, and seconds between strokes: hard on nobody's eyes (%d)" % turns)
+	for i in 20:
+		var off := Weather.stroke_off(i / 20.0)
+		check(off >= 250.0 and off < 4300.0, "strokes fall about the land, none on the hero")
+	var dice := RandomNumberGenerator.new()
+	var bolt := Thunder.bolt(850.0, 1200.0, dice)
+	var box := bolt.get_aabb()
+	check(box.size.y > 800.0 and box.position.y > -20.0 and box.size.x < 900.0, "a bolt reaches from the cloud to the ground")
+	check(Weather.at(200, 3, 12.0).has("storm"), "the sky knows of the storm")
+	var over := SkyRig.new()
+	over._ready()
+	over.forced = "storm"
+	over._weather(0.0)
+	over.clock.hour = 12.0
+	over.update_now()
+	check(over.storm == 1.0 and over.sun.light_specular < 0.05 and over.sun.light_energy < 0.2, "under a storm no sun glints on the water")
+	over.free()
 	check(Weather.wetness(268, 0, 16.5) > 0.5 and Weather.wetness(268, 0, 11.0) == 0.0 and Weather.wetness(268, 0, 20.0) == 0.0, "the ground is wet for a while after the rain, and dries")
 	check(Archery.stray(0.0, 0.0) == 0.0 and Archery.stray(1.0, 0.0) > 1.0 and Archery.stray(0.0, 1.0) > 0.5, "rain and mist spoil the aim, fair weather does not")
 	var straight := Vector3(3, 1, -40)
@@ -6358,8 +6392,10 @@ func test_people_make_room() -> void:
 		check(h.distance_to(Vector2(-0.1, -2.5)) >= Crowd.TOUCH - 0.001, "never into them")
 	check(h.y < -3.5, "and past them (%.2f)" % h.y)
 
-## Nobody walks along the bed of a river: deep water turns the wader back, at every river in the land.
-func test_deep_water_turns_back() -> void:
+## Deep water (Marcus, 25 Dec: "add swimming"): the hero swims it and can always get out on both banks;
+## foes and wolves turn back at the edge; the great rivers can be crossed on one breath, and to swim on
+## with none left is to drown, but to lie still never is.
+func test_deep_water_is_swum() -> void:
 	var hm := heights()
 	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
 	var crossed := 0
@@ -6368,17 +6404,64 @@ func test_deep_water_turns_back() -> void:
 			var at := Vector2(x.call(z) - 60.0, z)
 			var most := 0.0
 			for i in 400:
-				at += Waters.wade(at, Vector2(0.3, 0.0), land)
+				at += Waters.wade(at, Vector2(0.3, 0.0), hm)
 				most = maxf(most, Waters.depth(at, land.call(at)))
-			check(most <= Waters.WADE + 0.01, "never in over the chest (%.2f m)" % most)
+			check(most <= Waters.WADE + 0.01, "no foe goes in over the chest (%.2f m)" % most)
 			crossed += 1 if at.x > x.call(z) + 20.0 else 0
-	check(crossed == 0, "the great rivers are crossed by bridge or ferry")
+	check(crossed == 0, "no foe crosses the great rivers but by bridge")
 	var mid := Vector2(WorldLayout.brandywine_x(640.0), 640.0)
-	check(Waters.depth(mid, land.call(mid)) > Waters.WADE, "the Brandywine is deep")
+	check(Waters.depth(mid, land.call(mid)) > Waters.FLOATS, "the Brandywine is over one's head")
 	var out := mid
 	for i in 400:
-		out += Waters.wade(out, Vector2(0.3, 0.0), land)
-	check(out.x > mid.x + 20.0, "and one who is in it can always get out")
+		out += Waters.wade(out, Vector2(0.3, 0.0), hm)
+	check(out.x > mid.x + 20.0, "and a foe who is in it can get out")
 	check(Waters.level_at(WorldLayout.TOWN_CENTRE) == -INF, "no water in Bree's streets")
 	var ford := WorldLayout.ford()
 	check(Waters.depth(ford, land.call(ford)) < Waters.WADE, "the Ford can be waded: %.2f m" % Waters.depth(ford, land.call(ford)))
+	var dry := Waters.ashore(mid, hm)
+	check(Waters.depth(dry, land.call(dry)) == 0.0 and dry.distance_to(mid) < 40.0 and Waters.ashore(WorldLayout.TOWN_CENTRE, hm) == WorldLayout.TOWN_CENTRE, "whoever wakes or arrives in a river's place does so on its bank")
+	# In and out: over one's head one floats, and one's feet find the bottom again, with no flicker between.
+	check(not Waters.floats(false, 1.4, 1.4) and Waters.floats(false, 1.5, 1.4) and Waters.floats(true, 1.4, 1.35) and not Waters.floats(true, 1.3, 1.3), "afloat over the neck, afoot at the chest")
+	check(not Waters.floats(false, 3.0, -2.0), "nobody on a bridge or a boat is afloat")
+	# A bank to walk out on, within sixty metres either way, all along each river and on both its sides.
+	for river: Array in [[WorldLayout.brandywine_x, WorldLayout.BRANDYWINE_WIDTH, "the Brandywine"], [WorldLayout.river_x, WorldLayout.RIVER_WIDTH, "the Hoarwell"], [WorldLayout.loudwater_x, WorldLayout.LOUDWATER_WIDTH, "the Loudwater"]]:
+		var walls: Array = []
+		var deep := 0
+		var z := WorldLayout.MIN.y + 150.0
+		while z < WorldLayout.MAX.y - 150.0:
+			var m := Vector2(river[0].call(z), z)
+			if Waters.depth(m, land.call(m)) > Waters.FLOATS:
+				deep += 1
+				for side: float in [-1.0, 1.0]:
+					var way := false
+					for off: float in [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0]:
+						way = way or _bank_climbs(Vector2(river[0].call(z + off), z + off), side, float(river[1]), hm)
+					if not way:
+						walls.append([int(z), side])
+			z += 40.0
+		check(walls.is_empty(), "%s: out on either bank everywhere (%d deep places) %s" % [river[2], deep, walls.slice(0, 8)])
+	# The cost of it.
+	for w: Array in [[WorldLayout.BRANDYWINE_WIDTH, "the Brandywine"], [WorldLayout.RIVER_WIDTH, "the Hoarwell"]]:
+		check(float(w[0]) / Waters.SWIM * Waters.TIRES < Fighter.BREATH_MAX * 0.8, "%s is crossed on one breath" % w[1])
+	check(Waters.toll(Waters.SWIM_HARD, 50.0).breath < Waters.toll(Waters.SWIM, 50.0).breath and Waters.toll(0.0, 0.0).breath > 0.0, "to swim hard tires, to lie still rests")
+	check(float(Waters.toll(1.0, 0.0).health) > 0.0 and float(Waters.toll(0.0, 0.0).health) == 0.0 and float(Waters.toll(1.0, 10.0).health) == 0.0, "one drowns only by swimming on with no breath")
+	check(Waters.pace(Vector2.ZERO, true) == 0.0 and Waters.pace(Vector2(0, -1), true) > Waters.pace(Vector2(0, -1), false) and Waters.pace(Vector2(0, 1), true) < Waters.SWIM, "hard only forward")
+	# The other way past the Chief's gate.
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	st.fire(QuestBook.TRIGGERS, "swam", "brandywine")
+	check(st.check({"quest": "bridge_gate", "outcome": "swam"}) and st.echoes.size() == 1, "past the Bridge gate by swimming")
+
+## Whether one can walk out of a river on this side here: no step of the bank steeper than a hero climbs.
+func _bank_climbs(mid: Vector2, side: float, wide: float, hm: HeightMap) -> bool:
+	var was := hm.height(mid.x, mid.y)
+	var top := Waters.level_at(mid)
+	for i in int(wide * 1.2):
+		var x := mid.x + side * (i + 1) * 0.5
+		var y := hm.height(x, mid.y)
+		if y > top - Waters.STANDS and (y - was) / 0.5 > tan(deg_to_rad(44.0)):
+			return false
+		if y > top + 0.3:
+			return true
+		was = y
+	return false

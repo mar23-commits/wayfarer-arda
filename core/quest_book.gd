@@ -302,11 +302,13 @@ const QUESTS := {
 		"outcomes": {
 			"paid": "I paid the Chief's toll at the Brandywine Bridge, two pennies and a lie about my business, and they lifted their bar and let me by. The Shire has a gate on it now, and Men to keep it.",
 			"ferried": "I would not pay the Chief's toll at the Brandywine Bridge, nor fight two Men for it. I went down the river to the Bucklebury Ferry instead, and a Brandybuck poled me over on the raft and wanted nothing for it. The gate on the Bridge keeps the Road, but not the river.",
+			"swam": "I would not pay the Chief's toll at the Brandywine Bridge, nor fight two Men for it. I went down to the bank out of their sight, and swam. The river was cold and a good deal wider than it looks from the Bridge, and the gate on the Road does not keep it.",
 			"forced": "The keepers of the Chief's gate on the Brandywine Bridge would not let me by, and we fought. The one left standing ran off along the Road towards Hobbiton. The bar is up, for now; there will be others on it soon enough.",
 		},
 		"echoes": {
 			"paid": {"after_days": 3, "text": "A carter on the Road says the Chief's Men have a list at the Bridge gate now, of who goes in and out of the Shire, and when."},
 			"ferried": {"after_days": 3, "text": "A carter on the Road says half the traffic for Bree has taken to going round by the Bucklebury Ferry, and the Men at the Bridge gate sit there all day with nobody to stop."},
+			"swam": {"after_days": 3, "text": "A carter on the Road says somebody swam the Brandywine under the noses of the Men at the Bridge gate, and left wet boots on their guard-house step, though that last may only be talk."},
 			"forced": {"after_days": 3, "text": "A carter on the Road says there are four Men on the Bridge gate now, and they search every cart to the bottom."},
 		},
 	},
@@ -2260,6 +2262,8 @@ const TRIGGERS := [
 	{"on": "pickup", "key": "row_ask_1", "cond": {"all": [{"flag": "row_ask_2"}, {"flag": "row_ask_3"}]}, "effects": [{"setFlag": "row_neighbours"}]},
 	{"on": "pickup", "key": "row_ask_2", "cond": {"all": [{"flag": "row_ask_1"}, {"flag": "row_ask_3"}]}, "effects": [{"setFlag": "row_neighbours"}]},
 	{"on": "pickup", "key": "row_ask_3", "cond": {"all": [{"flag": "row_ask_1"}, {"flag": "row_ask_2"}]}, "effects": [{"setFlag": "row_neighbours"}, {"msg": "Up and down the Hill, round doors are opening."}]},
+	{"on": "swam", "key": "brandywine", "cond": {"quest": "bridge_gate", "stage": "gate"}, "effects": [{"quest": "bridge_gate", "complete": "swam"},
+		{"msg": "You come up out of the Brandywine streaming and shivering. Behind you the Men are still at their gate, looking the other way."}]},
 	{"on": "ferry", "key": "bucklebury", "cond": {"quest": "bridge_gate", "stage": "gate"}, "effects": [{"quest": "bridge_gate", "complete": "ferried"},
 		{"msg": "The Brandybuck on the raft spits over the side when you say the word Bridge. \"Gate, is it? Toll? Not on this river.\" He will not take a penny."}]},
 	{"on": "pickup", "key": "maggot_dogs", "cond": {"all": [{"quest": "word_buckland", "stage": "watch"}, {"flag": "watch_hostile", "not": true}]}, "effects": [{"setFlag": "watch_dogs"},

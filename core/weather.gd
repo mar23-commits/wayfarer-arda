@@ -26,9 +26,14 @@ const KINDS := {
 	"fair": {"cloud": 0.42, "grey": 0.0, "rain": 0.0, "mist": 0.0}, "clear": {"cloud": 0.24, "grey": 0.0, "rain": 0.0, "mist": 0.0},
 	"clouds": {"cloud": 0.62, "grey": 0.15, "rain": 0.0, "mist": 0.0}, "grey": {"cloud": 0.95, "grey": 0.85, "rain": 0.0, "mist": 0.08},
 	"rain": {"cloud": 1.0, "grey": 1.0, "rain": 0.75, "mist": 0.22}, "shower": {"cloud": 0.85, "grey": 0.6, "rain": 0.55, "mist": 0.08},
+	"storm": {"cloud": 1.0, "grey": 1.0, "rain": 1.0, "mist": 0.18, "storm": 1.0},      # thunder and lightning (world/thunder.gd)
 	"downpour": {"cloud": 1.0, "grey": 1.0, "rain": 1.0, "mist": 0.3}, "mist": {"cloud": 0.6, "grey": 0.55, "rain": 0.0, "mist": 1.0},
 }
 const TURNS := 0.45      # hours for one weather to give way to the next (half a minute of play)
+
+## How likely a wet day is to turn to thunder, by month: the hot half of the year, hardly ever in winter.
+## No day of the tale has any that the book does not tell of.
+const THUNDER := [0.03, 0.03, 0.1, 0.25, 0.45, 0.6, 0.65, 0.6, 0.5, 0.35, 0.15, 0.05]
 
 ## The spells of a day. `held`: how many days the calendar has waited on this one (core/sky_clock.gd).
 static func spells(day: int, held: int) -> Array:
@@ -60,7 +65,29 @@ static func spells(day: int, held: int) -> Array:
 		out.append([10.0, 19.0, "clouds"])
 	elif roll > 0.86:
 		out.append([10.0, 24.0, "clear"])
-	return out
+	return _with_thunder(out, day, held, month)
+
+## A storm comes over in the midst of a wet day, or at the end of a hot one.
+static func _with_thunder(day_: Array, day: int, held: int, month: int) -> Array:
+	var rng := RandomNumberGenerator.new()      # (of its own, so the other weather stays as it was)
+	rng.seed = day * 15485863 + held * 32452843 + 3019
+	var likely: float = THUNDER[month - 1]
+	for i in day_.size():
+		if day_[i][2] in ["rain", "downpour", "shower"]:
+			if rng.randf() >= likely:
+				return day_
+			var from: float = day_[i][0]
+			var to: float = day_[i][1]
+			var end := minf(from + rng.randf_range(1.2, 2.4), 24.0)
+			day_[i][2] = "storm"
+			if end < to:
+				day_[i][1] = end
+				day_.insert(i + 1, [end, to, "rain"])
+			return day_
+	if month in [5, 6, 7, 8, 9] and rng.randf() < likely * 0.3 and (day_.is_empty() or float(day_[-1][1]) < 16.0):
+		var at := rng.randf_range(17.0, 20.0)
+		day_.append_array([[at - 1.0, at, "grey"], [at, at + rng.randf_range(1.2, 2.2), "storm"]])
+	return day_
 
 static func kind_at(day: int, held: int, hour: float) -> String:
 	for s: Array in spells(day, held):
@@ -70,13 +97,13 @@ static func kind_at(day: int, held: int, hour: float) -> String:
 
 ## The weather at an hour, one kind running into the next: {cloud, grey, rain, mist}.
 static func at(day: int, held: int, hour: float) -> Dictionary:
-	var out := {"cloud": 0.0, "grey": 0.0, "rain": 0.0, "mist": 0.0}
+	var out := {"cloud": 0.0, "grey": 0.0, "rain": 0.0, "mist": 0.0, "storm": 0.0}
 	const PARTS := 6
 	for i in PARTS:      # (the mean over a little while either side, so nothing jumps)
 		var h := clampf(hour + TURNS * (float(i) + 0.5) / PARTS - TURNS * 0.5, 0.0, 23.999)
 		var k: Dictionary = KINDS[kind_at(day, held, h)]
 		for part: String in out:
-			out[part] += float(k[part]) / PARTS
+			out[part] += float(k.get(part, 0.0)) / PARTS
 	return out
 
 ## How wet the ground is (0..1): as it rains it is wet within minutes, and it dries over a few hours.
@@ -89,6 +116,23 @@ static func wetness(day: int, held: int, hour: float) -> float:
 			break
 		out = maxf(out, clampf(float(KINDS[kind_at(day, held, h)].rain) * 1.5, 0.0, 1.0) * (1.0 - ago / 3.0))
 	return out
+
+const SOUND := 340.0       # metres a second
+## Seconds between one stroke of lightning and the next: by how near the heart of the storm is.
+static func between(storm: float, roll: float) -> float:
+	return lerpf(6.0, 26.0, roll * roll) / maxf(storm, 0.3)
+
+## How far off a stroke falls (m): most a mile or more away, now and then one close by.
+static func stroke_off(roll: float) -> float:
+	return lerpf(260.0, 700.0, roll / 0.14) if roll < 0.14 else lerpf(900.0, 4200.0, (roll - 0.14) / 0.86)
+
+## A flash as it is seen, `t` seconds after: up in a moment, a flicker, a second stroke, gone. 0..1.
+static func flash(t: float) -> float:
+	if t < 0.0 or t > 0.75:
+		return 0.0
+	var a := exp(-t * 11.0) * smoothstep(0.0, 0.03, t)
+	var b := exp(-(t - 0.19) * 8.0) * smoothstep(0.19, 0.22, t) * 0.8
+	return clampf(maxf(a, b), 0.0, 1.0) * (1.0 - smoothstep(0.55, 0.75, t))
 
 ## Who keeps out in the rain: those with work to do. Those who sit, talk and play go in.
 const IDLE := ["sit", "sit_drink", "sit_talk", "sit_pipe", "sit_read", "talk", "listen", "folded", "pipe", "sing", "browse", "play"]

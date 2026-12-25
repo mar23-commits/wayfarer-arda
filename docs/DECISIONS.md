@@ -522,7 +522,7 @@ What was decided and why. Newest first.
   the game, wherever they fell). Nothing is lost.
 - **Riding**: a cob from Brannock for 30 pennies. E mounts and gets down, V whistles, W canters, Shift gallops, Ctrl holds it to a walk.
   Fighting from the saddle: see below. Saddle, cloth and headstall are cut from the horse's own mesh (`world/saddle.gd`).
-- **Deep water** turns the hero back at the chest (`core/waters.gd`). Swimming (spec section 9) waits for a swimming move.
+- **Deep water** turned the hero back at the chest at first; now they swim (see Swimming below).
 - **Horses' tails and riders' cloaks** (25 Dec 2026): `world/tail_carriage.gd` lets every horse's tail down from its model's arch; `world/cloak_room.gd` lays the cloak of anyone `astride` (set by `world/reins.gd`) over the horse's back. A whistled horse stops within `Riding.WAITS`/`NEAR`, and E mounts it from there without turning the view to it (`Usable.cone`).
 - **The first page's picture** is our own: the Prancing Pony at sunset, taken with `tools/land_shot.gd` (160,60 looking 60,-10, 17:24).
 - **Hints, not a manual** (25 Dec 2026): `core/hints.gd` holds each hint, the facts it waits for and when it is learnt; `world/hint_card.gd` shows it at the left. Kept with the player's settings, not the save. All the keys are on the page H opens (and the menu's Keys). Esc opens the menu at once.
@@ -535,3 +535,6 @@ What was decided and why. Newest first.
 - Nothing on a person is unshaded: the bowstring is a thin cord that takes the light, so it does not glow by night.
 - **The fallen lie on the ground** (`world/lying.gd`): the falling move carries the hips a foot too low, so the whole body is lifted until its lowest part rests, and turned flat to the slope underfoot. For the hero, foes and friends alike.
 - **A town is under way when you come to it**: after a load, a sleep or the map, people are set anywhere on their round, walks included (`TownLife._settle`), not all at their stops.
+- **Swimming** (25 Dec 2026, asked for by Marcus): over the neck the hero swims (`core/waters.gd` rules, `world/swimming.gd` body, rings, splashes). W swims, Shift swims harder; it costs Breath, lying still wins it back, and only swimming on with none left drowns you. Hands are free: no blows, bow or arts in the water. Foes and wolves stop at the edge. The strokes are our own moves in `world/work_moves.gd` ("swim", "tread"). Swimming the Brandywine is a fourth way past the Chief's gate on the Bridge.
+- **Thunder** (25 Dec 2026, asked for by Marcus): a new weather, "storm", in the hot months now and then, some in autumn, hardly any in winter, and never on a day the tale tells of. `world/thunder.gd`: flashes light cloud and land, bolts reach the ground, the thunder follows by the distance (340 m a second). At most two gentle flickers a stroke and at least five seconds between strokes. Y changes the weather by hand, for trying things out.
+- **A sheathed sword** hangs with its point behind the leg (it stuck out in front).

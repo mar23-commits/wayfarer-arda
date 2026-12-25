@@ -167,6 +167,9 @@ func _ready() -> void:
 	var rain := Rain.new()
 	add_child(rain)
 	rain.setup(sky)
+	var thunder := Thunder.new()
+	add_child(thunder)
+	thunder.setup(sky, walker, heights)
 	homes = Homes.new()
 	add_child(homes)
 	homes.story = story
@@ -305,6 +308,9 @@ func _ready() -> void:
 		if not talk_page.is_open() and not menu.is_open() and not journal.is_open():
 			map.toggle())
 	walker.came_to.connect(_come_to)
+	walker.swam.connect(func(from: Vector2, to: Vector2):
+		if story and story.state and from.distance_to(to) < 200.0 and signf(from.x - WorldLayout.brandywine_x(from.y)) != signf(to.x - WorldLayout.brandywine_x(to.y)):
+			story.state.fire(QuestBook.TRIGGERS, "swam", "brandywine"))
 	talk_page.closed.connect(func(farewell: String):
 		walker.end_talk()
 		hud.visible = true
@@ -424,13 +430,17 @@ func _travel(id: String) -> void:
 func _come_to() -> void:
 	var p := Vector2(walker.global_position.x, walker.global_position.z)
 	var to := Travels.shelter(p, hud.found_ids)
+	var drowned := Waters.depth(p, heights.height(p.x, p.y)) > Waters.STANDS and walker.sky_over() and walker.global_position.y < Waters.level_at(p)
 	await _dark(1.0)
 	Travels.pass_time(sky.clock, 8.0)
 	await _stand(Vector2(walker.spawn.x, walker.spawn.z) if to.is_empty() else hud.found_ids[to.id])
-	hud.say("You wake with an aching head by the way%s. Somebody has bound your hurts and gone on, and left you your things." % ("" if to.is_empty() else " to %s" % to.name), 8.0)
+	var by := "" if to.is_empty() else " to %s" % to.name
+	hud.say(("You wake by the way%s, soaked through and coughing up water. Somebody has pulled you out, and gone on." if drowned
+		else "You wake with an aching head by the way%s. Somebody has bound your hurts and gone on, and left you your things.") % by, 8.0)
 	await _dark(0.0)
 
 func _stand(p: Vector2) -> void:
+	p = Waters.ashore(p, heights)
 	walker.velocity = Vector3.ZERO
 	walker.global_position = Vector3(p.x, heights.height(p.x, p.y) + 0.1, p.y)
 	terrain.focus = walker.global_position
@@ -709,6 +719,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			sky.clock.hour = fmod(sky.clock.hour + 23.5, 24.0)
 		KEY_BRACKETRIGHT:
 			sky.clock.hour = fmod(sky.clock.hour + 0.5, 24.0)
+		KEY_Y:      # for trying things out: the weather, whatever the day's own is
+			var kinds := ["", "storm", "rain", "mist", "clear"]
+			sky.forced = kinds[(kinds.find(sky.forced) + 1) % kinds.size()]
+			hud.say("The weather: %s." % {"": "the day's own again", "storm": "a thunderstorm comes up", "rain": "rain", "mist": "mist", "clear": "clear skies"}[sky.forced], 3.0)
 		KEY_T:
 			sky.clock.running = not sky.clock.running
 		KEY_F5:

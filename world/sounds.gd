@@ -120,14 +120,7 @@ func ground(at: Vector3) -> String:
 
 ## How deep the water stands over the land at p (m; 0 where it is dry).
 static func water_over(p: Vector2, land: float) -> float:
-	var top := -INF
-	if WorldLayout.brandywine_distance(p) < WorldLayout.BRANDYWINE_WIDTH * 0.5:
-		top = WorldLayout.BRANDYWINE_LEVEL
-	elif WorldLayout.river_distance(p) < WorldLayout.RIVER_WIDTH * 0.5:
-		top = WorldLayout.RIVER_LEVEL
-	elif absf(p.x - WorldLayout.loudwater_x(p.y)) < WorldLayout.LOUDWATER_WIDTH * 0.5:
-		top = WorldLayout.LOUDWATER_LEVEL
-	return maxf(0.0, top - land)
+	return Waters.depth(p, land)
 
 ## How far the nearest running water is.
 static func to_water(p: Vector2) -> float:
