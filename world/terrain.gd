@@ -42,12 +42,13 @@ func _make_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/terrain.gdshader")
 	var t := "res://assets/textures/"
-	var layers := {"grass": "leafy_grass", "forest": "forest_ground_04", "rock": "rocky_terrain_02", "mud": "brown_mud_02", "road": "muddy_tracks"}
+	var layers := {"grass": "leafy_grass", "forest": "forest_leaves_03", "moss": "forrest_ground_01", "rock": "rocky_terrain_02", "mud": "brown_mud_02", "road": "muddy_tracks"}
 	for key in layers:
 		var n: String = layers[key]
 		m.set_shader_parameter(key + "_alb", load(t + n + "/" + n + "_diff.jpg"))
 		m.set_shader_parameter(key + "_nrm", load(t + n + "/" + n + "_nor.jpg"))
 	m.set_shader_parameter("ground_mask", load(GroundMask.PATH))
+	PathMap.give(m)
 	var nt := NoiseTexture2D.new()
 	nt.width = 512
 	nt.height = 512

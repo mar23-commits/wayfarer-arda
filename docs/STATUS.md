@@ -7,11 +7,103 @@
 - Grass that wraps round the camera, swaying in the wind.
 - Trees made in code (oak, ash, Scots pine), CC0 bushes, ferns, stones and stumps.
 - Sky with sun, moon, stars and clouds; real sun path by latitude and season; 30-minute day.
-- Bree from outside: about 95 stone houses, the inn, the hedge and dike, West-gate and South-gate,
+- Bree from outside: about 125 stone houses, the inn, the hedge and dike, West-gate and South-gate,
   chimney smoke, windows lit at night.
+- Bree from Marcus's plan (24 Dec): `docs/town_plans/` holds his sketches and text; `tools/plans/plan_to_gd.py`
+  turns a plan's SVG into data (`core/bree_sketch.gd`), and `core/town_plan.gd` lays the town out from it
+  (houses, sheds, walls, beds, trees, ricks). `world/bree.gd` builds it a quarter at a time
+  (`_quarters`), each with a plain mesh for far off. The dike is about 810 x 860 m (was 500 x 400), the
+  hill 100 m high, the streets cut into it level (`TerrainHeight._terraces`, `_footings`, `lay_street`).
+  Bake after a change: `tools/bake_world.gd -- --only=-330,-460,640,520` (half a minute; the mask 3 more).
+  Found while measuring: campfires a kilometre off drew their lights' shadows (24 of 35 million triangles
+  by the Pony), and people were drawn at any distance; both stop near by now (`Fire`, `Person.SEEN_WITHIN`).
+  Tests `test_bree_is_a_town_not_houses_in_a_field`, `test_bree_houses_stand_on_level_ground`,
+  `test_bree_is_light_to_draw`. Run the tests side by side with `PART=1/4` to `4/4`.
+- Staddle, Combe and Archet from the plans (24 Dec): `core/village_plan.gd` lays them out from
+  `core/*_sketch.gd`, using `TownPlan`'s walls, orchards, beds and ricks. To change their size or
+  fullness, edit `scale`, `gap` and `hole_gap` in `VillagePlan.VILLAGES`, then bake
+  (`--only=-400,-1010,1760,520`) and import. The lanes join each other, the Road and the Greenway
+  (`LINKS`). Land: `TerrainHeight._combe_dale`, `_brook_bed`, `_lanes`; water, bridge and mill-wheel:
+  `world/village_water.gd`, `world/mill_wheel.gd`; people: `core/day_plan.gd`. Tests
+  `test_villages_of_bree_land`, `test_village_lanes_and_combes_brook`, `test_staddle_has_hobbit_holes`.
+  Marcus (24 Dec): they look good.
+- Hobbiton, Bywater and Michel Delving from the plans (24 Dec): also in `VillagePlan` (`SHIRE`, `origin` = the plan's point at
+  `centre`; `_shire_places` the named buildings; `story_ground` the tale's own ground). `ShirePlan` takes its holes and cottages
+  from there. All bridges come from `VillagePlan.bridges()`; stand on them with `stand_height`. The Water, the Hill, the Pool's
+  bank and the scarp over Michel Delving are in `core/terrain_height.gd`. To see a plan from above: `tools/plan_dump.gd`, then
+  `tools/plan_map.py`.
+- Buckland from the plan (24 Dec): village `bucklebury` in `VillagePlan`, with `squeeze` (narrower west to east than north to
+  south). `HIGH_HAY_OFF` moved the Hay 200 m east and the Old Forest with it. Buck Hill: `TerrainHeight.buck_hill`. Brandy Hall:
+  `ShirePlan.hole_layout` (`BRANDY_WINDOWS`). Test `test_buckland_from_the_plan`.
+- Rivendell from the plan (24 Dec): `core/rivendell_plan.gd` (in the house's own frame), built by `world/rivendell.gd` (`_build_wings`,
+  merged by material), its beds and trees by `world/bree.gd`, its folk by `DayPlan` (`rivendell` in `TOWNS`, elf_1 to 3 in other
+  colours), their talk in `TalkBook.ELF_TALKS`. Land: `RivendellPlan.shelf`, `widening`, `TerrainHeight._valley_path`. The great hall
+  and its porch stay as they were: the Council, the feast and the Company's leaving are set by its frame. Test
+  `test_rivendell_from_the_plan`. All eight plans are now built.
+- Between the towns (24 Dec): `core/farm_plan.gd`: `LONE` (ten farms, hay barns, a shepherd's and a charcoal-burner's hut, the
+  Bridge Inn, the lodge at the Hay Gate) and `HAMLETS` (lanes, plots, sheds and fields for Frogmorton, Stock, Bamfurlong and
+  Tuckborough round their old cottages). Built by `world/bree.gd`, lived in by `DayPlan.places()` (= `TOWNS` + `FarmPlan.lived_in()`).
+  Buckland's gate and the High Hay's north end: `FarmPlan.HAY_NORTH_*`, built by `WestLand._build_hay_north`. After moving any of
+  them: `tools/bake_world.gd -- --farms`, then `tools/bake_days.gd`.
+  The Bridge Inn is gone while the Shire is held (`Bree.set_bridge_inn`). Test `test_farms_between_the_towns`.
+- Animals of the towns (24 Dec): `DayPlan._animals` sets out hens, dogs, cats, pigs, goats, ducks, donkeys, crows, robins and
+  hedgehogs by the homes and sheep and cows in the pastures (baked with the days), each with the ground it may walk over;
+  `world/town_life.gd` makes them only near the hero; `world/farm_animal.gd` moves them. Test `test_animals_of_the_towns`.
+- One body for every small animal: `world/creature_model.gd` (`SHAPES`: where the neck and legs are). Models without bones walk, hop,
+  run and bend their necks in `shaders/farm_animal.gdshader`; new ones are made with `tools/creatures/make_smooth.py`. By eye:
+  `tools/creature_shot.gd` (stands them in a row, any gait).
+- Small wild beasts (24 Dec): hares, foxes, wild goats, badgers, otters, squirrels, hedgehogs. `Quarry.small_in(cell)` says what lives
+  where (the same every game), `world/herds.gd` makes them near the hero at their hours. Hares, goats and foxes can be hunted, coneys
+  and goat cooked, hides and pelts sold to Tam. Test `test_the_small_beasts`.
+- Birds (24 Dec): `core/bird_life.gd` (which kinds, where, hour, month, and the path of each flight), `world/birds.gd` (four flights in
+  the sky at most, one draw per kind; crows, robins, ducks and swans on the ground and water that fly up), `world/bird_mesh.gd`,
+  `shaders/bird.gdshader`. By eye: `tools/bird_shot.gd`, or `BIRDS=1` with `tools/land_shot.gd`. Tests `test_the_birds_of_the_land`,
+  `test_birds_fly_up_and_settle`.
+- Yards, lamps and children (24 Dec): `DayPlan._dress_yards` (things: `WorkThings.HOUSEHOLD`; lamps lit in `LAMP_HOURS`),
+  `DayPlan._children` (play, dinner, something to watch, home before dark), four bodies in `assets/people/children.json` made from
+  `tools/people/specs/child_*.json` (written by `tools/people/make_children.py`), talk in `TalkBook.CHILD_TALKS`. A child is not a foe and has no part in fights.
+  Tests `test_yards_and_lamps`, `test_the_children_play`.
+- Living towns (24 Dec): `core/day_plan.gd` gives everyone in Bree-land a home, a trade and a day, sets out
+  stalls, benches, anvils and tubs, and lays every walk (`core/town_ground.gd`); `tools/bake_days.gd` writes
+  `world/data/days_<town>.bin` (bake again after changing a town's plan or the land; half a minute).
+  `world/town_life.gd` plays it, `world/work_moves.gd` makes the moves, `world/work_things.gd` the tools and
+  stalls, `world/inn_guests.gd` seats the evening's guests in the Pony. How many of each trade: `trades` in
+  `DayPlan._bree` and `_village`. A new town needs only a dictionary like theirs and its name in `TOWNS`.
+  By eye: `tools/work_shot.gd` (the moves), `FOLK=1` with `tools/land_shot.gd`, `tools/days_map.py` (the walks).
+  Tests `test_work_moves`, `test_a_day_in_every_town`, `test_the_day_is_lived`.
+- Houses (23 Dec): `world/bree.gd` builds every settlement's houses (`_walls`, `_gable_roof`,
+  `_cut_ridge`, `_dress`). Pictures: `HOUSES=1` with `tools/land_shot.gd`. Test
+  `test_houses_are_of_stone_and_oak`.
+- Hedges: `Hedge.grow` (`world/hedge.gd`, `shaders/hedge.gdshader`) for every hedge. Test `test_hedges_are_solid`.
+- Cloaks, skirts and long hair settle at once after a jump and hang with the body in backward steps
+  (`Person._settle_cloth`). Still open: an elbow can show through the cloak at a run.
+- Trees: `TreeFactory.grow` (limbs and leaf sprays by kind and age, `HABIT`), `build` draws it near or far;
+  `LeafAtlas` paints the sprays; `Scatter.age_at` picks ages. Test `test_no_leaf_floats_beside_its_tree`.
+- Forest floor: `shaders/terrain.gdshader` (leaves, moss), ferns in `GrassField` (the grass shader with
+  `FERNS`), bushes `TreeFactory.bush`. A new scanned model needs `tools/bake_light_models.gd`. Test
+  `test_the_woodland_floor`.
+- Drawing the woods: `Flora.update_tiles` and `_draw_trees`. Test `test_woods_are_light_to_draw`; measure with
+  `TREES=1` and `tools/land_shot.gd` (view `deep 900,-700 870,-740 1.7 11`).
 - Headless tests (`tests/run_tests.gd`).
 
 - Graphics quality levels (F5), Medium by default.
+- Natural people (25 Dec): `world/steady.gd` (steady stance and gait), `tools/people/cloak_drape.py` and `cloak_weights.py` (run both after
+  building new people), `world/work_moves.gd`. Tests `test_everyone_stands_and_goes_steadily`, `test_loads_and_talk_look_natural`, `test_skirts_clear_the_legs`.
+- Your own hero (25 Dec): `world/creator.gd` is the page (new tale, and "Your hero" in the menu), `core/hero_shape.gd` every
+  choice and slider, `world/hero_look.gd` puts a look on the model, `world/hero_stage.gd` the view. The look is in the save ("look");
+  a save without one keeps the hero as he was. After a change to `hero.glb`, `heroine.glb` or `assets/people/pieces`: run
+  `tools/people/make_morphs.py` three times (its first lines say how), then `tools/bake_looks.gd`, then `tools/bake_moves.gd`.
+  Pictures: `tools/look_shot.gd`; in the game `--hero=look.json`. Test `test_making_a_hero`.
+- Clothes and hair (25 Dec): skirts and cloaks are cloth (`core/cloth_sim.gd`, `core/cloth_under.gd` the body under it, `world/outfit.gd`,
+  cut by `world/outfit_form.gd`), hair and soft bodies `world/sway.gd`. After a change to `outfit_form.gd` or a person's model:
+  `tools/bake_moves.gd` (`-- 1/4` to `4/4` side by side). Tests `test_limbs_never_cut_through_clothes`, `test_hair_sways_and_bodies_are_soft`.
+- Plots and paths (25 Dec): `core/plot_plan.gd`, baked by `tools/bake_plots.gd` (then `--import`, then `tools/bake_days.gd`); `world/crops.gd`.
+- Insides (25 Dec): `core/home_plan.gd` (homes, `common_room` for inns), `world/homes.gd` (the door that opens, who is in), `world/inside.gd`,
+  `world/furniture.gd`. Inn signs: `world/inn_sign.gd`, painted by `tools/signs/paint_signs.py`. The doors are baked with the days (`homes`). By eye: `tools/inside_shot.gd`. Tests `test_every_home_can_be_entered`.
+- Weather (25 Dec): `core/weather.gd`, `world/sky_rig.gd`, `world/rain.gd`; `--weather=rain` holds one. Test `test_the_weather`.
+- Flames: `world/fire.gd` with `shaders/flame.gdshader`. Sounds: `world/sounds.gd` with its own slider in the menu.
+- Playing without hands (25 Dec): `world/play_through.gd` plays a list of steps with real key presses and takes pictures:
+  `godot --fixed-fps 20 --path . -- --shot=out.png --play=steps.txt --lite`. It needs about 14 GB without a graphics card: run nothing beside it.
 
 ## Stage 2 (moving and camera) and the realistic hero
 - Hero controller: WASD relative to the camera, Shift sprint, Space jump, C/Ctrl sneak, wheel zoom
@@ -265,6 +357,14 @@
     with stubble shading on the jaw.
   - No two people share more than four of hair style, hair colour, facial hair, complexion,
     eyes and baldness (`make_distinct`); tests `test_everyone_looks_different`.
+  - Drawn in toward the middle since 23 Dec (`NEAR`, `NEAR_WOMEN`, `NEAR_FAIR`): sixty wide draws at
+    once made caricatures. Bodies and necks keep the full draw (they set the skeleton). Test
+    `test_faces_are_believable`. `skin_detail.py` bakes shadow into hollows, lines, lips and lid rims;
+    the whites of the eyes are dimmed in `person_look.gd`. Thin locks run past the hair's front edge
+    (`hair_cards(..., brow=True)`), so no hair ends in one clean cut over the brow.
+  - After changing only faces, hair or clothes: build with `"animations": false`, then
+    `tools/people/graft_moves.py old.glb new.glb` (turns the neck's moves to the new head; checked
+    against a full build, worst difference 0.02 degrees).
   - Canon looks (`LOOKS`): Barliman short, fat, bald and red-faced; Strider tall, lean, pale and
     stern, shaggy dark hair flecked with grey, grey eyes; Gandalf old with a long white beard,
     bushy brows and a long nose; Frodo fairer, taller than Sam, cleft chin; Sam stout and brown;
@@ -403,11 +503,10 @@
 - Buckland's Answer: after Word to Buckland, Maggot has the Master of Buckland's reply; carried to
   the young Took it ends the errand (10 pennies from the Thain). Checked in `test_word_to_buckland`.
 - Dozing guards (Lockholes, Maggot's lane) sit hunched in the low crouch until roused (`Foe.dozing`).
-- Open question: pictures made here (lavapipe, 1920x1080) sometimes show one to four soft white
-  blobs near the ground or in the air, in winter scenes from 21 Dec. They sit in the same places in
-  repeated runs; not chimney smoke, not foe glints, not hole windows (each ruled out by a picture
-  with it changed); nothing solid is drawn there. Perhaps a NaN pixel spread by glow on this
-  software renderer. Check on a real GPU.
+- Solved 23 Dec: the soft white blobs that sometimes hung in pictures (first seen 21 Dec) were single
+  broken pixels spread by the glow. At a grass blade's edge the interpolated height can fall just
+  below 0, and `pow()` of that is NaN. Whatever goes into `pow()` in a shader is now held at 0 or
+  above; test `test_shaders_never_flash_white`.
 - Chimney smoke takes the light (`Bree.add_smoke`, per-vertex shading): grey by day, dark at night.
 - Pictures on this machine: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path . -- --shot=...`;
   Godot 4.7 and its export templates have to be downloaded into a fresh container
@@ -692,3 +791,48 @@
   the exported main pack beside the people pack: the world builds with everyone in it (the log warns
   that the people's UIDs are not in the main pack's cache and falls back to their paths, harmlessly).
   Rule test `test_the_build_ships_in_two_packs`.
+
+## Better graphics, first step: grass and people (23 Dec 2026)
+- Grass: every blade stays below 0.45 m (it reached 0.75 m); the far field's big clumps no longer stand
+  among the fine blades near the camera; blades have shared corners and end in one point, so all the
+  grass is about 1.7 million triangles, down from 3.1. Rules in `test_performance_budgets`.
+- People (`make_person.py`, all 55 rebuilt): finer strands gathered to wisps, more and narrower hair
+  cards lit like the head they lie on, the hair caps brought to the strands' colour
+  (`even_hair.py`), dark shade under beards (`PersonLook.under_beard`), uneven folds in tunics,
+  sleeves, breeches, skirts and cloaks, a tunic cut close round the neck with bound edges
+  (`TunicBinding`), a fitted shirt collar, a rolled hood.
+- Blender in a fresh container: `python3.11 -m venv v && v/bin/pip install bpy==4.5.18`; MPFB2 from
+  files.makehumancommunity.org/plugins/mpfb2-latest.zip into
+  `~/.config/blender/4.5/extensions/user_default/`, and
+  asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip into
+  `~/.config/blender/4.5/extensions/.user/user_default/mpfb/data/`. A small wrapper sets
+  `sys.argv = ["blender", "--", spec, out]`, runs make_person.py and leaves with `os._exit(0)`
+  (the module hangs on a normal exit). Fitting the moves takes
+  minutes a person: when the body has not changed, build with `"animations": false` (under a minute)
+  and take the moves from the old model with `tools/people/graft_moves.py old.glb new.glb`.
+- Next on Marcus's list if he likes it: the land (denser grass, flowers, trees), then Bree's houses. (Both done 23 Dec; trees and the speed on his card still open.)
+
+## Saving, the map, a horse, deep water (25 December 2026, morning)
+- `core/save_game.gd` (what a save holds, files, versions), `world/save_keeper.gd` (when), `world/title_page.gd` (the first page: go on, new
+  tale, other saves), buttons in `world/menu.gd`. `--take=journey:kind` starts from a save; play step `save` writes `play:hand`.
+  The bands' fallen are kept (`FightDirector.fallen`), and a clue once looked at (`looked_<key>` flag).
+- `core/travels.gd`, `world/map_page.gd`, `shaders/map_sheet.gdshader`, `tools/map/dump_land.gd` and `paint_map.py` (run both after the land,
+  the roads or the houses change; the picture is `assets/textures/map/arda_map.jpg`).
+- `core/riding.gd`, `world/steed.gd`, `world/saddle.gd`, `world/reins.gd`; the hero's part is under "Riding" in `world/hero.gd`. All riders
+  (`world/mounts.gd`) have harness now and sit in the dip of the back. `tools/ride_shot.gd` pictures them.
+- `core/waters.gd`: where water stands and how deep.
+- Things moved in `_process` (birds, riders, travellers) have physics interpolation off, or they shake.
+- Tests: `test_the_game_is_saved`, `test_the_fallen_stay_down`, `test_the_map_and_the_way_back`, `test_a_horse_of_ones_own`,
+  `test_deep_water_is_swum`.
+- Next: what Marcus picks (his own hero with bag and gear, companions, music, or the next region).
+- Hints, keys and nights (25 Dec, morning): `core/hints.gd` + `world/hint_card.gd` (one hint at a time, when it helps), the keys page in
+  `world/menu.gd` (H), one theme for all pages (`HudLook.theme`). Night: `shaders/sky.gdshader` `stars`, the afterglow in `sky_colour`,
+  the least light in `world/sky_rig.gd`. The sword from the saddle: `Riding.strikes/weight/tramples`, `world/seated_legs.gd`. By eye:
+  `tools/ride_shot.gd` (`[frames] [move] [frames of it]`). Playing from the first page: `--title` with `--play`.
+- 25 Dec, later: people make room (`core/crowd.gd`), passers on every main street, the view when you fall, a bowstring that takes the
+  light. `--play` steps new: `travel id`, `found id x,z`, `hurt n`. The whole game in play needs some 13.8 GB with the software
+  renderer: run nothing beside it.
+- 25 Dec, noon: swimming (`world/swimming.gd`, `tools/swim_shot.gd` shows the strokes) and thunderstorms (`world/thunder.gd`,
+  sounds from `tools/sounds/make_sounds.py ... --made-only --only thunder,swimming`). `--play` steps new: `weather kind`, `strike metres degrees`.
+- Rendering techniques and graphics settings (25 Dec): one water shader, camera effects, ray-traced ambient occlusion and the
+  Graphics page. All in `docs/GRAPHICS.md`. Tests `test_graphics_choices`, `test_all_water_is_one_kind`, `test_what_rays_meet`.

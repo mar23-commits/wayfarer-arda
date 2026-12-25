@@ -20,11 +20,11 @@ DYES = {   # natural dyes on wool and linen
 }
 HAIR = {   # multiplied over the hair picture
     "brown": (0.75, 0.6, 0.48), "darkbrown": (0.45, 0.36, 0.3), "chestnut": (0.72, 0.5, 0.36),
-    "fair": (1.15, 1.0, 0.8), "grey": (1.2, 1.2, 1.2), "black": (0.3, 0.27, 0.25),
-    "auburn": (0.85, 0.45, 0.3), "ginger": (1.05, 0.58, 0.32), "sandy": (1.05, 0.88, 0.62),
-    "flaxen": (1.25, 1.12, 0.85), "saltpepper": (0.82, 0.8, 0.78), "white": (1.45, 1.42, 1.38),
+    "fair": (1.5, 1.5, 1.25), "grey": (1.2, 1.2, 1.2), "black": (0.3, 0.27, 0.25),
+    "auburn": (0.85, 0.45, 0.3), "ginger": (1.05, 0.58, 0.32), "sandy": (1.3, 1.24, 1.0),
+    "flaxen": (1.9, 2.05, 1.85), "saltpepper": (0.82, 0.8, 0.78), "white": (1.45, 1.42, 1.38),
     "darkgrey": (0.62, 0.6, 0.58), "mousy": (0.82, 0.72, 0.6), "goldbrown": (0.92, 0.7, 0.46),
-    "grizzled": (0.58, 0.52, 0.48), "gold": (1.35, 1.1, 0.62),
+    "grizzled": (0.58, 0.52, 0.48), "gold": (1.75, 1.85, 1.45),
     "raven": (0.22, 0.21, 0.23),
 }
 EYES = ["brownlight", "grey", "green", "blue", "bluegreen", "lightblue", "deepblue", "brownlight"]
@@ -33,7 +33,15 @@ EYES = ["brownlight", "grey", "green", "blue", "bluegreen", "lightblue", "deepbl
 # Each person gets their own face from MakeHuman's face targets (CC0): one draw on each of these
 # axes, pairs of opposite targets ("decr"/"incr" or two directions); left and right sides alike,
 # with a touch of difference. SIGMA is how far faces stray from MakeHuman's average one.
+# Sixty such draws at once made nearly everyone a caricature (tiny eyes in huge heads, lopsided
+# mouths), so faces are then drawn in toward the middle by NEAR: plain people, still each their own;
+# nearer still for women and for those the books call fair. Bodies and necks keep their full draw
+# (they set the skeleton), and what the books say of a face (`set_`) is never drawn in.
 SIGMA = 0.5
+NEAR = 0.6
+NEAR_WOMEN = 0.46
+NEAR_FAIR = 0.38
+FAIR_FOLK = {"glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"}
 FACE_AXES = [
     ("head/head-fat-decr", "head/head-fat-incr"),
     ("head/head-scale-horiz-decr", "head/head-scale-horiz-incr"),
@@ -105,26 +113,28 @@ BODY_AXES = [
     ("arms/measure-upperarm-length-decr", "arms/measure-upperarm-length-incr"),
 ]
 
-def face(r, set_=None, sigma=SIGMA):
+def face(r, set_=None, sigma=SIGMA, near=NEAR):
     """A face of its own: {target path: weight}. `set_` fixes axes by the name of either end
     (e.g. {"nose-hump-incr": 0.8}) and the head shape ("head": "round"), for people the books
     describe."""
     set_ = dict(set_ or {})
     out = {}
-    def put(neg, pos, v):
+    def put(neg, pos, v, k):
         if abs(v) < 0.04:
             return
         path = pos if v > 0 else neg
         for side in (["l", "r"] if "{s}" in path else [None]):
             p = path.format(s=side) if side else path
-            out[p + ".target.gz"] = round(min(1.0, abs(v) * (1.0 + (r.uniform(-0.08, 0.08) if side else 0.0))), 3)
+            out[p + ".target.gz"] = round(k * min(1.0, abs(v) * (1.0 + (r.uniform(-0.08, 0.08) if side else 0.0))), 3)
     for neg, pos in FACE_AXES + BODY_AXES:
         v = max(-1.0, min(1.0, r.gauss(0.0, sigma * (0.6 if (neg, pos) in BODY_AXES else 1.0))))
+        k = 1.0 if (neg, pos) in BODY_AXES or neg.startswith("neck/") else near
         for end, sign in ((pos, 1.0), (neg, -1.0)):
             key = end.split("/")[1].replace("{s}-", "")
             if key in set_:
                 v = sign * set_.pop(key)
-        put(neg, pos, v)
+                k = 1.0
+        put(neg, pos, v, k)
     shape = set_.pop("head", r.choice(HEAD_SHAPES))
     out["head/head-%s.target.gz" % shape] = round(r.uniform(0.45, 0.9), 3)
     assert not set_, "unknown face settings %s" % set_
@@ -201,7 +211,7 @@ def person(name, gender, age, kind):
         "proportions": rng.uniform(0.3, 0.6),
         "caucasian": 1.0, "african": 0.0, "asian": 0.0,
         "skin": skin, "hair": hair, "eyebrows": "eyebrow%03d" % rng.randint(1, 12),
-        "targets": face(random.Random("face-" + name)),
+        "targets": face(random.Random("face-" + name), near=NEAR if male else NEAR_WOMEN),
         "complexion": dict(COMPLEXIONS[rng.choice(["fair", "ruddy", "weathered", "freckled", "tanned", "pale", "olive", "ruddy", "weathered"]
                                                   if not hobbit else ["fair", "ruddy", "freckled", "ruddy", "tanned"])]),
         "hair_len": round(rng.uniform(0.7, 1.0) if hair in ("long01", "bob01", "bob02", "ponytail01", "braid01") else rng.uniform(0.7, 1.5), 2),
@@ -581,7 +591,7 @@ for name, p in STORY.items():
     spec["clothes"]["hem"] = p["hem"]
     if p["kind"] == "hobbit":
         spec["clothes"]["boots"] = "none"
-    spec["targets"] = face(random.Random("face-" + name), look.get("face"))
+    spec["targets"] = face(random.Random("face-" + name), look.get("face"), near=NEAR_FAIR if name in FAIR_FOLK else NEAR)
     if p["kind"] == "hobbit":
         spec["targets"]["ears/l-ear-shape-pointed.target.gz"] = 0.5
         spec["targets"]["ears/r-ear-shape-pointed.target.gz"] = 0.5
@@ -705,7 +715,7 @@ make_distinct()
 hero_path = os.path.join(SPECS, "hero.json")
 hero = json.load(open(hero_path))
 hero["targets"] = face(random.Random("face-hero"), {"head": "oval", "chin-prominent-incr": 0.35, "cheek-bones-incr": 0.35,
-                                                    "nose-hump-incr": 0.2}, sigma=0.3)
+                                                    "nose-hump-incr": 0.2}, sigma=0.3, near=0.85)
 hero["complexion"] = dict(COMPLEXIONS["weathered"], stubble=0.45)
 with open(hero_path, "w") as f:
     json.dump(hero, f, indent=1)

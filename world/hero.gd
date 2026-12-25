@@ -9,14 +9,22 @@ extends CharacterBody3D
 
 signal pause_requested
 signal menu_requested
+signal keys_requested
 signal journal_requested
+signal map_requested
+signal swam(from: Vector2, to: Vector2)      # out of deep water, and where they went into it
+signal came_to                 # on their feet again after a fall (world/main.gd says where)
 
 const STAND_HEIGHT := 1.8
 const SNEAK_HEIGHT := 1.2
 const EYE := 1.66
 const EYE_SNEAK := 1.12
+const FALLEN_EYE := 0.35        # metres over the ground, that the view turns about when you lie there
+const FALLEN_PITCH := -0.62
+const FALLEN_ZOOM := 3.6
 const MAX_ZOOM := 7.0
 const DEFAULT_ZOOM := 3.2
+const COMES_TO := 0.6         # of full health, on waking after a fall
 
 var mouse_sensitivity := 1.0
 var yaw := 0.0          # camera yaw
@@ -63,6 +71,11 @@ var _heal_rate := 0.0
 var last_art_note := ""          # what the HUD says about the last key pressed ("" when nothing)
 var _note_time := 0.0
 ## What E would use now (spec section 8), and the prompt for it ("" when nothing).
+var steed: Steed               # the hero's own horse, once bought; ridden with E, whistled for with V
+var riding := false
+var swimming: Swimming          # in deep water (world/swimming.gd)
+var _seat_up := 0.0            # the camera rises into the saddle and down again
+var _fallen := 0.0            # how far the view has come down to you, fallen
 var current_use: Usable
 var use_prompt := ""
 const ART_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_4: 3, KEY_5: 4, KEY_6: 5, KEY_7: 6, KEY_8: 7, KEY_9: 8, KEY_0: 9, KEY_MINUS: 10, KEY_EQUAL: 11}
@@ -130,10 +143,8 @@ func _ready() -> void:
 	_col.shape = _shape
 	_col.position.y = STAND_HEIGHT * 0.5
 	add_child(_col)
-	_body = Person.new()
-	add_child(_body)
-	_body.give_sword()
-	_body.give_bow()
+	put_on(SaveKeeper.look)
+	swimming = Swimming.new(self)
 	fighter.is_hero = true
 	fighter.weapon_damage = 14.0
 	_pivot = Node3D.new()
@@ -173,7 +184,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if _drawing:
 				_cancel_draw()
 			fighter.end_block()
-			_body.stance = "guard" if _body.is_drawn() else ""
+			_at_rest()
 	if e is InputEventMouseButton and e.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			if e.button_index == MOUSE_BUTTON_LEFT:
@@ -185,7 +196,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			else:
 				_press_attack()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE:
+			if _body.is_drawn() and fighter.act == Fighter.Act.IDLE and not riding and not swimming.on:
 				fighter.start_block()
 				_body.stance = "block"
 				body_yaw = yaw
@@ -200,14 +211,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		yaw -= e.relative.x * s
 		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.35)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if swimming.on and (e.physical_keycode in [KEY_R, KEY_B, KEY_C, KEY_CTRL, KEY_ALT] or ART_KEYS.has(e.physical_keycode)):
+			_note("Not in the water")
+			return
 		match e.physical_keycode:
 			KEY_ESCAPE:
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				else:
-					menu_requested.emit()
+				menu_requested.emit()
 			KEY_P:
 				pause_requested.emit()
+			KEY_H:
+				keys_requested.emit()
 			KEY_C, KEY_CTRL:
 				# Ctrl+W closes a browser tab in the old game; here both keys work.
 				sneaking = not sneaking
@@ -220,9 +233,13 @@ func _unhandled_input(e: InputEvent) -> void:
 						_body.set_bow_out(false)
 					else:
 						_body.set_drawn(not _body.is_drawn())
+						_at_rest()
 			KEY_B:
 				# Switch weapon: the bow from the back, or the sword from the hip.
-				if fighter.can_act() and not _drawing:
+				if riding:
+					last_art_note = "The bow needs both your hands: get down first."
+					_note_time = 2.5
+				elif fighter.can_act() and not _drawing:
 					if _body.is_bow_out():
 						_body.set_bow_out(false)
 						_body.set_drawn(true)
@@ -232,8 +249,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				_dodge()
 			KEY_J:
 				journal_requested.emit()
+			KEY_M:
+				map_requested.emit()
+			KEY_V:
+				whistle()
 			KEY_E:
-				if current_use and fighter.can_act():
+				if riding:
+					get_off()
+				elif current_use and fighter.can_act():
 					current_use.use(self)
 			_:
 				if ART_KEYS.has(e.physical_keycode):
@@ -257,7 +280,13 @@ func _physics_process(dt: float) -> void:
 	_shape.height = move_toward(_shape.height, target_h, dt * 3.0)
 	_col.position.y = _shape.height * 0.5
 	_fight_step(dt)
+	if riding:
+		_ride(dt, input)
+		return
 	var dir := HeroMotion.move_direction(input, yaw)
+	if swimming.look(dt):
+		_swim(dt, dir, Waters.pace(input, Input.is_action_pressed("sprint")))
+		return
 	var spd := HeroMotion.speed(input, Input.is_action_pressed("sprint") and fighter.act == Fighter.Act.IDLE, sneaking)
 	spd *= HeroMotion.fight_speed_factor(fighter.act)
 	dread = 0.0
@@ -270,6 +299,7 @@ func _physics_process(dt: float) -> void:
 	if fighter.act == Fighter.Act.ROLL:
 		horiz = _roll_dir * HeroMotion.DODGE_SPEED
 	var accel := 14.0 if is_on_floor() else 3.0
+	horiz = _wade(horiz)
 	velocity.x = move_toward(velocity.x, horiz.x, accel * dt * maxf(spd, HeroMotion.WALK))
 	velocity.z = move_toward(velocity.z, horiz.z, accel * dt * maxf(spd, HeroMotion.WALK))
 	if is_on_floor():
@@ -277,7 +307,11 @@ func _physics_process(dt: float) -> void:
 			velocity.y = HeroMotion.JUMP_SPEED
 	else:
 		velocity.y -= HeroMotion.GRAVITY * dt
+	var falling := velocity.y
 	move_and_slide()
+	_go_round_people()
+	if is_on_floor() and falling < -3.0:
+		Sounds.play("land", global_position, clampf(-falling - 6.0, -6.0, 5.0))
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
 	_walked += ground_speed * dt
 	# The body turns toward where it walks; in first person it faces where you look.
@@ -292,11 +326,197 @@ func _physics_process(dt: float) -> void:
 	_body.animate(dt, ground_speed, sneaking, is_on_floor())
 	_ground_speed = ground_speed
 
+## Nobody is walked or ridden through (core/crowd.gd): those who do not step aside are gone round.
+func _go_round_people() -> void:
+	if Vector2(velocity.x, velocity.z).length() < 0.1:
+		return      # (one who stands still is not shoved about)
+	var others: Array = []
+	for n in get_tree().get_nodes_in_group("people"):
+		var p := n as Person
+		if p == null or p == _body or not p.is_visible_in_tree() or p.stance == "ride" or p.get_parent() is CollisionObject3D:
+			continue
+		var d := p.global_position - global_position
+		if absf(d.y) < 1.2 and d.length_squared() < 4.0:
+			others.append(Vector2(p.global_position.x, p.global_position.z))
+	if others.is_empty():
+		return
+	var at := Vector2(global_position.x, global_position.z)
+	var to := Crowd.clear_of(at, others, riding) - at
+	if to != Vector2.ZERO:
+		move_and_collide(Vector3(to.x, 0.0, to.y))
+
+## In deep water: nothing in the hands, no blows, no arts of fire.
+func _swim(dt: float, dir: Vector3, speed: float) -> void:
+	swimming.step(dt, dir, speed)
+	_ground_speed = 0.0
+	_walked = 0.0
+	if fighter.act == Fighter.Act.DOWN:
+		return
+	if fighter.breath <= 0.0:
+		_note("You are going under! Stop, and tread water.")
+	elif fighter.breath < 30.0 and speed > 0.1:
+		_note("You are tiring. Make for the bank, or rest a while on the water.")
+
+func body() -> Person:
+	return _body
+
+## The hero as the player has made them ({}: as modelled), now or in the middle of a tale.
+func put_on(look: Dictionary) -> void:
+	var was := _body
+	if was:
+		remove_child(was)
+		was.queue_free()
+	_body = Person.new()
+	_body.look = HeroShape.sound(look, HeroLook.now(look.get("body", "man"))) if not look.is_empty() else {}
+	add_child(_body)
+	_body.give_sword()
+	_body.give_bow()
+	if was:
+		_body.stance = was.stance
+		_body.rotation = was.rotation
+		_body.set_drawn(was.is_drawn())
+		_body.first_person = was.first_person
+
+func hands_free() -> void:
+	_cancel_draw()
+	_lmb_down = false
+	if fighter.act == Fighter.Act.BLOCK:
+		fighter.end_block()
+	_body.set_bow_out(false)
+	_body.set_drawn(false)
+	_body.action = ""
+	_at_rest()
+	sneaking = false
+
+## The body at a move on the water ("" once it stands on its feet again).
+func lie_on_water(move: String, rate: float) -> void:
+	_body.work = move
+	_body.work_rate = rate
+	if move == "":
+		_body.position = Vector3.ZERO
+		_body.rotation = Vector3(0, body_yaw, 0)
+
+## Water holds the legs (core/waters.gd), unless on a bridge or a boat above it.
+func _wade(v: Vector3) -> Vector3:
+	if hm == null or _bridged() or v.length() < 0.01 or not sky_over():
+		return v
+	var at := Vector2(global_position.x, global_position.z)
+	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	var d := Waters.depth(at, land.call(at))
+	return v * Waters.drag(d)
+
+## Riding ---------------------------------------------------------------------------------
+func get_on(s: Steed) -> void:
+	if riding or not fighter.can_act() or not sky_over():
+		return
+	steed = s
+	riding = true
+	s.ridden = true
+	s.reins.rider = _body
+	s.coming = false
+	s.mount.remove_from_group("usable")
+	_cancel_draw()
+	_body.set_bow_out(false)
+	_body.set_drawn(false)
+	_body.stance = "ride"
+	sneaking = false
+	global_position = Vector3(s.global_position.x, s.global_position.y + 0.05, s.global_position.z)
+	velocity = Vector3.ZERO
+	body_yaw = s.facing
+	reset_physics_interpolation()
+
+## Down on the near side, or wherever there is room.
+func get_off() -> void:
+	if not riding:
+		return
+	riding = false
+	steed.ridden = false
+	steed.reins.rider = null
+	steed.speed = 0.0
+	steed.mount.add_to_group("usable")
+	_at_rest()
+	_body.position = Vector3.ZERO
+	_body.rotation = Vector3(0, body_yaw, 0)
+	var f := Vector3(-sin(steed.facing), 0, -cos(steed.facing))
+	var left := Vector3(f.z, 0, -f.x)
+	for off: Vector3 in [left, -left, -f * 1.6, Vector3.ZERO]:
+		var way := off * 1.05
+		if not test_move(global_transform.translated(Vector3.UP * 0.3), way):
+			global_position += way
+			break
+	if hm:
+		global_position.y = maxf(global_position.y, hm.height(global_position.x, global_position.z) + 0.05)
+	reset_physics_interpolation()
+
+## Out under the sky (the insides lie deep under their houses).
+func sky_over() -> bool:
+	return hm == null or global_position.y > hm.height(global_position.x, global_position.z) - 8.0
+
+func _ride(dt: float, input: Vector2) -> void:
+	if fighter.act == Fighter.Act.DOWN:
+		get_off()
+		return
+	var want := Riding.wanted(-input.y, Input.is_action_pressed("sprint"), sneaking) * ground_factor * (1.0 - 0.88 * dread)
+	if input.length() > 0.1 and input.y < 0.1:
+		var to := yaw + atan2(-input.x, -input.y if absf(input.y) > 0.1 else 0.35)
+		steed.facing = Riding.turn(steed.facing, to, steed.speed, dt)
+		if absf(input.y) <= 0.1:      # turned on the spot, or round as it slows
+			want = minf(maxf(steed.speed, 0.6), Riding.WALK)
+	steed.speed = Riding.gather(steed.speed, want, dt)
+	var f := Vector3(-sin(steed.facing), 0, -cos(steed.facing))
+	var p := global_position
+	if hm and absf(steed.speed) > 0.05 and not _bridged():
+		var on := p + f * signf(steed.speed) * 2.2
+		if not Riding.goes(hm.height(p.x, p.z), hm.height(on.x, on.z), 2.2, Waters.level_at(Vector2(on.x, on.z))):
+			steed.speed = move_toward(steed.speed, 0.0, 30.0 * dt)
+			if absf(steed.speed) < 0.5:
+				steed.speed = 0.0
+	velocity.x = f.x * steed.speed
+	velocity.z = f.z * steed.speed
+	velocity.y = 0.0 if is_on_floor() else velocity.y - HeroMotion.GRAVITY * dt
+	move_and_slide()
+	_go_round_people()
+	var went := Vector2(global_position.x - p.x, global_position.z - p.z).length() / maxf(dt, 0.001)
+	if went < absf(steed.speed) * 0.5:      # a wall, a tree: it stops
+		steed.speed = signf(steed.speed) * went
+	body_yaw = steed.facing
+	steed.go(global_position, dt)
+	var lean := steed.rotation.x
+	var seat := Mounts.SEAT * steed.size
+	_body.position = Basis.from_euler(Vector3(lean, body_yaw, 0)) * Vector3(0, seat, Mounts.SEAT_BACK * steed.size)
+	_body.rotation = Vector3(lean * 0.6, body_yaw, 0)
+	_body.animate(dt, clampf(absf(steed.speed) / 12.0 * (1.0 if absf(steed.speed) > 3.4 else 2.2), 0.05, 1.6), false, true)
+	_ground_speed = 0.0
+	_walked = 0.0
+
+## On a bridge or a floor above the land, where the land's own slope says nothing.
+func _bridged() -> bool:
+	return global_position.y > hm.height(global_position.x, global_position.z) + 0.6
+
+func whistle() -> void:
+	if steed == null or riding:
+		return
+	if sky_over():
+		steed.come()
+		last_art_note = "You whistle for your horse."
+		_note_time = 2.5
+
 ## Fighting -------------------------------------------------------------------------------
+## How it stands when nothing is being done: in the saddle, on guard, or at ease.
+func _at_rest() -> void:
+	_body.stance = "ride" if riding else "guard" if _body.is_drawn() else ""
+
 func _press_attack() -> void:
+	if swimming.on:
+		return
 	if not _body.is_drawn():
 		if fighter.can_act():
 			_body.set_drawn(true)
+			_at_rest()
+		return
+	if riding:      # from the saddle there is one blow, down to whichever side the foe is
+		if fighter.can_act() and fighter.start_blow(Fighter.Blow.QUICK):
+			_body.play_action("attack_quick", 0.2 / fighter.timing(Fighter.Blow.QUICK)[0], 0.08)
 		return
 	if not fighter.can_act():
 		return
@@ -322,7 +542,7 @@ func _release_attack() -> void:
 		_body.action = ""
 
 func _press_bow() -> void:
-	if not fighter.can_act() or quiver <= 0:
+	if riding or swimming.on or not fighter.can_act() or quiver <= 0:
 		return
 	if fighter.act == Fighter.Act.BLOCK:
 		fighter.end_block()
@@ -330,6 +550,7 @@ func _press_bow() -> void:
 	_draw_time = 0.0
 	draw_amount = 0.0
 	body_yaw = yaw
+	Sounds.play("bow_draw", global_position + Vector3.UP * 1.4)
 	_body.play_action("bow_draw", 1.0, 0.12, true)
 
 func _release_bow() -> void:
@@ -373,11 +594,12 @@ func aim_point() -> Vector3:
 	return far
 
 func _dodge() -> void:
-	if not fighter.start_roll():
+	if riding or not fighter.start_roll():
 		return
 	var side := Input.get_axis("move_left", "move_right")
 	var basis := Basis(Vector3.UP, yaw)
 	_roll_dir = (basis * (Vector3(signf(side), 0, 0) if absf(side) > 0.3 else Vector3(0, 0, 1))).normalized()
+	Sounds.play("cloth", global_position + Vector3.UP, 5.0)
 	_body.play_action("dodge", 1.0, 0.06)
 
 ## While talking, a still camera frames the person's face from beside the hero's shoulder.
@@ -398,6 +620,13 @@ func frame_talk(face: Vector3) -> void:
 	_talk_cam.global_position = at
 	# Aim below the face so it sits in the upper part of the view, above the talk page.
 	_talk_cam.look_at(face + side * 0.1 - Vector3.UP * 0.5, Vector3.UP)
+	# The one spoken with is sharp, and the land behind them soft.
+	var lens := CameraAttributesPractical.new()
+	lens.dof_blur_far_enabled = Graphics.talk_blur
+	lens.dof_blur_far_distance = at.distance_to(face) + 1.2
+	lens.dof_blur_far_transition = 9.0
+	lens.dof_blur_amount = 0.07
+	_talk_cam.attributes = lens
 	_talk_cam.current = true
 
 func end_talk() -> void:
@@ -405,6 +634,10 @@ func end_talk() -> void:
 
 ## Finds what E would use: near the hero's eyes, where the view points.
 func _find_use() -> void:
+	if riding:      # (E gets down)
+		current_use = null
+		use_prompt = ""
+		return
 	var list: Array = []
 	var nodes: Array = []
 	var eye := global_position + Vector3.UP * (STAND_HEIGHT * 0.9)
@@ -452,29 +685,32 @@ func _fight_step(dt: float) -> void:
 	if fighter.act == Fighter.Act.DOWN:
 		_down_time += dt
 		if _down_time > 5.0:
-			# Come to again on the Road (death and its cost come with the story stages).
-			global_position = spawn
+			if came_to.get_connections().is_empty():
+				global_position = spawn
 			velocity = Vector3.ZERO
-			fighter.health = fighter.health_max
+			fighter.health = fighter.health_max * COMES_TO
 			fighter.breath = Fighter.BREATH_MAX
 			fighter.act = Fighter.Act.IDLE
 			_body.action = ""
 			_down_time = 0.0
+			came_to.emit()
 
 ## A foe's blow reached the hero.
 func on_received(r: Dictionary) -> void:
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 1.2)
 	if not r.hit:
 		return
 	if fighter.act == Fighter.Act.DOWN:
 		_body.play_action("fall", 1.0, 0.1, true)
 	elif fighter.act == Fighter.Act.STAGGER:
-		_body.stance = "guard" if _body.is_drawn() else ""
+		_at_rest()
 		_body.play_action("stagger", 1.2)
 	else:
 		_body.play_action("hit", 1.0)
 
 ## A foe's timed block threw the hero's blow back.
 func on_staggered() -> void:
+	Sounds.play("clash", global_position + Vector3.UP * 1.2)
 	fighter.stagger()
 	_body.play_action("stagger", 1.2)
 
@@ -499,11 +735,17 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 	if absf(_zoom_smooth - zoom) < 0.01:
 		_zoom_smooth = zoom
 	_eye = move_toward(_eye, EYE_SNEAK if sneaking else EYE, dt * 2.5)
-	var fp := is_first_person()
+	_seat_up = move_toward(_seat_up, Mounts.SEAT * steed.size if riding else 0.0, dt * 3.0)
+	# Fallen: the view draws back and looks down at you where you lie, and comes up again with you.
+	_fallen = move_toward(_fallen, 1.0 if fighter.act == Fighter.Act.DOWN and not swimming.on else 0.0, dt * 1.4)
+	var fp := is_first_person() and _fallen <= 0.0
+	var fell := smoothstep(0.0, 1.0, _fallen)
 	var shoulder := clampf(_zoom_smooth / 1.5, 0.0, 1.0)
 	var b := HeroMotion.bob(_walked, ground_speed)
 	var xf := get_global_transform_interpolated()
 	_body.first_person = fp and not flying
+	if _body.bow:      # (it would cross the eyes of one lying on the water)
+		_body.bow.visible = not (fp and swimming.on)
 	var bow_out := _body.is_bow_out()
 	_body.set_view(fp and not flying and (_body.is_drawn() or bow_out), pitch, 0.0 if bow_out else FirstPersonArms.BASE_RAISE)
 	if fp and not flying:
@@ -515,9 +757,14 @@ func _update_camera(dt: float, ground_speed: float) -> void:
 		b = Vector2.ZERO
 	else:
 		_fp_eye = Vector3.ZERO
-		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y, 0)
-	_pivot.rotation = Vector3(pitch, yaw, 0)
+		_pivot.global_position = xf.origin + Vector3(0, _eye + b.y + _seat_up, 0)
+	_pivot.global_position.y -= fell * (_eye - FALLEN_EYE)
+	var up := pitch
+	if swimming.on:      # over the water, always
+		_pivot.global_position.y = maxf(_pivot.global_position.y, swimming.level + (0.2 if fp else 0.45))
+		up = minf(pitch, swimming.highest_pitch(_pivot.global_position.y, _zoom_smooth))
+	_pivot.rotation = Vector3(lerpf(up, FALLEN_PITCH, fell), yaw, 0)
 	# Over the right shoulder in third person.
-	_arm.position = Vector3(0.5 * shoulder + b.x, 0.12 * shoulder, 0)
-	_arm.spring_length = _zoom_smooth
+	_arm.position = Vector3(0.5 * shoulder * (1.0 - fell) + b.x, 0.12 * shoulder, 0)
+	_arm.spring_length = lerpf(_zoom_smooth, maxf(_zoom_smooth, FALLEN_ZOOM), fell) + (1.5 * _seat_up if not fp else 0.0)
 	_body.visible = true

@@ -14,6 +14,9 @@ var _dir := 1.0
 var _speed := 1.1
 const TURN_RATE := 6.0
 const STOP_NEAR := 3.2     # they stop while the hero stands this close
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_story: Story) -> void:
 	hm = heights

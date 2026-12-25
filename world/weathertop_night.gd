@@ -20,6 +20,9 @@ var _t := -1.0                 # seconds since the shapes were first seen (-1: n
 var _said := {}
 var _was_in_dell := false
 static var start_at := -1.0    # pictures only (--dread=seconds): start the shapes this far on
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, quests: QuestState, the_sky: SkyRig, info: Dictionary) -> void:
 	hm = heights

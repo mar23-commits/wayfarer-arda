@@ -7,19 +7,22 @@ extends RefCounted
 
 ## Given names and Bree family names for the townsfolk, by kind.
 const NAMES := {
-	"man": ["Hal Appledore", "Tobin Thistlewool", "Ned Heathertoes", "Oswin Ferny"],
-	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort"],
-	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver"],
-	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse"],
+	"man": ["Hal Appledore", "Tobin Thistlewool", "Ned Heathertoes", "Oswin Ferny", "Will Thornbush", "Rafe Mugwort", "Cuthbert Heathertoes", "Jem Pickthorn", "Alder Rushlight", "Harding Goatleaf", "Perkin Butterwick", "Ned Pickthorn", "Osgar Thistlewool"],
+	"man_f": ["Wenna Goatleaf", "Mag Appledore", "Elsa Rushlight", "Bettony Mugwort", "Hesper Thistlewool", "Joan Thornbush", "Tilda Heathertoes", "Avis Pickthorn", "Maud Butterwick", "Nell Rushlight", "Ada Goatleaf", "Kit Appledore", "Sorrel Pickthorn"],
+	"hobbit": ["Milo Brockhouse", "Dando Banks", "Ponto Tunnelly", "Wilcome Sandheaver", "Hob Underhill", "Largo Tunnelly", "Tolman Burrows", "Bunce Banks"],
+	"hobbit_f": ["Posy Tunnelly", "Lily Burrows", "Marigold Banks", "Rosa Brockhouse", "Daisy Underhill", "Myrtle Sandheaver", "Pansy Burrows", "Ruby Banks"],
 	# The Shire's own hobbits (made-up folk of old Shire families, none from the books).
-	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower"],
-	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand"],
+	"shire": ["Polo Puddifoot", "Wilcar Greenhand", "Rudi Hornblower", "Marl Goodbody", "Odger Noakes", "Jago Bunce", "Wat Sandyman", "Perrin Chubb", "Hamnet Burrows", "Bodger Grubb", "Tully Goodenough", "Corin Bracegirdle", "Nob Proudfoot", "Alfric Twofoot"],
+	"shire_f": ["Clover Hornblower", "Tansy Noakes", "Saffron Greenhand", "Bryony Chubb", "Sorrel Goodbody", "Hazel Bunce", "Teasel Puddifoot", "Betony Burrows", "Fern Grubb", "Marjoram Twofoot", "Celery Goodenough", "Damson Proudfoot", "Linnet Bracegirdle", "Yarrow Sandyman"],
+	# Elves of Rivendell (made-up names, none from the books).
+	"elf": ["Faelon", "Taeron", "Lathron", "Galadon", "Merenir", "Thavron", "Orodir", "Nestadion", "Calardir", "Rhosgar", "Erthor", "Maenor", "Belegorn", "Hallasdir", "Ivoron", "Maegor", "Tavoron"],
+	"elf_f": ["Nimlothel", "Eirien", "Laerwen", "Sereniel", "Gwaeleth", "Tathariel", "Mirethel", "Idhrenniel", "Rosseth", "Celebwen", "Fainel"],
 }
 
 const TALKS := [
 	{
 		"kinds": ["man"],
-		"hello": "Evening, stranger. You've the look of someone who walked the Road a long way.",
+		"hello": "Well now, a stranger. You've the look of someone who walked the Road a long way.",
 		"goodbye": "Good night to you.",
 		"farewell": "Mind how you go. Keep to the lit side of the street.",
 		"start": ["road", "town", "work"],
@@ -134,13 +137,153 @@ const SHIRE_TALKS := [
 	},
 ]
 
+## The Elves of Elrond's house, in the autumn and winter of the tale.
+const ELF_TALKS := [
+	{
+		"kinds": ["elf"],
+		"hello": "Welcome, traveller. You have found the way down, then. Not many do unless they are looked for.",
+		"goodbye": "I will walk on.",
+		"farewell": "Go in peace, and rest while you may.",
+		"start": ["house", "valley", "song"],
+		"topics": {
+			"house": {"ask": "What is this house?",
+				"say": "The house of Elrond. Some call it the last homely house, for east of here there are only the mountains. Eat, sleep, tell a tale, or only sit and think. It is good for all of them.",
+				"then": ["fire"]},
+			"fire": {"ask": "Where are the tales told?",
+				"say": "In the hall where the fire is never let die. You will find it full in the evening, and quiet at any other hour."},
+			"valley": {"ask": "How is it so hard to find?",
+				"say": "The moor hides it. You think you see all the land before you, and then it opens at your feet. The river has been cutting it since before I can remember, and I remember a good while."},
+			"song": {"ask": "I heard singing in the trees.",
+				"say": "You will hear it again. We sing at most things here. It need not mean that we are merry, though we often are."},
+		},
+	},
+	{
+		"kinds": ["elf"],
+		"hello": "A Bree-lander, by your boots. You have walked far in them.",
+		"goodbye": "I will not keep you.",
+		"farewell": "May the road be kind to you.",
+		"start": ["guests", "road", "years"],
+		"topics": {
+			"guests": {"ask": "You have many guests, it seems.",
+				"say": "More than in any year I recall. Dwarves from the East, a lord of Men from the far South, and hobbits, who ask what is for supper. They came unbidden, and all in the same days. I do not think that is chance."},
+			"road": {"ask": "Is the Road safe?",
+				"say": "Safer than it was a month ago. The river rose, and those who hunted by the Ford are gone for now. For now, I say. I would not walk it alone at night."},
+			"years": {"ask": "How long have you lived here?",
+				"say": "I helped to plant the oldest tree in the orchard, and its grandmother too. Ask me something with a shorter answer."},
+		},
+	},
+]
+const ELF_SAYS := {
+	"smith": "Mending a blade. An old one, and patient. It has waited longer for this than you have been alive.",
+	"gardener": "Putting the garden to bed. Athelas and thyme here, roses there. They sleep better if one tells them that spring will come.",
+	"picker": "Gathering the last apples. The cooks have plans for them, and so, I think, have the hobbits.",
+	"sweeper": "Sweeping leaves from the step. They fall, I sweep, and neither of us is in a hurry.",
+	"old": "Listening to the water. It says much the same as it did yesterday, but it says it well.",
+	"stroller": "Walking, and making a verse as I go. It wants one more line. It has wanted it since midsummer.",
+	"piper": "Trying over an air for this evening. Come to the hall when the lamps are lit, and hear if I have mended the end of it.",
+}
+
+## What each trade says when asked what they are about (core/day_plan.gd's trades).
+const TRADE_SAYS := {
+	"innkeeper": "Keeping this house, as my father did, and his. Sit where you like. The beer's drawn cool, the fire's free, and if a song starts, you're not obliged to know the words.",
+	"smith": "Shoeing-nails, today. A hundred of them, and every one goes to a horse that will throw it by Yule. Mind the sparks.",
+	"seller": "Selling, if you're buying. Up before the birds to lay it all out, and home when it's gone, or when my feet are.",
+	"gatekeeper": "Minding the gate. It wants minding more than it used to. In by day, whoever you are, but after dark I'll have your name and your business.",
+	"watchman": "Going my rounds. Gate to gate with a lantern till I'm relieved. Nothing ever happens, and I'd like it to stay that way.",
+	"woodcutter": "Splitting logs against the winter. Oak warms you twice, they say. I'm on the first time.",
+	"washer": "Washing. There's nine in our house and not one of them can walk round a puddle.",
+	"water": "Fetching water. Two pails up and two pails back, and then the pot's boiled dry and off I go again.",
+	"carrier": "Carrying. Flour, oats, turnips, whatever's in the sack. It all weighs the same by evening.",
+	"sweeper": "Keeping the step clean. The leaves come down faster than I can sweep, but you have to show them you're trying.",
+	"gardener": "Seeing to the beds. Last of the roots to lift, and then the ground wants turning before the frost has it.",
+	"picker": "Getting the apples in. Leave them a week and the wasps have had the best of them.",
+	"shopper": "Buying a few things in. Bread, greens, and all the news, which costs nothing and is worth about that.",
+	"old": "Sitting. I've done my share of the other thing. From here I see who goes by, and who with.",
+	"stroller": "Nothing much, and I'm nearly done with it. A turn about the place does you good.",
+	"passer": "An errand, end to end of the street and back. I've been stopped four times already, and I liked it every time.",
+	"piper": "Taking the air till evening. Then I play, by the door where folk sit. A copper's welcome, a kind word will do.",
+	"fisher": "Fishing. There's an old pike down there who knows me by name. I'll have him one of these years.",
+}
+
+## The children (core/day_plan.gd's "child"): quick, busy, and not much interested in you.
+const CHILD_TALKS := [
+	{
+		"hello": "You're it! ... Oh. You're not playing.",
+		"goodbye": "I have to go. They'll say I've stopped.",
+		"farewell": "Bye!",
+		"start": ["game", "often", "supper"],
+		"topics": {
+			"game": {"ask": "What are you playing?",
+				"say": "Wolves. One's the wolf and the rest are sheep, and if the wolf gets you, you're a wolf too. It ends when everybody's a wolf. Then we do it again."},
+			"often": {"ask": "Do you play here every day?",
+				"say": "When it's dry. When it's wet we play in the barn, till we're turned out of it."},
+			"supper": {"ask": "Shouldn't you be at home?",
+				"say": "Not till the lamps are lit. That's the rule. I can see the lamp from here and it isn't."},
+		},
+	},
+	{
+		"hello": "Are you a real traveller? You've got the boots.",
+		"goodbye": "It's my turn now.",
+		"farewell": "Mind the puddle!",
+		"start": ["far", "find", "chores"],
+		"topics": {
+			"far": {"ask": "How far have you been?",
+				"say": "To the end of the lane, and past it, twice. There's another lane. I haven't told anybody."},
+			"find": {"ask": "Found anything good today?",
+				"say": "A feather, a snail with nobody in it, and a nail. I gave the smith the nail and he said he was much obliged."},
+			"chores": {"ask": "No work to do?",
+				"say": "I've fed the hens. I've fed them twice, because they said I hadn't."},
+		},
+	},
+	{
+		"hello": "Shh. I'm hiding. Stand there, you're wide.",
+		"goodbye": "Don't look at me when you go. They'll see where you looked.",
+		"farewell": "You never saw me.",
+		"start": ["who", "animals", "grow"],
+		"topics": {
+			"who": {"ask": "Who are you hiding from?",
+				"say": "All of them. I've been hiding a long time. I think I'm winning, or else they've gone in."},
+			"animals": {"ask": "Seen any animals about?",
+				"say": "There's a hedgehog comes out after dark. You have to sit very still. I can do it for as long as you can count to ten, if you count fast."},
+			"grow": {"ask": "What will you be when you're grown?",
+				"say": "Tall, mostly. After that I'll see."},
+		},
+	},
+]
+
 ## The talk for townsperson `i` of kind `kind` ("man" for the race of Men, or "hobbit"), with a
-## name that fits them filled in as `who`.
-static func for_person(i: int, kind: String, female := false) -> Dictionary:
-	var names: Array = NAMES.get(kind + ("_f" if female else ""), NAMES["man"])
-	var fits: Array = (TALKS + SHIRE_TALKS).filter(func(t): return kind in t.get("kinds", []))
+## name that fits them filled in as `who`; past the end of the names, a given name from one and a
+## family from another. Someone with a trade can be asked about it.
+static func for_person(i: int, kind: String, female := false, trade := "") -> Dictionary:
+	if trade == "child":
+		var c: Dictionary = CHILD_TALKS[i % CHILD_TALKS.size()].duplicate(true)
+		c["who"] = name_of(i, kind, female)
+		return c
+	var fits: Array = (TALKS + SHIRE_TALKS + ELF_TALKS).filter(func(t): return kind in t.get("kinds", []))
 	if fits.is_empty():
 		fits = TALKS
 	var d: Dictionary = fits[i % fits.size()].duplicate(true)
-	d["who"] = names[i % names.size()]
+	d["who"] = name_of(i, kind, female)
+	var says: Dictionary = ELF_SAYS if kind == "elf" else TRADE_SAYS
+	if says.has(trade):
+		d.topics["trade"] = {"ask": "What are you about?", "say": says[trade]}
+		d.start = ["trade"] + d.start.filter(func(q): return q != "work")
 	return d
+
+static var _names := {}
+static func name_of(i: int, kind: String, female := false) -> String:
+	var key := kind + ("_f" if female else "")
+	if not NAMES.has(key):
+		key = "man"
+	if not _names.has(key):
+		var all: Array = NAMES[key].duplicate()
+		var n := all.size()
+		for off in range(1, n):
+			for k in n:
+				if not " " in all[k]:      # (Elves go by one name)
+					continue
+				var mixed := "%s %s" % [String(all[k]).get_slice(" ", 0), String(all[(k + off) % n]).get_slice(" ", 1)]
+				if not mixed in all:
+					all.append(mixed)
+		_names[key] = all
+	return _names[key][i % _names[key].size()]

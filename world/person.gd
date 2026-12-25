@@ -47,7 +47,76 @@ const EYE_UP := 0.085
 const EYE_FORWARD := 0.11
 const NECK_BEND := 0.2
 
+## A person is some 50,000 triangles: further off than this (a few pixels tall) none is drawn, and a
+## shadow is drawn only near by, since each is drawn again for every one of the sun's shadow maps.
+const SEEN_WITHIN := 220.0
+const SHADOW_WITHIN := 30.0
+## The small parts of a person (some twenty in all) stop sooner: at these distances each is a pixel or two.
+## The hair cards lie over a plain head of hair, which is what is seen further off.
+const PART_SEEN := {"teeth": 10.0, "lashes": 22.0, "small": 30.0, "eyes": 40.0, "trim": 45.0, "cards": 45.0}
+## The parts too small to throw a shadow of their own, and how far hair cards do.
+const CARDS_SHADOW := 10.0
+var _casters: Array = []        # [part, how near its shadow is drawn, whether it is drawn now]
+
+## Which of PART_SEEN a part of a person is ("" for the body, the clothes and the hair itself).
+static func part_kind(material_name: String, longest: float) -> String:
+	if material_name.to_lower().begins_with("hair_cards"):
+		return "cards"
+	var kind := PersonLook.kind_of(material_name)
+	if kind in ["teeth", "lashes", "eyes"]:
+		return kind
+	if PersonLook.garment_of(material_name) == "trim":
+		return "trim"
+	return "small" if kind == "metal" or longest < 0.22 and kind == "cloth" else ""
+
+func _share_out(model: Node) -> void:
+	bare_feet = true
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		share(g)
+
+## How far off this part is drawn, and its shadow.
+func share(g: GeometryInstance3D) -> void:
+	g.visibility_range_end = SEEN_WITHIN
+	var kind := ""
+	if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 and g.mesh.surface_get_material(0):
+		var size: Vector3 = g.mesh.get_aabb().size
+		kind = part_kind(g.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+		if PersonLook.garment_of(g.mesh.surface_get_material(0).resource_name) in ["boots", "shoes"]:
+			bare_feet = false
+	if kind != "":
+		g.visibility_range_end = PART_SEEN[kind]
+	if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return
+	if kind == "" or kind == "cards":
+		_casters.append([g, SHADOW_WITHIN if kind == "" else CARDS_SHADOW, true])
+	else:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Takes a part off again (another head of hair, clothes cut anew).
+func lose(g: Node) -> void:
+	_casters = _casters.filter(func(c: Array) -> bool: return c[0] != g)
+	g.free()
+
+func _cast_near() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var d := cam.global_position.distance_to(global_position)
+	for c: Array in _casters:
+		var near: bool = d < float(c[1]) + (2.0 if c[2] else 0.0)
+		if near != c[2]:
+			c[2] = near
+			c[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## The hero the player has made (core/hero_shape.gd), and what makes it so. Set `look` before this is added.
+var look := {}
+var made: HeroLook
+
 func _ready() -> void:
+	add_to_group("people")
+	if not look.is_empty():
+		model_path = HeroLook.model_of(look)
+		tints = HeroShape.tints(look)
 	var scene := load(model_path) as PackedScene
 	var model := scene.instantiate() as Node3D
 	# MakeHuman faces +Z after export; the game's forward is -Z.
@@ -57,21 +126,26 @@ func _ready() -> void:
 	if not unknown.is_empty():
 		push_warning("Person %s: no material rule for %s" % [model_path, unknown])
 	speeds = read_speeds(model_path)
+	_share_out(model)
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		_skel = sks[0]
 		_head = _skel.find_bone("Head")
-		_add_springs(_skel)
+		_lying = Lying.new(model, _skel)
 		_hider = HeadHider.new()
 		_hider.active = first_person
 		_skel.add_child(_hider)
 		_fp_arms = FirstPersonArms.new()
 		_fp_arms.active = false
 		_skel.add_child(_fp_arms)
+		if not look.is_empty():
+			made = HeroLook.new(self, look)
+		_dress(_skel)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
 		return
 	_player = found[0]
+	Steady.put(_player, model_path)
 	for clip: String in speeds:
 		var key := _anim_key(clip)
 		if key != "":
@@ -79,65 +153,59 @@ func _ready() -> void:
 			a.loop_mode = Animation.LOOP_NONE if clip in ONE_SHOT else Animation.LOOP_LINEAR
 	_play("idle", 0.0, 1.0)
 
-## Long hair and skirts hang on springs: they bounce, sway and trail behind (bones made by
-## tools/people/make_person.py, named Hair<chain><n> and Skirt<chain><n>).
-const SPRING := {
-	"Hair": {"stiffness": 0.9, "drag": 0.35, "gravity": 0.6, "radius": 0.03},
-	"Skirt": {"stiffness": 4.0, "drag": 0.7, "gravity": 0.8, "radius": 0.05},
-	"Cloak": {"stiffness": 2.5, "drag": 0.6, "gravity": 0.9, "radius": 0.07},
-}
-
-static func spring_chains(sk: Skeleton3D) -> Array:
-	var out: Array = []   # [prefix, root bone, end bone]
-	for i in sk.get_bone_count():
-		var n := sk.get_bone_name(i)
-		for prefix: String in SPRING:
-			if n.begins_with(prefix) and n.length() == prefix.length() + 2 and n.ends_with("1"):
-				var last := n
-				var k := 2
-				while sk.find_bone(n.left(n.length() - 1) + str(k)) >= 0:
-					last = n.left(n.length() - 1) + str(k)
-					k += 1
-				out.append([prefix, n, last])
+## The locks of long hair, each a row of bones from the head down (tools/people/make_person.py).
+static func hair_chains(sk: Skeleton3D) -> Array:
+	if sk.has_meta("hair"):      # (a hero's chosen head of hair: world/hero_look.gd)
+		return sk.get_meta("hair")
+	var out: Array = []
+	for letter: String in "ABCDEFGH":
+		var row: Array = []
+		while sk.find_bone("Hair%s%d" % [letter, row.size() + 1]) >= 0:
+			row.append(sk.find_bone("Hair%s%d" % [letter, row.size() + 1]))
+		if not row.is_empty():
+			out.append(row)
 	return out
 
-func _add_springs(sk: Skeleton3D) -> void:
-	var chains := spring_chains(sk)
-	if chains.is_empty():
+var outfit: Outfit             # loose clothes, as cloth
+var sway: Sway                 # long hair
+var astride: Pony:       # the horse this one is riding (world/reins.gd)
+	set(horse):
+		astride = horse
+		if horse and _skel and not _skel.has_node("SeatedLegs"):
+			var legs := SeatedLegs.new()
+			legs.name = "SeatedLegs"
+			legs.rider = self
+			_skel.add_child(legs)
+			_skel.move_child(legs, 0)      # (before the cloth, which hangs from it)
+## (After the head and arms of the first person's view, which move bones too.)
+func _dress(sk: Skeleton3D) -> void:
+	var cut := made.form() if made else OutfitForm.of(model_path)
+	if Sway.moves(sk):
+		sway = Sway.new()
+		sway.name = "Sway"
+		sway.set_up(sk, cut, self)
+		sk.add_child(sway)
+	if cut.is_empty() or not Outfit.wears(sk):
 		return
-	var sim := SpringBoneSimulator3D.new()
-	sim.name = "Springs"
-	sk.add_child(sim)
-	sim.setting_count = chains.size()
-	var has_skirt := false
-	for i in chains.size():
-		var c: Array = chains[i]
-		var cfg: Dictionary = SPRING[c[0]]
-		sim.set_root_bone_name(i, c[1])
-		sim.set_end_bone_name(i, c[2])
-		sim.set_extend_end_bone(i, true)
-		sim.set_end_bone_length(i, 0.08)
-		sim.set_stiffness(i, cfg.stiffness)
-		sim.set_drag(i, cfg.drag)
-		sim.set_gravity(i, cfg.gravity)
-		sim.set_radius(i, cfg.radius)
-		if c[0] == "Skirt" or c[0] == "Cloak":
-			has_skirt = true
-	# The legs push the skirt and the cloak; the head and shoulders keep hair outside the body.
-	var colliders := [["LeftUpLeg", 0.085, 0.42], ["RightUpLeg", 0.085, 0.42], ["LeftLeg", 0.065, 0.42], ["RightLeg", 0.065, 0.42]] if has_skirt else []
-	colliders += [["Spine1", 0.13, 0.32], ["Head", 0.1, 0.12]]
-	for c: Array in colliders:
-		if sk.find_bone(c[0]) < 0:
-			continue
-		var cap := SpringBoneCollisionCapsule3D.new()
-		cap.bone_name = c[0]
-		cap.radius = c[1]
-		cap.height = c[2]
-		# Capsules lie along the bone (bones point along +Y).
-		cap.position_offset = Vector3(0, c[2] * 0.5, 0)
-		sim.add_child(cap)
-	for i in chains.size():
-		sim.set_enable_all_child_collisions(i, true)
+	outfit = Outfit.new()
+	outfit.name = "Outfit"
+	outfit.set_up(sk, cut, self)
+	sk.add_child(outfit)
+
+## Loose clothes and hair anew, on a hero whose body or hair has been changed.
+func dress() -> void:
+	for n: Node in [outfit, sway]:
+		if n:
+			_skel.remove_child(n)
+			n.free()
+	_casters = _casters.filter(func(c: Array) -> bool: return is_instance_valid(c[0]))
+	outfit = null
+	sway = null
+	_dress(_skel)
+
+## A part added later throws its shadow as near as the clothes do.
+func casts(g: GeometryInstance3D) -> void:
+	_casters.append([g, SHADOW_WITHIN, true])
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's
 ## animation. `pitch` is the look angle (radians, negative is down).
@@ -153,7 +221,8 @@ func eye_point_local(pitch := 0.0) -> Vector3:
 			chain = (n as Node3D).transform * chain
 		n = n.get_parent()
 	var local := transform * chain * _skel.get_bone_global_pose(_head).origin
-	var fwd := (transform.basis * Vector3(0, 0, -1)).normalized()
+	var fwd := transform.basis * Vector3(0, 0, -1)
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()      # (level, though the body lies on the water)
 	# Looking down bends the neck: the eyes move forward and a little down, past the chest,
 	# so you can see your own belly, legs and feet.
 	var down := maxf(0.0, -sin(pitch))
@@ -212,10 +281,41 @@ func play_action(n: String, rate := 1.0, blend := 0.1, hold_last := false) -> fl
 func is_acting() -> bool:
 	return action != ""
 
+## Each foot as it comes down is heard (world/sounds.gd), wherever the move sets it down.
+var bare_feet := false
+var _feet := []                # [bone, its height at rest, lifted]
+const LIFT := 0.055
+func _steps(speed: float, sneaking: bool, grounded: bool) -> void:
+	if Sounds.now == null or _skel == null or not visible:
+		return
+	if Sounds.now.hero and global_position.distance_to(Sounds.now.hero.global_position) > Sounds.NEAR_STEPS:
+		return
+	if _feet.is_empty():
+		for b: String in ["LeftFoot", "RightFoot"]:
+			var i := _skel.find_bone(b)
+			_feet.append([i, _skel.get_bone_global_rest(i).origin.y, false])
+	for f: Array in _feet:
+		if f[0] < 0:
+			continue
+		var up: float = _skel.get_bone_global_pose(f[0]).origin.y - float(f[1])
+		if not grounded or up > LIFT:
+			f[2] = true
+		elif f[2] and up < LIFT * 0.55:
+			f[2] = false
+			if speed > 0.3 and stance != "ride":
+				Sounds.step(global_position, speed, sneaking, bare_feet, 0.0 if self == _hero_body() else -5.0)
+
+static func _hero_body() -> Node:
+	return Sounds.now.hero.get("_body") if Sounds.now.hero else null
+
 func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
+	_cast_near()
+	_steps(speed, sneaking, grounded)
 	if _player == null:
 		return
 	_air = 0.0 if grounded else _air + dt
+	if _lying:
+		_lying.step(dt, action == "fall", self)
 	if action != "":
 		_action_left -= dt
 		if _action_left > 0.0 or _hold_last:
@@ -227,6 +327,9 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if stance == "ride":   # on horseback: the seat, rocking with the horse's stride (speed: its rate)
 		_play("ride", BLEND, maxf(speed, 0.05))
 		return
+	if work != "" and (speed <= 0.1 or WorkMoves.is_walk(work)):
+		_play_work(speed)
+		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
 	if stance == "guard" and c == "idle":
 		_play("guard", BLEND, 1.0)
@@ -236,12 +339,57 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 		return
 	_play(c, BLEND, Gait.rate(c, speed, speeds))
 
+## Daily work (WorkMoves): "hoe", "sit_drink"... plays while standing still, "carry_pails" and the
+## like while walking. What is held for it is in `holding` (WorkThings).
+var work := "":
+	set(v):
+		if v != work:
+			work = v
+			choice = ""
+			WorkThings.put_down(self)
+
+const WORK := "work"
+var work_rate := 1.0       # how briskly it is done
+
+## How far through the piece of work (0..1).
+func work_share() -> float:
+	return _player.current_animation_position / maxf(_player.current_animation_length, 0.01) if _player and _player.current_animation.begins_with(WORK) else 0.0
+
+func _play_work(speed: float) -> void:
+	var walk := speed > 0.1
+	var move := work + (WorkMoves.STILL if WorkMoves.is_walk(work) and not walk else "")
+	var key := WORK + "/" + move
+	if not _player.has_animation(key):
+		if not _player.has_animation_library(WORK):
+			_player.add_animation_library(WORK, AnimationLibrary.new())
+		_player.get_animation_library(WORK).add_animation(move, WorkMoves.make(move, model_path, _skel, _player.get_animation(_anim_key("walk" if walk else "idle"))))
+	if _player.current_animation != key:
+		_player.play(key, 0.45)
+		WorkThings.hold(self, work, WorkMoves.grip(move, model_path))
+		if not walk:      # no two people hoe in step
+			_player.seek(fposmod(float(get_instance_id() % 977) * 0.37, _player.get_animation(key).length), true)
+	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else work_rate
+	choice = work
+	if Sounds.now and Hearing.WORK_BLOWS.has(work):
+		var share := _player.current_animation_position / _player.current_animation_length
+		if Hearing.struck(work, _share, share):
+			Sounds.play(Hearing.WORK_BLOWS[work][1], global_position + global_basis.z * -0.6 + Vector3.UP * 0.8)
+		_share = share
+
+var _share := 0.0      # how far through the piece of work
+
+var _lying: Lying      # keeps the fallen on the ground, not in it
+
+func skeleton() -> Skeleton3D:
+	return _skel
+
 ## The sword: in the hand when drawn, at the left hip when sheathed.
 var sword: Node3D
 var _hand: BoneAttachment3D
 var _hip: BoneAttachment3D
+## At the left hip, the hilt to the front and the point down behind the leg.
 static func hip_xform() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(160), 0, deg_to_rad(-10))), Vector3(0.17, 0.05, 0.06))
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(194), 0, deg_to_rad(-8))), Vector3(0.17, 0.05, 0.07))
 
 
 func give_sword() -> void:
@@ -258,6 +406,8 @@ func give_sword() -> void:
 func set_drawn(drawn: bool) -> void:
 	if sword == null:
 		return
+	if drawn != is_drawn() and is_inside_tree():
+		Sounds.play("draw" if drawn else "sheathe", global_position + Vector3.UP)
 	sword.get_parent().remove_child(sword)
 	if drawn:
 		_hand.add_child(sword)
@@ -344,8 +494,8 @@ func give_bow() -> void:
 	_string.mesh = _string_mesh
 	_string.top_level = true
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.85, 0.82, 0.72)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.5, 0.45, 0.35)      # waxed hemp, lit as all else is: it once shone white at night
+	m.roughness = 0.8
 	_string.material_override = m
 	add_child(_string)
 	nocked = WeaponFactory.arrow()
@@ -356,6 +506,8 @@ func give_bow() -> void:
 func set_bow_out(out: bool) -> void:
 	if bow == null:
 		return
+	if out != is_bow_out() and is_inside_tree():
+		Sounds.play("cloth", global_position + Vector3.UP, 4.0)
 	bow.get_parent().remove_child(bow)
 	if out:
 		_left_hand.add_child(bow)
@@ -380,6 +532,18 @@ func string_hand() -> Vector3:
 func bow_grip() -> Vector3:
 	return bow.global_position if bow else global_position + Vector3(0, 1.4, 0)
 
+## A length of the bowstring, three-sided.
+const CORD := 0.0017
+func _cord(a: Vector3, b: Vector3) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
+	for i in 3:
+		var p := side.rotated(along, TAU * i / 3.0)
+		var q := side.rotated(along, TAU * (i + 1) / 3.0)
+		for v: Array in [[a, p], [b, p], [b, q], [a, p], [b, q], [a, q]]:
+			_string_mesh.surface_set_normal(v[1])
+			_string_mesh.surface_add_vertex(v[0] + v[1] * CORD)
+
 func _process(_dt: float) -> void:
 	if bow == null:
 		return
@@ -388,9 +552,9 @@ func _process(_dt: float) -> void:
 	var drawing := action == "bow_draw" and is_bow_out()
 	var nock := string_hand() if drawing else (up + down) * 0.5
 	_string_mesh.clear_surfaces()
-	_string_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for p in [up, nock, nock, down]:
-		_string_mesh.surface_add_vertex(p)
+	_string_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in [[up, nock], [nock, down]]:
+		_cord(part[0], part[1])
 	_string_mesh.surface_end()
 	nocked.visible = drawing
 	if drawing:

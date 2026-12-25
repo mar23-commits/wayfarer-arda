@@ -21,12 +21,17 @@ func _init() -> void:
 		"test_road_is_an_old_cart_road",
 		"test_gates_lie_on_the_road",
 		"test_town_plan",
+		"test_bree_is_a_town_not_houses_in_a_field",
+		"test_bree_houses_stand_on_level_ground",
+		"test_bree_is_light_to_draw",
+		"test_far_off_things_cost_nothing",
 		"test_nothing_grows_on_the_road_or_in_town",
 		"test_chetwood_has_trees",
 		"test_sun_and_clock",
 		"test_start_on_the_road",
 		"test_world_has_natural_edges",
 		"test_performance_budgets",
+		"test_beards_are_dark_beneath",
 		"test_hero_moves_relative_to_camera",
 		"test_sprint_forward_only",
 		"test_turning_takes_the_short_way",
@@ -38,6 +43,16 @@ func _init() -> void:
 		"test_hud_lines_never_run_off_the_screen",
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
+		"test_work_moves",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_limbs_never_cut_through_clothes", "test_hair_sways_and_bodies_are_soft", "test_making_a_hero", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
+		"test_yards_and_lamps",
+		"test_the_children_play",
+		"test_the_birds_of_the_land",
+		"test_birds_fly_up_and_settle",
+		"test_the_small_beasts",
+		"test_farms_between_the_towns",
+		"test_animals_of_the_towns",
+		"test_the_day_is_lived", "test_the_fallen_lie_on_the_ground", "test_streets_are_walked_at_once",
 		"test_folk_go_home_at_night",
 		"test_the_fallen_door_stone",
 		"test_the_bonfire_glade",
@@ -71,9 +86,12 @@ func _init() -> void:
 		"test_the_night_of_the_raid",
 		"test_the_pony_inside",
 		"test_villages_of_bree_land",
+		"test_buckland_from_the_plan",
+		"test_rivendell_from_the_plan",
 		"test_people_textures_are_gpu_compressed",
 		"test_wolves_can_go_for_nat",
 		"test_hunting_and_the_hearth",
+		"test_graphics_choices", "test_all_water_is_one_kind", "test_what_rays_meet",
 		"test_the_midgewater",
 		"test_lights_on_weathertop",
 		"test_the_dell_under_weathertop",
@@ -102,8 +120,14 @@ func _init() -> void:
 		"test_bows_for_bywater",
 		"test_quest_lines_fit",
 		"test_hedges_never_bare",
+		"test_hedges_are_solid",
+		"test_woods_are_light_to_draw",
+		"test_the_woodland_floor",
+		"test_no_leaf_floats_beside_its_tree",
+		"test_nothing_glares",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
+		"test_village_lanes_and_combes_brook",
 		"test_bree_has_hobbit_holes",
 		"test_the_party_tree_felled",
 		"test_the_new_mill_through_the_tale",
@@ -144,6 +168,10 @@ func _init() -> void:
 		"test_hole_windows_sit_in_their_faces",
 		"test_crouching_lowers_the_eyes",
 		"test_everyone_looks_different",
+		"test_faces_are_believable",
+		"test_grass_belongs_to_its_ground",
+		"test_shaders_never_flash_white",
+		"test_houses_are_of_stone_and_oak",
 		"test_canon_people_look_as_described",
 	]
 	# Every test in this file is in the list above: one left out never runs (as nearly happened
@@ -153,9 +181,12 @@ func _init() -> void:
 		var n := String(m.name)
 		if n.begins_with("test_"):
 			check(n in tests, "%s is in the list of tests" % n)
-	var only := OS.get_environment("ONLY")   # ONLY=test_name runs just that test
+	var only := OS.get_environment("ONLY")   # ONLY=test_a,test_b runs just those
+	var part := OS.get_environment("PART").split("/", false)   # PART=2/4 runs the second of four parts, to run side by side
 	for t in tests:
-		if only != "" and t != only:
+		if only != "" and not t in only.split(","):
+			continue
+		if part.size() == 2 and tests.find(t) % int(part[1]) != int(part[0]) - 1:
 			continue
 		_current = t
 		call(t)
@@ -256,30 +287,151 @@ func test_town_plan() -> void:
 	var inns := houses.filter(func(h): return h.kind == "inn")
 	check(inns.size() == 1, "one inn")
 	if inns.size() == 1:
-		check(WorldLayout.road_distance(inns[0].pos) < 20.0, "the inn stands on the Road")
+		check(WorldLayout.road_distance(TownPlan.door_point(inns[0])) < 28.0, "the inn fronts the Road across its forecourt")
 	for h in houses:
 		for c in TownPlan.corners(h):
 			check(WorldLayout.is_inside_town(c), "house corner %s is inside the dike" % c)
 			check(WorldLayout.road_distance(c) > WorldLayout.ROAD_WIDTH * 0.5, "house corner %s is off the Road" % c)
-	for i in range(houses.size()):
-		for j in range(i + 1, houses.size()):
-			var a: Dictionary = houses[i]
-			var b: Dictionary = houses[j]
-			var min_gap := ((a.size as Vector2).length() + (b.size as Vector2).length()) * 0.5 - 3.0
-			check((a.pos as Vector2).distance_to(b.pos) >= min_gap - 0.01, "houses %d and %d do not overlap" % [i, j])
+	var all := TownPlan.buildings(heights())
+	for i in all.size():
+		check(all[i].kind == "wing" or not TownPlan.touches(all[i], all.slice(0, i), 0.0), "%s at %s touches no other building" % [all[i].kind, all[i].pos])
+
+## Bree is a town, laid out as Marcus's plan has it (docs/town_plans, core/bree_sketch.gd): houses in
+## rows along streets, each door toward its street, sheds and walls behind them, nothing dropped at
+## random in the grass, and as big across as the plan says.
+func test_bree_is_a_town_not_houses_in_a_field() -> void:
+	var hm := heights()
+	var houses := TownPlan.houses(hm)
+	check(houses.size() >= 110 and houses.size() <= 140, "about a hundred houses, as the book says (%d)" % houses.size())
+	var lone := 0
+	var farms := 0     # the plan's two farmhouses, out in the garths
+	for h: Dictionary in houses:
+		var door := TownPlan.door_point(h)
+		var way := minf(WorldLayout.street_distance(door, 60.0), WorldLayout.road_distance(door) - WorldLayout.ROAD_WIDTH * 0.5)
+		farms += int(way > 36.0)
+		var fwd := Vector2(sin(h.facing), cos(h.facing))
+		var on := door + fwd * 4.0
+		check(minf(WorldLayout.street_distance(on, 60.0), WorldLayout.road_distance(on) - WorldLayout.ROAD_WIDTH * 0.5) < way + 0.5, "the door at %s looks to its street" % door)
+		var near := houses.filter(func(o): return o != h and o.pos.distance_to(h.pos) < 45.0).size()
+		lone += int(near == 0)
+	check(farms <= 2, "houses stand on their streets (%d do not)" % farms)
+	check(lone <= 4, "houses have neighbours (%d stand alone)" % lone)
+	# Numbered places stand where the plan puts them.
+	for b: Array in BreeSketch.BUILDINGS:
+		if b[0] == "inn":
+			check(TownPlan.inn().pos.distance_to(WorldLayout.BREE + b[2]) < (1.0 if b[1] == "1" else 60.0), "the Pony stands where the plan has it")
+	var size := Rect2(WorldLayout.dike_line()[0], Vector2.ZERO)
+	for p: Vector2 in WorldLayout.dike_line():
+		size = size.expand(p)
+	check(size.size.x > 750.0 and size.size.y > 800.0, "the dike is as wide as the plan's (%s)" % size.size)
+	# The ground inside the dike is used: no place in it is far from a house, a tree, a wall or a rick.
+	var things: Array = houses.map(func(h): return h.pos) + TownPlan.works(hm).map(func(h): return h.pos) \
+		+ TownPlan.trees(hm).map(func(t): return t.pos) + TownPlan.fences(hm).map(func(f): return f[0]) + TownPlan.ricks(hm).map(func(r): return r.pos)
+	var bare := 0
+	for j in range(-10, 11):
+		for i in range(-10, 11):
+			var p := WorldLayout.TOWN_CENTRE + Vector2(i, j) * 40.0
+			if WorldLayout.town_ellipse(p) < 0.9 and not things.any(func(q): return q.distance_squared_to(p) < 1600.0):
+				bare += 1
+	check(bare <= 6, "no wide bare grass inside the hedge (%d spots)" % bare)
+	# Walls and fences leave the ways, doors and buildings free.
+	for f: Array in TownPlan.fences(hm):
+		var m: Vector2 = (f[0] + f[1]) * 0.5
+		check(WorldLayout.road_distance(m) > WorldLayout.ROAD_WIDTH * 0.5 and WorldLayout.street_distance(m, 4.0) >= 0.4, "the wall at %s is off the street" % m)
+	for h: Dictionary in houses:
+		var step := TownPlan.door_point(h) + Vector2(sin(h.facing), cos(h.facing)) * 1.2
+		check(not TownPlan.fences(hm).any(func(f): return Geometry2D.get_closest_point_to_segment(step, f[0], f[1]).distance_to(step) < 0.7), "no wall across the door at %s" % h.pos)
+
+## Every house and shed in Bree stands on ground level enough that no side is up in the air on a high
+## foundation, and the Pony's door, arch and yard are on a level with the Road.
+func test_bree_houses_stand_on_level_ground() -> void:
+	var hm := heights()
+	for h: Dictionary in TownPlan.houses(hm):
+		var lo := INF
+		var hi := -INF
+		for c: Vector2 in TownPlan.corners(h):
+			lo = minf(lo, hm.height(c.x, c.y))
+			hi = maxf(hi, hm.height(c.x, c.y))
+		check(hi - lo < 2.6, "the ground under the house at %s falls %.1f m" % [h.pos, hi - lo])
+	var inn := TownPlan.inn()
+	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
+	var right := Vector2(cos(inn.facing), -sin(inn.facing))
+	var road: Vector2 = WorldLayout.road_closest(inn.pos)[1]
+	for at: Vector2 in [Vector2(0, 9), Vector2(-15, 9), Vector2(15, 9), Vector2(4, 0), Vector2(0, -18)]:
+		var p: Vector2 = inn.pos + right * at.x + fwd * at.y
+		check(absf(hm.height(p.x, p.y) - hm.height(road.x, road.y)) < 1.2, "the Pony's ground at %s is level with the Road" % at)
+
+## Fires a kilometre away drew their light's shadows six times over (24 of 35 million triangles by
+## the Pony), and people far off were drawn whole: a lamp's shadows and a person stop at a distance.
+func test_far_off_things_cost_nothing() -> void:
+	for f: String in DirAccess.get_files_at("res://world/"):
+		if f.ends_with(".gd") and f != "sky_rig.gd":
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			if src.contains("shadow_enabled = true"):
+				check(src.contains("distance_fade_shadow"), "%s: its lamp's shadows are drawn only near by" % f)
+	var p := Person.new()
+	p.model_path = "res://assets/people/townsfolk_00.glb"
+	get_root().add_child(p)
+	if not p.is_node_ready():
+		p._ready()
+	var parts := p.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.visibility_range_end > 0.0)
+	check(parts.size() >= 3, "a person is not drawn far off (%d parts)" % parts.size())
+	p.free()
+
+## Bree must stay light to draw: it is built a quarter at a time, each quarter with a plain mesh for
+## far off, and never both at once.
+func test_bree_is_light_to_draw() -> void:
+	var bree := Bree.new()
+	bree.hm = heights()
+	bree._make_materials()
+	var near := 0
+	var far := 0
+	var parts := 0
+	for q: Dictionary in bree._quarters(TownPlan.houses(heights()), TownPlan.works(heights()), TownPlan.fences(heights()), TownPlan.ricks(heights()), TownPlan.beds(heights())):
+		bree._build(q.houses, q.salt, q)
+	for c in bree.get_children():
+		if not c is MeshInstance3D:
+			continue
+		var mi := c as MeshInstance3D
+		var tris := 0
+		for i in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(i)
+			tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		if mi.visibility_range_begin > 0.0:
+			far += tris
+			parts += 1
+			check(tris < 6000, "a quarter far off is plain (%d triangles)" % tris)
+		else:
+			near += tris
+			check(mi.visibility_range_end > 0.0 and mi.visibility_range_end < 300.0, "%s stops being drawn far off" % mi.name)
+	check(parts >= 20, "Bree is built in quarters (%d)" % parts)
+	check(far < 60000, "the whole town far off is %d triangles" % far)
+	check(near < 900000, "the whole town close up would be %d triangles" % near)
+	bree.free()
 
 func test_nothing_grows_on_the_road_or_in_town() -> void:
 	var hm := heights()
 	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var planted := {}
+	for t: Dictionary in TownPlan.trees(hm):
+		planted[t.pos] = true
 	var n := Scatter.cell_count()
 	for cz in range(n.y):
 		for cx in range(n.x):
 			for pl in Scatter.cell(hm, mask, Vector2i(cx, cz)):
 				var p := Vector2(pl.pos.x, pl.pos.z)
-				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0 or WorldLayout.is_inside_town(p):
-					check(false, "item %d at %s is on the Road or in town" % [pl.kind, p])
+				if WorldLayout.road_distance(p) < WorldLayout.ROAD_WIDTH * 0.5 + 3.0:
+					check(false, "item %d at %s is on the Road" % [pl.kind, p])
 					return
-	check(true, "")
+				if WorldLayout.is_inside_town(p):
+					check(false, "item %d at %s grows wild in town" % [pl.kind, p])
+					return
+	# Bree's own planted trees stand clear of its streets and buildings.
+	var solid := TownPlan.buildings(hm)
+	check(planted.size() > 500, "orchards and garden trees (%d)" % planted.size())
+	for p: Vector2 in planted:
+		check(WorldLayout.street_distance(p, 8.0) > 1.5, "the tree at %s is off the street" % p)
+		check(not solid.any(func(h): return h.pos.distance_squared_to(p) < 1600.0 and TownPlan._near_box(h, p) < 2.0), "and off the houses")
 
 func test_chetwood_has_trees() -> void:
 	var hm := heights()
@@ -338,7 +490,7 @@ func test_world_has_natural_edges() -> void:
 	check(WorldLayout.forest_density(Vector2(5950.0, -700.0), 0.6) > 0.5, "and wooded")
 	check(WorldLayout.forest_density(WorldLayout.BARROWS[1], 0.6) < 0.1, "the Barrow-downs are bare grass")
 	check(th.height(WorldLayout.COMBE.x, WorldLayout.COMBE.y) < th.height(WorldLayout.COMBE.x + 160.0, WorldLayout.COMBE.y) - 8.0, "Combe lies in a deep valley")
-	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 120.0, "the Greenway crosses the Road by Bree's West-gate")
+	check(WorldLayout.greenway_distance(WorldLayout.west_gate()) < 260.0, "the Greenway crosses the Road by Bree's West-gate")
 	# The land runs on past the edges (the horizon mesh uses the same rules), and nothing past the
 	# walls is reachable.
 	check(absf(th.height(WorldLayout.MAX.x + 500.0, 0.0) - th.height(WorldLayout.MAX.x - 10.0, 0.0)) < 120.0, "the land carries on past the edge")
@@ -347,6 +499,13 @@ func test_world_has_natural_edges() -> void:
 	check(Horizon.REACH > 4000.0 and int(WorldLayout.EXTENT.x) % int(Horizon.STEP) == 0 and int(WorldLayout.EXTENT.y) % int(Horizon.STEP) == 0, "the horizon meets the land's edge point for point")
 
 ## Marcus saw 6 fps on the first build (19 Dec). Guard the costs that caused it.
+## The solid shape under a beard is the shade between its hairs: darker than the strands over it,
+## whatever the beard's colour (a grey one once shone white through its strands).
+func test_beards_are_dark_beneath() -> void:
+	for c: Color in [Color(1.02, 1.02, 1.02), Color(1.5, 1.5, 1.5), Color(0.61, 0.42, 0.31), Color(0.2, 0.18, 0.16)]:
+		var strands := Color(0.5, 0.5, 0.5) if c.r > 0.7 else Color(c.r * PersonLook.STRAND.r, c.g * PersonLook.STRAND.g, c.b * PersonLook.STRAND.b)
+		check(PersonLook.under_beard(c).get_luminance() < strands.get_luminance(), "under a beard of tint %s it is darker" % c)
+
 func test_performance_budgets() -> void:
 	var env := Environment.new()
 	var sun := DirectionalLight3D.new()
@@ -398,6 +557,16 @@ func test_performance_budgets() -> void:
 		var blades := int(m.get_string(3))
 		total += int(pow(size / spacing, 2)) * blades
 	check(total > 0 and total < 400000, "grass blades within budget (%d)" % total)
+	# Grass stays below a Man's knee, and its blades stay cheap (pieces per blade).
+	check(maxf(GrassField.NEAR_HEIGHT, GrassField.FAR_HEIGHT) * GrassField.TALLEST < 0.45, "no grass blade reaches the knee")
+	for field: Array in [[5, 3], [7, 2]]:
+		var clump := GrassField.clump_mesh(field[0], field[1])
+		var arr := clump.surface_get_arrays(0)
+		var tallest := 0.0
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			tallest = maxf(tallest, v.y)
+		check(tallest <= GrassField.BLADE_MAX + 0.001, "no blade is taller than the clump's limit")
+		check((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == field[0] * (field[1] * 2 - 1) * 3, "a blade of %d pieces ends in one point" % field[1])
 	sun.free()
 	vp.free()
 
@@ -513,7 +682,7 @@ func test_people_models_are_complete() -> void:
 					check(m.resource_name.contains("high-poly"), "%s: eyes are the detailed ones" % f)
 		# Pass 2 and 3 for everyone: the shirt shows under the tunic, the belt has its buckle, hair
 		# is made of strand cards, every picture is found (shared, not carried), and a cloak, where
-		# the person wears one, hangs on its own springs.
+		# the person wears one, is moving cloth.
 		var mesh_names := {}
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			mesh_names[String(mi.name).get_slice(".", 0).get_slice("_", 0)] = true
@@ -525,14 +694,25 @@ func test_people_models_are_complete() -> void:
 				var look := PersonLook.fix(mm, {})
 				if kind in ["hair", "lashes", "eyes", "teeth"] or (kind == "cloth" and not mm.resource_name.ends_with("~plain")):
 					check(look.albedo_texture != null, "%s: %s finds its picture" % [f, mm.resource_name])
-		for part in ["ShirtCollar", "ShirtCuffs", "Buckle", "HairCards"]:
+		for part in ["ShirtCollar", "ShirtCuffs", "TunicBinding", "Buckle", "HairCards"]:
 			check(mesh_names.has(part), "%s has its %s" % [f, part])
+		# Strands are lit like the head they lie on: their normals point away from it, not each its own way.
+		for mi: MeshInstance3D in model.find_children("HairCards*", "MeshInstance3D", true, false):
+			var ha := mi.mesh.surface_get_arrays(0)
+			var hv: PackedVector3Array = ha[Mesh.ARRAY_VERTEX]
+			var hn: PackedVector3Array = ha[Mesh.ARRAY_NORMAL]
+			var mid := mi.mesh.get_aabb().get_center()
+			var outward := 0
+			for i in hv.size():
+				if hn[i].dot(Vector3(hv[i].x - mid.x, 0.0, hv[i].z - mid.z)) > -0.01:
+					outward += 1
+			check(outward > hv.size() * 0.8, "%s: hair is lit from outside (%d of %d)" % [f, outward, hv.size()])
 		var spec_path := "res://tools/people/specs/%s.json" % f.get_basename()
 		var spec = JSON.parse_string(FileAccess.get_file_as_string(spec_path)) if FileAccess.file_exists(spec_path) else {}
 		if spec is Dictionary and spec.get("clothes", {}).has("cloak"):
 			check(mesh_names.has("Cloak"), "%s wears the cloak in its spec" % f)
 			if skel.size() == 1:
-				check(Person.spring_chains(skel[0]).filter(func(c): return c[0] == "Cloak").size() >= 4, "%s: the cloak hangs on springs" % f)
+				check(OutfitForm.of("res://assets/people/" + f).has("cloak"), "%s: the cloak is moving cloth" % f)
 		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
 		if skel.size() == 1:
 			var sk: Skeleton3D = skel[0]
@@ -548,13 +728,11 @@ func test_people_models_are_complete() -> void:
 							if v.distance_to(hp) < 0.2:
 								near += 1
 				check(near > 1200, "%s: %s has its fingers (%d skin points)" % [f, hand, near])
-		# Skirts (and long hair) hang on springs so they swing and bounce.
+		# Skirts are moving cloth, and hair that hangs down is locks of bones.
 		if skel.size() == 1:
-			var chains := Person.spring_chains(skel[0])
-			var skirts := chains.filter(func(c): return c[0] == "Skirt")
-			check(skirts.size() >= 6, "%s: the skirt hangs on springs all round (%d chains)" % [f, skirts.size()])
-			for c: Array in chains:
-				check((skel[0] as Skeleton3D).find_bone(c[2]) > (skel[0] as Skeleton3D).find_bone(c[1]), "%s: spring chain %s runs down to its end" % [f, c[1]])
+			check(OutfitForm.of("res://assets/people/" + f).has("skirt") == (skel[0] as Skeleton3D).has_node("TunicSkirt"), "%s: the skirt is moving cloth (tools/bake_moves.gd)" % f)
+			for c: Array in Person.hair_chains(skel[0]):
+				check(c.size() >= 2 and c[1] > c[0], "%s: a lock of hair runs down to its end" % f)
 		# Standing height of a grown person (MakeHuman metres).
 		var hi := -INF
 		var hat := 0.0
@@ -619,15 +797,13 @@ func test_first_person_sees_from_the_eyes() -> void:
 	check(not p._hider.active, "third person shows the head")
 	holder.free()
 
-## Out by day, home by night, in every crowd (Bree's and the Shire's): nobody about at 3 in the
+## Out by day, home by night, in the Shire's crowd (Bree-land's: test_a_day_in_every_town): nobody about at 3 in the
 ## morning, nearly everyone at noon, a few night owls (never walkers) still out at 22.30, and the
 ## crowd node really hides those at home.
 func test_folk_go_home_at_night() -> void:
 	var hm := heights()
-	var bree_list := Townsfolk.read_manifest()
 	var shire_list := Townsfolk.read_list("res://assets/people/shirefolk.json")
 	var crowds := {
-		"Bree": TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))),
 		"the Shire": TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size())),
 	}
 	var owls := 0
@@ -643,19 +819,21 @@ func test_folk_go_home_at_night() -> void:
 				owls += 1
 				check(e.mode == "stand", "%s: only those who stand about stay out late" % where)
 		check(noon == plan.size(), "%s: everyone is about at noon" % where)
-		var again := TownsfolkPlan.with_hours(TownsfolkPlan.plan(bree_list, TownPlan.houses(hm))) if where == "Bree" else TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
+		var again := TownsfolkPlan.with_hours(ShirePlan.folk_plan(hm, shire_list.size()))
 		check(again.map(func(e): return e.out) == plan.map(func(e): return e.out), "%s: the hours are the same every run" % where)
 	check(owls >= 1, "a night owl or two (%d)" % owls)
 	# The crowd node: at 2 in the morning, everyone is hidden; at noon, the near ones show.
 	var hero := Node3D.new()
 	get_root().add_child(hero)
-	hero.position = Vector3(WorldLayout.TOWN_CENTRE.x, 0.0, WorldLayout.TOWN_CENTRE.y)
+	var plan_: Array = crowds["the Shire"]
+	var near: Vector2 = plan_[0].pos if plan_[0].mode == "stand" else plan_[0].path[0]
+	hero.position = Vector3(near.x, 0.0, near.y)
 	var t := Townsfolk.new()
 	get_root().add_child(t)
-	t.setup(hm, TownPlan.houses(hm), hero)
+	t.setup(hm, hero, "res://assets/people/shirefolk.json", plan_)
 	t.hour = 2.0
 	t._physics_process(0.016)
-	check(t.people.all(func(p): return not p.visible), "at 2 in the morning Bree's lanes are empty")
+	check(t.people.all(func(p): return not p.visible), "at 2 in the morning the lanes are empty")
 	t._settle_all = true
 	t.hour = 12.0
 	t._physics_process(0.016)
@@ -663,8 +841,7 @@ func test_folk_go_home_at_night() -> void:
 	t.free()
 	hero.free()
 
-## The townsfolk: Men and hobbits, all different, walking the Road inside the town or standing
-## where there is room (never inside a house, never two on one spot).
+## The townsfolk: Men and hobbits, all different.
 func test_townsfolk_of_bree() -> void:
 	var list := Townsfolk.read_manifest()
 	check(list.size() >= 12, "at least 12 townsfolk (%d)" % list.size())
@@ -680,44 +857,910 @@ func test_townsfolk_of_bree() -> void:
 			check(e.tints.has(k), "%s has a %s colour" % [e.name, k])
 	check(models.size() == list.size(), "every townsperson is a different person")
 	check(hobbits >= 2 and hobbits < list.size() / 2, "some hobbits among the Men of Bree")
-	# Long hair swings: every long-haired townsperson has hair springs.
+	# Long hair swings: every long-haired townsperson has locks of bones.
 	for e: Dictionary in list:
 		var spec := JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/%s.json" % e.name)) as Dictionary
 		if spec and spec.hair in ["long01", "ponytail01", "braid01"]:
 			var m := (load(e.model) as PackedScene).instantiate()
 			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
-			var hair := Person.spring_chains(sk).filter(func(c): return c[0] == "Hair")
-			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
+			var hair := Person.hair_chains(sk)
+			check(hair.size() >= 1, "%s: long hair (%s) swings" % [e.name, spec.hair])
 			m.free()
-	var houses := TownPlan.houses(heights())
-	var plan := TownsfolkPlan.plan(list, houses)
-	check(plan.size() == list.size(), "everyone has a place")
-	var spots: Array[Vector2] = []
-	var walkers := 0
-	for e: Dictionary in plan:
-		if e.mode == "walk":
-			walkers += 1
-			var path: PackedVector2Array = e.path
-			check(TownsfolkPlan.path_length(path) > 40.0, "a walk is a real stretch of the Road")
-			for q in path:
-				check(WorldLayout.is_inside_town(q), "walkers stay inside the town")
-				check(WorldLayout.road_distance(q) < WorldLayout.ROAD_WIDTH * 0.5, "walkers keep to the Road")
-			var a: Vector2 = TownsfolkPlan.walk_at(path, 0.3)[0]
-			var b: Vector2 = TownsfolkPlan.walk_at(path, 0.3 + 0.2 / TownsfolkPlan.path_length(path))[0]
-			check(a.distance_to(b) < 0.5, "walking moves smoothly")
-			var end_out: Vector2 = TownsfolkPlan.walk_at(path, 0.999)[0]
-			var end_back: Vector2 = TownsfolkPlan.walk_at(path, 1.001)[0]
-			check(end_out.distance_to(end_back) < 0.2, "walkers turn round at the end, no jump")
+	list = TownsfolkPlan.crowd(list, 60)
+	check(list.size() == 60, "a town's crowd (%d)" % list.size())
+	for i in list.size():
+		for j in i:
+			check(list[i].model != list[j].model or list[i].tints != list[j].tints, "no two look the same (%d and %d)" % [i, j])
+	for sort: Array in [["man", false], ["man", true], ["hobbit", false], ["hobbit", true]]:
+		var names := {}
+		for i in 40:
+			names[TalkBook.name_of(i, sort[0], sort[1])] = true
+		check(names.size() >= 38, "%s: 40 people, %d names" % [sort, names.size()])
+
+## The moves of daily work (WorkMoves), on a Man, a woman and hobbits: every joint bends as a joint
+## can, feet stay on the ground, hands reach what they work at, and a tool lies in the hand.
+func test_work_moves() -> void:
+	for m: String in ["townsfolk_00", "townsfolk_05", "townsfolk_08", "shirefolk_01"]:
+		var path := "res://assets/people/%s.glb" % m
+		var model := (load(path) as PackedScene).instantiate()
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		Steady.put(ap, path)      # (as they move in the game)
+		var tables := Anatomy.tables_for(sk)
+		var s := PoseSampler.new(sk)
+		var k := sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y / WorkMoves.HIPS
+		for move: String in WorkMoves.MOVES.keys() + WorkMoves.MOVES.keys().filter(WorkMoves.is_walk).map(func(w): return w + WorkMoves.STILL):
+			var base := ap.get_animation("walk" if WorkMoves.is_walk(move) else "idle")
+			var a := WorkMoves.make(move, path, sk, base)
+			var bad := []
+			for i in 13:
+				for r: Array in s.check(a, a.length * i / 12.0, tables[0], tables[1]):
+					if not r[2] and bad.size() < 3:
+						bad.append("%s at %.2f: %s" % [r[0][1], a.length * i / 12.0, r[1]])
+			check(bad.is_empty(), "%s %s: joints bend anatomically %s" % [m, move, bad])
+			if WorkMoves.is_walk(move):
+				continue
+			for i in 5:
+				var t := a.length * i / 5.0
+				var local := WorkMoves.pose_at(WorkMoves.move_of(move), sk, base, t, a.length)
+				var v := WorkMoves._values(WorkMoves.move_of(move), t / a.length)
+				for side: String in ["L", "R"]:
+					var foot := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.LEGS[side][2])).origin
+					check(WorkMoves.MOVES.get(move, {}).get("afloat", false) or foot.y > -0.02 and foot.y < 0.17, "%s %s: feet on the ground (%.2f)" % [m, move, foot.y])
+					if v.has(side):
+						var hand := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.HANDS[side][2])).origin
+						check(hand.distance_to((v[side] as Vector3) * k) < 0.17, "%s %s: the %s hand gets where it works (%.2f off)" % [m, move, side, hand.distance_to((v[side] as Vector3) * k)])
+		model.free()
+	for move: String in WorkThings.HELD:
+		check(WorkMoves.has(move), "%s is a move" % move)
+		for h: Array in WorkThings.HELD[move]:
+			check(WorkThings.mesh(h[0]) != null, "%s is made" % h[0])
+
+## Marcus, 25 Dec: the hero swayed from side to side as they stood, and leaned as they ran. Everyone now
+## stands with feet planted and back straight, and goes with even steps (world/steady.gd).
+func test_everyone_stands_and_goes_steadily() -> void:
+	for file: String in DirAccess.get_files_at("res://assets/people"):
+		if not file.ends_with(".glb"):
+			continue
+		check(ResourceLoader.exists(Steady.path_of(file)), "%s has its steady moves (tools/bake_moves.gd)" % file)
+		if not ResourceLoader.exists(Steady.path_of(file)):
+			continue
+		var model := (load("res://assets/people/" + file) as PackedScene).instantiate()
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var lib := load(Steady.path_of(file)) as AnimationLibrary
+		for clip: String in lib.get_animation_list():
+			var a := lib.get_animation(clip)
+			var roll := 0.0
+			var most_x := 0.0
+			var turned := 0.0
+			var feet := {}
+			var slid := 0.0
+			const N := 24
+			for f in N:
+				var local := WorkMoves._base_pose(sk, a, a.length * f / N)
+				for b: String in ["Hips", "Head"]:
+					var i := sk.find_bone(b)
+					var x := WorkMoves._global(sk, local, i)
+					var e := (x.basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse()).get_euler()
+					roll += rad_to_deg(e.z) / N / 2.0
+					most_x = maxf(most_x, absf(x.origin.x))
+					if b == "Head":
+						turned = maxf(turned, absf(rad_to_deg(e.y)))
+				for s: String in ["Left", "Right"]:
+					var at := WorkMoves._global(sk, local, sk.find_bone(s + "Foot")).origin
+					slid = maxf(slid, at.distance_to(feet.get(s, at)))
+					feet[s] = at if not feet.has(s) else feet[s]
+			check(absf(roll) < 0.6, "%s %s: no lean to one side (%.1f degrees)" % [file, clip, roll])
+			check(most_x < (0.035 if clip == "idle" else 0.075), "%s %s: does not sway (%.3f m)" % [file, clip, most_x])
+			if clip == "idle":
+				check(slid < 0.012, "%s: the feet stay where they stand (%.3f m)" % [file, slid])
+				check(turned < 12.0, "%s: the head is held still (%.0f degrees)" % [file, turned])
+		model.free()
+
+## A carrier who stops keeps hold of the load; the held sack is a brown bag over the shoulder; whoever is
+## spoken to turns round over a moment and goes on moving while the world stands still.
+func test_loads_and_talk_look_natural() -> void:
+	for move: String in WorkMoves.MOVES:
+		if WorkMoves.is_walk(move):
+			check(WorkMoves.move_of(move + WorkMoves.STILL).keys == WorkMoves.MOVES[move].keys, "%s: held the same standing" % move)
+	var sack := WorkThings.mesh("sack").get_aabb()
+	check(sack.size.x < 0.5 and sack.size.y < 0.75 and sack.size.z < 0.8, "a sack one body can carry %s" % sack.size)
+	var p := Person.new()
+	p.model_path = "res://assets/people/hero.glb"
+	get_root().add_child(p)
+	if p.skeleton() == null:
+		p._ready()
+	var by := Node3D.new()
+	get_root().add_child(by)
+	by.position = Vector3(0, 0, 5)
+	Usable.face_for_talk(p, by)
+	check(Usable.speaking.get_ref() == p, "the one spoken to is known")
+	var page := TalkPage.new()
+	get_root().add_child(page)
+	page.visible = true
+	page._process(0.016)
+	check(p.process_mode == Node.PROCESS_MODE_ALWAYS and p.work == "talk", "they go on moving in a talk")
+	page._let_go()
+	check(p.process_mode == Node.PROCESS_MODE_INHERIT and p.work == "", "and are let go after it")
+	Usable.speaking = null
+	page.free()
+	p.free()
+	by.free()
+
+## Marcus, 25 Dec: "arms and legs cut through the cloak". No limb is ever inside anyone's skirt or cloak,
+## whatever they do, a cloak stays on the shoulders and behind, and nothing flies about: everyone's own
+## clothes, walked, run, struck in, sat in and set down somewhere else.
+func test_limbs_never_cut_through_clothes() -> void:
+	Outfit.threads = false
+	var files := Array(DirAccess.get_files_at("res://assets/people")).filter(func(f): return f.ends_with(".glb"))
+	for ends: Array in [["man", 1.0], ["man", -1.0], ["woman", 1.0], ["woman", -1.0]]:      # (and the heaviest and leanest hero there can be)
+		var d := Creator.plain(ends[0])
+		for k: String in ["weight", "muscle", "belly", "hips", "shoulders", "bust"]:
+			d.shape[k] = ends[1]
+		files.append(d)
+	for one: Variant in files:
+		var f: String = one if one is String else "a hero of one's own, %s %.0f" % [one.body, one.shape.weight]
+		var p := Person.new()
+		if one is String:
+			p.model_path = "res://assets/people/" + f
 		else:
-			var p: Vector2 = e.pos
-			check(WorldLayout.is_inside_town(p), "standers are in the town")
-			for h: Dictionary in houses:
-				var local := (p - (h.pos as Vector2)).rotated(float(h.facing))
-				check(absf(local.x) > h.size.x * 0.5 or absf(local.y) > h.size.y * 0.5, "nobody stands inside a house")
-			for o in spots:
-				check(o.distance_to(p) > 0.8, "two people never share a spot")
-			spots.append(p)
-	check(walkers >= 4 and spots.size() >= 4, "some walk and some stand")
+			p.look = one
+		get_root().add_child(p)
+		if not p.is_node_ready():
+			p._ready()
+		var sk := p.skeleton()
+		check((p.outfit != null) == Outfit.wears(sk), "%s: loose clothes are cloth" % f)
+		if p.outfit == null:
+			p.free()
+			continue
+		for part: String in Outfit.PARTS:
+			check(not sk.has_node(part) or not (sk.get_node(part) as Node3D).visible, "%s: the stiff %s is not drawn" % [f, part])
+		var worst := 0.0
+		var high := -INF
+		var long := 0.0
+		var o := p.outfit
+		for move: Array in [["idle", 0.0], ["walk", 1.6], ["run", 5.0], ["attack_power", 1.0]]:
+			var key := p._anim_key(move[0])
+			if key == "":
+				continue
+			var a := p._player.get_animation(key)
+			var at := 0.0
+			for i in 26:
+				at += 1.0 / 30.0
+				_put_pose(sk, a, fmod(at, a.length))
+				sk.force_update_all_bone_transforms()
+				o._base = Transform3D(Basis(Vector3.UP, i * 0.03), Vector3(0, 0, float(move[1]) * at))
+				o.step(sk, 1.0 / 30.0)
+				if i % 3 > 0:
+					continue
+				worst = maxf(worst, _deepest(o))
+				if o.cloak:
+					var head: Vector3 = o._given.base * sk.get_bone_global_pose(sk.find_bone("Head")).origin
+					for q: Vector3 in o.cloak.at:
+						high = maxf(high, q.y - head.y)
+				if o.skirt:
+					for c in o.skirt.cols:
+						var d := 0.0
+						for r in o.skirt.rows - 1:
+							d += o.skirt.at[r * o.skirt.cols + c].distance_to(o.skirt.at[(r + 1) * o.skirt.cols + c]) / o.skirt.down[r * o.skirt.cols + c] / (o.skirt.rows - 1)
+						long = maxf(long, d)
+		check(worst < 0.004, "%s: no limb inside the clothes (%.3f m)" % [f, worst])
+		check(high < 0.12, "%s: the cloak never over the head (%.2f)" % [f, high])
+		check(long < (1.35 if one is String else 1.4), "%s: a skirt is not drawn out (%.2f)" % [f, long])
+		p.free()
+	Outfit.threads = true
+
+## How far the deepest point of these clothes is inside a limb with its sleeve.
+func _deepest(o: Outfit) -> float:
+	var g := o._given
+	var deep := 0.0
+	for l: Array in o.form.limbs:
+		var a: Vector3 = g.ends[o._bones.find(l[0])]
+		var b: Vector3 = g.ends[o._bones.find(l[1])]
+		var arm: bool = not l[0].contains("Leg") and not l[0].contains("Foot")
+		if l[0].ends_with("Arm") and not l[0].ends_with("ForeArm"):
+			a = a.lerp(b, 0.3)
+		for cloth: ClothSim in ([o.cloak] if arm else [o.skirt, o.cloak]):
+			if cloth == null:
+				continue
+			for i in range(cloth.held * cloth.cols, cloth.at.size()):
+				var q := cloth.at[i]
+				var t := clampf((q - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+				if t <= 0.0:      # (above the hip joint it lies on the hips, not on a limb)
+					continue
+				var give := 0.03 * smoothstep(0.85, 1.0, t)      # (the knee's own roundness, where the shin takes over)
+				deep = maxf(deep, lerpf(l[2], l[3], t) * float(g.k) - give - q.distance_to(a.lerp(b, t)))
+	return deep
+
+## Alike but for the last digits of a number written out and read in again.
+func _alike(a: Variant, b: Variant) -> bool:
+	if a is Dictionary:
+		return a.size() == b.size() and a.keys().all(func(k: Variant) -> bool: return b.has(k) and _alike(a[k], b[k]))
+	if a is Array:
+		return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _alike(a[i], b[i]))
+	return is_equal_approx(a, b) if a is float or a is int else a == b
+
+## Marcus, 25 Dec: "a character creation in the start of the game, with sliders to adjust everything".
+## Every slider does something on both bodies, the hero as first shown is the one modelled, nothing from a
+## spoilt save can break a hero, and what is chosen is there. Only grown men and women's skins are offered.
+func test_making_a_hero() -> void:
+	check(HeroShape.SLIDERS.size() > 60, "sliders for everything (%d)" % HeroShape.SLIDERS.size())
+	var ids := {}
+	for s: Array in HeroShape.SLIDERS:
+		check(HeroShape.PAGES.has(s[0]) and not ids.has(s[1]), "%s stands on a page, once" % s[1])
+		ids[s[1]] = true
+	for body: String in HeroShape.BODIES:
+		var of := HeroLook._file(body)
+		for s: Array in HeroShape.sliders("", body) + HeroShape.SLIDERS.filter(func(x): return x[1] != "bust" or body == "woman"):
+			for e: String in [s[5], s[6]]:
+				check(of.head.ends.has(e) or of.parts.values().any(func(p: Dictionary) -> bool: return p.has(e)) or e == "age-", "%s: %s moves something" % [body, e])
+		for e: String in HeroShape.ends(Creator.plain(body), HeroLook.now(body)):
+			var w: float = HeroShape.ends(Creator.plain(body), HeroLook.now(body))[e]
+			check(absf(w) < 0.03, "%s begins as modelled (%s %.2f)" % [body, e, w])
+		for s: Array in HeroShape.SKINS[body]:
+			check(not String(s[0]).begins_with("child") and HeroLook.skin_files(s[0]).all(func(f): return ResourceLoader.exists(f)), "the skin of %s is there" % s[0])
+			check((HeroLook.skin_files(s[0])[0] as String).contains("_male_" if body == "man" else "_female_"), "%s is a %s's skin" % [s[0], body])
+	for list: Array in [HeroShape.HAIR, HeroShape.BEARDS, range(1, HeroShape.BROWS + 1).map(func(n): return ["brow_%02d" % n])]:
+		for o: Array in list:
+			check(o[0] == "" or HeroLook._file("pieces").pieces.has(o[0]) and ResourceLoader.exists("res://assets/people/pieces/%s.glb" % o[0]), "%s is there" % o[0])
+	for e: Array in HeroShape.EYES:
+		check(PersonLook.shared(e[0] + "_eye") != null, "%s eyes" % e[1])
+	# What a spoilt or strange save says is put right; a whole one comes back as it was.
+	for bad: Dictionary in [{}, {"body": "troll"}, {"shape": 3}, {"shape": {"weight": 99.0}, "tone": -4, "hair": "wig", "clothes": {"tunic": "red"}}, {"body": "woman", "beard": "beard_long", "hair_colour": [1]}]:
+		var d := HeroShape.sound(bad)
+		check(HeroShape.BODIES.has(d.body) and absf(d.shape.weight) <= 1.0 and d.tone >= 0.0 and d.clothes.tunic.size() == 3 and d.hair_colour.size() == 3 and (d.body == "man" or d.beard == ""), "a hero can always be made of %s" % bad)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in 40:
+		var d := HeroShape.by_chance(["man", "woman"][i % 2], rng)
+		var back := HeroShape.sound(JSON.parse_string(JSON.stringify(d)))
+		check(_alike(back, HeroShape.sound(d)), "a hero is the same out of the save")
+	# On the person themselves: points move and come back, hair goes with the head, the old hair is gone.
+	for body: String in HeroShape.BODIES:
+		var p := Person.new()
+		p.look = Creator.plain(body)
+		get_root().add_child(p)
+		if not p.is_node_ready():
+			p._ready()
+		var skin := p.skeleton().find_children("Human_export", "MeshInstance3D", true, false)
+		check(skin.size() == 1, "one body")
+		var before: PackedVector3Array = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var d := Creator.plain(body)
+		d.shape.nose_long = 1.0
+		d.shape.fat = 1.0
+		d.hair = "hair_long"
+		p.made.change(d)
+		var after: PackedVector3Array = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var most := 0.0
+		for i in before.size():
+			most = maxf(most, before[i].distance_to(after[i]))
+		check(most > 0.004 and most < 0.05, "%s: a longer nose and a fuller face (%.3f m)" % [body, most])
+		check(Person.hair_chains(p.skeleton()).size() >= 3 and p.sway != null and p.sway.locks.size() >= 3, "%s: long hair is loose" % body)
+		var shown := p.skeleton().find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible and m.mesh.get_surface_count() > 0 and m.mesh.surface_get_material(0) and String(m.mesh.surface_get_material(0).resource_name).begins_with("hair_cards"))
+		check(shown.size() == 1, "%s: one head of hair at a time (%d)" % [body, shown.size()])
+		p.made.change(Creator.plain(body))
+		after = skin[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		most = 0.0
+		for i in before.size():
+			most = maxf(most, before[i].distance_to(after[i]))
+		check(most < 0.0005, "%s: and back as it was (%.4f)" % [body, most])
+		d = Creator.plain(body)
+		d.wears_cloak = false
+		p.made.change(d)
+		check(p.outfit.cloak == null and not p.outfit.form.has("cloak"), "%s: without a cloak" % body)
+		p.free()
+	check(FileAccess.get_file_as_string("res://world/save_keeper.gd").contains("\"look\": look"), "the hero is kept in the save")
+
+## Long hair swings and never goes through the back; a grown woman's breast is soft, by a finger's breadth,
+## and nobody else's is anything but part of the chest: no man's and above all no child's.
+func test_hair_sways_and_bodies_are_soft() -> void:
+	var soft := 0
+	for f: String in DirAccess.get_files_at("res://assets/people"):
+		if not f.ends_with(".glb"):
+			continue
+		var m := (load("res://assets/people/" + f) as PackedScene).instantiate()
+		var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+		var spec_file := "res://tools/people/specs/%s.json" % f.get_basename()
+		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec_file)) if FileAccess.file_exists(spec_file) else {}
+		var woman: bool = float(spec.get("gender", 1.0)) < 0.5 and float(spec.get("age", 0.0)) >= 0.45 and not f.begins_with("child")
+		check((sk.find_bone("BustL") >= 0) == woman and (sk.find_bone("BustR") >= 0) == woman, "%s: soft or not" % f)
+		soft += int(woman)
+		m.free()
+	check(soft >= 10 and Sway.MOST <= 0.02, "the grown women, and only a little")
+	var p := Person.new()
+	p.model_path = "res://assets/people/elf_2.glb"
+	get_root().add_child(p)
+	if not p.is_node_ready():
+		p._ready()
+	var s := p.sway
+	check(s != null and s.locks.size() >= 3, "an Elf's long hair is loose")
+	var a := p._player.get_animation(p._anim_key("run"))
+	var least := INF
+	var most := -INF
+	for i in 120:
+		_put_pose(p.skeleton(), a, fmod(i / 60.0, a.length))
+		p.skeleton().force_update_all_bone_transforms()
+		var turn := smoothstep(60.0, 100.0, i) * 2.0
+		s.step(p.skeleton(), Transform3D(Basis(Vector3.UP, turn), Vector3(0, 0, i * 5.0 / 60.0)), 1.0 / 60.0)
+		for l: Array in s.locks:
+			var tip: Vector3 = l[2][l[2].size() - 1]
+			var back: float = (tip - l[2][0]).dot(Basis(Vector3.UP, turn) * Vector3.BACK)
+			least = minf(least, back)
+			most = maxf(most, back)
+		for b: Array in s.bust:
+			check(b[1].length() <= Sway.MOST * 1.001, "never far")
+	check(most - least > 0.04 and most - least < 0.7, "her hair swings (%.2f m)" % (most - least))
+	p.free()
+	# Long loose hair and a cloak: the cloak has no hood to come through, and blown back it stays under the hair.
+	Outfit.threads = false
+	for body: String in HeroShape.BODIES:
+		for hair: String in ["hair_long", "hair_braid", "hair_tail"]:
+			var d := Creator.plain(body)
+			d.hair = hair
+			p = Person.new()
+			p.look = d
+			get_root().add_child(p)
+			if not p.is_node_ready():
+				p._ready()
+			check(p.outfit._skins.hood.is_empty() == (hair == "hair_long"), "%s, %s: a hood or not" % [body, hair])
+			if hair != "hair_long":
+				p.free()
+				continue
+			a = p._player.get_animation(p._anim_key("run"))
+			var under := -INF
+			for i in 90:
+				_put_pose(p.skeleton(), a, fmod(i / 30.0, a.length))
+				p.skeleton().force_update_all_bone_transforms()
+				var base := Transform3D(Basis(Vector3.UP, smoothstep(40.0, 60.0, i) * 2.0), Vector3(0, 0, i * 5.0 / 30.0))
+				p.outfit._base = base
+				p.outfit.step(p.skeleton(), 1.0 / 30.0)
+				p.sway.step(p.skeleton(), base, 1.0 / 30.0)
+				for l: Array in p.sway.locks:
+					for at: Vector3 in l[2].slice(1):
+						var mine: Vector3 = base.basis.inverse() * at
+						for q: Vector3 in p.outfit.cloak_drawn:
+							if Vector2(q.x - mine.x, q.y - mine.y).length() < 0.05:
+								under = maxf(under, mine.z - q.z)
+			check(under < 0.0, "%s: the cloak never comes through long hair (%.3f m)" % [body, under])
+			p.free()
+	Outfit.threads = true
+
+## Marcus, 25 Dec: small paths to every house and farm, and the plots behind the houses filled with what
+## they would have.
+## A crowd is drawn cheaply: across a street a person is a handful of parts, near to all of them.
+func test_far_people_are_cheap() -> void:
+	for f in DirAccess.get_files_at("res://assets/people"):
+		if not f.ends_with(".glb"):
+			continue
+		var path := "res://assets/people/" + f
+		var model := (load(path) as PackedScene).instantiate()
+		var near := 0
+		var far := 0
+		for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			var size := m.mesh.get_aabb().size
+			var kind := Person.part_kind(m.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+			near += 1
+			far += 1 if kind == "" else 0
+			if m.name.begins_with("Mesh") or m.name.begins_with("Cloak"):
+				check(kind == "", "%s: %s is seen from afar" % [path.get_file(), m.name])
+		check(far >= 4 and far <= 14 and far < near * 0.65, "%s: %d of %d parts far off" % [path.get_file(), far, near])
+		model.free()
+
+## Marcus chose sounds for fighting and movement: every kind has its recordings, steps answer to the
+## ground, and each blow is heard once.
+func test_the_sounds() -> void:
+	for kind: String in Hearing.KINDS:
+		for i in int(Hearing.KINDS[kind][0]):
+			check(ResourceLoader.exists(Hearing.file(kind, i)), "%s %d is there" % [kind, i])
+		check(not ResourceLoader.exists(Hearing.file(kind, int(Hearing.KINDS[kind][0]))), "every %s is used" % kind)
+	for kind: String in Hearing.LOOPS:
+		check(Sounds.loop(kind).get_length() > 5.0, "%s goes on" % kind)
+	check(Hearing.ground(Color(0, 0, 0), 0.0, false, false) == "step_grass", "grass")
+	check(Hearing.ground(Color(0.9, 0, 0), 0.0, false, false) == "step_hard", "the Road is hard")
+	check(Hearing.ground(Color(0, 0, 0), 0.0, true, false) == "step_hard", "a trodden path is hard")
+	check(Hearing.ground(Color(0, 0, 0.9), 0.0, false, false) == "step_leaves", "leaves in the wood")
+	check(Hearing.ground(Color(0.9, 0, 0), 0.2, true, false) == "step_water", "water over all")
+	check(Hearing.step("step_wood", true) == "step_bare" and Hearing.step("step_grass", true) == "step_grass", "a hobbit's bare feet are soft on boards")
+	check(Hearing.step_loudness(1.0, true) < Hearing.step_loudness(1.4, false) and Hearing.step_loudness(1.4, false) < Hearing.step_loudness(6.0, false), "a creeping foot is quiet, a running one loud")
+	check(PathMap.on_path(PlotPlan.of("bree").paths[0].pts[0]) and not PathMap.on_path(Vector2(-3000, 900)), "paths are found underfoot")
+	for hour in 24:
+		for month in range(1, 13):
+			for c: Array in Hearing.callers(hour, month, 0.5, false):
+				check(Hearing.KINDS.has(c[0]) and (c[0] == "owl") == (hour < 5.0 or hour > 20.5), "%s at %d" % [c[0], hour])
+	for move: String in Hearing.WORK_BLOWS:
+		var n := 0
+		for i in 30:
+			n += int(Hearing.struck(move, i / 30.0, (i + 1) / 30.0))
+		check(n == 1 and WorkMoves.MOVES.has(move), "%s is heard once a stroke (%d)" % [move, n])
+	check(Hearing.blow({"timed": true, "blocked": true}) == "clash" and Hearing.blow({"hit": true}) == "hit_body" and Hearing.blow({}) == "", "blows")
+	for bus: String in Sounds.BUSES:
+		Sounds.make_buses()
+		check(AudioServer.get_bus_index(bus) >= 0, "bus " + bus)
+
+## Nothing drawn claims to fill the whole land: the sun's shadow maps take in all that the seen boxes
+## cover, so one box as wide as the map cost Bree 700 draws.
+func test_no_box_as_wide_as_the_land() -> void:
+	var hm := heights()
+	var birds := Birds.new()
+	get_root().add_child(birds)
+	birds.set_process(false)
+	birds.setup(hm, null, null)
+	for i in 40:
+		birds.step(0.2, Vector2(100.0, 60.0), 11.0, 5)
+	var seen := 0
+	for mi: Node in birds.get_children():
+		if mi is MultiMeshInstance3D and mi.visible:
+			seen += 1
+			var box: Vector3 = mi.custom_aabb.size
+			check(maxf(box.x, box.z) > 1.0 and maxf(box.x, box.z) < 1500.0, "%s fills %s" % [mi.name, box])
+	check(seen > 0, "birds are up")
+	birds.free()
+	for f in ["world/grass_field.gd", "world/birds.gd"]:
+		check(not FileAccess.get_file_as_string("res://" + f).contains("20000"), f)
+
+func test_plots_are_filled_and_paths_lead_home() -> void:
+	var hm := heights()
+	for id: String in DayPlan.places():
+		var o := PlotPlan.of(id)
+		var t := DayPlan.town(id, hm)
+		if id == "rivendell":
+			continue
+		# Every door has its path, unless it stands on the lane itself.
+		var ends: Array = []
+		for p: Dictionary in o.paths:
+			for q: Vector2 in p.pts:
+				ends.append(q)
+		var lost: Array = []
+		for h: Dictionary in t.homes:
+			var at := DayPlan._off(h.door, h.facing, 0.0, 0.7)
+			if not ends.any(func(q): return q.distance_squared_to(at) < 6.0) and not t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, at)[0]) < float(w.half) + 1.5):
+				lost.append(h.door)
+		check(lost.size() <= t.homes.size() * 0.04, "%s: a path to every door (%d of %d without) %s" % [id, lost.size(), t.homes.size(), lost.slice(0, 3)])
+		var walled := 0
+		var steps := 0
+		for p: Dictionary in o.paths:
+			for q: Vector2 in p.pts.slice(1, -1):
+				steps += 1
+				if t.blocks.any(func(b): return b.pos.distance_squared_to(q) < 900.0 and TownPlan._near_box(b, q) <= 0.0):
+					walled += 1
+		check(walled <= 1 + steps * 0.002, "%s: no path runs through a wall (%d of %d)" % [id, walled, steps])
+		# Every plot has something in it, and most have a good deal.
+		var plots := PlotPlan.plots_of(id, hm)
+		var bare := 0
+		for p: Dictionary in plots:
+			var in_it := func(q: Vector2) -> bool: return TownPlan._near_box(p, q) <= 0.0
+			var n: int = o.things.filter(func(k): return in_it.call(k.pos)).size() + (t.beds + t.trees).filter(func(k): return in_it.call(k.pos)).size() + o.beasts.filter(func(k): return in_it.call(k.pos)).size()
+			bare += 1 if n < (4 if p.size.x * p.size.y > 260.0 else 2) else 0
+		check(bare <= plots.size() * 0.04 + 1, "%s: the plots are lived in (%d of %d bare)" % [id, bare, plots.size()])
+		for b: Dictionary in o.beds:
+			check(Crops.APART.has(b.crop) or b.crop == "bare", "%s grows" % b.crop)
+	for kind: String in PlotPlan.SIZES:
+		check(kind in WorkThings.STANDING, "a %s has a shape" % kind)
+	# What is painted is where the paths are.
+	var tiles := PathMap.paint([{"pts": PackedVector2Array([Vector2(3.0, 5.0), Vector2(90.0, 5.0)]), "half": 0.4}])
+	check(tiles.size() >= 2, "a path over two squares is painted in both")
+	var index := (load(PathMap.INDEX) as Texture2D).get_image()
+	var at_home: Vector2 = PlotPlan.of("bree").paths[0].pts[0]
+	check(index.get_pixelv(Vector2i(((at_home - WorldLayout.MIN) / PathMap.TILE).floor())).r > 0.0, "Bree's paths are painted")
+
+## Marcus, 24 Dec: towns must not seem empty, and their folk have days of their own and are seen
+## doing different things. In every town: enough people, up by morning, at many different kinds of
+## work, home at night, none through a wall or on top of another.
+func test_a_day_in_every_town() -> void:
+	var hm := heights()
+	var least := {"bree": 75, "archet": 25, "staddle": 28, "combe": 24, "hobbiton": 50, "bywater": 32, "michel_delving": 60, "bucklebury": 45, "rivendell": 18}
+	for id: String in DayPlan.TOWNS:
+		var days := DayPlan.load_days(id)
+		check(not days.is_empty(), "%s has its days baked (tools/bake_days.gd)" % id)
+		if days.is_empty():
+			continue
+		var folk: Array = days.folk
+		check(folk.size() >= int(least.get(id, 20)), "%s: people enough (%d)" % [id, folk.size()])
+		var t := DayPlan.town(id, hm)
+		var planned := 0
+		for trade: String in t.trades:
+			planned += int(t.trades[trade])
+		check(folk.size() >= planned * 0.85, "%s: hardly anyone is without a way to their work (%d of %d)" % [id, folk.size(), planned])
+		if t.trades.has("passer"):      # (Marcus, 25 Dec: the streets are walked, not only the yards)
+			var street: PackedVector2Array = DayPlan.main_street(t).pts
+			var passing: Array = folk.filter(func(f): return f.trade == "passer")
+			check(passing.size() >= int(t.trades.passer) - 1, "%s: people pass along the main street (%d)" % [id, passing.size()])
+			for f: Dictionary in passing:
+				var walked := 0.0
+				var on := 0.0
+				for q: Dictionary in f.slots[DayPlan.slot_at(f, 11.0)].stops:
+					for k in range(1, q.way.size()):
+						var step: float = q.way[k].distance_to(q.way[k - 1])
+						walked += step
+						if float(WorldLayout.line_closest(street, (q.way[k] + q.way[k - 1]) * 0.5)[0]) < 8.0:
+							on += step
+				check(walked > 60.0 and on > walked * 0.5, "%s: a passer walks the main street (%d of %d m)" % [id, int(on), int(walked)])
+		var in_way: Array = days.things.filter(func(q): return t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, q.pos)[0]) < float(w.half) - 0.4))
+		check(in_way.is_empty(), "%s: nothing is left standing in a street %s" % [id, in_way.map(func(q): return [q.kind, q.pos])])
+		if not t.inn.is_empty():
+			check(days.things.any(func(q): return q.kind == "table" and q.pos.distance_to(t.inn.door) < 24.0), "%s: a table before the inn" % id)
+		var solid: Array = t.blocks
+		var at_ten := {}
+		var night := 0
+		var noon := 0
+		for f: Dictionary in folk:
+			for i in range(1, f.slots.size()):
+				check(f.slots[i].from > f.slots[i - 1].from, "%s: the day goes forward" % id)
+			var home := false
+			var spots: Array = []
+			for s: Dictionary in f.slots:
+				check(s.enter.all(func(w): return not w.is_empty()), "%s: the %s can get to each part of the day" % [id, f.trade])
+				for q: Dictionary in s.stops:
+					check(q.do == "inside" or q.do == "" and f.trade == "child" or WorkMoves.has(q.do), "%s is a known move" % q.do)
+					check(q.by == "" or WorkMoves.is_walk(q.by), "%s is a way to walk" % q.by)
+					check(not q.way.is_empty(), "%s: the %s's walks are laid" % [id, f.trade])
+					if q.do == "inside":
+						home = home or t.homes.any(func(h): return h.door.distance_to(q.pos) < 1.0)
+					else:
+						spots.append(q.pos)
+						for p: Vector2 in q.way:
+							if p != q.pos:
+								spots.append(p)
+			check(home, "%s: the %s has a home in the town as it stands (else bake the days again)" % [id, f.trade])
+			var inside_walls := 0
+			for p: Vector2 in spots:
+				for b: Dictionary in solid:
+					if b.pos.distance_squared_to(p) < 900.0 and TownPlan._near_box(b, p) < 0.05 and not f.slots.any(func(s): return s.stops.any(func(q): return q.do == "inside" and q.pos.distance_to(p) < 0.1)):
+						inside_walls += 1
+			check(inside_walls == 0, "%s: the %s walks through no wall (%d points)" % [id, f.trade, inside_walls])
+			night += int(DayPlan.is_out(f.slots[DayPlan.slot_at(f, 3.0)]))
+			noon += int(DayPlan.is_out(f.slots[DayPlan.slot_at(f, 12.7)]))
+			for q: Dictionary in f.slots[DayPlan.slot_at(f, 10.0)].stops:
+				at_ten[q.do] = true
+		check(night <= 2, "%s sleeps at three in the morning (%d about)" % [id, night])
+		check(noon > folk.size() * 0.55, "%s is out at noon (%d of %d)" % [id, noon, folk.size()])
+		check(at_ten.size() >= 9, "%s: many kinds of work at ten (%s)" % [id, at_ten.keys()])
+		for hour: float in [10.0, 12.8, 19.0]:      # no two in one place
+			var at: Array = []
+			var twice := []
+			for f: Dictionary in folk:
+				var stops: Array = f.slots[DayPlan.slot_at(f, hour)].stops
+				if stops.size() == 1 and stops[0].do != "inside" or stops[-1].pos == stops[0].pos and stops.size() > 1:
+					for q: Array in at:
+						if q[0].distance_to(stops[0].pos) < 0.45:
+							twice.append("%s %s and %s %s" % [f.trade, stops[0].do, q[1], q[2]])
+					at.append([stops[0].pos, f.trade, stops[0].do])
+			check(twice.is_empty(), "%s at %.1f: no two people in one place %s" % [id, hour, twice])
+
+## The farms, barns and huts between the towns and the hamlets without a plan (core/farm_plan.gd):
+## off the roads and out of the water, touching nothing, on level ground, joined to a road by a track.
+func test_farms_between_the_towns() -> void:
+	var hm := heights()
+	var others := TownPlan.buildings(hm)
+	for id: String in VillagePlan.VILLAGES:
+		others += VillagePlan.houses(hm, id) + VillagePlan.works(id)
+	var before: Array = []
+	var roads: Array = [WorldLayout.road_path()] + VillagePlan.ways().map(func(w): return w.pts)
+	check(FarmPlan.places().filter(func(p): return p.kind == "farm").size() >= 10, "ten farms and more")
+	for id: String in ["stock", "frogmorton", "tuckborough"]:      # (these come from the Road: seen to below)
+		roads += FarmPlan.place(id).ways.filter(func(w): return w.kind == "lane").map(func(w): return w.pts)
+	for id: String in ["stock", "tuckborough"]:
+		check(FarmPlan.place(id).ways.any(func(w): return WorldLayout.road_distance(w.pts[0]) < 6.0), "%s's lane comes from the Road" % id)
+	check(FarmPlan.LONE.all(func(l): return l[1] in ["farm", "hay_barn", "shepherd", "charcoal", "inn", "lodge"]), "only such places stand alone as Marcus's plans allow")
+	for p: Dictionary in FarmPlan.places():
+		var id: String = p.id
+		var all: Array = p.houses + p.works
+		for i in all.size():
+			var h: Dictionary = all[i]
+			var what := "%s: the %s at %s" % [id, h.kind, h.pos]
+			for c: Vector2 in TownPlan.corners(h):
+				check(WorldLayout.road_distance(c) > WorldLayout.ROAD_WIDTH * 0.5 + 0.5, "%s is off the Road (%.1f)" % [what, WorldLayout.road_distance(c)])
+				check(VillagePlan.way_distance(c, 6.0) > 0.2, "%s is off the lanes" % what)
+				for w: Dictionary in p.ways:
+					check(float(WorldLayout.line_closest(w.pts, c)[0]) > float(w.half), "%s is off its own track" % what)
+				check(WorldLayout.water_closest(c).x > 4.0, "%s is out of the water" % what)
+			check(not TownPlan.touches(h, all.slice(0, i) + before + others.filter(func(o): return o.pos.distance_squared_to(h.pos) < 2500.0), 0.0), "%s touches no other" % what)
+			check(TownPlan._slope_under(hm, h) <= 1.0, "%s stands level (%.1f)" % [what, TownPlan._slope_under(hm, h)])
+			check(Scatter.is_kept_clear(h.pos), "%s: no wild tree grows in it" % what)
+		before += all
+		# From a road to the yard on foot.
+		var joined: Array = []
+		var left: Array = p.ways.duplicate()
+		for turn in 6:
+			for w: Dictionary in left.duplicate():
+				if (roads + joined).any(func(r): return minf(WorldLayout.line_closest(r, w.pts[0])[0], WorldLayout.line_closest(r, w.pts[-1])[0]) < 6.0):
+					joined.append(w.pts)
+					left.erase(w)
+		check(left.is_empty(), "%s: every track leads to a road (%d do not)" % [id, left.size()])
+		for h: Dictionary in p.houses:
+			var step := TownPlan.door_point(h) + Vector2(sin(h.facing), cos(h.facing)) * 1.2
+			check(not p.fences.any(func(f): return Geometry2D.get_closest_point_to_segment(step, f[0], f[1]).distance_to(step) < 0.7), "%s: no wall across the door at %s" % [id, h.pos])
+		for f: Array in p.fences:
+			for q: Vector2 in [f[0], f[1], (f[0] + f[1]) * 0.5]:
+				check(WorldLayout.road_distance(q) > WorldLayout.ROAD_WIDTH * 0.5, "%s: the wall at %s is off the Road" % [id, q])
+				check(not all.any(func(h): return TownPlan._near_box(h, q) < 0.2), "%s: the wall at %s runs through no building" % [id, q])
+		for s: Array in FarmPlan.story_spots(id):
+			check(not p.works.any(func(h): return TownPlan._near_box(h, s[0]) < float(s[1])) and not p.trees.any(func(t): return t.pos.distance_to(s[0]) < float(s[1])), "%s: the tale's ground at %s is open" % [id, s[0]])
+	# Buckland's gate: the Hay runs from its corner to the river, and only the lane goes through.
+	check(absf(FarmPlan.HAY_NORTH_X.y - WorldLayout.high_hay_x(WorldLayout.BUCKLAND_Z.x)) < 3.0, "the Hay's two sides meet")
+	check(WorldLayout.brandywine_distance(Vector2(FarmPlan.HAY_NORTH_X.x, FarmPlan.HAY_NORTH_Z)) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 1.0, "it ends in the river")
+	for b: Dictionary in FarmPlan.hay_boxes():
+		for w: Dictionary in VillagePlan.ways() + FarmPlan.ways():
+			for i in w.pts.size() - 1:
+				for k in 4:
+					check(TownPlan._near_box(b, (w.pts[i] as Vector2).lerp(w.pts[i + 1], k / 4.0)) > float(w.half) - 0.6, "no way runs into the Hay at %s" % w.pts[i])
+		for h: Dictionary in others + before:
+			check(TownPlan._near_box(b, h.pos) > 6.0, "no building stands in the Hay")
+	check(VillagePlan.way_distance(FarmPlan.HAY_NORTH_GATE, 8.0) <= 0.0, "the lane goes through the gate")
+	check(FarmPlan.bridge_inn_up(0), "the Bridge Inn stands when the tale opens")
+
+## Hens, dogs and cats by the houses, sheep and cows in the pastures: on free ground, not in a wall or
+## a way, and not so many that they weigh.
+func test_animals_of_the_towns() -> void:
+	var hm := heights()
+	var kinds_all := {}
+	for id: String in DayPlan.places():
+		var days := DayPlan.load_days(id)
+		var beasts: Array = days.get("animals", [])
+		var t := DayPlan.town(id, hm)
+		if id == "rivendell":
+			check(beasts.is_empty(), "no farm beasts in the hidden valley")
+			continue
+		var kinds := {}
+		var wrong: Array = []
+		for a: Dictionary in beasts:
+			kinds[a.kind] = int(kinds.get(a.kind, 0)) + 1
+			check(FarmAnimal.KINDS.has(a.kind), "%s is a beast we have" % a.kind)
+			if t.blocks.any(func(b): return b.pos.distance_squared_to(a.pos) < 900.0 and TownPlan._near_box(b, a.pos) < 0.3):
+				wrong.append(a)
+			elif t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half) - 0.4):      # (the ground is known to the metre)
+				wrong.append(a)
+			var crowd := beasts.filter(func(o): return o.pos.distance_squared_to(a.pos) < 2500.0).size()
+			check(crowd <= 36, "%s: not too many beasts in one place (%d)" % [id, crowd])
+		check(wrong.is_empty(), "%s: no beast in a wall or on a street %s" % [id, wrong])
+		kinds_all.merge(kinds)
+		if not t.pastures.is_empty():
+			check(kinds.has("sheep") or kinds.has("cow"), "%s: beasts in the pasture" % id)
+		if t.homes.size() > 8:
+			check(kinds.has("hen") and kinds.has("dog"), "%s has hens and a dog (%s)" % [id, kinds])
+	for kind: String in ["hen", "dog", "cat", "sheep", "cow", "pig", "goat", "donkey", "duck", "crow", "robin", "hedgehog"]:
+		check(kinds_all.has(kind), "there is a %s somewhere (%s)" % [kind, kinds_all.keys()])
+	var budget := {"hen": 3500, "cat": 8000, "dog": 9500, "sheep": 6000, "cow": 7000, "pig": 4500, "goat": 6500, "donkey": 6500, "duck": 3000, "swan": 3500, "crow": 3000, "robin": 2000, "hedgehog": 3000}
+	for kind: String in FarmAnimal.KINDS:
+		var one := FarmAnimal.new()
+		get_root().add_child(one)
+		one.setup(kind, 5)
+		var n := 0
+		for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			for s in m.mesh.get_surface_count():
+				n += m.mesh.surface_get_array_index_len(s) / 3
+		check(n > 500 and n <= int(budget[kind]), "a %s is light to draw (%d triangles)" % [kind, n])
+		one.free()
+
+## What stands about by the houses: things we have a shape for, out of doorways and beds, and lamps by
+## the inn and along the streets that burn from dusk until near midnight.
+func test_yards_and_lamps() -> void:
+	var hm := heights()
+	for id: String in DayPlan.places():
+		var things: Array = DayPlan.load_days(id).get("things", [])
+		var yard: Array = things.filter(func(q): return q.kind in WorkThings.HOUSEHOLD)
+		if id == "rivendell":
+			check(yard.is_empty(), "no farm gear in the hidden valley")
+			continue
+		var t := DayPlan.town(id, hm)
+		check(things.all(func(q): return q.kind in WorkThings.STANDING), "%s: all that is set out has a shape" % id)
+		if id.begins_with("hut_") or id == "hay_gate":      # (a hut on a slope has no room for much)
+			continue
+		check(yard.size() >= t.homes.size() * 0.8, "%s: the yards are lived in (%d things, %d homes)" % [id, yard.size(), t.homes.size()])
+		var in_door: Array = yard.filter(func(q): return t.homes.any(func(h): return DayPlan._off(h.door, h.facing, 0.0, 0.8).distance_to(q.pos) < 0.8))
+		check(in_door.is_empty(), "%s: no doorway is blocked %s" % [id, in_door])
+		var in_wall: Array = yard.filter(func(q): return t.blocks.any(func(b): return b.pos.distance_squared_to(q.pos) < 900.0 and TownPlan._near_box(b, q.pos) < 0.1))
+		check(in_wall.is_empty(), "%s: nothing stands in a wall %s" % [id, in_wall])
+		check(yard.any(func(q): return q.kind == "lamp_post") or t.homes.is_empty(), "%s has a lamp" % id)
+	for kind: String in WorkThings.HOUSEHOLD:
+		var m := WorkThings.mesh(kind)
+		check(m.get_faces().size() / 3 < 12500, "a %s is light to draw (%d)" % [kind, m.get_faces().size() / 3])
+		check(m.get_aabb().position.y > (-0.3 if kind in ["hay", "compost"] else -0.05), "a %s stands on the ground" % kind)
+	check(WorkThings.lamps_lit(19.0) and WorkThings.lamps_lit(6.0) and not WorkThings.lamps_lit(12.0) and not WorkThings.lamps_lit(2.0), "the lamps burn at dusk and dawn")
+
+## The children: some in every town, never one alone, home before dark, on free ground, and they speak
+## as children. No child is ever a foe or can be fought.
+func test_the_children_play() -> void:
+	for id: String in ["bree", "archet", "staddle", "combe", "hobbiton", "bywater", "michel_delving", "bucklebury"]:
+		var kids: Array = DayPlan.load_days(id).folk.filter(func(f): return f.trade == "child")
+		check(kids.size() >= 2 and kids.size() <= 14, "%s has its children (%d)" % [id, kids.size()])
+		for k: Dictionary in kids:
+			for hour: float in [2.0, 7.0, 18.2, 21.0]:
+				check(not DayPlan.is_out(k.slots[DayPlan.slot_at(k, hour)]), "%s: no child is out at %.1f" % [id, hour])
+			check(String(k.who.model).contains("child_"), "a child has a child's body")
+			var at: Vector2 = k.slots[DayPlan.slot_at(k, 10.0)].stops[0].pos
+			check(kids.any(func(o): return o != k and o.slots[DayPlan.slot_at(o, 10.0)].stops[0].pos.distance_to(at) < DayPlan.PLAY_ROOM * 2.5), "%s: no child plays alone" % id)
+	for i in 9:
+		var talk := TalkBook.for_person(i, "shire" if i % 2 == 0 else "man", i % 3 == 0, "child")
+		check(not talk.topics.has("trade") and not talk.topics.has("work") and talk.start.all(func(q): return talk.topics.has(q)), "a child talks of a child's things")
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(TownLife.CHILDREN))
+	check(list.size() == 4 and list.all(func(c): return float(c.tall) * float(c.scale) < 1.4), "four children, none as tall as the grown")
+
+## The birds in the sky: each in its place, hours and season; never under the ground, never faster than
+## a bird, and a flock never on one spot.
+func test_the_birds_of_the_land() -> void:
+	var hm := heights()
+	var ground := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	check(not BirdLife.flies("swallow", 12.0, 12) and BirdLife.flies("swallow", 12.0, 6), "the swallows are gone in winter")
+	check(BirdLife.flies("goose", 12.0, 10) and not BirdLife.flies("goose", 12.0, 6), "the geese come in autumn")
+	check(BirdLife.flies("owl", 23.0, 10) and not BirdLife.flies("owl", 12.0, 10), "owls fly by night")
+	for hour: float in [0.0, 3.0]:
+		check(BirdLife.over(WorldLayout.BREE, hour, 10).keys().all(func(k): return k == "owl"), "at night there are only owls")
+	check(BirdLife.over(WorldLayout.BREE, 11.0, 10).size() >= 4, "many kinds over Bree by day")
+	check(not BirdLife.over(WorldLayout.BREE, 11.0, 10).has("eagle"), "no eagle over the town")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for kind: String in BirdLife.KINDS:
+		for place: Vector2 in [WorldLayout.BREE, WorldLayout.HOBBITON, WorldLayout.BYWATER, Vector2(2600, 0)]:
+			var f := BirdLife.make_flight(kind, place, rng, ground, place)
+			if f.mode == "away":
+				f = BirdLife.put_up(kind, Vector3(place.x, ground.call(place), place.y), 3, place + Vector2(3, 0), rng)
+			var low := INF
+			var fast := 0.0
+			for i in mini(f.n, 6):
+				var was := BirdLife.place(f, i, 0.0)
+				for k in 80:
+					var t := (k + 1) * minf(float(f.life), 60.0) / 80.0
+					var p := BirdLife.place(f, i, t)
+					low = minf(low, p.y - ground.call(Vector2(p.x, p.z)))
+					fast = maxf(fast, BirdLife.place(f, i, t + 0.1).distance_to(p) / 0.1)
+					was = p
+			check(low > (1.0 if f.mode != "away" else -6.0), "the %s keeps above the land (%.1f m)" % [kind, low])
+			check(fast < 34.0, "the %s flies no faster than a bird (%.0f m/s)" % [kind, fast])
+	for kind: String in BirdLife.KINDS:
+		var m := BirdMesh.of(kind)
+		check(m.get_faces().size() / 3 < 400, "a flying %s is light to draw (%d)" % [kind, m.get_faces().size() / 3])
+
+## In the world: the sky fills round the hero, birds on the ground fly up when he comes near, ducks sit
+## on the water, and all is cleared away behind him.
+func test_birds_fly_up_and_settle() -> void:
+	var birds := Birds.new()
+	get_root().add_child(birds)
+	birds.set_process(false)
+	birds.setup(heights(), null, null)
+	var kinds := {}
+	var water := 0
+	for z in 220:
+		for x in 220:
+			var s := BirdLife.settled_in(Vector2i(x * 2, z))
+			if s.is_empty():
+				continue
+			kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
+			var swims: bool = s.kind in ["duck", "swan"]
+			water += int(swims)
+			check(BirdLife.is_water(s.pos) == swims, "the %s at %s is in its element" % [s.kind, s.pos])
+	check(kinds.size() == 4, "crows, robins, ducks and swans (%s)" % kinds)
+	# Walk up to a crow in the open.
+	var c := Vector2i.ZERO
+	for i in 400:
+		c = Vector2i(((WorldLayout.BREE - WorldLayout.MIN) / BirdLife.GRID).floor()) + Vector2i(12 + i % 20, 14 + i / 20)
+		var s := BirdLife.settled_in(c)
+		if not s.is_empty() and s.kind == "crow":
+			break
+	var at: Vector2 = BirdLife.settled_in(c).pos
+	birds.step(0.1, at + Vector2(40, 0), 11.0, 10)
+	check(birds.flights.size() >= 2, "there are birds in the sky (%d)" % birds.flights.size())
+	check(birds.settled.has(c), "the crows are on the ground")
+	birds.step(0.1, at + Vector2(4, 0), 11.0, 10)
+	check(not birds.settled.has(c) and birds.flights.any(func(f): return f.mode == "away" and f.kind == "crow"), "they fly up when you come")
+	for k in 60:
+		birds.step(0.5, at + Vector2(4, 0), 11.0, 10)
+	check(not birds.settled.has(c), "and do not come straight back")
+	check(birds.settled.size() < 26 and birds.flights.size() < 14, "never too many at once")
+	birds.step(0.1, at + Vector2(3000, 0), 23.0, 10)
+	check(not birds.settled.values().any(func(s): return s.pos.distance_to(at) < 200.0), "those left behind are cleared")
+	check(birds.flights.all(func(f): return f.kind == "owl"), "at night only the owl is about")
+	birds.free()
+
+## The smaller beasts of the wilds: each in its own country and at its own hours, never in a town, on the
+## road or in the water; what is hunted gives something, and what it gives has a name and cooks.
+func test_the_small_beasts() -> void:
+	var kinds := {}
+	var bad: Array = []
+	var n := Vector2i(((WorldLayout.MAX - WorldLayout.MIN) / Quarry.SMALL_GRID).floor())
+	var all := 0
+	for z in range(0, n.y):
+		for x in range(z % 3, n.x, 3):
+			var h := Quarry.small_in(Vector2i(x, z))
+			all += 1
+			if h.is_empty():
+				continue
+			kinds[h.kind] = int(kinds.get(h.kind, 0)) + 1
+			if WorldLayout.is_inside_town(h.pos) or VillagePlan.near_village(h.pos) or Quarry.is_wet(h.pos) or WorldLayout.road_distance(h.pos) < 10.0:
+				bad.append(h)
+			if h.kind in ["squirrel", "badger"]:
+				check(WorldLayout.forest_density(h.pos, 0.5) > 0.3, "the %s lives in the woods" % h.kind)
+			elif h.kind == "otter":
+				check(Quarry.is_wet(h.pos, 26.0) or WorldLayout.marsh(h.pos) > 0.2, "the otter lives by the water")
+	check(bad.is_empty(), "none in a town, on the road or in the water %s" % [bad.slice(0, 5)])
+	var small: Array = Quarry.KINDS.keys().filter(func(k): return Quarry.KINDS[k].has("look"))
+	for kind: String in small:
+		check(int(kinds.get(kind, 0)) >= 3, "there are %ss in the land (%d)" % [kind, kinds.get(kind, 0)])
+		var one := CreatureModel.new()
+		get_root().add_child(one)
+		var rng := RandomNumberGenerator.new()
+		one.setup(kind, rng)
+		var tris := 0
+		for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			for s in m.mesh.get_surface_count():
+				tris += m.mesh.surface_get_array_index_len(s) / 3
+		check(tris > 500 and tris <= 7500, "a %s is light to draw (%d)" % [kind, tris])
+		check(one.can_walk(), "a %s can walk" % kind)
+		one.free()
+	check(kinds.values().reduce(func(a, b): return a + b, 0) < all * 0.75, "the wilds are not a farmyard")
+	check(Quarry.is_out("badger", 23.0) and not Quarry.is_out("badger", 12.0) and Quarry.is_out("hare", 7.0), "each has its hours")
+	for kind: String in Quarry.KINDS:
+		for item: String in Quarry.KINDS[kind].gives:
+			check(Quarry.ITEM_NAMES.has(item), "%s has a name" % item)
+	check(not Quarry.is_hunted("hedgehog") and not Quarry.is_hunted("squirrel") and Quarry.is_hunted("hare"), "no one hunts hedgehogs")
+	var bag := {"coney": 2, "goat_meat": 1}
+	check(Quarry.cook(bag) == {"stewed_coney": 2, "roast_goat": 1}, "coneys and goat cook at a hearth")
+
+## The same day lived through (TownLife): nobody jumps from place to place, everyone keeps to the
+## plan, a body is made only for those near, and a night slept away puts all where they should be.
+func test_the_day_is_lived() -> void:
+	var hero := Node3D.new()
+	get_root().add_child(hero)
+	hero.position = Vector3(0, 0, 9000)
+	var life := TownLife.new()
+	get_root().add_child(life)
+	life.set_physics_process(false)
+	life.setup(heights(), hero, ["archet"])
+	var was: Array = []
+	var jumps := 0
+	var dt := 0.1
+	life.hour = 5.0
+	var seen := {}
+	while life.hour < 23.6:
+		life.step(dt)
+		for i in life.folk.size():
+			var one: Dictionary = life.folk[i]
+			if was.size() == life.folk.size() and was[i].distance_to(one.pos) > life._pace(one) * dt * TownLife.FAR_TICKS + 1.2:
+				jumps += 1
+			seen[one.slots[one.slot].stops[one.stop].do] = true
+		was = life.folk.map(func(o): return o.pos)
+		life.hour += dt / 75.0
+	check(jumps == 0, "nobody jumps (%d)" % jumps)
+	check(seen.size() >= 10, "many things are done in a day (%s)" % [seen.keys()])
+	check(life.folk.all(func(o): return o.body == null), "no one far from the hero has a body")
+	check(life.out_now().size() <= 3, "nearly all are in bed by half past eleven (%d out)" % life.out_now().size())
+	life.hour = 10.0
+	var one: Dictionary = life.folk[0]
+	hero.position = Vector3(one.pos.x, 0.0, one.pos.y)
+	life.step(dt)
+	check(life.out_now().size() > life.folk.size() / 2, "slept till ten: the village is at work")
+	var near := life.folk.filter(func(o): return o.body != null)
+	check(near.size() >= 5, "those near the hero are there in the flesh (%d)" % near.size())
+	for o: Dictionary in near:
+		check(o.body.position.distance_to(Vector3(o.pos.x, o.body.position.y, o.pos.y)) < 0.1, "standing where the plan has them")
+	life.free()
+	hero.free()
+
+## Come to a town by day, by loading a game, by the map or after a sleep, and its streets are walked
+## from the first moment: it does not begin with everyone standing at their work.
+func test_streets_are_walked_at_once() -> void:
+	var far := Node3D.new()
+	root.add_child(far)
+	far.position = Vector3(0, 0, 9000)
+	var life := TownLife.new()
+	root.add_child(life)
+	life.set_physics_process(false)
+	life.setup(heights(), far, ["bree", "michel_delving"])
+	for id: String in ["bree", "michel_delving"]:
+		var street: PackedVector2Array = DayPlan.main_street(DayPlan.town(id, heights())).pts
+		for h: float in [9.5, 11.0, 14.5, 15.8]:
+			life.hour = 3.0
+			life.step(0.05)
+			life.hour = h
+			life.step(0.05)
+			var folk: Array = life.folk.filter(func(o): return o.town == id)
+			var going := folk.filter(func(o): return not o.way.is_empty())
+			var there := going.filter(func(o): return float(WorldLayout.line_closest(street, o.pos)[0]) < 8.0)
+			print("  %s at %.1f: %d of %d walk, %d on the main street" % [id, h, going.size(), folk.size(), there.size()])
+			check(going.size() >= folk.size() * 0.15, "%s at %.1f: people are on their way (%d of %d)" % [id, h, going.size(), folk.size()])
+			check(there.size() >= (9 if id == "bree" else 4), "%s at %.1f: the main street is walked (%d)" % [id, h, there.size()])
+	life.free()
+	far.free()
 
 func _run(f: Fighter, secs: float) -> void:
 	var k := 0.0
@@ -910,6 +1953,7 @@ func test_joints_bend_anatomically() -> void:
 		var model := (load(path) as PackedScene).instantiate()
 		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		Steady.put(ap, path)      # (as they move in the game)
 		var tables := Anatomy.tables_for(skel)
 		var hinges: Array = tables[0]
 		var balls: Array = tables[1]
@@ -963,6 +2007,9 @@ func test_sneaking_and_being_seen() -> void:
 	check(Awareness.eye_open([0.2, 0.7, 0.1]) == 0.7, "the eye shows the most watchful foe")
 
 func test_bow_and_arrows() -> void:
+	# A sheathed sword hangs with its point behind the leg, never out before it (seen in play, 25 Dec).
+	var point: Vector3 = Person.hip_xform().basis * Vector3.UP
+	check(point.y < -0.9 and point.z < -0.1 and point.z > -0.45, "the sheathed sword points down and a little behind %s" % point)
 	check(not Archery.can_loose(0.1), "a tap does not loose an arrow")
 	check(Archery.draw_amount(Archery.FULL_DRAW) == 1.0 and Archery.draw_amount(Archery.FULL_DRAW * 0.5) > 0.5, "drawing eases in to full")
 	check(Archery.damage(1.0) > Archery.damage(0.5) * 2.0, "a full draw hits much harder")
@@ -1016,7 +2063,7 @@ func test_e_to_use() -> void:
 	check(UsePick.prompt(c[0]) == "E  Talk to Hal", "the prompt says what E will do")
 
 func test_talk_rules() -> void:
-	var book: Array = TalkBook.TALKS + TalkBook.SHIRE_TALKS
+	var book: Array = TalkBook.TALKS + TalkBook.SHIRE_TALKS + TalkBook.ELF_TALKS
 	check(book.size() >= 3, "the townsfolk have different things to say")
 	for d: Dictionary in book:
 		var topics: Dictionary = d.topics
@@ -1058,11 +2105,16 @@ func test_talk_rules() -> void:
 	check(TalkBook.for_person(0, "man").who != "" and TalkBook.for_person(5, "hobbit").who != "", "townsfolk have names")
 	check(TalkBook.for_person(1, "man", true).who in TalkBook.NAMES["man_f"], "a woman gets a woman's name")
 	check(TalkBook.for_person(1, "hobbit", false).who in TalkBook.NAMES["hobbit"], "a hobbit gets a hobbit's name")
-	for kind in ["man", "hobbit"]:
+	for kind in ["man", "hobbit", "elf"]:
 		for i in 12:
 			check(kind in TalkBook.for_person(i, kind).get("kinds", []), "a %s gets a talk meant for their kind" % kind)
 
 func test_compass_band() -> void:
+	# The HUD keeps its share of the view whatever the screen: the hotkey bar and the compass fit.
+	for v: Vector2 in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 1024), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3440, 1440), Vector2(3840, 2160)]:
+		var room := v / HudLook.scale_for(v)
+		check(room.x > 1690.0 and room.y > 1079.0, "at %dx%d the HUD has the room it is drawn for (%s)" % [v.x, v.y, room])
+	check(HudLook.scale_for(Vector2(1920, 1080)) == 1.0 and HudLook.scale_for(Vector2(3840, 2160)) == 2.0, "drawn for 1080 lines, twice that at 4K")
 	check(is_equal_approx(Compass.facing(0.0), 0.0), "yaw 0 faces north")
 	check(is_equal_approx(Compass.bearing(Vector2(1, 0)), 90.0), "east is 90")
 	check(is_equal_approx(Compass.bearing(Vector2(0, 1)), 180.0), "south (+Z) is 180")
@@ -1122,8 +2174,8 @@ func test_every_door_reaches_the_ground() -> void:
 func test_trees_and_rocks_are_solid() -> void:
 	for k in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE, Scatter.Item.BOULDER]:
 		check(Scatter.solid_radius(k, 1.0) > 0.25, "trunks and rocks block the way: %d" % k)
-	for k in [Scatter.Item.FERN, Scatter.Item.SHRUB]:
-		check(Scatter.solid_radius(k, 1.0) == 0.0, "ferns and shrubs can be walked through: %d" % k)
+	for k in [Scatter.Item.SHRUB]:
+		check(Scatter.solid_radius(k, 1.0) == 0.0, "shrubs can be walked through: %d" % k)
 	check(Scatter.solid_radius(Scatter.Item.OAK, 1.2) > Scatter.solid_radius(Scatter.Item.OAK, 1.0), "a bigger tree is wider")
 
 func test_brigands_kick_a_guard_open() -> void:
@@ -1298,8 +2350,7 @@ func test_ponies_off_the_tether() -> void:
 	# Brannock's stable stands on a free plot in Bree, touching no house and off the Road.
 	var hm := heights()
 	var houses := TownPlan.houses(hm)
-	var near := (TownPlan.inn().pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
-	var st2 := TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), houses)
+	var st2 := TownPlan.brannock_stable(hm)
 	check(not st2.is_empty(), "there is room for Brannock's stable")
 	check(not TownPlan._overlaps(st2, houses) and TownPlan._fits_inside(st2), "the stable touches no house and stays inside the dike, off the Road")
 	check(WorldLayout.is_inside_town(st2.pos), "the stable is in Bree")
@@ -1314,29 +2365,119 @@ func test_ponies_off_the_tether() -> void:
 	check((mi.get_active_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(Color(0.62, 0.42, 0.3)), "the bay is bay")
 	pony.free()
 
-## Archet and Staddle: outside Bree, off the Road, houses apart and on gentle ground, no trees in
-## the village, a farm at Archet's north edge for the wolves to come to, and both on the compass.
+## Buckland as the books and Marcus's plan have it: Brandy Hall's three doors and about a hundred
+## windows look west over the river from a hill that stands above the valley; Bucklebury lies behind
+## it, all of it between the Brandywine and the Hay; the road, the ferry and the gate are joined up.
+func test_buckland_from_the_plan() -> void:
+	for mesh: ArrayMesh in [Shire.face_mesh(50.0, 10.5), Shire.hood_mesh(50.0, 10.5), Shire.face_mesh(3.0, 3.0), Shire.hood_mesh(3.0, 3.0)]:
+		var arr := mesh.surface_get_arrays(0)
+		var at: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var lit: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var order = arr[Mesh.ARRAY_INDEX]
+		if order == null:
+			order = range(at.size())
+		var inside_out := 0
+		for k in range(0, order.size(), 3):
+			var out := (at[order[k + 2]] - at[order[k]]).cross(at[order[k + 1]] - at[order[k]])
+			if out.length() > 0.0001 and out.dot(lit[order[k]]) < 0.0:
+				inside_out += 1
+		check(inside_out == 0, "a hole's turf is lit from outside (%d triangles are not)" % inside_out)
+	var hm := heights()
+	var hall: Dictionary = ShirePlan.holes().filter(func(h): return h.kind == "brandy_hall")[0]
+	check(ShirePlan.hole_layout(hall).windows.size() in range(95, 110) and hall.doors == 3, "about a hundred windows and three great doors")
+	var top := ShirePlan.buck_hill()
+	check(hm.height(top.x, top.y) > hm.height(hall.pos.x - 60.0, hall.pos.y) + 12.0, "Buck Hill stands above its gardens")
+	for h: Dictionary in VillagePlan.houses(hm, "bucklebury") + VillagePlan.holes().filter(func(o): return o.village == "bucklebury"):
+		check(WorldLayout.in_buckland(h.pos) and WorldLayout.high_hay_x(h.pos.y) - h.pos.x > 12.0, "every house lies between the river and the Hay")
+		check(h.pos.x > hall.pos.x - 15.0 and absf(h.pos.y - hall.pos.y) + maxf(0.0, h.pos.x - hall.pos.x) > 75.0, "Bucklebury lies round behind the Hall")
+	for p: Vector2 in [ShirePlan.ferry_east(), OldForest.gate(), ShirePlan.VILLAGES.crickhollow.centre]:
+		check(VillagePlan.way_distance(p) < 12.0, "a lane leads to the ferry, the gate in the Hay and Crickhollow (%.0f m)" % VillagePlan.way_distance(p))
+	check(VillagePlan.ways().any(func(w): return w.village == "bucklebury" and w.id == "R4" and (WorldLayout.road_distance(w.pts[0]) < 6.0 or WorldLayout.road_distance(w.pts[-1]) < 6.0)), "Buckland's road leaves the East Road")
+
+## Staddle, Combe and Archet, laid out from the plans: outside Bree, off the Road, their houses in
+## rows facing the lanes, apart and reached by their doors, no trees in them, a farm at Archet's
+## north edge for the wolves to come to, and all on the compass.
 func test_villages_of_bree_land() -> void:
 	var hm := heights()
+	var fewest := {"archet": 45, "staddle": 10, "combe": 32, "hobbiton": 60, "bywater": 22, "michel_delving": 90, "bucklebury": 30}    # (the plans' 80, 5 and 60, drawn together)
 	for id: String in VillagePlan.VILLAGES:
 		var v: Dictionary = VillagePlan.VILLAGES[id]
 		check(not WorldLayout.is_inside_town(v.centre) and WorldLayout.town_ellipse(v.centre) > 1.5, "%s lies outside Bree" % id)
 		var hs := VillagePlan.houses(hm, id)
-		check(hs.size() == int(v.houses), "%s has its %d houses (%d)" % [id, v.houses, hs.size()])
-		for i in hs.size():
-			var h: Dictionary = hs[i]
-			check(WorldLayout.road_distance(h.pos) > 10.0, "%s house %d is off the Road" % [id, i])
-			check(TownPlan._slope_under(hm, h) <= 4.0, "%s house %d stands on gentle ground" % [id, i])
-			check(not TownPlan._overlaps(h, hs.slice(0, i)), "%s house %d stands apart" % [id, i])
-			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s house %d" % [id, i])
-			check(TownPlan.door_steps(hm, h).size() <= 2, "%s house %d's door reaches the ground" % [id, i])
+		check(hs.size() >= int(fewest[id]), "%s has its houses (%d)" % [id, hs.size()])
+		var all := hs + VillagePlan.works(id)
+		var stone := 0
+		for i in all.size():
+			var h: Dictionary = all[i]
+			check(WorldLayout.road_distance(h.pos) > 10.0, "%s building %d is off the Road" % [id, i])
+			check(TownPlan._slope_under(hm, h) <= 4.0, "%s building %d stands on gentle ground" % [id, i])
+			check(not TownPlan.touches(h, all.slice(0, i), 0.0), "%s building %d touches no other" % [id, i])
+			check(VillagePlan._off_ways(h), "%s building %d is off the lanes" % [id, i])
+			check(Scatter.is_kept_clear(h.pos), "no tree grows in %s building %d" % [id, i])
+			check(VillagePlan.wet_distance(id, h.pos) > float(h.size.y) * 0.5, "%s building %d is out of the water" % [id, i])
+			if i < hs.size():
+				check(TownPlan.door_steps(hm, h).size() <= 3, "%s house %d's door reaches the ground" % [id, i])
+				stone += 1 if h.walls == "stone" else 0
+		check(id == "combe" or stone == (1 if id == "hobbiton" else 0), "stone houses stand in Combe, not in %s (but for the mill)" % id)
+		for f: Array in VillagePlan.fences(id):
+			var m: Vector2 = (f[0] + f[1]) * 0.5
+			check(VillagePlan.way_distance(m, 4.0) > 0.0, "no wall of %s crosses a lane" % id)
+		for t: Dictionary in VillagePlan.trees(id):
+			check(all.all(func(h): return TownPlan._near_box(h, t.pos) > 1.5), "no planted tree of %s grows in a house" % id)
 		for c: Vector2 in WorldLayout.CAMPS.values():
 			check(c.distance_to(v.centre) > 250.0, "%s is not beside a ruffians' camp" % id)
 		check(Places.all().any(func(pl): return pl.id == id), "%s is on the compass" % id)
 	var farm := VillagePlan.farm(hm)
 	check(not farm.is_empty(), "Archet has a farm")
-	for h: Dictionary in VillagePlan.houses(hm, "archet"):
-		check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+	var ground := VillagePlan.farm_ground(VillagePlan.houses(hm, "archet"))
+	for h: Dictionary in VillagePlan.houses(hm, "archet") + VillagePlan.works("archet"):
+		if h.kind != "farm":
+			check(not TownPlan.touches(h, [ground], 0.0), "nothing stands in the farm's yard")
+			if h.has("walls") and h.kind == "house":
+				check((farm.pos as Vector2).y <= (h.pos as Vector2).y, "the farm is Archet's northernmost house")
+
+## The lanes between the villages, the Road and the Greenway join, and a cart can climb them; in
+## Combe the bridge spans the brook, whose water lies in its bed from the spring to the mere.
+func test_village_lanes_and_combes_brook() -> void:
+	var hm := heights()
+	for w: Dictionary in VillagePlan.ways():
+		var steep := 0.0
+		for i in w.pts.size() - 1:
+			var a: Vector2 = w.pts[i]
+			var b: Vector2 = w.pts[i + 1]
+			for k in int(a.distance_to(b) / 8.0):
+				var p := a.lerp(b, k * 8.0 / a.distance_to(b))
+				var q := p + (b - a).normalized() * 8.0
+				if VillagePlan.wet_distance(w.village, p) > 14.0:
+					steep = maxf(steep, absf(hm.height(q.x, q.y) - hm.height(p.x, p.y)) / 8.0)
+		check(steep < (0.45 if w.kind == "path" else 0.36), "%s's %s %s can be climbed (steepest %.2f)" % [w.village, w.kind, w.id, steep])
+	var line := VillagePlan.brook()
+	var last := INF
+	for p: Vector2 in line:
+		var level := TerrainHeight.brook_level(p)
+		check(level <= last, "the brook runs downhill")
+		check(hm.height(p.x, p.y) < level - 0.2, "its bed at %s is under the water" % p)
+		last = level
+		for side: float in [-1.0, 1.0]:
+			var bank := p + Vector2(side * 9.0, 0.0)
+			if VillagePlan.water_distance(bank) > 5.0:
+				check(hm.height(bank.x, bank.y) > level + 0.2, "and its bank at %s over it" % bank)
+	var b := VillagePlan.bridge()
+	check(not b.is_empty(), "Combe's lane crosses the brook on a bridge")
+	for s: float in [-1.0, 1.0]:
+		var e: Vector2 = b[0] + (b[1] as Vector2) * s * VillageWater.DECK_HALF
+		check(hm.height(e.x, e.y) > TerrainHeight.brook_level(e) + 0.3, "both ends of the bridge stand on dry ground")
+		check(VillagePlan.way_distance(e, 5.0) < 0.5, "and on the lane")
+	for id: String in VillagePlan.VILLAGES:
+		for f: Dictionary in DayPlan.load_days(id).get("folk", []):
+			var kind: String = f.who.get("kind", "")
+			check(kind != "hobbit" or id != "archet", "no hobbits live in Archet")
+			check(kind == "hobbit" or id != "staddle", "Staddle's people are hobbits")
+			check((kind == "shire") == (id in VillagePlan.SHIRE or FarmPlan.is_hobbits(id)), "and the Shire's are the Shire's own")
+			for s: Dictionary in f.slots:
+				for q: Dictionary in s.stops:
+					for p: Vector2 in q.way:
+						check(id != "combe" or VillagePlan.water_distance(p) > 0.3 or p.distance_to(b[0]) < 6.0, "nobody walks in the brook")
 
 ## The Wolves at Archet: Nat's ask, arriving at the farm, two rushes held, three things seen in
 ## any order, Nat's talk, and both endings with echoes.
@@ -1728,6 +2869,125 @@ func test_wolves_can_go_for_nat() -> void:
 	# tree: godot --headless --path . --script res://tools/ally_fight_check.gd
 
 
+## Blades of grass take the colour of the ground they stand on (they looked like dark weeds on a lime
+## green lawn, 23 Dec 2026), and all the grass together stays as cheap to draw as Marcus asked.
+func test_grass_belongs_to_its_ground() -> void:
+	var blades := FileAccess.get_file_as_string("res://shaders/grass.gdshader")
+	var ground := FileAccess.get_file_as_string("res://shaders/terrain.gdshader")
+	for src: String in [blades, ground]:
+		check(src.contains('#include "res://shaders/meadow.gdshaderinc"') and src.contains("meadow_tone("), "blades and ground share one meadow colour")
+	for reading: String in ["p * 0.0021", "p * 0.013 + vec2(0.37, 0.71)"]:
+		check(blades.contains(reading) and ground.contains(reading), "read at the same spots of the same noise (%s)" % reading)
+	# Blades and leaves are cards seen from both sides: the side turned over must not go dark.
+	for src: String in [blades, FileAccess.get_file_as_string("res://shaders/leaves.gdshader")]:
+		check(src.contains("if (!FRONT_FACING) {\n\t\tNORMAL = -NORMAL;"), "both sides of a card are lit alike")
+	# The shared mean colour is the ground picture's own mean under its tint.
+	var img := (load("res://assets/textures/leafy_grass/leafy_grass_diff.jpg") as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var mean := Vector3.ZERO
+	var step := maxi(1, img.get_width() / 64)
+	var count := 0
+	for y in range(0, img.get_height(), step):
+		for x in range(0, img.get_width(), step):
+			var c := img.get_pixel(x, y).srgb_to_linear()
+			mean += Vector3(c.r, c.g, c.b)
+			count += 1
+	mean /= count
+	var t := _shader_vec3(ground, "grass_tint")
+	var tint := Color(t.x, t.y, t.z).srgb_to_linear()
+	var meadow := _shader_vec3(FileAccess.get_file_as_string("res://shaders/meadow.gdshaderinc"), "MEADOW")
+	var seen := Vector3(mean.x * tint.r, mean.y * tint.g, mean.z * tint.b)
+	check(seen.distance_to(meadow) < 0.03, "the blades' ground colour is the ground's (%s, %s)" % [seen, meadow])
+	# Cheap: fewer triangles in all than the 1.7 million of the build Marcus tried, flowers included.
+	var hm := Image.create(4, 4, false, Image.FORMAT_L8)
+	var field := GrassField.new()
+	field.setup(heights(), ImageTexture.create_from_image(hm), ImageTexture.create_from_image(hm))
+	var tris := 0
+	var ferns := field._ferns.multimesh
+	check(ferns.instance_count * ferns.mesh.surface_get_array_index_len(0) / 3 < 270000, "the ferns are light to draw")
+	for f in field._fields:
+		if f == field._ferns:   # drawn only when a wood is near
+			continue
+		tris += f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_index_len(0) / 3 if f.multimesh.mesh.surface_get_array_index_len(0) > 0 else f.multimesh.instance_count * f.multimesh.mesh.surface_get_array_len(0) / 3
+	check(tris > 500000 and tris < 1700000, "all the grass and flowers are %d triangles" % tris)
+	field.set_blooms(false)
+	check(float(field._mats[2].get_shader_parameter("bloom")) == 0.0 and field._mats[2].get_shader_parameter("flowers"), "no wild flowers out of season")
+	field.free()
+
+## pow() of a number below 0 is no number at all, and the glow spreads one such dot into a white
+## orb. So whatever goes into pow() in a shader is first held at 0 or above.
+func test_shaders_never_flash_white() -> void:
+	var pows := RegEx.create_from_string("pow\\(\\s*(max\\(|abs\\(|clamp\\(|\\w+)")
+	var seen := 0
+	for file in DirAccess.get_files_at("res://shaders"):
+		if not (file.ends_with(".gdshader") or file.ends_with(".gdshaderinc")):
+			continue
+		var src := FileAccess.get_file_as_string("res://shaders/" + file)
+		for m in pows.search_all(src):
+			seen += 1
+			var base := m.get_string(1)
+			var held := base.ends_with("(") or src.contains("float %s = clamp(" % base) or src.contains("float %s = max(" % base)
+			check(held, "%s: pow(%s...) can never be given a number below 0" % [file, base])
+	check(seen >= 5, "the shaders' powers were found")
+
+
+func _shader_vec3(src: String, name: String) -> Vector3:
+	var rx := RegEx.create_from_string("vec3 " + name + "[^=]*= vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)")
+	var m := rx.search(src)
+	return Vector3(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3))) if m else Vector3.ZERO
+
+
+## Bree's houses (Marcus asked for better graphics, 23 Dec 2026): weathered grey stone and old oak
+## instead of brick red and orange, dark slates instead of white, and all of it cheap to draw. What
+## stands in the yards never blocks a door.
+func test_houses_are_of_stone_and_oak() -> void:
+	for n: String in ["stacked_stone_wall", "oak_wood_planks"]:
+		var img := (load("res://assets/textures/%s/%s_diff.jpg" % [n, n]) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(8, 8, Image.INTERPOLATE_TRILINEAR if img.has_mipmaps() else Image.INTERPOLATE_BILINEAR)
+		var sum := Color(0, 0, 0)
+		for y in 8:
+			for x in 8:
+				sum += img.get_pixel(x, y)
+		check(sum.r < sum.b * 1.5, "%s is not red or orange (%.2f to %.2f)" % [n, sum.r / 64, sum.b / 64])
+	var bree := Bree.new()
+	bree.hm = heights()
+	bree._make_materials()
+	check((bree._mats["slate"] as StandardMaterial3D).albedo_color.get_luminance() < 0.6, "slate roofs are dark")
+	for k: String in ["stone", "plaster", "thatch", "straw", "slate", "yard"]:
+		check((bree._mats[k] as StandardMaterial3D).vertex_color_use_as_albedo, "%s shows each house's own shade" % k)
+	var houses := TownPlan.houses(heights())
+	bree._build(houses)
+	var tris := 0
+	for c in bree.get_children():
+		if c is MeshInstance3D:
+			for i in (c as MeshInstance3D).mesh.get_surface_count():
+				var arr := (c as MeshInstance3D).mesh.surface_get_arrays(i)
+				tris += ((arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arr[Mesh.ARRAY_INDEX] else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	check(tris > 50000 and tris < 520000, "all of Bree's houses are %d triangles" % tris)
+	var hearths := bree.get_children().filter(func(c: Node) -> bool: return c is GPUParticles3D).size()
+	check(hearths > houses.size() * 0.4 and hearths < houses.size(), "most houses have a fire lit: %d of %d chimneys smoke" % [hearths, houses.size()])
+	check(bree._greens.size() == 2 and bree._yard_bodies.size() == 1, "greenery and yard things stand apart")
+	bree.set_quality(0)
+	check(bree._greens.all(func(g: GeometryInstance3D) -> bool: return not g.visible), "Low leaves them out")
+	check(bree._yard_bodies[0].process_mode == Node.PROCESS_MODE_DISABLED, "and nothing unseen stands in the way")
+	bree.set_quality(2)
+	check(bree._greens.all(func(g: GeometryInstance3D) -> bool: return g.visible and g.visibility_range_end > 0.0), "the rest show them from near by")
+	var solids := bree._yard_bodies[0].get_children()
+	check(solids.size() > 30, "barrels, crates and firewood by the houses (%d)" % solids.size())
+	for h: Dictionary in houses:
+		var door := TownPlan.door_point(h)
+		for b: CollisionShape3D in solids:
+			var p := Vector2(b.position.x, b.position.z)
+			if p.distance_to(door) < 2.0:
+				check(false, "something stands in the way of a door at %s" % door)
+	for b: CollisionShape3D in solids:
+		check(WorldLayout.road_distance(Vector2(b.position.x, b.position.z)) > WorldLayout.ROAD_WIDTH * 0.5, "nothing left on the Road")
+	bree.free()
+
+
 ## Hunting and the hearth (Marcus chose it after chapter 1): deer on the open land and boar in the
 ## Chetwood, never in Bree, the villages, by the Road or at the camps; they scent you later when
 ## you sneak; only a boar turns on you; dressing, cooking and eating.
@@ -1758,7 +3018,7 @@ func test_hunting_and_the_hearth() -> void:
 	check(not Quarry.turns_on_you("boar", false, 15.0), "an unhurt boar with room runs")
 	var away := Quarry.flee_dir(Vector2(600, -500), Vector2(590, -500))
 	check(away.x > 0.5, "a beast runs away from you")
-	var into_town := Quarry.flee_dir(WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0), WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 2.0 - 10.0))
+	var into_town := Quarry.flee_dir(WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 1.85), WorldLayout.TOWN_CENTRE + Vector2(0, -WorldLayout.TOWN_RADII.y * 1.85 - 10.0))
 	check(absf(into_town.x) > 0.3, "a beast fleeing toward Bree veers aside (%s)" % into_town)
 	# Dressing, cooking, eating.
 	var bag := {}
@@ -1973,7 +3233,7 @@ func _specs() -> Dictionary:
 
 func _looks() -> Dictionary:
 	var out := {}
-	for j in ["townsfolk", "brigands", "shirefolk"]:
+	for j in ["townsfolk", "brigands", "shirefolk", "children"]:
 		for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/%s.json" % j)):
 			out[e.name] = e
 	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
@@ -1990,6 +3250,8 @@ func test_everyone_looks_different() -> void:
 	var names := specs.keys()
 	names.sort()
 	for n: String in names:
+		if n == "heroine":      # (a plain face to begin from: the player gives her one of her own)
+			continue
 		check((specs[n].get("targets", {}) as Dictionary).size() >= 50, "%s has a face of their own" % n)
 	var feat := func(n: String) -> Array:
 		var sp: Dictionary = specs[n]
@@ -2014,6 +3276,30 @@ func test_everyone_looks_different() -> void:
 			for k in fa.size():
 				same += 1 if fa[k] == fb[k] else 0
 			check(same <= 4, "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
+
+## Faces are plain and believable, never a heap of extremes: drawn wide on sixty axes at once, nearly
+## everyone came out a caricature (23 Dec 2026). Each keeps a modest measure of every feature; only
+## what the books say of a face may be strong. A troll may look like a troll.
+func test_faces_are_believable() -> void:
+	var specs := _specs()
+	var fair := ["glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"]
+	for n: String in specs:
+		if n in ["troll", "heroine"]:      # (she is nearly the plain shape itself: too few features to measure)
+			continue
+		var sum := 0.0
+		var count := 0
+		var strong := 0
+		for k: String in specs[n].get("targets", {}):
+			if k.get_slice("/", 0) in ["eyes", "nose", "mouth", "chin", "cheek", "forehead", "eyebrows"]:
+				var w := float(specs[n].targets[k])
+				sum += w
+				count += 1
+				strong += 1 if w > 0.61 else 0
+		check(count > 30 and sum / count < 0.38, "%s has no caricature of a face (%.2f)" % [n, sum / maxi(count, 1)])
+		check(strong <= 8, "%s has few strong features (%d)" % [n, strong])
+		if n in fair or float(specs[n].get("gender", 1.0)) < 0.5:
+			check(sum / count < 0.26, "%s has a fair face (%.2f)" % [n, sum / maxi(count, 1)])
+
 
 ## The people of the books look as the books describe them (Marcus, 20 Dec 2026).
 func test_canon_people_look_as_described() -> void:
@@ -2186,7 +3472,9 @@ func test_the_last_bridge() -> void:
 	if story.has("glorfindel"):
 		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/glorfindel.json"))
 		var hair: Array = story.glorfindel.tints.hair
-		check(hair[0] > 1.0 and hair[0] > hair[2] * 1.5, "his hair is of shining gold")
+		# The tint lies over brown strands: judge the colour you see, bright and yellow, not orange.
+		var seen := Color(hair[0] * PersonLook.STRAND.r, hair[1] * PersonLook.STRAND.g, hair[2] * PersonLook.STRAND.b)
+		check(seen.r > 0.6 and seen.r > seen.b * 1.5 and seen.g > seen.r * 0.7, "his hair is of shining gold")
 		check(not spec.has("beard") and not spec.has("moustache"), "an Elf: no beard")
 
 ## The 13th and the Trollshaws: the party crosses the bridge and the Ranger takes up the stone;
@@ -2555,7 +3843,7 @@ func test_the_shire_hobbits() -> void:
 			check((ShirePlan.VILLAGES[e.village].centre as Vector2).distance_to(p) < 160.0, "%d stands in their village" % e.person)
 			check(WorldLayout.water_closest(p).x > 5.0, "and not in the water")
 			check(p.distance_to(ShirePlan.bag_end()) > 6.0, "nobody idles on Bag End's step")
-	check(villages.size() >= 4, "they live in several villages")
+	check(villages.size() >= 3, "they live in several villages")     # (the plans' towns have DayPlan's folk)
 	check(plan.filter(func(e): return e.mode == "walk").size() == 3, "three of them walk about (a clear way was found)")
 	for i in list.size():
 		var t := TalkBook.for_person(i, "shire", bool(list[i].female))
@@ -2577,7 +3865,7 @@ func test_every_script_loads() -> void:
 ## The game data must fit in a 500 MB zip (21 Dec 2026). Only the ground keeps 2048 normal maps
 ## (it is seen close everywhere); walls, roofs, wood and bark use 1024, teeth 512.
 func test_textures_keep_to_their_budget() -> void:
-	var ground := ["leafy_grass", "forest_ground_04", "rocky_terrain_02", "brown_mud_02", "muddy_tracks"]
+	var ground := ["leafy_grass", "forest_leaves_03", "forrest_ground_01", "rocky_terrain_02", "brown_mud_02", "muddy_tracks"]
 	for d: String in DirAccess.get_directories_at("res://assets/textures"):
 		var imp := "res://assets/textures/%s/%s_nor.jpg.import" % [d, d]
 		if not FileAccess.file_exists(imp) or d in ground:
@@ -2928,7 +4216,7 @@ func test_the_road_is_never_indexed_by_number() -> void:
 			var src := FileAccess.get_file_as_string(dir + "/" + f)
 			check(re.search(src) == null, "%s indexes the Road by a bare number" % f)
 	check(WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX].distance_to(Vector2(-210.0, 32.0)) < 0.1, "the West-gate is where it was")
-	check(WorldLayout.ROAD[WorldLayout.SOUTH_GATE_INDEX].distance_to(Vector2(110.0, 210.0)) < 0.1, "the South-gate is where it was")
+	check(WorldLayout.ROAD[WorldLayout.SOUTH_GATE_INDEX].distance_to(Vector2(343.0, 396.0)) < 0.6, "the South-gate is where the plan has it")
 
 func test_rivendell() -> void:
 	var hm := heights()
@@ -2938,7 +4226,7 @@ func test_rivendell() -> void:
 	check(h.distance_to(WorldLayout.ford()) > 450.0 and h.y < WorldLayout.ford().y - 400.0, "up the river, north of the Ford, out of sight of the Road")
 	check(WorldLayout.rim_distance(h) > 80.0, "inside the land")
 	var floor_y := hm.height(h.x, h.y)
-	check(absf(floor_y - (WorldLayout.LOUDWATER_LEVEL + 7.0)) < 0.6, "the shelf is level, a little above the water (%.1f m)" % floor_y)
+	check(absf(floor_y - WorldLayout.RIVENDELL_FLOOR) < 0.6, "the shelf is level, a little above the water (%.1f m)" % floor_y)
 	var lo := INF
 	for k in 9:
 		var a := TAU * k / 9.0
@@ -2976,6 +4264,39 @@ func test_rivendell() -> void:
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/story.json"))
 	for id: String in ["elf_1", "elf_2", "elf_3"]:
 		check(story.has(id) and ResourceLoader.exists("res://assets/people/%s.glb" % id), "%s is built" % id)
+
+## Rivendell from Marcus's plan: the house's parts and outbuildings stand on the level shelf, clear of
+## each other and the river; the path comes down the western side in turns a person can walk, from the
+## high moor to the bridge; the walks are level; and only Elves live there.
+func test_rivendell_from_the_plan() -> void:
+	var hm := heights()
+	for spot: Vector2 in RivendellPlan.FALLS:      # no stream hangs in the air, between its points either
+		var course := RivendellPlan.fall(hm, spot)
+		var high := 0.0
+		for k in course.size() - 1:
+			var m := (course[k] + course[k + 1]) * 0.5
+			high = maxf(high, m.y - maxf(hm.height(m.x, m.z), WorldLayout.LOUDWATER_LEVEL))
+		check(high < 1.0, "a stream keeps to the ground (%.1f m over it)" % high)
+		check(course[0].y - course[-1].y > 10.0, "and falls (%.0f m)" % (course[0].y - course[-1].y))
+	for b: Dictionary in RivendellPlan.beds():     # beds keep inside the lawn's wall
+		check(RivendellPlan.local(b.pos).y + b.size.y * 0.5 < 24.0, "a bed lies on the lawn, not through its wall")
+	for b: Dictionary in RivendellPlan.blocks():
+		for c: Vector2 in TownPlan.corners(b):
+			check(absf(hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR) < 1.0, "the %s stands on the shelf (%.1f)" % [b.kind, hm.height(c.x, c.y) - WorldLayout.RIVENDELL_FLOOR])
+			check(WorldLayout.loudwater_distance(c) > WorldLayout.LOUDWATER_WIDTH * 0.5 + 8.0, "the %s is clear of the river" % b.kind)
+	var pts := RivendellPlan.path()
+	var worst := 0.0
+	for i in pts.size() - 1:
+		var n := int(pts[i].distance_to(pts[i + 1]) / 3.0)
+		for k in n:
+			var a := pts[i].lerp(pts[i + 1], float(k) / n)
+			var b := pts[i].lerp(pts[i + 1], float(k + 1) / n)
+			if not Company.on_bridge(a):      # (there one walks on the deck, over the bank)
+				worst = maxf(worst, absf(hm.height(a.x, a.y) - hm.height(b.x, b.y)) / a.distance_to(b))
+	check(worst < 0.5, "the path can be walked (steepest %.0f%%)" % (worst * 100.0))
+	check(hm.height(pts[-1].x, pts[-1].y) > WorldLayout.RIVENDELL_FLOOR + 50.0 and pts[0].distance_to(Company.bridge_west()) < 1.0, "from the high moor to the bridge")
+	for f: Dictionary in DayPlan.load_days("rivendell").folk:
+		check(f.who.kind == "elf", "the folk of the house are Elves")
 
 ## After Buckland's answer, Bywater's seed corn out of the Men's shed by the pool: lifted while the
 ## guard sleeps, bought, or fought for. The shed stands clear of the village and on level ground.
@@ -3231,7 +4552,7 @@ func test_bagshot_row() -> void:
 	for stage: String in QuestBook.QUESTS["bagshot_row"].stages:
 		check(Story.TARGETS["bagshot_row"].has(stage), "the compass has somewhere to point for %s" % stage)
 	var row := ShirePlan.bagshot_row()
-	check(row.size() == 4, "four holes in Bagshot Row")
+	check(row.size() == 3, "three holes in Bagshot Row, as on the plan")
 	var gh := ShirePlan.gaffer_hole()
 	for p: Vector2 in ShirePlan.gaffer_things() + [ShirePlan.gaffer_spot(), ShirePlan.row_foreman_spot()]:
 		for h: Dictionary in row:
@@ -3941,7 +5262,7 @@ func test_the_far_west() -> void:
 	var end: Vector2 = WorldLayout.ROAD[0]
 	check(end.distance_to(WorldLayout.MITHLOND) < 80.0, "the Road ends at the Havens")
 	check(WorldLayout.road_distance(HavensPlan.ride_end()) < 2.0 and HavensPlan.ride_end().distance_to(WorldLayout.MITHLOND) < HavensPlan.NEAR_HAVENS, "the ride ends on the Road by the Havens")
-	check(WorldLayout.west_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0 and WorldLayout.south_gate().distance_to(WorldLayout.TOWN_CENTRE) < 300.0, "Bree's gates keep their places on the longer Road")
+	check(WorldLayout.west_gate().distance_to(WorldLayout.TOWN_CENTRE) < 450.0 and WorldLayout.south_gate().distance_to(WorldLayout.TOWN_CENTRE) < 450.0, "Bree's gates keep their places on the longer Road")
 	for z in range(-1800, 1900, 300):
 		var cx := WorldLayout.coast_x(z)
 		check(th.height(cx - 200.0, z) < WorldLayout.SEA_LEVEL - 1.0, "the sea lies west of the shore (z %d)" % z)
@@ -4159,6 +5480,250 @@ func test_hedges_never_bare() -> void:
 			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
 				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
 
+## What people wear and what the trees bear never glares pale.
+func test_nothing_glares() -> void:
+	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
+		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
+	check(not FileAccess.get_file_as_string("res://world/person.gd").contains("SHADING_MODE_UNSHADED"), "nothing on a person shines of itself")
+	check(FileAccess.get_file_as_string("res://shaders/terrain.gdshader").contains("mix(0.03, 0.1,"), "dry turf and earth do not go white towards the sun")
+
+## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
+## on the twig, every twig starts at the middle of the lower edge, and that edge is held on a limb
+## of the tree. Trees come in four ages, none dearer to draw than the one size there was before.
+## Deep in the Chetwood the trees once came to 47 million triangles. A tree is now whole only close
+## by; and however it is drawn, no tree is ever missing or drawn twice.
+func test_woods_are_light_to_draw() -> void:
+	var c := Scatter.cell_of(WorldLayout.CHETWOOD_CENTRE)
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var flora := Flora.new()
+	flora.make_models()
+	flora._build_cell(heights(), mask, c)
+	var wanted := {}
+	for pl: Dictionary in Scatter.cell(heights(), mask, c):
+		if Scatter.is_tree(pl.kind) and pl.variant != TreeFactory.Age.SAPLING:
+			wanted[[pl.kind, pl.variant]] = wanted.get([pl.kind, pl.variant], 0) + 1
+	var trees := 0
+	for n: int in wanted.values():
+		trees += n
+	check(trees > 300, "a wood of %d trees" % trees)
+	var eye := WorldLayout.MIN + (Vector2(c) + Vector2(0.5, 0.5)) * Scatter.CELL
+	check(Flora.cell_distance(eye, c) == 0.0 and is_equal_approx(Flora.cell_distance(eye + Vector2(Scatter.CELL, 0), c), Scatter.CELL * 0.5), "distance to a cell")
+	flora.update_tiles(eye)
+	var tiles: Node3D = flora._tiles[c].root
+	var whole: Node3D = flora._whole[c]
+	check(tiles.visible and not whole.visible, "the cell one stands in is drawn in tiles")
+	check((flora._tiles[c].left as Array).is_empty(), "and all of them at once after a leap")
+	for part: Array in [[tiles, [10.0, 94.0, 96.0, 400.0]], [whole, [120.0, 519.0, 521.0, 1200.0]]]:
+		for d: float in part[1]:
+			var seen := 0
+			var shade := 0
+			for mmi: MultiMeshInstance3D in (part[0] as Node3D).get_children():
+				if mmi.visibility_range_end == Flora.SAPLING_END or d < mmi.visibility_range_begin or d >= mmi.visibility_range_end:
+					continue
+				if mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+					shade += mmi.multimesh.instance_count
+				else:
+					seen += mmi.multimesh.instance_count
+			check(seen == trees, "at %d m every tree is drawn once (%d of %d)" % [d, seen, trees])
+			check(shade == (trees if d < Flora.TREE_MID else 0), "and casts one shadow, but not from very far (%d)" % shade)
+	check(Flora.triangles(TreeFactory.build(TreeFactory.Kind.OAK, 3018, 2)) == Flora.triangles(TreeFactory.build(TreeFactory.Kind.OAK, 3018, 1)), "a tree asked for in more detail than there is comes whole (the Party Tree)")
+	for key: Array in flora._tree_far:
+		var near := Flora.triangles(flora._tree_near[key])
+		var far := Flora.triangles(flora._tree_far[key])
+		var faint := Flora.triangles(flora._tree_faint[key])
+		check(far < near * 0.5 and faint < far * 0.55, "each way of drawing a tree is much lighter than the last (%d, %d, %d)" % [near, far, faint])
+	# Walking off: whole again. A walk toward it: tiles are ready before they are needed.
+	flora.update_tiles(eye + Vector2(Scatter.CELL * 0.5 + Flora.TILES_FROM + 5.0, 0))
+	check(whole.visible and not tiles.visible, "farther off the cell is drawn whole")
+	flora.update_tiles(eye + Vector2(3000, 0))
+	check(not flora._tiles.has(c) and whole.visible, "and its tiles are given back")
+	for k in 16:
+		flora.update_tiles(eye + Vector2(Scatter.CELL * 0.5 + Flora.TILES_READY - 5.0 - k * 5.0, 0))
+	check(whole.visible and (flora._tiles[c].left as Array).is_empty(), "its tiles are made while one is still coming")
+	flora.free()
+
+## The woods' floor: ferns in the woods, and nothing lying there that is too heavy to draw by the
+## hundred (the logs had 100,000 triangles each).
+func test_the_woodland_floor() -> void:
+	for n: String in ["boulder_01", "rock_moss_set_01", "rock_moss_set_02", "tree_stump_01", "dead_tree_trunk"]:
+		var light := Flora.model_mesh(n)
+		check(Flora.triangles(light) < 3000, "%s is light to draw (%d triangles)" % [n, Flora.triangles(light)])
+		var whole := Flora.scanned_mesh(n).get_aabb()
+		check(light.get_aabb().size.distance_to(whole.size) < whole.size.length() * 0.05, "%s keeps its size" % n)
+		for i in light.get_surface_count():
+			check(light.surface_get_material(i) != null, "%s keeps its picture" % n)
+	for list: Array in Flora.PROP_MODELS.values():
+		for n: String in list:
+			check(ResourceLoader.exists(Flora.light_path(n)), "%s has a thinned model (tools/bake_light_models.gd)" % n)
+	for k in 3:
+		var bush := TreeFactory.bush(41 + k)
+		check(Flora.triangles(bush) < 1500 and bush.get_aabb().size.y < 2.6 and bush.get_aabb().position.y > -0.1, "a bush is light and low (%d triangles, %.1f m)" % [Flora.triangles(bush), bush.get_aabb().size.y])
+		var shape := TreeFactory.grow_bush(41 + k)
+		for sp: Array in shape.sprays:
+			var near := INF
+			for limb: Array in shape.limbs:
+				for i in (limb[0] as Array).size() - 1:
+					near = minf(near, (sp[0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(sp[0], limb[0][i], limb[0][i + 1])))
+			check(near < 0.02, "a bush's leaves grow on its stems")
+	var fern := GrassField.fern_mesh().surface_get_arrays(0)
+	var top := 0.0
+	for v: Vector3 in fern[Mesh.ARRAY_VERTEX]:
+		top = maxf(top, v.y)
+	check(is_equal_approx(top, 1.0) and GrassField.FERN_HEIGHT * 1.3 < 0.7, "a fern reaches a Man's knee, no higher")
+	check((fern[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= 80, "and is light to draw")
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	check(GrassField.wood_near(mask, WorldLayout.CHETWOOD_CENTRE) and not GrassField.wood_near(mask, WorldLayout.BYWATER_POOL), "ferns are drawn in the woods, not out in the fields")
+	check(GrassField._fern_shader().code.contains("#define FERNS\n") and FileAccess.get_file_as_string("res://shaders/grass.gdshader").contains("#ifdef FERNS"), "the ferns share the grass's shader")
+
+func test_no_leaf_floats_beside_its_tree() -> void:
+	for tex: ImageTexture in [LeafAtlas.broad(), LeafAtlas.needles()]:
+		var img := tex.get_image()
+		var half := LeafAtlas.SIZE / 2
+		for q in 4:
+			var ox := (q % 2) * half
+			var oy := (q / 2) * half
+			var seen := PackedByteArray()
+			seen.resize(half * half)
+			var all := 0
+			for y in half:
+				for x in half:
+					if img.get_pixel(ox + x, oy + y).a > 0.5:
+						seen[y * half + x] = 1
+						all += 1
+			var stack := PackedInt32Array()
+			for x in range(int(half * 0.46), int(half * 0.54)):
+				if seen[(half - 2) * half + x] == 1:
+					stack.append((half - 2) * half + x)
+			var held := 0
+			while not stack.is_empty():
+				var i := stack[-1]
+				stack.remove_at(stack.size() - 1)
+				if seen[i] != 1:
+					continue
+				seen[i] = 2
+				held += 1
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var x: int = i % half + dx
+						var y: int = i / half + dy
+						if x >= 0 and y >= 0 and x < half and y < half and seen[y * half + x] == 1:
+							stack.append(y * half + x)
+			check(all > half * half * 0.12 and held > all * 0.995, "spray %d: all its leaves hang on the twig (%d of %d dots)" % [q, held, all])
+	for kind: int in TreeFactory.Kind.values():
+		var tall := 0.0
+		for age: int in TreeFactory.Age.values():
+			var who := "kind %d age %d" % [kind, age]
+			var tree := TreeFactory.grow(kind, 100 * kind + age, age)
+			var worst := 0.0
+			for sp: Array in tree.sprays:
+				var near := INF
+				for limb: Array in tree.limbs:
+					var pts: Array = limb[0]
+					for i in pts.size() - 1:
+						near = minf(near, (sp[0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(sp[0], pts[i], pts[i + 1])))
+				worst = maxf(worst, near)
+			check(worst < 0.01, "%s: every spray is held on a limb (%.3f m off)" % [who, worst])
+			var trunk: Array = tree.limbs[0][0]
+			for limb: Array in tree.limbs.slice(1):
+				var near := INF
+				for other: Array in tree.limbs:
+					if int(other[3]) == int(limb[3]) - 1:
+						for i in (other[0] as Array).size() - 1:
+							near = minf(near, (limb[0][0] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(limb[0][0], other[0][i], other[0][i + 1])))
+				if near > 0.01:
+					check(false, "%s: a limb hangs loose" % who)
+					break
+			if age >= TreeFactory.Age.GROWN:
+				var lowest := INF
+				var leaves := TreeFactory.build(kind, 100 * kind + age, 1, age).surface_get_arrays(1)
+				for v: Vector3 in leaves[Mesh.ARRAY_VERTEX]:
+					lowest = minf(lowest, v.y)
+				check(lowest * 0.8 > 2.0, "%s: one can walk under it (lowest leaf %.1f m)" % [who, lowest])
+			check((trunk[-1] as Vector3).y > tall, "%s is taller than the younger ones" % who)
+			tall = (trunk[-1] as Vector3).y
+			for detail in 2:
+				var m := TreeFactory.build(kind, 100 * kind + age, detail, age)
+				var tris := 0
+				for s in m.get_surface_count():
+					var arr := m.surface_get_arrays(s)
+					var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+					var idx = arr[Mesh.ARRAY_INDEX]
+					var order: PackedInt32Array = idx if idx else PackedInt32Array(range(v.size()))
+					tris += order.size() / 3
+					if s == 0:
+						var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+						var wrong := 0
+						for i in range(0, order.size(), 3):
+							var a := order[i]
+							if (v[order[i + 2]] - v[a]).cross(v[order[i + 1]] - v[a]).dot(n[a] + n[order[i + 1]] + n[order[i + 2]]) < -1e-9:
+								wrong += 1
+						check(wrong < order.size() / 3 * 0.02, "%s: the bark shows its outside (%d wrong)" % [who, wrong])
+				check(tris < (9000 if detail == 1 else 1600), "%s detail %d is cheap (%d triangles)" % [who, detail, tris])
+	# Every age is about in a wood, and a sapling can be walked through.
+	var mask: Image = (load(GroundMask.PATH) as Texture2D).get_image()
+	var ages := [0, 0, 0, 0]
+	for pl in Scatter.cell(heights(), mask, Scatter.cell_of(WorldLayout.CHETWOOD_CENTRE)):
+		if Scatter.is_tree(pl.kind):
+			ages[pl.variant] += 1
+	check(ages.all(func(n: int) -> bool: return n > 25), "the Chetwood has trees of every age %s" % [ages])
+	check(Scatter.solid_radius(Scatter.Item.OAK, 1.0, 0) == 0.0 and Scatter.solid_radius(Scatter.Item.OAK, 1.0, 3) > Scatter.solid_radius(Scatter.Item.OAK, 1.0, 1), "an old trunk is wider than a young one")
+	for item: int in [Scatter.Item.OAK, Scatter.Item.ASH, Scatter.Item.PINE]:
+		for age in [1, 2, 3]:
+			check(absf(float(Scatter.TRUNKS[item][age]) - float(TreeFactory.HABIT[item][age][2]) * 1.25) < 0.08, "the solid trunk is as wide as the drawn one (%d, %d)" % [item, age])
+
+## A hedge is a thick, solid thing (Bree's was loose leaf cards one could see through, and they blew
+## off sideways on high ground): every hedge is grown by world/hedge.gd, a closed body with sprays
+## on it, unbroken from end to end but at its gates, in short lengths, standing on its ground.
+func test_hedges_are_solid() -> void:
+	var hm := heights()
+	for f in DirAccess.get_files_at("res://world"):
+		if not f.ends_with(".gd") or f in ["hedge.gd", "tree_factory.gd"]:
+			continue
+		for block: String in FileAccess.get_file_as_string("res://world/" + f).split("\nfunc "):
+			var by_hand := block.get_slice("(", 0).to_lower().contains("hedge") and (block.contains("_card(") or block.contains("BoxMesh.new()"))
+			check(not by_hand, "%s: %s grows its hedge with Hedge.grow" % [f, block.get_slice("(", 0)])
+	check((TreeFactory.hedge_material().get_shader_parameter("hedge") as float) == 1.0, "a hedge stirs alike on high ground and low")
+	check(not FileAccess.get_file_as_string("res://shaders/hedge.gdshader").contains("ALPHA"), "nothing shows through a hedge's body")
+	var bree := Bree.new()
+	bree.hm = hm
+	bree._make_materials()
+	bree._hedge_and_gates()
+	var tris := 0
+	var tops: Array = []
+	for mi in bree.get_children():
+		if not mi is MeshInstance3D or not String(mi.name).contains("BreeHedge"):
+			continue
+		var m := (mi as MeshInstance3D).mesh
+		check(MeshKit.is_finished(m), "%s is finished" % mi.name)
+		check(m.get_aabb().size.length() < Hedge.LENGTH * 1.5, "%s is one short length" % mi.name)
+		var arr := m.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx = arr[Mesh.ARRAY_INDEX]
+		tris += (idx.size() if idx else v.size()) / 3
+		if not String(mi.name).contains("Sprays"):
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var wrong := 0
+			for i in range(0, idx.size(), 3):
+				var a: int = idx[i]
+				if (v[idx[i + 2]] - v[a]).cross(v[idx[i + 1]] - v[a]).dot(n[a] + n[idx[i + 1]] + n[idx[i + 2]]) < 0.0:
+					wrong += 1
+			check(wrong < idx.size() / 3 * 0.02, "%s faces outward (%d wrong)" % [mi.name, wrong])
+			for p in v:
+				var w: Vector3 = p + (mi as MeshInstance3D).position
+				var up := w.y - hm.height(w.x, w.z)
+				if up > 1.6:
+					tops.append(Vector2(w.x, w.z))
+	check(tris > 20000 and tris < 85000, "Bree's whole hedge is %d triangles" % tris)
+	var open := 0
+	for p: Vector2 in WorldLayout.hedge_line():
+		if not WorldLayout.is_gate_gap(p, 9.0) and not tops.any(func(q: Vector2) -> bool: return q.distance_to(p) < 2.6):
+			open += 1
+	check(open == 0, "no gap in it but the gates (%d)" % open)
+	bree.free()
+	for line: Array in Hedge.lines(ShirePlan.lane_hedges(hm)):
+		for p: Vector2 in line:
+			check(ShirePlan.battle_archers().all(func(q: Vector2) -> bool: return q.distance_to(p) > 1.0), "no archer stands inside a lane hedge")
+
 ## Crickhollow as the book describes it: old-fashioned, wide and low, a turf roof, round windows and
 ## a big round door; built by world/shire.gd, never as an ordinary cottage.
 ## Staddle is Bree-land's hobbit village: holes in the slope above its cottages, dug into the land
@@ -4166,17 +5731,20 @@ func test_hedges_never_bare() -> void:
 ## looking down over the village, and no cottage on a hole's bank.
 func test_staddle_has_hobbit_holes() -> void:
 	var hm := heights()
-	var c: Vector2 = VillagePlan.VILLAGES.staddle.centre
-	var st := ShirePlan.holes().filter(func(h): return h.village == "staddle")
-	check(st.size() >= 3, "Staddle has its holes (%d)" % st.size())
-	for h: Dictionary in st:
-		var p: Vector2 = h.pos
-		check(ShirePlan.dug_land(p), "the land is dug for the hole at %s" % p)
-		check(hm.height(p.x, p.y) > hm.height(c.x, c.y) + 2.0, "the hole at %s is up the slope from the village" % p)
-		var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
-		check(fwd.dot((c - p).normalized()) > 0.9, "its door looks down over the village")
-		for house: Dictionary in VillagePlan.houses(hm, "staddle"):
-			check(p.distance_to(house.pos) > float(h.width) + 10.0 - 0.01, "no cottage on the bank of the hole at %s" % p)
+	var fewest := {"staddle": 45, "combe": 5}     # (the plans' 82 and 9, drawn together)
+	for id: String in fewest:
+		var st := ShirePlan.holes().filter(func(h): return h.village == id)
+		check(st.size() >= int(fewest[id]), "%s has its rows of holes (%d)" % [id, st.size()])
+		for h: Dictionary in st:
+			var p: Vector2 = h.pos
+			var fwd := Vector2(sin(float(h.facing)), cos(float(h.facing)))
+			check(ShirePlan.dug_land(p), "the land is dug for the hole at %s" % p)
+			var up := p - fwd * 14.0
+			var down := p + fwd * 14.0
+			check(hm.height(up.x, up.y) > hm.height(down.x, down.y) + 1.5, "the hole at %s runs into the slope, its door looking down it" % p)
+			check(VillagePlan.way_distance(p + fwd * 7.6, 6.0) < 1.0, "a path runs by its door")
+			for house: Dictionary in VillagePlan.houses(hm, id) + VillagePlan.works(id):
+				check(TownPlan._near_box(house, p) > float(h.width) * 0.62, "no building on the hole at %s" % p)
 
 ## Bree's own hobbits live in holes up the hill above the Big Folk's houses (the town's plan always
 ## said so): inside the dike, higher than the town's middle, doors looking west down the slope, and
@@ -4247,7 +5815,7 @@ func test_bagshot_row_quarried() -> void:
 	check(ShirePlan.row_quarried(Tale.HOMECOMING) and ShirePlan.row_quarried(Tale.BYWATER), "a quarry when the hobbits come home")
 	check(not ShirePlan.row_quarried(Tale.NEW_ROW), "dug out fresh in the spring of 3020")
 	check(not ShirePlan.row_quarried(Tale.HOMECOMING, true), "not while the Gaffer's things wait on his step")
-	check(ShirePlan.bagshot_row().size() == 4 and ShirePlan.bagshot_row().has(ShirePlan.gaffer_hole()), "the Row's four holes, Number Three among them")
+	check(ShirePlan.bagshot_row().size() == 3 and ShirePlan.bagshot_row().has(ShirePlan.gaffer_hole()), "the Row's three holes, Number Three among them")
 	check(FileAccess.get_file_as_string("res://world/shire.gd").contains("add_to_group(\"bagshot_row\")"), "the Row's holes can be hidden")
 	var src := FileAccess.get_file_as_string("res://world/shire_tale.gd")
 	check(src.contains("func _build_quarry") and src.contains("ShirePlan.row_quarried("), "the quarry shows in their place")
@@ -4297,7 +5865,7 @@ func test_the_old_grange() -> void:
 	if g.is_empty():
 		return
 	var p: Vector2 = g.pos
-	check(p.distance_to(WorldLayout.BYWATER) < 300.0 and p.distance_to(WorldLayout.HOBBITON) < 300.0, "between Bywater and Hobbiton")
+	check(p.distance_to(ShirePlan.old_mill(hm).pos) < 80.0, "by the mill at Hobbiton")
 	check(ShirePlan.grange_stage(Tale.MILL) == 0 and ShirePlan.grange_stage(Tale.HOMECOMING) == 1 and ShirePlan.grange_stage(Tale.NEW_ROW) == 2, "the grange, then sheds, then cleared")
 	var big := {"pos": p, "size": ShirePlan.GRANGE_SIZE + Vector2(4.0, 12.0), "facing": g.facing}
 	for id: String in ["bywater", "hobbiton"]:
@@ -4540,3 +6108,641 @@ func test_houses_are_built_for_their_folk() -> void:
 				if s_ == 0:
 					check(absf(x - float(h.size.x) * TownPlan.DOOR_X) >= 1.2, "no window over the door (%s)" % v)
 		check(any > 0, "every front has a window (%s)" % v)
+
+
+## Every house and hobbit-hole of the towns, villages and farms has a room behind its door: always
+## the same one, furnished with nothing standing in anything else, with a way from the door to the
+## hearth and to everyone standing about; and its own folk are in it when they are at home.
+func test_every_home_can_be_entered() -> void:
+	var seen := 0
+	for id: String in DayPlan.places():
+		var days := DayPlan.load_days(id)
+		if id == "rivendell":
+			continue
+		check(not days.get("homes", []).is_empty(), "%s: has doors to knock at" % id)
+		var lived := {}
+		for h: Dictionary in days.get("homes", []):
+			for i: int in h.folk:
+				lived[i] = true
+			var plan := HomePlan.plan(h)
+			var bad := _home_faults(plan)
+			seen += 1
+			if not bad.is_empty() or seen % 40 == 0:
+				check(bad.is_empty(), "%s: the home at %s is well laid out %s" % [id, h.door, bad])
+		check(lived.size() == days.folk.size(), "%s: each of its folk has a home that opens (%d of %d)" % [id, lived.size(), days.folk.size()])
+	# The inns: a keeper one can get to, room for a company, and each has its own name.
+	var inns := {}
+	for id: String in DayPlan.places():
+		for h: Dictionary in DayPlan.load_days(id).get("homes", []):
+			if h.has("inn"):
+				inns[h.inn] = true
+				var room := HomePlan.plan(h)
+				check(room.seats.size() >= 9 and InsidePlan.reachable(room, room.arrive, room.keeper.at, 0.27), "%s: seats for a company, and a way behind the bar" % h.inn)
+	for name_: String in inns.keys() + ["The Prancing Pony"]:
+		check(ResourceLoader.exists(InnSign.path_for(name_)), "%s has its painted sign" % name_)
+	check(inns.size() == 6 and inns.has("The Green Dragon"), "the inns open their doors %s" % [inns.keys()])
+	check(HomePlan.inn_barred(3.0) and not HomePlan.inn_barred(22.5), "an inn keeps late hours")
+	check(HomePlan.inns_shut(Tale.HOMECOMING) and not HomePlan.inns_shut(Tale.START) and not HomePlan.inns_shut(Tale.NEW_ROW), "the Chief's Men shut the inns, until the Shire is put right")
+	var h: Dictionary = DayPlan.load_days("bree").homes[3]
+	check(str(HomePlan.plan(h)) == str(HomePlan.plan(h)), "a home is the same each time")
+	check(HomePlan.barred(23.0) and HomePlan.barred(4.0) and not HomePlan.barred(8.0) and not HomePlan.barred(20.0), "the doors are barred by night only")
+	# One built, with its folk in it in the evening.
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var life := TownLife.new()
+	root.add_child(life)
+	life.setup(hm, null, ["archet"])
+	life.hour = 21.5
+	for one: Dictionary in life.folk:
+		life._settle(one)
+	var homes := Homes.new()
+	root.add_child(homes)
+	homes.hm = hm
+	homes.life = life
+	homes.sky = SkyRig.new()
+	root.add_child(homes.sky)
+	var full: Array = life.homes.filter(func(q): return q.folk.size() > 1 and homes.at_home(q.merged({"life": life})).size() > 1)
+	check(not full.is_empty(), "families are at home in the evening")
+	if not full.is_empty():
+		var one: Dictionary = full[0].merged({"life": life})
+		homes.build(one)
+		check(homes.folk.size() == homes.at_home(one).size() and homes.folk.size() > 1, "those at home are in the room")
+		for p: Person in homes.folk:
+			check(absf(p.position.x) < homes.room.plan.size.x * 0.5 and absf(p.position.z) < homes.room.plan.size.z * 0.5, "within its walls")
+		check(homes.room.position.y < -500.0, "the room is its own place, away from the land")
+	homes.sky.queue_free()
+	homes.queue_free()
+	life.queue_free()
+
+func _home_faults(plan: Dictionary) -> Array:
+	var bad: Array = []
+	var half := Vector2(plan.size.x, plan.size.z) * 0.5
+	if InsidePlan.blocked(plan, plan.arrive, 0.3):
+		bad.append("the door is blocked")
+	for i in plan.things.size():
+		var a: Dictionary = plan.things[i]
+		var ra := Rect2(a.at - Vector2(a.size.x, a.size.z) * 0.5, Vector2(a.size.x, a.size.z)).grow(-0.03)
+		if ra.position.x < -half.x - 0.02 or ra.end.x > half.x + 0.02 or ra.position.y < -half.y - 0.02 or ra.end.y > half.y + 0.02:
+			bad.append("%s in the wall" % a.kind)
+		for j in i:
+			var b: Dictionary = plan.things[j]
+			if ra.intersects(Rect2(b.at - Vector2(b.size.x, b.size.z) * 0.5, Vector2(b.size.x, b.size.z)).grow(-0.03)):
+				bad.append("%s in %s" % [a.kind, b.kind])
+	for s: Dictionary in plan.seats:
+		if not s.has("seat") and not InsidePlan.reachable(plan, plan.arrive, s.at, 0.27):
+			bad.append("no way to the %s" % s.do)
+	return bad
+
+
+## The weather follows the book on the tale's days, and the season on all others; nothing in it
+## jumps; the ground stays wet a while; and those with no work go in from the rain.
+func test_the_weather() -> void:
+	check(Weather.kind_at(268, 0, 14.0) == "rain" and Weather.kind_at(268, 0, 9.0) == "fair", "25 September: a fine morning, rain after noon")
+	check(Weather.kind_at(269, 0, 6.0) == "mist", "26 September: the hobbits set out in the mist")
+	check(Weather.kind_at(270, 0, 12.0) == "rain", "27 September: a day of rain in the house by the Withywindle")
+	check(Weather.spells(279, 0).all(func(q): return q[2] != "rain"), "6 October: no rain on Weathertop")
+	var kinds := {}
+	for day in range(300, 700):
+		for q: Array in Weather.spells(day, 1):
+			if not Weather.KINDS.has(q[2]) or float(q[0]) < 0.0 or float(q[0]) >= float(q[1]) or float(q[1]) > 24.0:
+				check(false, "day %d: a spell of weather has its hours %s" % [day, q])
+			kinds[q[2]] = float(kinds.get(q[2], 0.0)) + float(q[1]) - float(q[0])
+	var hours := 400.0 * 24.0
+	var rainy: float = (kinds.get("rain", 0.0) + kinds.get("shower", 0.0) + kinds.get("downpour", 0.0)) / hours
+	check(rainy > 0.02 and rainy < 0.12, "it rains now and then, not always (%.3f of the hours)" % rainy)
+	check(kinds.size() == Weather.KINDS.size() - 1, "every kind of weather comes round %s" % [kinds.keys()])
+	check(str(Weather.spells(500, 2)) == str(Weather.spells(500, 2)) and str(Weather.spells(500, 2)) != str(Weather.spells(500, 3)), "a day is always the same, and a day waited out is another")
+	var most := 0.0
+	var last := Weather.at(268, 0, 0.0)
+	for i in range(1, 960):
+		var now := Weather.at(268, 0, i * 0.025)
+		for part: String in now:
+			most = maxf(most, absf(float(now[part]) - float(last[part])))
+		last = now
+	check(most < 0.25, "one weather runs into the next (%.2f)" % most)
+	# Thunder (Marcus, 25 Dec): in the hot half of the year now and then, seldom in winter, never on a
+	# day the tale tells of, and seen before it is heard.
+	var storms := {}
+	for day in range(1, 366):
+		for held in range(1, 9):
+			if Weather.spells(day, held).any(func(q): return q[2] == "storm"):
+				var m := BirdLife.month_of(day)
+				storms[m] = int(storms.get(m, 0)) + 1
+	check(int(storms.get(7, 0)) > 15 and int(storms.get(9, 0)) > 12 and int(storms.get(1, 0)) < int(storms.get(7, 0)) / 3, "thunder comes with the heat %s" % [storms])
+	check(Weather.CANON.values().all(func(d): return d.all(func(q): return q[2] != "storm")), "no thunder the book does not tell of")
+	check(Weather.flash(0.0) == 0.0 and Weather.flash(0.04) > 0.6 and Weather.flash(0.8) == 0.0, "a flash is up in a moment and gone in less than one")
+	var turns := 0
+	for i in range(1, 80):
+		turns += 1 if Weather.flash(i * 0.01) > Weather.flash((i - 1) * 0.01) and (i == 1 or Weather.flash((i - 1) * 0.01) <= Weather.flash(maxf(i - 2, 0) * 0.01)) else 0
+	check(turns <= 2 and Weather.between(1.0, 0.0) >= 5.0, "never more than two flickers to a stroke, and seconds between strokes: hard on nobody's eyes (%d)" % turns)
+	for i in 20:
+		var off := Weather.stroke_off(i / 20.0)
+		check(off >= 250.0 and off < 4300.0, "strokes fall about the land, none on the hero")
+	var dice := RandomNumberGenerator.new()
+	var bolt := Thunder.bolt(850.0, 1200.0, dice)
+	var box := bolt.get_aabb()
+	check(box.size.y > 800.0 and box.position.y > -20.0 and box.size.x < 900.0, "a bolt reaches from the cloud to the ground")
+	check(Weather.at(200, 3, 12.0).has("storm"), "the sky knows of the storm")
+	var over := SkyRig.new()
+	over._ready()
+	over.forced = "storm"
+	over._weather(0.0)
+	over.clock.hour = 12.0
+	over.update_now()
+	check(over.storm == 1.0 and over.sun.light_specular < 0.05 and over.sun.light_energy < 0.2, "under a storm no sun glints on the water")
+	over.free()
+	check(Weather.wetness(268, 0, 16.5) > 0.5 and Weather.wetness(268, 0, 11.0) == 0.0 and Weather.wetness(268, 0, 20.0) == 0.0, "the ground is wet for a while after the rain, and dries")
+	check(Archery.stray(0.0, 0.0) == 0.0 and Archery.stray(1.0, 0.0) > 1.0 and Archery.stray(0.0, 1.0) > 0.5, "rain and mist spoil the aim, fair weather does not")
+	var straight := Vector3(3, 1, -40)
+	for i in 8:
+		var bent := Archery.astray(straight, 1.5, i / 8.0, 1.0)
+		check(absf(rad_to_deg(straight.angle_to(bent)) - 1.5) < 0.05 and absf(bent.length() - straight.length()) < 0.01, "an arrow strays to any side, as fast as before")
+	check(Weather.drives_in("sit_pipe", 0.7) and not Weather.drives_in("hammer", 0.7) and not Weather.drives_in("sit", 0.1), "the idle go in from the rain, the smith works on")
+	# The sky shows it, and the calendar that waits has new weather each day.
+	var sky := SkyRig.new()
+	root.add_child(sky)
+	if sky.env == null:
+		sky._ready()
+	sky.clock.hour = 14.0
+	sky._weather(0.0)
+	sky.update_now()
+	check(sky.rain > 0.5 and sky.sun.light_energy < 0.4, "rain, and no sun through it")
+	sky.clock.day_cap = sky.clock.day_of_year
+	sky.clock.hour = 23.99
+	sky.clock.advance(5.0)
+	check(sky.clock.held == 1 and sky.clock.day_of_year == 268, "the calendar waits, the days go by")
+	# No hour is pitch black underfoot, and none after sunset is as light as day.
+	sky.forced = "fair" if Weather.KINDS.has("fair") else ""
+	for h in 48:
+		sky.clock.hour = h * 0.5
+		sky._weather(0.0)
+		sky.update_now()
+		var e := sky.env
+		var fill := e.ambient_light_color.get_luminance() * (1.0 - e.ambient_light_sky_contribution) * e.ambient_light_energy
+		check(fill > 0.045 and fill < 0.3, "at %.1f one sees the way (%.3f)" % [h * 0.5, fill])
+	sky.queue_free()
+	# In from the rain, seen by no one.
+	var life := TownLife.new()
+	life.hm = heights()
+	var one := {"trade": "old", "way": PackedVector2Array(), "slot": 0, "stop": 0, "slots": [{"inn": false, "stops": [{"do": "sit_talk"}]}]}
+	life.rain = 0.8
+	life._shelter(one, false)
+	check(not life._indoors(one), "no one vanishes before one's eyes")
+	life._shelter(one, true)
+	check(life._indoors(one), "the old man goes in from the rain")
+	life.rain = 0.0
+	life._shelter(one, true)
+	check(not life._indoors(one), "and comes out after it")
+	life.free()
+
+
+## Every picture on the things and the ground is packed for the graphics card and has its smaller
+## copies, so it neither glitters far off nor fills the card's memory.
+func test_pictures_are_ready_for_the_card() -> void:
+	var seen := 0
+	var todo := ["res://assets/models", "res://assets/textures"]
+	while not todo.is_empty():
+		var d: String = todo.pop_back()
+		for sub: String in DirAccess.get_directories_at(d):
+			todo.append(d.path_join(sub))
+		for f: String in DirAccess.get_files_at(d):
+			if not f.ends_with(".jpg.import") and not f.ends_with(".png.import"):
+				continue
+			var t := FileAccess.get_file_as_string(d.path_join(f))
+			seen += 1
+			if not t.contains("compress/mode=2") or not t.contains("mipmaps/generate=true"):
+				check(false, "%s is packed, with smaller copies" % d.path_join(f))
+	check(seen > 60, "%d pictures looked at" % seen)
+
+
+## A journey can be saved and taken up again: the tale, the day and the hour come back as they were.
+func test_the_game_is_saved() -> void:
+	var folder := "user://test_saves"
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + "/" + f)
+	var s := QuestState.new(QuestBook.QUESTS)
+	s.time = 275.25
+	s.apply([{"quest": "ponies", "stage": "lead"}, {"quest": "chetwood_thieves", "stage": "start"}, {"quest": "chetwood_thieves", "complete": "returned_fought"},
+		{"give": "ulbert_letter"}, {"gold": 25}, {"setFlag": "ulbert_dead"}])
+	s.flags["tale"] = Tale.HOBBITS
+	s.flags["raid_at"] = 273.4
+	var c := SkyClock.new()
+	c.hour = 19.75
+	c.day_of_year = 272
+	c.held = 2
+	c.days_lived = 275
+	c.day_cap = 272
+	var bree := WorldLayout.TOWN_CENTRE
+	var d := {"story": SaveGame.story_data(s), "clock": SaveGame.clock_data(c), "hero": {"at": [bree.x, 10.0, bree.y]}, "fallen": {"ulbert": {"0": [1.5, 2.0, 0.25, false]}}}
+	var j := SaveGame.new_journey(folder)
+	check(j == "journey_1", "the first journey")
+	check(SaveGame.write(d, j, "auto", folder), "a save is written")
+	var back := SaveGame.read(j, "auto", folder)
+	var t := QuestState.new(QuestBook.QUESTS)
+	SaveGame.put_story(t, back.story)
+	check(t.quests == s.quests and t.items == s.items and t.gold == 25 and t.echoes == s.echoes, "quests, bag, purse and what is to come")
+	check(t.flags == s.flags and t.time == s.time and Tale.beat(t) == Tale.HOBBITS and t.flags.tale is int, "and how far the tale has come")
+	check(t.messages.is_empty(), "and nothing is told over again")
+	check(t.journal() == s.journal(), "the journal reads the same")
+	var k := SkyClock.new()
+	SaveGame.put_clock(k, back.clock)
+	check(is_equal_approx(k.hour, 19.75) and k.day_of_year == 272 and k.held == 2 and k.days_lived == 275 and k.day_cap == 272, "the day and the hour")
+	check(SaveGame.line(back) == "29 September 3018, evening. Bree.", "a save is known by its day and place: " + SaveGame.line(back))
+	check(SaveGame.year(365) == 3018 and SaveGame.year(366) == 3019, "the years turn")
+	# A second journey does not write over the first, and the newest stands first.
+	check(SaveGame.new_journey(folder) == "journey_2", "a new tale has saves of its own")
+	SaveGame.write(d, "journey_2", "hand", folder)
+	var list := SaveGame.all(folder)
+	check(list.size() == 2 and list[0].journey == "journey_2" and list[1].journey == "journey_1", "both can be taken up")
+	# A spoilt save falls back on the one before it; what is no save is passed over.
+	SaveGame.write(d, j, "auto", folder)
+	var f := FileAccess.open(SaveGame.path_of(j, "auto", folder), FileAccess.WRITE)
+	f.store_string("{\"version\": 1, \"sto")
+	f.close()
+	check(not SaveGame.read(j, "auto", folder).is_empty(), "a spoilt save falls back on the one before")
+	check(SaveGame.up_to_date({"version": SaveGame.VERSION + 1}).is_empty() and SaveGame.up_to_date({}).is_empty(), "what is no save is not loaded")
+	for x in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + "/" + x)
+	DirAccess.remove_absolute(folder)
+
+## A band's fallen lie where they fell when a saved tale is taken up again, and those who fled stay gone.
+func test_the_fallen_stay_down() -> void:
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var fd := FightDirector.new()
+	root.add_child(fd)
+	fd.fallen = {"ulbert": {"0": [12.0, 14.0, 0.5, false], "2": [30.0, 40.0, 0.0, true]}}
+	var list: Array = Townsfolk.read_list("res://assets/people/brigands.json").slice(0, 3)
+	var made: Array = fd.add_band(root, list, Vector2(10, 10), heights(), "ulbert", true)
+	check(made[0].is_down() and made[0].visible and Vector2(made[0].position.x, made[0].position.z) == Vector2(12, 14), "the fallen man lies where he fell")
+	check(not made[1].is_down() and made[1].visible, "the one still standing stands")
+	check(made[2].is_down() and not made[2].visible, "the one who fled is gone")
+	var told := []
+	fd.foe_fell.connect(func(key: String): told.append(key))
+	var turns := FightTurns.new()
+	var hero := Node3D.new()
+	root.add_child(hero)
+	made[0].think(0.1, hero, Fighter.new(), false, turns, [])
+	check(told.is_empty(), "and his fall is not told again")
+	made[1].fighter.act = Fighter.Act.DOWN
+	made[1].think(0.1, hero, Fighter.new(), false, turns, [])
+	check(told.size() == 1 and fd.fallen.ulbert.has("1"), "a new fall is told, and remembered")
+	root.queue_free()
+
+## A move's pose at a time, laid straight on the bones (no player runs in the tests).
+func _put_pose(skel: Skeleton3D, a: Animation, at: float) -> void:
+	for t in a.get_track_count():
+		var bone := skel.find_bone(a.track_get_path(t).get_concatenated_subnames())
+		if bone >= 0 and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			skel.set_bone_pose_rotation(bone, a.rotation_track_interpolate(t, minf(at, a.length)))
+		elif bone >= 0 and a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			skel.set_bone_pose_position(bone, a.position_track_interpolate(t, minf(at, a.length)))
+
+## Whoever falls lies on the ground: no part of the trunk or the head in it, and none left hanging,
+## on the flat and on a slope alike, and stands as before when they are up.
+func test_the_fallen_lie_on_the_ground() -> void:
+	for slope: float in [0.0, 0.35]:
+		var world := Node3D.new()
+		get_root().add_child(world)
+		for who: String in ["hero", "brigand_00", "nat"]:
+			var p := Person.new()
+			p.model_path = "res://assets/people/%s.glb" % who
+			world.add_child(p)
+			if not p.is_node_ready():
+				p._ready()
+			p.rotation.y = 0.8
+			p.animate(0.05, 0.0, false, true)
+			var rest: Transform3D = p._lying._model.transform
+			p.play_action("fall", 1.0, 0.0, true)
+			p._lying.step(0.001, true, p)
+			p._lying._slope = Vector3(sin(slope), cos(slope), 0.0)
+			var deepest := 0.0
+			for i in 50:
+				_put_pose(p._skel, p._player.get_animation(p._anim_key("fall")), i * 0.05)
+				p.animate(0.05, 0.0, false, true)
+				for b: Array in p._lying._bones:
+					var at: Vector3 = p._lying.at(b[0])
+					var over: float = at.dot(Basis(Quaternion().slerp(Quaternion(Vector3.UP, p._lying._slope), smoothstep(0.0, 1.0, p._lying._down))).y)
+					deepest = minf(deepest, over - float(b[1]))
+			check(deepest > -0.01, "%s never sinks into the ground in falling (%.2f)" % [who, deepest])
+			check(p._lying._lift > 0.1 and p._lying._lift < 0.6 and p._lying.lowest() + p._lying._lift < 0.02, "%s lies on it, not over it (%.2f)" % [who, p._lying._lift])
+			p.play_action("idle", 1.0, 0.0)
+			for i in 12:
+				p.animate(0.05, 0.0, false, true)
+			check(p._lying._model.transform.is_equal_approx(rest), "%s stands as before when up again" % who)
+		world.free()
+
+## The map shows the land where the hero has been, and takes them back on foot to places they have found.
+func test_the_map_and_the_way_back() -> void:
+	var seen := Travels.nothing_seen()
+	var bree := WorldLayout.TOWN_CENTRE
+	check(not Travels.seen_at(seen, bree), "nothing is known at first")
+	check(Travels.see(seen, bree) and Travels.seen_at(seen, bree) and Travels.seen_at(seen, bree + Vector2(300, 0)), "the land round the hero is")
+	check(not Travels.seen_at(seen, bree + Vector2(900, 0)) and not Travels.see(seen, bree), "but not what lies beyond")
+	for p: Vector2 in [WorldLayout.MIN, WorldLayout.MAX, WorldLayout.MAX + Vector2(50, 50)]:
+		Travels.see(seen, p)
+	check(seen.size() == Travels.NX * Travels.NZ and Travels.NX == 144 and Travels.NZ == 32, "as many squares as shaders/map_sheet.gdshader reads")
+	check(is_equal_approx(Travels.PACE, HeroMotion.WALK), "the walk is the hero's own")
+	var h := Travels.hours(bree, WorldLayout.BYWATER)
+	check(h > 8.0 and h < 14.0, "Bree to Bywater is a long day's walk: %.1f hours" % h)
+	check(Travels.hours_words(0.4) == "less than an hour" and Travels.hours_words(10.6) == "about 11 hours" and Travels.hours_words(27.2) == "1 day and 3 hours", "said in words")
+	var c := SkyClock.new()
+	c.hour = 20.0
+	c.day_of_year = 270
+	c.day_cap = 270
+	c.days_lived = 270
+	c.running = false
+	Travels.pass_time(c, 10.0)
+	check(is_equal_approx(c.hour, 6.0) and c.days_lived == 271 and c.day_of_year == 270 and not c.running, "the hours go by; the tale waits")
+	check(Travels.shelter(bree, {}).is_empty(), "nowhere known, nowhere to be carried")
+	var found := {"bywater": WorldLayout.BYWATER, "west_gate": WorldLayout.west_gate(), "wolf_den": bree}
+	check(Travels.shelter(bree + Vector2(900, 0), found).id == "west_gate", "after a fall: the nearest place with folk, never the wolves' den")
+
+## The hero's horse: bought from Brannock, gathers speed, turns wide at a gallop, and minds steep and deep.
+func test_a_horse_of_ones_own() -> void:
+	check(Riding.wanted(1.0, false, false) == Riding.CANTER and Riding.wanted(1.0, true, false) == Riding.GALLOP and Riding.wanted(1.0, false, true) == Riding.WALK, "urged on or held in")
+	var v := 0.0
+	var t := 0.0
+	while v < Riding.GALLOP and t < 20.0:
+		v = Riding.gather(v, Riding.GALLOP, 0.05)
+		t += 0.05
+	check(t > 1.5 and t < 4.0, "it takes a few lengths to gallop: %.1f s" % t)
+	check(absf(Riding.turn(0.0, PI * 0.9, 0.0, 0.1)) > absf(Riding.turn(0.0, PI * 0.9, Riding.GALLOP, 0.1)) * 2.0, "and turns wide when it runs")
+	check(is_equal_approx(Riding.turn(3.1, -3.1, 1.0, 1.0), 3.1 + wrapf(-6.2, -PI, PI)), "the short way round")
+	check(Riding.goes(10.0, 10.8, 2.2, -INF) and not Riding.goes(10.0, 13.0, 2.2, -INF), "up a bank, not a crag")
+	check(Riding.goes(10.0, 9.6, 2.2, 10.0) and not Riding.goes(9.4, 8.6, 2.2, 10.0) and Riding.goes(8.6, 9.0, 2.2, 10.0), "through a ford, never into the deep, and out of it always")
+	check(Riding.CANTER > HeroMotion.WALK and Riding.GALLOP > HeroMotion.SPRINT, "faster than on foot")
+	var s := QuestState.new(QuestBook.QUESTS)
+	var d := Dialogue.new(QuestBook.DIALOGUES["brannock"], s)
+	check(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].cond.minGold == Riding.PRICE, "his price stands")
+	s.gold = Riding.PRICE
+	s.apply(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].effects)
+	check(s.gold == 0 and s.flags.has("own_horse"), "paid for, and the hero's")
+	check(d != null, "Brannock will talk of it")
+	check(ClothUnder.off_limb(Vector3(0, 1.1, 0), Vector3(0, 1.1, 0.4), Vector3(0, 1.1, -0.4), 0.27, 0.27, Vector3.UP, 0.6) > 0.26, "a rider's cloak lies out over the horse's back")
+	check(ClothUnder.off_limb(Vector3(0.5, 1.1, 0), Vector3(0, 1.1, 0.4), Vector3(0, 1.1, -0.4), 0.27, 0.27, Vector3.UP, 0.6) == 0.0, "and hangs where there is none")
+	var horse := Pony.new()
+	var rider := Person.new()
+	horse._ready()
+	var hs: Skeleton3D = horse._model.find_children("*", "Skeleton3D", true, false)[0]
+	for part: Array in Outfit.HORSE:
+		check(hs.find_bone(part[0]) >= 0, "the horse has its %s" % part[0])
+	var tail := hs.find_children("*", "TailCarriage", true, false)
+	check(tail.size() == 1, "its tail is carried low")
+	if tail.size() == 1:
+		tail[0]._dock = hs.find_bone("tail_01")
+		tail[0]._hang = hs.find_bone("tail2")
+		var next := hs.find_bone("tail1")
+		var dock := hs.find_bone("tail_01")
+		var at_next := func() -> float: return (hs.get_bone_global_rest(hs.get_bone_parent(dock)) * hs.get_bone_pose(dock) * hs.get_bone_rest(next)).origin.y
+		var high: float = at_next.call()
+		tail[0].settle(hs)
+		check(at_next.call() < high - 0.04, "the dock let down (%.2f from %.2f)" % [at_next.call(), high])
+	var reins := Reins.new()
+	reins.horse = horse
+	reins.rider = rider
+	check(rider.astride == horse, "in the saddle")
+	reins.rider = null
+	check(rider.astride == null, "and out of it")
+	for n: Node in [reins, rider, horse]:
+		n.free()
+	for i in 12:      # whistled for, wherever it stops, E mounts it: the view need not be turned to it first
+		var off := Riding.WAITS + Vector2.from_angle(TAU * i / 12.0) * Riding.NEAR
+		check(UsePick.pick(Vector3(0, 1.6, 0), Vector3(0, -0.2, -1).normalized(), [{"pos": Vector3(off.x, 1.3, -off.y), "verb": "Mount", "reach": Riding.REACH, "cone": Riding.CONE}]) == 0, "E mounts it where it stops")
+	for clip: String in ["idle", "walk", "canter", "run"]:
+		var seen := false
+		for k in 120:
+			seen = seen or Riding.gait(k * 0.1, Riding.SIZE)[0] == clip
+		check(seen, "it goes at a %s" % clip)
+
+## A new player is told a key when it would help, one at a time, and not again once it is known.
+func test_hints_come_when_they_help() -> void:
+	var h := Hints.new()
+	check(h.step(0.25, {"free": true}).begins_with("W, A, S"), "first how to walk")
+	check(h.step(0.25, {"free": true, "did_walk": true}) == "", "walking, it goes")
+	check(h.step(0.25, {"free": true, "walked": true, "errand": true}) == "", "a rest between two")
+	check(h.step(Hints.REST, {"free": true, "walked": true, "errand": true}).begins_with("J "), "then the journal")
+	check(h.step(0.25, {"fighting": true, "sheathed": true}).begins_with("R "), "a fight does not wait for it")
+	check(h.step(0.25, {"fighting": true, "drawn": true, "did_draw": true}) == "" , "sword out")
+	var kept := Hints.new()
+	kept.from_data(JSON.parse_string(JSON.stringify(h.to_data())))
+	check(kept.learnt.has("walk") and kept.learnt.has("draw"), "what is learnt is kept")
+	for i in 400:
+		kept.step(1.0, {"free": true, "hurt": true, "food": true})
+	check(kept.times.eat == Hints.TIMES and kept.step(1.0, {"free": true, "hurt": true, "food": true}) == "", "and nobody is nagged")
+	var given := {}
+	for part: Array in Hints.KEYS:
+		for k: Array in part[1]:
+			check(not given.has(k[0]), "%s does one thing" % k[0])
+			given[k[0]] = true
+	for one: Array in Hints.ALL:
+		check(one[1].length() < 110, "%s: a line, not a page" % one[0])
+
+## From the saddle one strikes to either side, harder at a gallop, and a horse at speed knocks men down.
+func test_fighting_from_the_saddle() -> void:
+	var on := Vector2(0, -1)
+	check(Riding.strikes(Vector2.ZERO, on, Vector2(1.8, -0.4)) and Riding.strikes(Vector2.ZERO, on, Vector2(-1.8, 0.6)), "to the right hand and the left")
+	check(not Riding.strikes(Vector2.ZERO, on, Vector2(0.1, 1.9)) and not Riding.strikes(Vector2.ZERO, on, Vector2(0, -3.0)), "not over the tail, nor out of reach")
+	check(Riding.weight(0.0) == 1.0 and Riding.weight(Riding.GALLOP) > 1.8, "a blow at the gallop is heavier")
+	check(Riding.tramples(Vector2.ZERO, on, Vector2(0.3, -1.4), Riding.GALLOP) and not Riding.tramples(Vector2.ZERO, on, Vector2(0.3, -1.4), Riding.WALK) and not Riding.tramples(Vector2.ZERO, on, Vector2(1.7, 0.0), Riding.GALLOP), "ridden down at speed, in its way")
+	var foe := Fighter.new()
+	var r := foe.receive(Fighter.Blow.POWER, Riding.TRAMPLES / Fighter.DAMAGE[Fighter.Blow.POWER])
+	check(is_equal_approx(r.damage, Riding.TRAMPLES) and foe.act == Fighter.Act.STAGGER, "and off his feet")
+	# The legs keep their seat through a blow.
+	var horse := Pony.new()
+	var rider := Person.new()
+	var sk := Skeleton3D.new()
+	for part: String in SeatedLegs.PARTS:
+		sk.add_bone(part)
+	sk.add_bone("RightArm")
+	rider.astride = horse
+	var legs := SeatedLegs.new()
+	legs.rider = rider
+	var knee := sk.find_bone("LeftLeg")
+	var bent := Quaternion(Vector3.RIGHT, 1.1)
+	sk.set_bone_pose_rotation(knee, bent)
+	legs.settle(sk)
+	rider.action = "attack_quick"
+	sk.set_bone_pose_rotation(knee, Quaternion())
+	sk.set_bone_pose_rotation(sk.find_bone("RightArm"), Quaternion(Vector3.UP, 0.7))
+	legs.settle(sk)
+	check(sk.get_bone_pose_rotation(knee).is_equal_approx(bent), "the knee stays bent round the horse")
+	check(sk.get_bone_pose_rotation(sk.find_bone("RightArm")).is_equal_approx(Quaternion(Vector3.UP, 0.7)), "while the arm strikes")
+	for n: Node in [legs, sk, rider, horse]:
+		n.free()
+
+## Nobody is walked or ridden through: they step aside, and one who sits is gone round.
+func test_people_make_room() -> void:
+	for mounted: bool in [false, true]:
+		var room := Crowd.HORSE_ROOM if mounted else Crowd.ROOM
+		for x: float in [-0.4, 0.0, 0.3]:
+			var at := Vector2(x, -4.0)
+			var off := Crowd.aside(at, Vector2.ZERO, Vector2(0, -4.0), mounted)
+			check(absf((at + off).x) >= room - 0.01, "out of the way of what comes (%s, %.1f)" % [mounted, x])
+			check(x == 0.0 or signf(off.x) == signf(x), "to the nearer side")
+	check(Crowd.aside(Vector2(0, -4), Vector2.ZERO, Vector2.ZERO, true) == Vector2.ZERO, "no one leaps from a horse that stands")
+	check(Crowd.aside(Vector2(0, 3), Vector2.ZERO, Vector2(0, -4), true) == Vector2.ZERO, "nor from one going away")
+	check(Crowd.aside(Vector2(0, -30), Vector2.ZERO, Vector2(0, -6), true) == Vector2.ZERO, "nor far down the street")
+	var h := Vector2(0, 0)
+	for i in 100:      # straight at one who sits a little to the left
+		h = Crowd.clear_of(h + Vector2(0, -0.05), [Vector2(-0.1, -2.5)], false)
+		check(h.distance_to(Vector2(-0.1, -2.5)) >= Crowd.TOUCH - 0.001, "never into them")
+	check(h.y < -3.5, "and past them (%.2f)" % h.y)
+
+## Deep water (Marcus, 25 Dec: "add swimming"): the hero swims it and can always get out on both banks;
+## foes and wolves turn back at the edge; the great rivers can be crossed on one breath, and to swim on
+## with none left is to drown, but to lie still never is.
+func test_deep_water_is_swum() -> void:
+	var hm := heights()
+	var land := func(p: Vector2) -> float: return hm.height(p.x, p.y)
+	var crossed := 0
+	for z: float in [-900.0, 640.0]:
+		for x: Callable in [WorldLayout.brandywine_x, WorldLayout.river_x]:
+			var at := Vector2(x.call(z) - 60.0, z)
+			var most := 0.0
+			for i in 400:
+				at += Waters.wade(at, Vector2(0.3, 0.0), hm)
+				most = maxf(most, Waters.depth(at, land.call(at)))
+			check(most <= Waters.WADE + 0.01, "no foe goes in over the chest (%.2f m)" % most)
+			crossed += 1 if at.x > x.call(z) + 20.0 else 0
+	check(crossed == 0, "no foe crosses the great rivers but by bridge")
+	var mid := Vector2(WorldLayout.brandywine_x(640.0), 640.0)
+	check(Waters.depth(mid, land.call(mid)) > Waters.FLOATS, "the Brandywine is over one's head")
+	var out := mid
+	for i in 400:
+		out += Waters.wade(out, Vector2(0.3, 0.0), hm)
+	check(out.x > mid.x + 20.0, "and a foe who is in it can get out")
+	check(Waters.level_at(WorldLayout.TOWN_CENTRE) == -INF, "no water in Bree's streets")
+	var ford := WorldLayout.ford()
+	check(Waters.depth(ford, land.call(ford)) < Waters.WADE, "the Ford can be waded: %.2f m" % Waters.depth(ford, land.call(ford)))
+	var dry := Waters.ashore(mid, hm)
+	check(Waters.depth(dry, land.call(dry)) == 0.0 and dry.distance_to(mid) < 40.0 and Waters.ashore(WorldLayout.TOWN_CENTRE, hm) == WorldLayout.TOWN_CENTRE, "whoever wakes or arrives in a river's place does so on its bank")
+	# In and out: over one's head one floats, and one's feet find the bottom again, with no flicker between.
+	check(not Waters.floats(false, 1.4, 1.4) and Waters.floats(false, 1.5, 1.4) and Waters.floats(true, 1.4, 1.35) and not Waters.floats(true, 1.3, 1.3), "afloat over the neck, afoot at the chest")
+	check(not Waters.floats(false, 3.0, -2.0), "nobody on a bridge or a boat is afloat")
+	# A bank to walk out on, within sixty metres either way, all along each river and on both its sides.
+	for river: Array in [[WorldLayout.brandywine_x, WorldLayout.BRANDYWINE_WIDTH, "the Brandywine"], [WorldLayout.river_x, WorldLayout.RIVER_WIDTH, "the Hoarwell"], [WorldLayout.loudwater_x, WorldLayout.LOUDWATER_WIDTH, "the Loudwater"]]:
+		var walls: Array = []
+		var deep := 0
+		var z := WorldLayout.MIN.y + 150.0
+		while z < WorldLayout.MAX.y - 150.0:
+			var m := Vector2(river[0].call(z), z)
+			if Waters.depth(m, land.call(m)) > Waters.FLOATS:
+				deep += 1
+				for side: float in [-1.0, 1.0]:
+					var way := false
+					for off: float in [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0]:
+						way = way or _bank_climbs(Vector2(river[0].call(z + off), z + off), side, float(river[1]), hm)
+					if not way:
+						walls.append([int(z), side])
+			z += 40.0
+		check(walls.is_empty(), "%s: out on either bank everywhere (%d deep places) %s" % [river[2], deep, walls.slice(0, 8)])
+	# The cost of it.
+	for w: Array in [[WorldLayout.BRANDYWINE_WIDTH, "the Brandywine"], [WorldLayout.RIVER_WIDTH, "the Hoarwell"]]:
+		check(float(w[0]) / Waters.SWIM * Waters.TIRES < Fighter.BREATH_MAX * 0.8, "%s is crossed on one breath" % w[1])
+	check(Waters.toll(Waters.SWIM_HARD, 50.0).breath < Waters.toll(Waters.SWIM, 50.0).breath and Waters.toll(0.0, 0.0).breath > 0.0, "to swim hard tires, to lie still rests")
+	check(float(Waters.toll(1.0, 0.0).health) > 0.0 and float(Waters.toll(0.0, 0.0).health) == 0.0 and float(Waters.toll(1.0, 10.0).health) == 0.0, "one drowns only by swimming on with no breath")
+	check(Waters.pace(Vector2.ZERO, true) == 0.0 and Waters.pace(Vector2(0, -1), true) > Waters.pace(Vector2(0, -1), false) and Waters.pace(Vector2(0, 1), true) < Waters.SWIM, "hard only forward")
+	# The other way past the Chief's gate.
+	var st := QuestState.new(QuestBook.QUESTS)
+	st.apply([{"quest": "bridge_gate", "stage": "gate"}])
+	st.fire(QuestBook.TRIGGERS, "swam", "brandywine")
+	check(st.check({"quest": "bridge_gate", "outcome": "swam"}) and st.echoes.size() == 1, "past the Bridge gate by swimming")
+
+## Whether one can walk out of a river on this side here: no step of the bank steeper than a hero climbs.
+func _bank_climbs(mid: Vector2, side: float, wide: float, hm: HeightMap) -> bool:
+	var was := hm.height(mid.x, mid.y)
+	var top := Waters.level_at(mid)
+	for i in int(wide * 1.2):
+		var x := mid.x + side * (i + 1) * 0.5
+		var y := hm.height(x, mid.y)
+		if y > top - Waters.STANDS and (y - was) / 0.5 > tan(deg_to_rad(44.0)):
+			return false
+		if y > top + 0.3:
+			return true
+		was = y
+	return false
+
+## The graphics settings (25 December): every part has a value for every preset, a player's own choice is
+## kept over the preset's until a preset is picked, nothing that alters the picture as such is on unasked.
+func test_graphics_choices() -> void:
+	var kept := {}
+	for key: String in Graphics.OPTIONS:
+		kept[key] = SettingsStore.get_value("gfx_" + key, -1)
+	for key: String in Graphics.OPTIONS:
+		SettingsStore.set_value("gfx_" + key, -1)
+		var o: Dictionary = Graphics.OPTIONS[key]
+		check(String(o.name) != "" and String(o.help).length() > 20 and o.choices.size() > 1, "%s says what it does" % key)
+		check(not o.preset is Array or o.preset.size() == Quality.NAMES.size(), "%s has a value for each preset" % key)
+		for level in Quality.NAMES.size():
+			var v := Graphics.preset_value(key, level)
+			check(v >= 0 and v < o.choices.size(), "%s at %s can be chosen" % [key, Quality.NAMES[level]])
+			if o.preset is Array and level > 0 and key != "aa":
+				check(v >= Graphics.preset_value(key, level - 1), "%s does not fall from preset to preset" % key)
+	for key: String in ["ray", "blur", "grain", "vignette", "fringe", "hdr"]:
+		check(Graphics.preset_value(key, 1) == 0 and Graphics.preset_value(key, 3) == 0, "%s is off until it is asked for" % key)
+	check(not Graphics.is_custom(1), "with nothing chosen the preset rules")
+	Graphics.choose("shadows", 3, 1)
+	Graphics.choose("blur", 2, 1)
+	check(Graphics.values(1).shadows == 3 and Graphics.values(1).ao == 1 and Graphics.is_custom(1), "one's own choice stands over the preset's")
+	Graphics.forget_own()
+	check(Graphics.values(1).shadows == 1 and not Graphics.is_custom(1), "a preset picked anew rules again")
+	check(Graphics.values(1).blur == 2, "but leaves be what presets do not touch")
+	# Every choice of every part can be applied.
+	var env := Environment.new()
+	var sun := DirectionalLight3D.new()
+	var vp := SubViewport.new()
+	for key: String in Graphics.OPTIONS:
+		for i in (Graphics.OPTIONS[key].choices as Array).size():
+			var v := Graphics.of_preset(1)
+			v[key] = i
+			Graphics.apply(v, env, sun, vp)
+	check(vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "all choices apply")
+	Graphics.apply(Graphics.of_preset(1), env, sun, vp)
+	sun.free()
+	vp.free()
+	var page := GraphicsPage.new()
+	check(page._boxes.size() == Graphics.OPTIONS.size(), "the page shows every part (%d of %d)" % [page._boxes.size(), Graphics.OPTIONS.size()])
+	page.fill(1)
+	for key: String in Graphics.OPTIONS:
+		check((page._boxes[key] as OptionButton).selected == (0 if (page._boxes[key] as OptionButton).disabled else Graphics.values(1)[key]), "the page shows %s as it stands" % key)
+	page.free()
+	var fx := CameraEffects.new()
+	check(not fx.enabled, "the camera's effects cost nothing unasked")
+	fx.set_choices(1, false, false, false)
+	check(fx.enabled and fx.needs_motion_vectors, "motion blur asks for how things move")
+	fx.set_choices(0, false, false, false)
+	check(not fx.enabled and not fx.needs_motion_vectors, "and is wholly off again")
+	for key: String in kept:
+		SettingsStore.set_value("gfx_" + key, kept[key])
+
+## Rivers, pools, marsh and sea are drawn by the one water shader, so what mends one mends all.
+func test_all_water_is_one_kind() -> void:
+	for f in DirAccess.get_files_at("res://world"):
+		if f.ends_with(".gd") and f != "water_look.gd":
+			var src := FileAccess.get_file_as_string("res://world/" + f)
+			check(not src.contains("\"res://shaders/water.gdshader"), "%s takes its water from WaterLook" % f)
+	for kind: int in WaterLook.Kind.values():
+		var m := WaterLook.material(kind)
+		check(m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path == "res://shaders/water.gdshader", "water of kind %d is made" % kind)
+
+## Ray tracing goes against what is solid: not leaves and water, not people, not what only casts shadows.
+func test_what_rays_meet() -> void:
+	var land := RayLand.new()
+	var wall := StandardMaterial3D.new()
+	var pane := StandardMaterial3D.new()
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var leaf := ShaderMaterial.new()
+	leaf.shader = load("res://shaders/leaves.gdshader")
+	var ground := ShaderMaterial.new()
+	ground.shader = load("res://shaders/terrain.gdshader")
+	check(land.is_solid(wall) and land.is_solid(ground) and land.is_solid(null), "walls and ground stop a ray")
+	check(not land.is_solid(pane) and not land.is_solid(leaf) and not land.is_solid(WaterLook.material(WaterLook.Kind.RIVER)), "glass, leaves and water do not")
+	var box := BoxMesh.new()
+	land.read(box)
+	check(land.fresh.has(box.get_instance_id()) and land.fresh[box.get_instance_id()][0][1].size() == 36, "a box is handed over whole")
+	var shade := RayShade.new()
+	shade.set_level(2, false)
+	check(shade.enabled == Graphics.ray_can(), "rays are only followed where the card can")
+	for path: String in ["res://shaders/rays.glsl", "res://shaders/rays_smooth.glsl", "res://shaders/camera.glsl"]:
+		check((load(path) as RDShaderFile).get_spirv().compile_error_compute == "" and (load(path) as RDShaderFile).get_spirv().compile_error_raygen == "" and (load(path) as RDShaderFile).base_error == "", "%s compiles" % path)

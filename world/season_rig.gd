@@ -5,10 +5,15 @@ extends Node
 
 var sky: SkyRig
 var grass: GrassField
+var ground: ShaderMaterial   # the terrain's: its grass goes to straw with the blades
 var shire: Shire
 var _day := -1
+var _wet := 0.0
 
 func _process(_dt: float) -> void:
+	if sky and ground and absf(sky.wet - _wet) > 0.01:
+		_wet = sky.wet
+		ground.set_shader_parameter("wet", _wet)
 	if sky == null or sky.clock.day_of_year == _day:
 		return
 	_day = sky.clock.day_of_year
@@ -19,10 +24,13 @@ func apply(day: int) -> void:
 		var m := TreeFactory.leaf_material(kind)
 		m.set_shader_parameter("autumn_amount", Season.leaves_turned(day))
 		m.set_shader_parameter("leaf_left", Season.leaves_left(day))
-	var h := TreeFactory.hedge_material()
-	h.set_shader_parameter("autumn_amount", Season.leaves_turned(day) * 0.6)
-	h.set_shader_parameter("leaf_left", Season.hedge_leaves(day))
+	for h: ShaderMaterial in [TreeFactory.hedge_material(), TreeFactory.hedge_body_material()]:
+		h.set_shader_parameter("autumn_amount", Season.leaves_turned(day) * 0.6)
+		h.set_shader_parameter("leaf_left", Season.hedge_leaves(day))
 	if grass:
 		grass.set_dryness(Season.grass_dryness(day))
+		grass.set_blooms(Season.blooms(day))
+	if ground:
+		ground.set_shader_parameter("dryness", Season.grass_dryness(day))
 	if shire:
 		shire.set_blooms(Season.blooms(day))

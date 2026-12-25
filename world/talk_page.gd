@@ -70,6 +70,29 @@ func _show() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh()
 
+## Time stands still in a talk, but not the one who talks: they breathe, shift and move their hands.
+var _speaker: Person
+var _was_doing := ""
+
+func _process(dt: float) -> void:
+	var p := Usable.speaking.get_ref() as Person if visible and Usable.speaking else null
+	if p != _speaker:
+		_let_go()
+		_speaker = p
+		if p:
+			p.process_mode = Node.PROCESS_MODE_ALWAYS
+			_was_doing = p.work
+			if p.work == "" and p.stance == "":
+				p.work = "talk"
+	if p:
+		p.animate(dt, 0.0, false, true)
+
+func _let_go() -> void:
+	if is_instance_valid(_speaker):
+		_speaker.process_mode = Node.PROCESS_MODE_INHERIT
+		_speaker.work = _was_doing
+	_speaker = null
+
 func is_open() -> bool:
 	return visible
 
@@ -114,6 +137,8 @@ func _choose(id: Variant) -> void:
 		last = talk.said
 	if done:
 		visible = false
+		_let_go()
+		Usable.speaking = null
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		closed.emit(last)

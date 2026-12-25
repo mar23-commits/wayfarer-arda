@@ -10,9 +10,9 @@ var _mats := {}
 func setup(heights: HeightMap) -> void:
 	hm = heights
 	# Weathered grey stone: the rock picture, greyed (its moss alone reads too dark in shadow).
-	var stone := _tex_mat("rocky_terrain_02", 0.9, Color(0.82, 0.82, 0.78))
+	var stone := _tex_mat("dressed_stone", 0.6, Color(0.7, 0.71, 0.67))
 	_mats["stone"] = stone
-	_mats["turf"] = _tex_mat("leafy_grass", 0.6, Color(0.5, 0.6, 0.34))
+	_mats["turf"] = _tex_mat("leafy_grass", 0.6, Color(0.46, 0.57, 0.45))
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.01, 0.01, 0.01)
 	dark.roughness = 1.0
@@ -28,6 +28,7 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale

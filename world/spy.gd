@@ -23,6 +23,9 @@ var _write := 0.0
 var _away := Vector2.ZERO
 var _away_left := 0.0
 var _lost := 0.0
+## Its folk are moved every frame, so nothing smooths them between the ticks a second time.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func setup(heights: HeightMap, the_hero: Node3D, p: Person) -> void:
 	hm = heights
@@ -138,6 +141,13 @@ func run_off(flee: bool) -> void:
 ## True after he has been out of the hero's sight for a while on the Road.
 func is_lost() -> bool:
 	return _lost > 25.0
+
+## At the ruin already.
+func sit_at_inn() -> void:
+	_s = _length()
+	_place(_along(_s), WorldLayout.FORSAKEN_INN - _along(_s))
+	mode = INN
+	reached_inn.emit()
 
 func _length() -> float:
 	var l := 0.0

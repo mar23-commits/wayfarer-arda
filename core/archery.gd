@@ -32,6 +32,19 @@ static func speed(draw: float) -> float:
 static func damage(draw: float) -> float:
 	return lerpf(DAMAGE_MIN, DAMAGE_MAX, clampf(draw, 0.0, 1.0) * clampf(draw, 0.0, 1.0))
 
+## Weather spoils the aim, for everyone: a wet string and wet feathers in the rain, and nothing sure
+## to aim at in a mist. Degrees that an arrow may stray to any side; none in fair weather.
+static func stray(rain: float, mist: float) -> float:
+	return clampf(rain, 0.0, 1.0) * 1.5 + clampf(mist, 0.0, 1.0) * 0.9
+
+## `dir` led astray: `turn` (0..1) round the way it goes, `far` (0..1) how much of the stray.
+static func astray(dir: Vector3, degrees: float, turn: float, far: float) -> Vector3:
+	if degrees <= 0.0:
+		return dir
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	return dir.rotated(side.rotated(dir.normalized(), turn * TAU), deg_to_rad(degrees) * far)
+
 ## One step of an arrow's flight: returns [position, velocity].
 static func fly(pos: Vector3, vel: Vector3, dt: float) -> Array:
 	var v := vel * (1.0 - DRAG * dt) + Vector3(0, -GRAVITY * dt, 0)

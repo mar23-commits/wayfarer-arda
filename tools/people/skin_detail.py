@@ -251,7 +251,25 @@ def _detail_uv(body, pos, covered, size):
     print("SKIN detail uv scale", round(k, 1))
 
 
-def _colour(nt, bsdf, covered, P, N, marks, age, size, look=None):
+def _shade(body, mat, size):
+    """How enclosed each point of the skin is (1 open, 0 deep in a hollow), from the body's own
+    shape: eye sockets, beside the nose, nostrils, between the lips, behind the ears."""
+    nt = mat.node_tree
+    im = _float_image("skin_ao", size)
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.only_local = True
+    ao.samples = 16
+    ao.inputs["Distance"].default_value = 0.022
+    _bake(body, mat, im, "EMIT", ao.outputs["AO"])
+    nt.nodes.remove(ao)
+    a = _pixels(im)[:, :, 0].copy()
+    bpy.data.images.remove(im)
+    for _ in range(3):      # few samples: smooth the grain away
+        a = (a + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 5
+    return a
+
+
+def _colour(nt, bsdf, covered, P, N, marks, age, size, look=None, shade=None, h=None):
     """Life in the skin colour: flushed cheeks, nose and ears, darker under the eyes, a faint
     mottling, and age spots on the old. Multiplied into the MakeHuman colour picture."""
     links = bsdf.inputs["Base Color"].links
@@ -302,6 +320,22 @@ def _colour(nt, bsdf, covered, P, N, marks, age, size, look=None):
         jaw *= np.clip(1.0 - 1.4 * lips, 0, 1)
         grain = 0.75 + 0.25 * value_noise(P, 0.0015, 67)
         mul *= 1.0 - (np.clip(jaw, 0, 1) * grain * float(look["stubble"]))[:, None] * np.array([0.32, 0.34, 0.33], dtype=np.float32)
+    # Hollows are darker and redder than open skin, and lines hold a little shadow: without this a
+    # face in soft light is one flat colour.
+    if shade is not None:
+        deep = np.clip((0.93 - shade) / 0.75, 0, 1) * head
+        mul *= 1.0 - deep[:, None] * np.array([0.42, 0.56, 0.6], dtype=np.float32)
+    if h is not None:
+        line = np.clip(-(h + 0.00004) / 0.0004, 0, 1) * head
+        mul *= 1.0 - line[:, None] * np.array([0.16, 0.24, 0.25], dtype=np.float32)
+    # Lips: redder and a little darker than the skin round them, darkest where they meet.
+    lip_shape = np.exp(-((x / 0.021) ** 4 + ((z - mz) / 0.0085) ** 4)) * head * front
+    mul *= 1.0 - lip_shape[:, None] * np.array([0.1, 0.24, 0.2], dtype=np.float32) * (1.0 - 0.4 * w)
+    # Shadow of the lids: the rim round each eye, stronger above.
+    for s in (-1.0, 1.0):
+        rr = np.hypot((s * x - ex) / 1.35, z - ez)
+        rim = np.exp(-((rr - 0.0095) / 0.0035) ** 2) * head * front
+        mul *= 1.0 - (rim * np.where(z > ez, 1.0, 0.55))[:, None] * np.array([0.2, 0.27, 0.26], dtype=np.float32)
     if w > 0.3:
         spots = np.exp(-(voronoi_f1(P, 0.018, 51) / 0.0025) ** 2) * (value_noise(P, 0.04, 53) > 0.1)
         mul *= 1.0 - (spots * (w - 0.3) / 0.7)[:, None] * np.array([0.12, 0.18, 0.26], dtype=np.float32)
@@ -368,7 +402,7 @@ def add(body, eyes, teeth, z_neck, age, size=2048, look=None):
     for im in (pos_im, n_im):
         bpy.data.images.remove(im)
 
-    _colour(nt, bsdf, covered, P, N, marks, age, size, look)
+    _colour(nt, bsdf, covered, P, N, marks, age, size, look, _shade(body, mat, size)[covered], h)
     _detail_uv(body, pp[:, :, :3], covered & (pp[:, :, 2] > marks["neck_z"] + 0.03), size)
 
     nimg = nt.nodes.new("ShaderNodeTexImage")

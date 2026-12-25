@@ -65,14 +65,30 @@ func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightM
 		f.setup(info.model, Townsfolk.to_tints(info.tints), heights, Vector3(p.x, heights.height(p.x, p.y), p.y), foes.size())
 		f.facing = a + PI
 		f.group = group
+		f.nth = i
 		f.parley = parley
 		f.quest_key = String(info.get("key", "%s_man" % group))
-		f.fell.connect(func(k: String): foe_fell.emit(k))
 		foes.append(f)
 		made.append(f)
+		var was: Array = fallen.get(group, {}).get(str(i), [])
+		if not was.is_empty():      # down or fled before the game was saved: so it stays
+			f.lie_down(Vector3(was[0], heights.height(was[0], was[1]), was[1]), was[2], was[3])
+		f.fell.connect(func(k: String):
+			_note(f, false)
+			foe_fell.emit(k))
 	return made
 
 signal foe_fell(key: String)
+
+## Those of the story's bands who are down or fled, kept in the save: band -> {which: [x, z, facing, fled]}.
+var fallen := {}
+
+func _note(f: Foe, fled: bool) -> void:
+	if f.group == "":
+		return
+	var band: Dictionary = fallen.get(f.group, {})
+	band[str(f.nth)] = [f.position.x, f.position.z, f.facing, fled]
+	fallen[f.group] = band
 
 ## The story turns a band against the hero.
 func make_hostile(group: String) -> void:
@@ -87,6 +103,7 @@ func make_hostile(group: String) -> void:
 func send_away(group: String) -> void:
 	for f in foes.duplicate():
 		if f is Foe and f.group == group and not f.is_down():
+			_note(f, true)
 			foes.erase(f)
 			turns.release(f.id)
 			f.queue_free()
@@ -105,12 +122,17 @@ func band_sees_hero(group: String) -> bool:
 			return true
 	return false
 
-## True while any foe has noticed the hero and is not down (the HUD shows the bars then).
+const FIGHT_WITHIN := 70.0      # a foe further off than this is no fight, however angry
+
+## True while any foe near the hero has noticed them and is not down (the HUD shows the bars then).
 func any_fighting() -> bool:
 	for f in foes:
-		if f.alerted and not f.is_down() and f.visible:
+		if f.alerted and not f.is_down() and f.visible and (hero == null or _far(f) < FIGHT_WITHIN):
 			return true
 	return false
+
+func _far(f: Node3D) -> float:
+	return Vector2(f.position.x - hero.position.x, f.position.z - hero.position.z).length()
 
 ## Allies who fight beside the hero (Nat at the Archet farm): wolves may go for them instead.
 ## Each is {node: Node3D, fighter: Fighter}. ally_hit(node, fell) tells the story.
@@ -184,6 +206,7 @@ func _physics_process(dt: float) -> void:
 	var hp := Vector2(hero.global_position.x, hero.global_position.z)
 	for f in foes.duplicate():
 		if f is Foe and f.fled_from(hp):
+			_note(f, true)
 			foes.erase(f)
 			turns.release(f.id)
 			f.queue_free()
@@ -198,18 +221,30 @@ func _physics_process(dt: float) -> void:
 				hero.on_received(gr)
 	# The hero's blade.
 	if hero.fighter.strike_ready():
+		Sounds.play("swing", hero.global_position + Vector3.UP * 1.3, 3.0 if hero.fighter.blow != Fighter.Blow.QUICK else 0.0)
 		var fwd := Vector2(-sin(hero.body_yaw), -cos(hero.body_yaw))
 		for f in foes:
 			if f.is_down() or not f.visible:
 				continue
-			if Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
-				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not f.alerted and hero.sneaking)
+			var mounted: bool = hero.riding
+			if Riding.strikes(hp, fwd, f.ground_pos()) if mounted else Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
+				var r: Dictionary = f.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage * (Riding.weight(hero.steed.speed) if mounted else 1.0), not f.alerted and hero.sneaking)
 				if r.attacker_staggers:
 					hero.on_staggered()
 				f.react(r)
 		for g in game:
-			if is_instance_valid(g) and not g.is_down() and Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3):
+			if is_instance_valid(g) and not g.is_down() and (Riding.strikes(hp, fwd, g.ground_pos()) if hero.riding else Fighter.in_arc(hp, fwd, g.ground_pos(), hero.fighter.reach + 0.3)):
 				g.react(g.fighter.receive(hero.fighter.blow, hero.fighter.weapon_damage, not g.alerted and hero.sneaking))
+	# The hero's horse, ridden at them.
+	if hero.riding and hero.steed.speed >= Riding.TRAMPLE:
+		var on := Vector2(-sin(hero.steed.facing), -cos(hero.steed.facing))
+		for f in foes:
+			if f.is_down() or not f.visible or not f.alerted or time - float(f.get_meta("ridden_down", -9.0)) < 2.0:
+				continue
+			if Riding.tramples(hp, on, f.ground_pos(), hero.steed.speed):
+				f.set_meta("ridden_down", time)
+				Sounds.play("hit_body", f.global_position + Vector3.UP)
+				f.react(f.fighter.receive(Fighter.Blow.POWER, Riding.TRAMPLES / Fighter.DAMAGE[Fighter.Blow.POWER]))
 	# The foes' blades.
 	for f in foes:
 		if f is Wolf:
@@ -227,7 +262,10 @@ func _physics_process(dt: float) -> void:
 					f.stagger()
 				hero.on_received(b)
 			continue
-		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
+		if not f.fighter.strike_ready():
+			continue
+		Sounds.play("swing", f.global_position + Vector3.UP * 1.3)
+		if Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
 			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()

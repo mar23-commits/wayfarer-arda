@@ -163,6 +163,25 @@ func setup(heights: HeightMap, the_hero: Hero, fights: FightDirector) -> void:
 			if _thieves_left <= 0:
 				_event("cleared", "pony_thieves"))
 	_make_camp()
+	_restore()
+
+## A saved tale taken up again: what happened before is not told or done over. (Everything else about
+## the land and its folk follows from the state by itself; test_a_saved_tale_goes_on checks it.)
+func _restore() -> void:
+	var b := Tale.beat(state)
+	_arrived = b >= Tale.HOBBITS
+	_raided = state.flags.has("inn_raided")
+	if b >= Tale.LEFT:
+		_leave_t = 0.0      # they have gone
+	_thieves_left = director.foes.filter(func(f): return f is Foe and f.group == "pony_thieves" and not f.is_down()).size()
+	if state.check({"quest": "ponies", "done": true}) or state.check({"quest": "ponies", "stage": "returned"}):
+		_stand_home()
+	elif state.check({"quest": "ponies", "stage": "lead"}):
+		_take_leads(hero)
+	if state.check({"quest": "archet_wolves", "stage": "search"}):
+		_clue("farm_wolves", "the dead wolves", _ground(_wolf_field() * 0.4 + (farm.pos as Vector2) * 0.6) + Vector3(0, 0.3, 0), "pickup", "archet_wolves")
+	if state.check({"quest": "spies", "done": false}):
+		_send_spy()
 
 static func _read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -179,6 +198,7 @@ func _place_person(id: String, story: Dictionary, parent: Node3D, at: Vector3, f
 	var p := Person.new()
 	p.model_path = info.model
 	p.tints = Townsfolk.to_tints(info.tints)
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # (moved every frame, not every tick)
 	parent.add_child(p)
 	p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 	p.global_position = at
@@ -196,17 +216,12 @@ func _place_person(id: String, story: Dictionary, parent: Node3D, at: Vector3, f
 	_people[id] = p
 	return p
 
-## Bill Ferny's house: the one nearest the South-gate. By day he leans in his doorway; after dark
-## he is down at the bottom of his garden with the squint-eyed southerner, talking low.
+## Bill Ferny's house: number 5 of the plan, the last house before the South-gate. By day he leans in
+## his doorway; after dark he is down at the bottom of his garden with the squint-eyed southerner,
+## talking low.
 func _place_ferny(story: Dictionary) -> void:
-	var gate := WorldLayout.south_gate()
-	var best := INF
 	for h: Dictionary in TownPlan.houses(hm):
-		if h.get("kind", "") in ["inn", "lodge"] or int(h.storeys) > 2:
-			continue
-		var d: float = (h.pos as Vector2).distance_to(gate)
-		if d < best:
-			best = d
+		if h.get("id", "") == "5":
 			ferny_house = h
 	if ferny_house.is_empty():
 		return
@@ -223,21 +238,10 @@ func _place_ferny(story: Dictionary) -> void:
 	_people["southerner"] = s2
 	_night_pair = [f2, s2]
 	# A thick hedge across the bottom of the garden: cover to crouch behind and listen.
-	var hedge := MeshInstance3D.new()
-	var hb := BoxMesh.new()
-	hb.size = Vector3(9.0, 1.7, 1.0)
-	hedge.mesh = hb
-	var leaf := StandardMaterial3D.new()
-	leaf.albedo_texture = load("res://assets/textures/leafy_grass/leafy_grass_diff.jpg")
-	leaf.albedo_color = Color(0.45, 0.6, 0.35)
-	leaf.uv1_triplanar = true
-	leaf.uv1_scale = Vector3.ONE * 0.8
-	leaf.roughness = 1.0
-	hedge.material_override = leaf
-	add_child(hedge)
-	var hp := _garden - fwd * 2.2
-	hedge.global_position = _ground(hp) + Vector3(0, 0.75, 0)
-	hedge.global_rotation.y = float(h.facing)
+	var hedge: Array = []
+	for i in 10:
+		hedge.append(_garden - fwd * 2.2 + right * (i - 4.5))
+	Hedge.grow(self, hm, hedge, 1.6, 1.2, 1418, "GardenHedge")
 
 ## Ponies off the Tether: a notice by the Pony's door, Brannock and his stable between the Pony
 ## and the South-gate with three clues round it, and the thieves' camp in the Chetwood with the
@@ -245,12 +249,13 @@ func _place_ferny(story: Dictionary) -> void:
 func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 	var fwd := Vector2(sin(inn.facing), cos(inn.facing))
 	var right := Vector2(cos(inn.facing), -sin(inn.facing))
-	var np := TownPlan.door_point(inn) + fwd * 1.4 + right * 2.6
+	var np := TownPlan.door_point(inn) + fwd * 1.5 - right * 2.4      # (the lamp stands on the other side)
 	var post := _prop(Vector3(0.14, 2.0, 0.14), "dark", _ground(np) + Vector3(0, 1.0, 0))
-	var board := _prop(Vector3(0.7, 0.5, 0.05), "notice", _ground(np) + Vector3(0, 1.55, 0.09))
+	var board := InnSign.board("notices", Vector2(0.8, 0.8), post.material_override)
+	add_child(board)
 	board.global_rotation.y = float(inn.facing)
 	post.global_rotation.y = float(inn.facing)
-	board.global_position = _ground(np + fwd * 0.09) + Vector3(0, 1.55, 0)
+	board.global_position = _ground(np + fwd * 0.1) + Vector3(0, 1.5, 0)
 	var read := Usable.new()
 	read.verb = "Read"
 	read.label = "the notice"
@@ -258,8 +263,7 @@ func _place_ponies(story: Dictionary, inn: Dictionary) -> void:
 	board.add_child(read)
 	read.on_use = func(_by): _talk("pony_notice")
 	# Brannock's stable: a shed open to the lane, on a free plot towards the South-gate.
-	var near := (inn.pos as Vector2).lerp(WorldLayout.south_gate(), 0.45)
-	stable = TownPlan.free_spot(hm, near, Vector2(6.0, 4.0), TownPlan.houses(hm))
+	stable = TownPlan.brannock_stable(hm)
 	if stable.is_empty():
 		return
 	var sf := Vector2(sin(stable.facing), cos(stable.facing))
@@ -376,8 +380,10 @@ func _place_canon(story: Dictionary, inn: Dictionary) -> void:
 	var door := TownPlan.door_point(inn) + fwd * 3.0
 	_inn_door = door
 	_leave_path.append(door)
-	for i in range(WorldLayout.WEST_GATE_INDEX + 2, WorldLayout.WEST_GATE_INDEX + 8):
-		_leave_path.append(WorldLayout.ROAD[i])
+	var from := WorldLayout.road_along(door)
+	var to := WorldLayout.road_along(WorldLayout.south_gate()) + 600.0
+	for i in range(1, int((to - from) / 15.0)):
+		_leave_path.append(WorldLayout.road_at(from + i * 15.0))
 
 var _inn_door := Vector2.INF
 var marsh: Midgewater
@@ -544,6 +550,9 @@ func _start_spies() -> void:
 	var asked := state.flags.has("gandalf_asked")
 	var why := "You promised the old man you would see where he goes." if asked else "Nob, sweeping the Pony's step, says the old man in grey rode off east before light, and that Ferny's squint-eyed lodger is packing to leave by the South-gate."
 	state.apply([{"msg": why}, {"quest": "spies", "stage": "follow"}])
+	_send_spy()
+
+func _send_spy() -> void:
 	var info: Dictionary = _story_info.get("southerner", {})
 	if info.is_empty():
 		return
@@ -558,7 +567,8 @@ func _start_spies() -> void:
 		else:
 			_talk("spy"))
 	_spy.reached_inn.connect(func() -> void:
-		state.apply([{"quest": "spies", "stage": "inn"}])
+		if not state.check({"quest": "spies", "stage": "inn"}):
+			state.apply([{"quest": "spies", "stage": "inn"}])
 		var u := Usable.new()
 		u.verb = "Talk to"
 		u.label = "The squint-eyed southerner"
@@ -578,6 +588,8 @@ func _start_spies() -> void:
 			state.apply([{"quest": "spies", "complete": "sign"}, {"msg": QuestBook.LETTER_TEXT}, {"msg": "You fold it again and put it back under the stone, just as it was."}])
 			r.queue_free()
 		state.apply([{"msg": "The southerner chalks something on the old hearthstone, tucks a paper under a loose stone, and walks off south without a backward look."}]))
+	if state.check({"quest": "spies", "stage": "inn"}):      # (a saved tale taken up again)
+		_spy.sit_at_inn()
 
 func _watch_spy() -> void:
 	if _spy == null or not is_instance_valid(_spy):
@@ -726,10 +738,9 @@ var _at_gate := false
 
 ## Where Ferny's friends sit on a log: by the Road east of the South-gate, toward the Chetwood.
 func _ferny_road() -> Vector2:
-	var a: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 6]
-	var b: Vector2 = WorldLayout.ROAD[WorldLayout.WEST_GATE_INDEX + 7]
-	var m := a.lerp(b, 0.5)
-	var n := (b - a).normalized()
+	var s := WorldLayout.road_along(WorldLayout.south_gate()) + 480.0
+	var m := WorldLayout.road_at(s)
+	var n := (WorldLayout.road_at(s + 4.0) - m).normalized()
 	return m + Vector2(n.y, -n.x) * 16.0
 
 ## Far down the Road west of the gate: a black horse that stands, and is gone.
@@ -755,6 +766,7 @@ func _leave(dt: float) -> void:
 			if p:
 				_leaving.append([p, -i * 2.2])
 		var bill := Pony.new()
+		bill.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(bill)
 		bill.setup(hm, _leave_path[0], 0.0, Color(0.55, 0.45, 0.38))
 		_leaving.append([bill, -ids.size() * 2.2 - 1.0])
@@ -874,6 +886,8 @@ func _v3(v: Vector2) -> Vector3:
 ## Something to look at for a quest (a clue): E looks, the quest hears of it, and it is gone. With
 ## `quest`, it only shows while that quest is searching.
 func _clue(key: String, label: String, at: Vector3, on := "pickup", quest := "", stage := "search") -> void:
+	if state.flags.has("looked_" + key):      # (before the game was saved)
+		return
 	var u := Usable.new()
 	u.verb = "Look at"
 	u.label = label
@@ -883,6 +897,7 @@ func _clue(key: String, label: String, at: Vector3, on := "pickup", quest := "",
 	if quest != "":
 		_search_clues.append([u, quest, stage])
 	u.on_use = func(_by) -> void:
+		state.flags["looked_" + key] = true
 		_event(on, key)
 		u.queue_free()
 
@@ -897,13 +912,33 @@ func _lead_ponies(by: Node3D) -> void:
 		if hud:
 			hud.say("Two ponies, a bay and a little grey, tied short. Someone in Bree must be missing them.")
 		return
+	_take_leads(by)
+	_event("lead", "ponies")
+
+func _take_leads(by: Node3D) -> void:
+	if ponies.is_empty():
+		return
 	(ponies[0] as Pony).leader = by
 	(ponies[1] as Pony).leader = ponies[0]
 	for p: Pony in ponies:
 		p.state = Pony.State.LED
-		for u in p.find_children("*", "Usable", false, false):
-			u.queue_free()
-	_event("lead", "ponies")
+		_no_lead(p)
+
+func _no_lead(p: Pony) -> void:
+	for u in p.find_children("*", "Usable", false, false):
+		u.queue_free()
+
+## Both ponies in their stalls in Brannock's stable.
+func _stand_home() -> void:
+	if ponies.is_empty() or stable.is_empty():
+		return
+	var sr := Vector2(cos(stable.facing), -sin(stable.facing))
+	for i in ponies.size():
+		var p: Pony = ponies[i]
+		_no_lead(p)
+		p.leader = null
+		p.state = Pony.State.HOME
+		p.setup(hm, stable.pos + sr * (-1.4 + i * 2.8), float(stable.facing) + PI, p.tint)
 
 func _ponies_home() -> void:
 	if ponies.is_empty() or stable.is_empty() or (ponies[0] as Pony).state != Pony.State.LED:
@@ -911,12 +946,7 @@ func _ponies_home() -> void:
 	var p0: Vector3 = (ponies[0] as Pony).global_position
 	if Vector2(p0.x, p0.z).distance_to(stable.pos) < 10.0:
 		_event("enter", "brannock_stable")
-		var sr := Vector2(cos(stable.facing), -sin(stable.facing))
-		for i in ponies.size():
-			var p: Pony = ponies[i]
-			p.state = Pony.State.HOME
-			var at: Vector2 = stable.pos + sr * (-1.4 + i * 2.8)
-			p.setup(hm, at, float(stable.facing) + PI)
+		_stand_home()
 
 var _prop_mats := {}
 ## A plain box prop (posts, boards, shed walls), solid if asked.
@@ -1043,7 +1073,7 @@ func _process(_dt: float) -> void:
 	if not state.talks.is_empty() and talk_page and not talk_page.is_open():
 		_talk(String(state.talks.pop_front()))
 	# What the story decided about Ulbert's band.
-	if state.flags.has("ulbert_hostile") and not _band_gone:
+	if state.flags.has("ulbert_hostile") and not _band_gone and _in_camp:
 		director.make_hostile("ulbert")
 	if not _band_gone and (state.flags.has("ulbert_spared") or state.flags.has("ulbert_bribed")) and not talk_page.is_open():
 		_band_gone = true
@@ -1051,6 +1081,9 @@ func _process(_dt: float) -> void:
 		if state.flags.has("ulbert_bribed") and _box:
 			_box.queue_free()
 			_box = null
+	if _box and (state.check({"quest": "chetwood_thieves", "stage": "have_box"}) or state.check({"quest": "chetwood_thieves", "done": true})):
+		_box.queue_free()      # bought, given up or carried off
+		_box = null
 	if hud:
 		for m in state.messages:
 			hud.say(m, 4.0)

@@ -17,7 +17,7 @@ func setup(heights: HeightMap) -> void:
 	th = TerrainHeight.new()
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.8, 0.78, 0.72))
 	_mats["old_stone"] = _tex_mat("stacked_stone_wall", 0.3, Color(0.66, 0.65, 0.6))
-	_mats["water"] = _water_mat()
+	_mats["water"] = WaterLook.material(WaterLook.Kind.RIVER)
 	_build_brandywine()
 	_build_the_water()
 	_build_bridge()
@@ -31,18 +31,10 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale
-	return m
-
-func _water_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.17, 0.21, 0.19, 0.86)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.15
-	m.roughness = 0.06
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 func _add(st: SurfaceTool, name_: String) -> void:
@@ -106,7 +98,7 @@ func _build_the_water() -> void:
 	cm.height = 0.02
 	cm.radial_segments = 48
 	pool.mesh = cm
-	pool.material_override = _mats["water"]
+	pool.material_override = WaterLook.material(WaterLook.Kind.POOL)
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pool.position = Vector3(WorldLayout.BYWATER_POOL.x, th.pool_level() - 0.15, WorldLayout.BYWATER_POOL.y)
 	pool.name = "BywaterPool"
@@ -125,34 +117,68 @@ func _build_bridge() -> void:
 ## The High Hay: a great hedge running south along Buckland's east side, tall and thick, with one
 ## gate where a path goes into the Old Forest. Unseen walls in it keep the hero to the gate.
 func _build_high_hay() -> void:
-	var hedge := SurfaceTool.new()
-	hedge.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+	var points: Array = []
 	var z := WorldLayout.BUCKLAND_Z.x
-	var wall_from := z
 	while z < WorldLayout.BUCKLAND_Z.y:
-		var x := WorldLayout.high_hay_x(z)
-		var in_gate := absf(z - HAY_GATE_Z) < HAY_GATE_HALF
-		if in_gate:
-			if wall_from < z - 0.5:
-				_wall(wall_from, z)
-			wall_from = HAY_GATE_Z + HAY_GATE_HALF
-			z += 1.1
-			continue
-		var y := hm.height(x, z)
-		for k in range(6):
-			var centre := Vector3(x + rng.randf_range(-1.4, 1.4), y + rng.randf_range(0.6, HAY_HEIGHT - 0.8), z + rng.randf_range(-0.6, 0.6))
-			var out := Vector3(1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(-0.2, 0.5), rng.randf_range(-0.4, 0.4)).normalized()
-			TreeFactory._card(hedge, rng, centre, rng.randf_range(1.4, 2.1), out)
+		if absf(z - HAY_GATE_Z) >= HAY_GATE_HALF:
+			points.append(Vector2(WorldLayout.high_hay_x(z), z))
 		z += 1.1
-	_wall(wall_from, WorldLayout.BUCKLAND_Z.y)
-	var m := MeshKit.finish(hedge)
-	m.surface_set_material(0, TreeFactory.hedge_material())
+	for line: Array in Hedge.lines(points):
+		Hedge.grow(self, hm, line, HAY_HEIGHT, 3.6, 11, "HighHay")
+	_wall(WorldLayout.BUCKLAND_Z.x, HAY_GATE_Z - HAY_GATE_HALF)
+	_wall(HAY_GATE_Z + HAY_GATE_HALF, WorldLayout.BUCKLAND_Z.y)
+	_build_hay_north()
+
+## The Hay's north end, from its corner to the river, and Buckland's gate in it: two stone posts, a
+## beam over them and the leaves standing open. Unseen walls keep the hero to the gate.
+func _build_hay_north() -> void:
+	var gate := FarmPlan.HAY_NORTH_GATE
+	for b: Dictionary in FarmPlan.hay_boxes():
+		var line: Array = []
+		var x: float = b.pos.x - b.size.x * 0.5
+		var end: float = b.pos.x + b.size.x * 0.5
+		var at := x
+		while at < end:
+			line.append(Vector2(at, gate.y))
+			at += 1.1
+		line.append(Vector2(end, gate.y))
+		Hedge.grow(self, hm, line, HAY_HEIGHT, FarmPlan.HAY_THICK, 13, "HighHayNorth")
+		while x < end:
+			var xn := minf(x + 16.0, end)
+			_unseen(Vector2(x, gate.y), Vector2(xn, gate.y))
+			x = xn
+	var oak := _tex_mat("oak_wood_planks", 0.6, Color(0.8, 0.72, 0.62))
+	var root := Node3D.new()
+	root.name = "BucklandGate"
+	root.position = Vector3(gate.x, hm.height(gate.x, gate.y), gate.y)
+	add_child(root)
+	const HALF := FarmPlan.HAY_NORTH_GAP - 0.5
+	for side: float in [-1.0, 1.0]:
+		_block(root, _mats["old_stone"], Vector3(side * HALF, 1.6, 0.0), Vector3(1.1, 4.4, 1.1))
+		var leaf := Node3D.new()      # hung on its post, swung in toward Buckland
+		leaf.position = Vector3(side * (HALF - 0.6), 0.15, 0.4)
+		leaf.rotation.y = side * 1.35
+		root.add_child(leaf)
+		_block(leaf, oak, Vector3(-side * 1.45, 1.3, 0.0), Vector3(2.9, 2.5, 0.12))
+		for y: float in [0.45, 2.1]:
+			_block(leaf, oak, Vector3(-side * 1.45, y, 0.09), Vector3(2.9, 0.2, 0.1))
+	_block(root, oak, Vector3(0.0, 3.95, 0.0), Vector3(HALF * 2.0 + 1.6, 0.35, 0.45))
+
+func _block(to: Node3D, mat: Material, at: Vector3, size: Vector3) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.name = "HighHay"
-	add_child(mi)
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = mat
+	mi.position = at
+	to.add_child(mi)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	body.add_child(cs)
+	mi.add_child(body)
 
 ## Unseen walls inside the Hay from z0 to z1, in short straight pieces along its line.
 func _wall(z0: float, z1: float) -> void:
@@ -161,14 +187,17 @@ func _wall(z0: float, z1: float) -> void:
 		var zn := minf(z + 16.0, z1)
 		var a := Vector2(WorldLayout.high_hay_x(z), z)
 		var b := Vector2(WorldLayout.high_hay_x(zn), zn)
-		var mid := (a + b) * 0.5
-		var body := StaticBody3D.new()
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(2.0, HAY_HEIGHT + 6.0, a.distance_to(b) + 0.6)
-		cs.shape = bs
-		body.add_child(cs)
-		body.position = Vector3(mid.x, hm.height(mid.x, mid.y) + HAY_HEIGHT * 0.5, mid.y)
-		body.rotation.y = atan2(b.x - a.x, b.y - a.y)
-		add_child(body)
+		_unseen(a, b)
 		z = zn
+
+func _unseen(a: Vector2, b: Vector2) -> void:
+	var mid := (a + b) * 0.5
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(2.0, HAY_HEIGHT + 6.0, a.distance_to(b) + 0.6)
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = Vector3(mid.x, hm.height(mid.x, mid.y) + HAY_HEIGHT * 0.5, mid.y)
+	body.rotation.y = atan2(b.x - a.x, b.y - a.y)
+	add_child(body)

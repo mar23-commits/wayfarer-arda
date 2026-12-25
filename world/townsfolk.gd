@@ -1,4 +1,5 @@
-## The people of Bree, placed and moved by core/townsfolk_plan.gd. Each is a Person (a realistic
+## A simple crowd (the Shire's hobbits), placed by a plan and moved by core/townsfolk_plan.gd; Bree-land's
+## people live whole days instead (world/town_life.gd). Each is a Person (a realistic
 ## MakeHuman model with motion capture) with its own colours from assets/people/townsfolk.json.
 class_name Townsfolk
 extends Node3D
@@ -45,13 +46,13 @@ static func to_tints(raw: Dictionary) -> Dictionary:
 		out[k] = Color(c[0], c[1], c[2])
 	return out
 
-## `list_path` and `made_plan` let the same crowd code serve another place (the Shire's hobbits:
-## assets/people/shirefolk.json placed by ShirePlan.folk_plan).
-func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MANIFEST, made_plan: Array = []) -> void:
+## `list_path`: who they are (assets/people/shirefolk.json); `made_plan`: ShirePlan.folk_plan.
+func setup(heights: HeightMap, the_hero: Node3D, list_path: String, made_plan: Array) -> void:
 	hm = heights
 	hero = the_hero
 	var list := read_list(list_path)
-	plan = TownsfolkPlan.with_hours(made_plan if not made_plan.is_empty() else TownsfolkPlan.plan(list, houses))
+	var nth := {}   # how many of each kind so far, so no two of a crowd share a name
+	plan = TownsfolkPlan.with_hours(made_plan)
 	for entry: Dictionary in plan:
 		var info: Dictionary = list[entry.person]
 		var p := Person.new()
@@ -60,7 +61,9 @@ func setup(heights: HeightMap, houses: Array, the_hero: Node3D, list_path := MAN
 		p.scale = Vector3.ONE * float(info.get("scale", 1.0))
 		add_child(p)
 		people.append(p)
-		_make_talkable(p, TalkBook.for_person(entry.person, String(info.get("kind", "man")), bool(info.get("female", false))))
+		var sort := [info.get("kind", "man"), info.get("female", false)]
+		nth[sort] = int(nth.get(sort, -1)) + 1
+		_make_talkable(p, TalkBook.for_person(nth[sort], String(sort[0]), bool(sort[1])))
 		if entry.mode == "stand":
 			var pos: Vector2 = entry.pos
 			p.position = Vector3(pos.x, hm.height(pos.x, pos.y), pos.y)

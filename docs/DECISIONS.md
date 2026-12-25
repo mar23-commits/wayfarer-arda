@@ -390,3 +390,155 @@ What was decided and why. Newest first.
     the Rangers needs `strider_trust` or the Ranger's Cache done (old choices matter again).
 - 23 Dec 2026: the Windows download is three zips (exe, main pck, people pck), unzipped into one
   folder, so every file stays under the shared folder's 500 MiB limit with room to grow.
+- 23 Dec 2026 (graphics): Marcus asked for better graphics and chose **people first**, before the land
+  and Bree. The light is fine as it is: only cheap changes there. He finds the grass too tall in
+  places and wants it lighter to run. His card: GTX 1080 Max-Q (laptop, 8 GB), so High is the level
+  to get right and Ultra already lags a little.
+- 23 Dec 2026 (faces): Marcus liked the new hair and clothes ("Nice. Carry on with the game"). Next
+  came the faces: more natural features for everyone, as a rule, while each person stays their own.
+  After that the look of the land, then Bree's houses.
+- 23 Dec 2026 (land): grass blades and the ground share one colour (`shaders/meadow.gdshaderinc`),
+  greener or yellower from place to place and with the season; both sides of blades and leaves are
+  lit alike. The near field is denser over a smaller circle, the far one sparser with broader
+  blades, and there are wild flowers from April to October, all within 1.7 million triangles
+  (a test holds it). The ground shader reads only the layers that show. The Road is grey-brown.
+  Tune with `tools/land_shot.gd` (the bare land in under a minute).
+- 23 Dec 2026 (houses): Marcus could not try the build yet and said "carry on with the game", so Bree's
+  houses came next, at a modest cost until he has measured High on his card. Decided while building:
+  - The stone wall and oak plank pictures themselves were recoloured (`tools/textures/recolour.py`),
+    so every wall and beam in the world is weathered stone and old oak, not brick red and orange.
+  - One mesh and the same few materials per settlement; each house's own shade, damp foot and moss
+    are vertex colours. Ridges sag, thatch has a cut ridge, gables are built of the wall's stuff.
+  - Ivy, weeds, barrels, crates and firewood are apart, drawn from near by and left out on Low.
+  - The Prancing Pony has a jettied timber top floor and a hood over its door.
+- 23 Dec 2026 (hedges): every hedge (Bree's, the High Hay, the bounds, the Bywater lane, Ferny's garden)
+  is grown by `world/hedge.gd`: a solid leafy body with sprays on it, in 40 m lengths, the sprays
+  drawn to 170 m. Bree's hedge can still be walked through, as before; the High Hay cannot.
+- 24 Dec 2026 (trees): Marcus saw leaves floating beside the trees and asked for saplings, young and old
+  trees if that is lighter to draw. Every leaf now hangs on a drawn twig and every twig is rooted on a
+  limb; trees have four ages (`TreeFactory.Age`), young at a wood's edge, old in its heart, lone field
+  trees mostly grown or old. The Chetwood's heart costs under half the triangles it did. Saplings can be
+  walked through and are not drawn far off.
+- 24 Dec 2026 (forest floor; the coordinator's go-ahead, easy to change): the woods' ground is fallen
+  leaves with patches of moss, twigs and thin grass (Poly Haven forest_leaves_03, forrest_ground_01), not
+  gravel. Ferns are a field round the camera like the grass, in drifts, only drawn near a wood; hazel
+  bushes are made in code. Scanned stones, stumps and logs are always thinned before use: the Chetwood's
+  heart had 3.7 million triangles of them and of bushes, and now has 0.14 million.
+- 24 Dec 2026 (towns): Marcus found Bree "a couple of houses randomly placed on a grass-field", gave plans
+  of eight towns to follow, scaled to the game, the largest to feel like those of Kingdom Come 2 and The
+  Witcher 3. Bree first. Checked against the books: the plans agree with them. Decided while building:
+  - Bree is built at the plan's full size, with the book's "some hundred stone houses" (125) rather than a
+    city's number: it feels large by its size, its full rows along the streets, sheds, yards, walls,
+    gardens and orchards.
+  - The Road is graded through the town and every house stands on ground levelled for it; the Pony's yard
+    is cut into the hill, as the book has it.
+  - Bree's hedge is solid now: one goes in and out by the gates (or over the open hill side, as drawn).
+  - Archet, Staddle, Combe, the Forsaken Inn and two camps moved a little to make room.
+  - 28 people are about in Bree by day (the 12 models in each other's clothes), on the lanes too.
+  - Staddle, Combe and Archet are drawn together to 0.6 of the plans' length, because the villages lie nearer
+    each other in the game; houses, plots and lanes keep their true size, so the rows are as close as drawn.
+    Archet has 60 timber houses, Combe 40 of stone and thatch, Staddle 65 hobbit-holes and the plan's five cottages.
+  - Staddle has some more cottages round its green (`round_green`), which the plan leaves open: the green was a bare field.
+  - Archet's palisade is on the plan but in no book, and the plan says to ask: left out until Marcus says.
+  - Combe's lane to the Road, and the lanes from Staddle to Combe and from Archet to the Greenway, are ours.
+- 24 Dec 2026 (light woods): trees are drawn in three ways (`world/flora.gd`): whole within 95 m, lighter
+  to 520 m, a trunk and a few sprays beyond, with shadows always from a lighter tree. Deep in the Chetwood
+  a view went from 47 to 9 million triangles and looks the same. The cells round the camera are drawn in
+  64 m tiles, made as one comes near. `Scatter.cell` asks its slow questions last: the land is planted
+  several times faster, with every tree where it was.
+
+## 24 December 2026 (living towns)
+- Marcus: Bree, Staddle, Combe and Archet look good; build the rest. "Make sure the cities doesn't seem empty. NPCs should have a schedule and be seen doing different things."
+- Everyone has a home, a trade near it, a meal at noon, an evening (the inn, a bench, a talk) and a bed. The days are worked out ahead (baked), walks and all, so playing costs little: only those within 170 m are there in the flesh.
+- The moves of work are made in code over each person's own idle and walk (no new captures, no new model files, so the people pack is unchanged). They must pass the same joint rules as all moves.
+- Outdoor evenings end by about eight: it is dark by seven in the story's autumn.
+
+## 24 December 2026 (Hobbiton, Bywater, Michel Delving)
+- Drawn together to 0.62 of the plans; the half mile of fields between Hobbiton and Bywater is left out.
+- Bagshot Row is three holes, as the plan has it (it was four). The Old Grange, the new mill, the seed shed and Farmer Cotton's
+  stand at fixed places so the tale of the Scouring still fits.
+- The plan asks whether the Mathom-house is a hall or a hole: built as a long timber hall until Marcus says otherwise.
+- Hobbit houses have round windows, and the Shire's gardens and fields have hedges where Bree-land has walls and rails.
+
+## 24 December 2026 (Buckland)
+- Buckland was 190 m wide, too narrow for the plan, so the High Hay and the Old Forest's edge moved 200 m east (the Forest is a little
+  narrower for it). The plan is drawn together to 0.28 from west to east and 0.62 from north to south.
+- Brandy Hall is a front of 88 m (the plan's is 300) with its three doors, 100 windows in three rows that step back up the hill, and gardens open to the river.
+- Crickhollow moved to a lane of its own by the Hay, east of the road.
+- Nobody is given work, a garden or a home that no way leads to; the old folk choose their benches first.
+
+## 24 December 2026 (Rivendell)
+- The plan's river runs east to west; the game's valley runs north to south, so the plan is turned with the house, which still looks
+  over the river. Drawn together to 0.62.
+- The house stands 12 m above the river (it was 7) on a longer shelf. The great hall with its porch is as it was, because the tale's
+  scenes are set there; ranges, wings, a second porch, stables, a smithy, a guest-house and a store stand round it.
+- The winding path comes down the western side from the moor in seven turns. The way along the valley's floor from the Ford stays.
+- 24 Elves live there by day and night. They smoke no pipes, and go by one (made-up) name.
+
+## 24 December 2026 (between the towns)
+- Ten lone farms on tracks off the Road, three hay barns, a shepherd's hut on the White Downs and a charcoal-burner's hut in the
+  Chetwood stand where a search found level, open land. Hobbits keep those of the Shire.
+- Frogmorton, Stock, Tuckborough and Bamfurlong have no plan of Marcus's: their cottages stay where the tale has them, and lanes,
+  gardens, barns and fields were laid round them.
+- The Bridge Inn is pulled down while the Chief's Men hold the Shire, and stands again when it is put right, as in the book.
+- Hens, dogs, cats, sheep and cows live in the towns and on the farms, but not in Rivendell. They are made only near the player.
+- No children yet: the people models are grown folk, and shrunk ones would look wrong. (Later the same day: made as true children, see below.)
+- The High Hay runs on from its north corner to the Brandywine, 5.5 m high, so Buckland is entered from the north only by its gate.
+- No table, stall, bench or anvil stands in a street of any town, and the great Road counts as a street where it passes one.
+
+## 24 December 2026 (birds, wild animals, yards and children)
+- Marcus: birds in the sky and about the wilds, more kinds of wild animals, and more life and detail in the towns.
+- Birds follow the season: swallows from April to September, geese and starling flocks from September to March; owls by night only.
+- The small beasts keep to their own country and hours. Hedgehogs, squirrels, badgers and otters are not hunted and give nothing.
+- Children are true children's bodies (MakeHuman's own age setting), two of Men and two hobbits, in other clothes for more of them.
+  At most 14 in a town, always in company, home before dark. They cannot be fought.
+- Things by the houses never stand in a doorway, a street or a garden bed. The towns have a lamp every 34 m where people live, villages half as many.
+- Rivendell has no farm gear, street lamps, farm animals or children.
+
+## 25 December 2026 (natural people, filled plots, insides, weather)
+- Marcus: nobody may look unnatural (the man with the sack, the hero's stance and swaying); small paths to every house and farm;
+  the plots by the houses filled with what they would have; after that, eight hours of what the game needs most.
+- Standing and walking are steadied for everyone by one rule (`world/steady.gd`), cloaks and skirts hang from the shoulders and the
+  knee, and arms bend only as arms do. New people must be put through `cloak_drape.py` and
+  `cloak_weights.py` after they are built.
+- Every house, hobbit-hole and farm with folk in it can be entered, by a door into a separate inside. Barred from 22 to 6; an empty one
+  is locked. The folk in the room are those who are at home at that hour.
+- The six inns besides the Pony have a common room, a keeper and the evening's guests, and are open till midnight. In the year of the
+  Chief's Rules the Shire's inns have no guests, and from the homecoming until the spring of 3020 they are nailed up. The tale's
+  landlord of the Green Dragon stands behind his bar when one goes in.
+- Weather follows the book on the tale's own days and the season on others. It is for looking at: it changes only shooting (rain and mist
+  make every arrow stray), and those without work go indoors from the rain.
+- The HUD and pages keep the same share of the view on every screen (`HudLook.scale_for`), drawn for 1080 lines.
+- Every picture is packed for the graphics card with smaller copies (a test checks it).
+- **Saves** (`core/save_game.gd`, `world/save_keeper.gd`): JSON with a version; `up_to_date` is where old saves are brought forward, so a
+  change to what a save holds needs a step there. Each journey has two, one the game writes (every three minutes, soon after a quest
+  moves, on leaving) and one by hand. Never in a fight or a talk; saved inside a house, one is put on its doorstep. The world is always
+  built from the state, never from the save's own picture of it, so a new event in the tale must be able to start from its flags alone
+  (`Story._restore` holds the few that cannot). Going to another tale starts the game anew: two lands at once do not fit in memory.
+- **The map** (M, `world/map_page.gd`): our own land painted by our own tool (`tools/map`), bare where the hero has not been. One goes back
+  on foot, or in the saddle, to places already found, to the very spot where they were found, and the walk's hours pass; the tale's
+  date waits as always. No food is asked for yet. Towns not yet seen show as a "?".
+- **After a fall** the hero wakes eight hours later, a little hurt, by the nearest place with folk that they know (it was the start of
+  the game, wherever they fell). Nothing is lost.
+- **Riding**: a cob from Brannock for 30 pennies. E mounts and gets down, V whistles, W canters, Shift gallops, Ctrl holds it to a walk.
+  Fighting from the saddle: see below. Saddle, cloth and headstall are cut from the horse's own mesh (`world/saddle.gd`).
+- **Deep water** turned the hero back at the chest at first; now they swim (see Swimming below).
+- **Horses' tails and riders' cloaks** (25 Dec 2026): `world/tail_carriage.gd` lets every horse's tail down from its model's arch; A rider's cloak lies over the horse's back as cloth (`world/outfit.gd`). A whistled horse stops within `Riding.WAITS`/`NEAR`, and E mounts it from there without turning the view to it (`Usable.cone`).
+- **The first page's picture** is our own: the Prancing Pony at sunset, taken with `tools/land_shot.gd` (160,60 looking 60,-10, 17:24).
+- **Hints, not a manual** (25 Dec 2026): `core/hints.gd` holds each hint, the facts it waits for and when it is learnt; `world/hint_card.gd` shows it at the left. Kept with the player's settings, not the save. All the keys are on the page H opens (and the menu's Keys). Esc opens the menu at once.
+- **Dusk and night**: an afterglow after sunset, stars first when the sun is 5 degrees down, all of them in full dark; the ground always has a little light (`world/sky_rig.gd`), tested for every half hour.
+- **From the saddle** (25 Dec 2026): sword only, one quick blow to either side (2.5 m, not over the tail), up to 1.9 times as heavy at a gallop; a horse at 6 m/s or more knocks alerted foes down. `world/seated_legs.gd` holds hips and legs in the saddle through any standing move. The bow needs both hands on foot.
+- **Dry ground has almost no sheen** (`shaders/terrain.gdshader`): 0.03 on turf, 0.1 on bare earth; only wet ground shines.
+- **People make room** (25 Dec 2026): anyone on foot steps to the side for the hero and for the horse (`Crowd.aside`), and the hero is led round those who sit or work (`Crowd.clear_of`), so nobody is walked through.
+- **The main streets are never empty by day**: a trade "passer" (`DayPlan._passing`) walks end to end of the longest street with a basket, a sack, a tool or empty hands.
+- **When you fall** the view comes down and looks at you where you lie, in first person as well (`Hero.FALLEN_*`).
+- Nothing on a person is unshaded: the bowstring is a thin cord that takes the light, so it does not glow by night.
+- **The fallen lie on the ground** (`world/lying.gd`): the falling move carries the hips a foot too low, so the whole body is lifted until its lowest part rests, and turned flat to the slope underfoot. For the hero, foes and friends alike.
+- **A town is under way when you come to it**: after a load, a sleep or the map, people are set anywhere on their round, walks included (`TownLife._settle`), not all at their stops.
+- **Swimming** (25 Dec 2026, asked for by Marcus): over the neck the hero swims (`core/waters.gd` rules, `world/swimming.gd` body, rings, splashes). W swims, Shift swims harder; it costs Breath, lying still wins it back, and only swimming on with none left drowns you. Hands are free: no blows, bow or arts in the water. Foes and wolves stop at the edge. The strokes are our own moves in `world/work_moves.gd` ("swim", "tread"). Swimming the Brandywine is a fourth way past the Chief's gate on the Bridge.
+- **Thunder** (25 Dec 2026, asked for by Marcus): a new weather, "storm", in the hot months now and then, some in autumn, hardly any in winter, and never on a day the tale tells of. `world/thunder.gd`: flashes light cloud and land, bolts reach the ground, the thunder follows by the distance (340 m a second). At most two gentle flickers a stroke and at least five seconds between strokes. Y changes the weather by hand, for trying things out.
+- **A sheathed sword** hangs with its point behind the leg (it stuck out in front).
+- **Your own hero** (25 Dec 2026, asked for by Marcus): made at the start of every new tale, and changed later from the menu. For now a man or a woman of the race of Men; hobbits, dwarves and elves would come later. What is made is looks only: it changes no strength, speed or talk. All sliders at rest are the hero as modelled. Skins are those of the game's grown people, never a child's.
+- **Loose clothes are real cloth** (25 Dec 2026): no point of a skirt or cloak may be inside a limb, for anyone, in any move. It is worked out beside the game and only near the camera.
+- **Hair and soft bodies** (25 Dec 2026): long hair, braids and tails swing and lie on the back. Loose long hair goes with a cloak cut without a hood. Grown women's chests move a little (at most 2 cm, `Sway.MOST`), always clothed; children and men not at all.
+- **Graphics settings** (25 Dec 2026, asked for by Marcus): four presets, and a choice of one's own for each of 25 parts (`docs/GRAPHICS.md`). Ray tracing, motion blur, film grain, vignette and chromatic aberration are off until chosen. AgX stays the tone curve, ACES is a choice. No true planar reflections: the water follows rays across the screen and shows the sky where they leave it.

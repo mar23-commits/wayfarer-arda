@@ -27,7 +27,7 @@ func setup(heights: HeightMap, the_story: Story) -> void:
 	hm = heights
 	story = the_story
 	_mats["stone"] = _tex_mat("stacked_stone_wall", 0.35, Color(0.72, 0.73, 0.72))   # weathered grey
-	_mats["dressed"] = _tex_mat("stacked_stone_wall", 0.5, Color(0.9, 0.9, 0.88))
+	_mats["dressed"] = _tex_mat("dressed_stone", 0.5, Color(0.72, 0.73, 0.7))
 	_mats["wood"] = _tex_mat("oak_wood_planks", 0.5, Color(0.52, 0.43, 0.34))
 	_mats["bark"] = _tex_mat("pine_bark", 0.6, Color(0.7, 0.62, 0.52))
 	_mats["thatch"] = Roofing.thatch()
@@ -88,6 +88,7 @@ func _tex_mat(n: String, scale: float, tint: Color) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * scale

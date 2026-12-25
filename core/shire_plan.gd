@@ -8,17 +8,17 @@ class_name ShirePlan
 extends RefCounted
 
 const VILLAGES := {
-	"hobbiton": {"name": "Hobbiton", "centre": WorldLayout.HOBBITON, "radius": 60.0, "cottages": 6, "seed": 4101},
-	"bywater": {"name": "Bywater", "centre": WorldLayout.BYWATER, "radius": 55.0, "cottages": 7, "seed": 4102},
+	"hobbiton": {"name": "Hobbiton", "centre": WorldLayout.HOBBITON, "radius": 60.0, "cottages": 0, "seed": 4101},
+	"bywater": {"name": "Bywater", "centre": WorldLayout.BYWATER, "radius": 55.0, "cottages": 0, "seed": 4102},
 	"frogmorton": {"name": "Frogmorton", "centre": WorldLayout.FROGMORTON, "radius": 45.0, "cottages": 5, "seed": 4103},
-	"michel_delving": {"name": "Michel Delving", "centre": WorldLayout.MICHEL_DELVING, "radius": 70.0, "cottages": 6, "seed": 4104},
-	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL + Vector2(70.0, 110.0), "radius": 50.0, "cottages": 6, "seed": 4105},
+	"michel_delving": {"name": "Michel Delving", "centre": WorldLayout.MICHEL_DELVING, "radius": 70.0, "cottages": 0, "seed": 4104},
+	"bucklebury": {"name": "Bucklebury", "centre": WorldLayout.BRANDY_HALL + Vector2(74.0, 142.0), "radius": 70.0, "cottages": 0, "seed": 4105},
 	# Stock, on the west bank north of the ferry; Farmer Maggot's Bamfurlong in the Marish; the
 	# house at Crickhollow in a quiet lane of Buckland; Tuckborough and the Great Smials, the
 	# Tooks' great warren, in the Green Hill Country.
 	"stock": {"name": "Stock", "centre": Vector2(-1690.0, 520.0), "radius": 40.0, "cottages": 5, "seed": 4106},
 	"bamfurlong": {"name": "Bamfurlong", "centre": Vector2(-1800.0, 730.0), "radius": 28.0, "cottages": 3, "seed": 4107},
-	"crickhollow": {"name": "Crickhollow", "centre": Vector2(-1445.0, 500.0), "radius": 12.0, "cottages": 1, "seed": 4108},
+	"crickhollow": {"name": "Crickhollow", "centre": Vector2(-1230.0, 505.0), "radius": 12.0, "cottages": 1, "seed": 4108},
 	"tuckborough": {"name": "Tuckborough", "centre": Vector2(-2560.0, 600.0), "radius": 55.0, "cottages": 5, "seed": 4109},
 }
 
@@ -29,7 +29,7 @@ const CLEAR := 1.7               # trees keep this many radii from a village's c
 
 ## Bag End: dug into the Hill's south side near the top, looking south over the Water.
 static func bag_end() -> Vector2:
-	return WorldLayout.HOBBITON_HILL + Vector2(0.0, WorldLayout.HOBBITON_HILL_RADIUS * 0.42)
+	return WorldLayout.BAG_END
 
 ## Whether the Party Tree still stands at a beat of the tale: the Chief's Men cut it down the summer
 ## Bagshot Row is emptied (the hobbits find it lying dead when they come home); a young mallorn
@@ -52,15 +52,19 @@ static func bag_end_huts() -> Array:
 static func bag_end_spoiled(beat: int) -> bool:
 	return beat >= Tale.ROW and beat < Tale.NEW_ROW
 
-## The Party Field beside Bag End, with the great tree in it.
+## The Party Field below Bag End, west of the lane, with the great tree in it.
 static func party_tree() -> Vector2:
-	return bag_end() + Vector2(-62.0, 30.0)
+	return VillagePlan.PARTY_TREE
 
+## Brandy Hall has about a hundred windows, in three rows.
+const BRANDY_WINDOWS := 100
+## Its front steps up the hill: [width, height] of the stonework at each row, and how many windows in it.
+const BRANDY_TIERS := [[88.0, 2.95, 44], [62.0, 5.35, 36], [34.0, 7.8, 20]]
 ## Buck Hill: Brandy Hall's hill, just east of the Hall's front, which looks west to the river.
-const BUCK_HILL_HEIGHT := 14.0
-const BUCK_HILL_RADIUS := 70.0
+const BUCK_HILL_HEIGHT := 17.0
+const BUCK_HILL_RADII := Vector2(66.0, 125.0)
 static func buck_hill() -> Vector2:
-	return WorldLayout.BRANDY_HALL + Vector2(34.0, 0.0)
+	return WorldLayout.BRANDY_HALL + Vector2(54.0, 0.0)
 
 ## The Bucklebury Ferry: a raft on a rope across the Brandywine below the Hall.
 static func ferry_z() -> float:
@@ -78,57 +82,45 @@ static func ferry_west() -> Vector2:
 ## Each is dug into rising ground: its door looks down the slope, away from the bank behind it.
 static func holes() -> Array:
 	var out: Array = []
-	# Bag End: the finest, a round green door with a brass knob in the middle.
-	out.append({"pos": bag_end(), "facing": 0.0, "width": 9.0, "door": Color(0.2, 0.42, 0.22), "kind": "bag_end", "doors": 1, "windows": 4, "village": "hobbiton"})
-	# Bagshot Row: humbler holes lower down the Hill's south side.
-	for k in 4:
-		var p := WorldLayout.HOBBITON_HILL + Vector2(-48.0 + k * 30.0, WorldLayout.HOBBITON_HILL_RADIUS * 0.68 + absf(k - 1.5) * 4.0)
-		out.append({"pos": p, "facing": (k - 1.5) * 0.12, "width": 6.0, "door": [Color(0.6, 0.18, 0.14), Color(0.75, 0.6, 0.2), Color(0.2, 0.3, 0.5), Color(0.45, 0.3, 0.2)][k], "kind": "hole", "doors": 1, "windows": 2, "village": "hobbiton"})
-	# Michel Delving: holes along the foot of the White Downs, and the Town Hole, the largest.
-	var md := WorldLayout.MICHEL_DELVING
-	out.append({"pos": md + Vector2(0.0, -70.0), "facing": 0.0, "width": 14.0, "door": Color(0.5, 0.36, 0.2), "kind": "town_hole", "doors": 2, "windows": 3, "village": "michel_delving"})
-	var md_cols := [Color(0.25, 0.4, 0.25), Color(0.6, 0.2, 0.15), Color(0.7, 0.58, 0.25), Color(0.3, 0.35, 0.55), Color(0.5, 0.3, 0.2), Color(0.2, 0.45, 0.45)]
-	for k in 6:
-		var side := -1.0 if k % 2 == 0 else 1.0
-		var p := md + Vector2(side * (26.0 + (k / 2) * 22.0), -58.0 - (k / 2) * 6.0)
-		out.append({"pos": p, "facing": -side * 0.15, "width": 6.5, "door": md_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "michel_delving"})
-	# Bywater and Frogmorton: a few holes in banks at the edge of each.
-	for v: Array in [["bywater", Vector2(-40.0, 52.0), 2.6], ["bywater", Vector2(48.0, 46.0), -2.9], ["bywater", Vector2(-58.0, -10.0), 1.6],
+	# Frogmorton: a couple of holes in banks at its edge.
+	for v: Array in [
 			["frogmorton", Vector2(-40.0, 40.0), 2.8], ["frogmorton", Vector2(42.0, -34.0), -0.4]]:
 		var c: Vector2 = VILLAGES[v[0]].centre
 		out.append({"pos": c + (v[1] as Vector2), "facing": float(v[2]), "width": 6.0, "door": Color(0.55, 0.4, 0.22), "kind": "hole", "doors": 1, "windows": 2, "village": v[0]})
 	# Brandy Hall: a great warren under Buck Hill, three front doors and many round windows in
 	# two rows, looking west over the river.
-	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 34.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": 16, "village": "bucklebury"})
+	out.append({"pos": WorldLayout.BRANDY_HALL, "facing": -PI * 0.5, "width": 100.0, "cut": 14.0, "door": Color(0.45, 0.3, 0.18), "kind": "brandy_hall", "doors": 3, "windows": BRANDY_WINDOWS, "village": "bucklebury"})
 	# The Great Smials: dug into the hillside above Tuckborough, looking south.
 	out.append({"pos": VILLAGES.tuckborough.centre + Vector2(0.0, -62.0), "facing": 0.0, "width": 30.0, "door": Color(0.3, 0.4, 0.22), "kind": "great_smials", "doors": 3, "windows": 12, "village": "tuckborough"})
-	# Staddle, out in Bree-land: most of Bree-land's hobbits live here, and the older families in
-	# holes dug into the hill's slope above the village's cottages, looking down over them.
-	var st: Vector2 = VillagePlan.VILLAGES.staddle.centre
-	var st_cols := [Color(0.35, 0.45, 0.25), Color(0.65, 0.5, 0.2), Color(0.55, 0.22, 0.16), Color(0.3, 0.38, 0.5)]
-	for k in STADDLE_HOLES.size():
-		var p: Vector2 = st + STADDLE_HOLES[k]
-		var to := st - p
-		out.append({"pos": p, "facing": atan2(to.x, to.y), "width": 6.0, "door": st_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "staddle"})
+	# The rows laid out from the plans (VillagePlan.holes): Bag End, Bagshot Row and the holes round
+	# the Hill at Hobbiton; those over Bywater's Pool; Staddle, where most of Bree-land's hobbits
+	# live; and a few in the west bank of Combe's dale. Only Bag End has the green door with its
+	# brass knob in the very middle.
+	var st_cols := [Color(0.35, 0.45, 0.25), Color(0.65, 0.5, 0.2), Color(0.55, 0.22, 0.16), Color(0.3, 0.38, 0.5), Color(0.25, 0.42, 0.4), Color(0.6, 0.42, 0.24), Color(0.78, 0.68, 0.4)]
+	var k_ := 0
+	for h: Dictionary in VillagePlan.holes():
+		var great: bool = h.id == "5" or h.kind == "bag_end"      # the Underhills' smial too: wider, with a row of windows
+		if h.kind == "town_hole":      # the Mayor's: the largest in Michel Delving, at the head of its street
+			out.append({"pos": h.pos, "facing": h.facing, "width": h.width, "door": Color(0.5, 0.36, 0.2), "kind": h.kind, "doors": 2, "windows": 7, "village": h.village, "id": h.id, "cut": 5.0})
+			continue
+		out.append({"pos": h.pos, "facing": h.facing, "width": h.width, "door": Color(0.2, 0.42, 0.22) if h.kind == "bag_end" else st_cols[(k_ * 5) % st_cols.size()], "kind": h.kind, "doors": 1, "windows": 4 if great else 2, "village": h.village, "id": h.id, "cut": 5.0})
+		k_ += 1
 	# Bree: the hobbits of Bree itself live up the hill above the Big Folk's houses, in holes
 	# looking west down the slope.
 	var br_cols := [Color(0.6, 0.45, 0.2), Color(0.25, 0.4, 0.3), Color(0.5, 0.2, 0.18), Color(0.35, 0.35, 0.5), Color(0.55, 0.5, 0.25)]
-	for k in BREE_HOLES.size():
-		var v: Array = BREE_HOLES[k]
-		out.append({"pos": v[0], "facing": float(v[1]), "width": 6.0, "door": br_cols[k], "kind": "hole", "doors": 1, "windows": 2, "village": "bree"})
+	for k in BreeSketch.HOLES.size():
+		var door: Vector2 = WorldLayout.BREE + BreeSketch.HOLES[k]
+		var away := (door - WorldLayout.HILL_TOP).normalized()
+		out.append({"pos": door - away * BREE_HOLE_BACK, "facing": atan2(away.x, away.y), "width": 6.0, "door": br_cols[k % br_cols.size()], "kind": "hole", "doors": 1, "windows": 2, "village": "bree"})
 	return out
 
-## Bree's holes: [pos, facing], high on the hill's slope inside the dike, clear of the houses.
-const BREE_HOLES := [[Vector2(112.0, -155.0), -1.6], [Vector2(160.0, -82.0), -1.0], [Vector2(176.0, -98.0), -1.0],
-	[Vector2(194.0, -86.0), -0.6], [Vector2(204.0, -52.0), -0.85]]
+## Bree's holes stand along the path the plan draws above Upper Lane, this far back into the hill.
+const BREE_HOLE_BACK := 5.5
 
-## Staddle's holes, from the village's middle: up the slope to its north-west (the hill rises that way).
-const STADDLE_HOLES := [Vector2(-38.0, -38.0), Vector2(-20.0, -52.0), Vector2(2.0, -56.0), Vector2(23.0, -50.0)]
-
-## Where the land is dug for holes: the Shire, Buckland, Bree and Staddle's slope in Bree-land.
+## Where the land is dug for holes: the Shire, Buckland, Bree, Staddle's slope and Combe's west bank.
 static func dug_land(p: Vector2) -> bool:
 	return WorldLayout.shire(p) > 0.0 or WorldLayout.in_buckland(p) or WorldLayout.town_ellipse(p) < 1.0 \
-		or p.distance_to(VillagePlan.VILLAGES.staddle.centre) < 150.0
+		or VillagePlan.village_at(p) in ["staddle", "combe"]
 
 ## A hole's size, shared by the land (core/terrain_height.gd digs the bank and yard) and the
 ## drawing (world/shire.gd): half-widths rx (across) and rz (back), the face's height ry above the
@@ -138,7 +130,7 @@ const HOOD := 4.0     # metres the turfed hood over a hole's face reaches back i
 static func hole_shape(h: Dictionary) -> Dictionary:
 	var w := float(h.width)
 	var big := ShirePlan.is_big(h)
-	var ry := 6.6 if h.kind in ["brandy_hall", "great_smials"] else (3.9 if big else 3.0)
+	var ry := 10.5 if h.kind == "brandy_hall" else 6.6 if h.kind == "great_smials" else (3.9 if big else 3.0)
 	return {"rx": w * 0.62, "rz": w * (0.55 if big else 0.95), "ry": ry, "bank": ry + 0.25,
 		"yard": 9.0 if big else 5.0, "yard_half": w * 0.62 + 1.5}
 
@@ -153,10 +145,13 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 	var rx: float = sh.rx
 	var ry: float = sh.ry
 	var big := is_big(h)
-	var two_rows: bool = h.kind in ["brandy_hall", "great_smials"]
-	var front_w := minf(float(h.width) * 0.86, rx * 1.5)
-	var front_h := minf(2.7, ry - 0.3) if not big else (5.1 if two_rows else ry * 0.62)
-	var door_r := 1.05 if h.kind == "bag_end" else 0.95
+	var rows: int = {"brandy_hall": 3, "great_smials": 2}.get(h.kind, 1)
+	var tiers: Array = BRANDY_TIERS if h.kind == "brandy_hall" else []
+	var front_w: float = tiers[0][0] if not tiers.is_empty() else minf(float(h.width) * 0.86, rx * 1.5)
+	var front_h := minf(2.7, ry - 0.3) if not big else (0.3 + 2.4 * rows if rows > 1 else ry * 0.62)
+	if not tiers.is_empty():
+		front_h = tiers[-1][1]
+	var door_r := 1.05 if h.kind == "bag_end" else 1.2 if h.kind == "brandy_hall" else 0.95
 	var n_doors := int(h.doors)
 	var doors: Array = []
 	for k in n_doors:
@@ -164,7 +159,6 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 		var spread := minf(front_w * (0.4 if n_doors == 2 else 0.32), front_w * 0.5 - (door_r + 0.5) - 0.3)
 		doors.append(0.0 if n_doors == 1 else lerpf(-spread, spread, float(k) / (n_doors - 1)))
 	var windows: Array = []
-	var rows := 2 if two_rows else 1
 	var per := int(ceil(float(int(h.windows)) / rows))
 	var ring := door_r + (0.5 if big else 0.6)    # the stone ring round each door
 	for row in rows:
@@ -179,7 +173,9 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 			continue
 		# A great front: the stretches of wall between the doors' rings (on the door row), the
 		# windows shared out over them by their length and spaced evenly along each.
-		var half := minf(front_w * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
+		if not tiers.is_empty():
+			per = tiers[row][2]
+		var half := minf(float(tiers[row][0] if not tiers.is_empty() else front_w) * 0.5, (rx - WINDOW_R) * sqrt(maxf(0.0, 1.0 - pow((y + WINDOW_R) / ry, 2.0)))) - WINDOW_R - 0.3
 		var cuts: Array = [[-half, half]]
 		for dx: float in doors:
 			var reach := sqrt(maxf(0.0, pow(ring + WINDOW_R + 0.15, 2.0) - pow(y - (door_r + 0.05), 2.0)))
@@ -208,12 +204,21 @@ static func hole_layout(h: Dictionary) -> Dictionary:
 			for k in n:
 				var x := lerpf(float(c[0]), float(c[1]), 0.5) if n == 1 else lerpf(float(c[0]), float(c[1]), float(k) / (n - 1))
 				windows.append(Vector2(x, y))
-	return {"front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
+	return {"tiers": tiers if not tiers.is_empty() else [[front_w, front_h]], "front_w": front_w, "front_h": front_h, "door_r": door_r, "doors": doors, "windows": windows}
 
 ## The cottages (same dicts as TownPlan.houses): long, low and thatched, smaller than Men's; each
 ## village's inn (the Green Dragon at Bywater, the Floating Log at Frogmorton) and Hobbiton's mill.
 const CRICKHOLLOW_SIZE := Vector2(13.0, 7.5)
-static func cottages(hm: HeightMap, id: String) -> Array:
+## (Their ground is levelled for them, core/terrain_height.gd, so they need no look at the land.)
+static var _cottages := {}
+static func cottages(_hm: HeightMap, id: String) -> Array:
+	if VillagePlan.VILLAGES.has(id):      # laid out from Marcus's plans
+		return VillagePlan.houses(null, id)
+	if not _cottages.has(id):
+		_cottages[id] = _make_cottages(id)
+	return _cottages[id]
+
+static func _make_cottages(id: String) -> Array:
 	var v: Dictionary = VILLAGES[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(v.seed)
@@ -222,17 +227,11 @@ static func cottages(hm: HeightMap, id: String) -> Array:
 		# The house at Crickhollow, as the book has it: old-fashioned, wide and low, a turf roof,
 		# round windows and a big round door (built by world/shire.gd, not as a cottage).
 		return [{"pos": v.centre, "size": CRICKHOLLOW_SIZE, "facing": 0.35, "storeys": 1, "roof": "turf", "kind": "crickhollow", "village": id}]
-	if id == "bywater":
-		out.append(_inn(WorldLayout.BYWATER + Vector2(10.0, 50.0), id, "The Green Dragon"))
-	elif id == "frogmorton":
+	if id == "frogmorton":
 		out.append(_inn(_beside_road(WorldLayout.FROGMORTON, 16.0), id, "The Floating Log"))
-	elif id == "hobbiton":
-		var w := WorldLayout.water_closest(WorldLayout.HOBBITON)
-		var mill_at := _water_bank(WorldLayout.HOBBITON, 9.0)
-		out.append({"pos": mill_at, "size": Vector2(9.0, 7.0), "facing": _face_water(mill_at), "storeys": 2, "roof": "thatch", "kind": "mill", "village": id, "water": w})
 	var holes_here := holes().filter(func(hh): return hh.village == id)
 	var tries := 0
-	while out.size() < int(v.cottages) + (1 if id in ["bywater", "frogmorton", "hobbiton"] else 0) and tries < 3000:
+	while out.size() < int(v.cottages) + (1 if id == "frogmorton" else 0) and tries < 3000:
 		tries += 1
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * float(v.radius)
@@ -246,8 +245,6 @@ static func cottages(hm: HeightMap, id: String) -> Array:
 		var facing := atan2(to.x, to.y) + rng.randf_range(-0.5, 0.5)
 		var h := {"pos": p, "size": size, "facing": facing, "storeys": 1, "roof": "thatch", "kind": "house", "village": id}
 		if TownPlan._overlaps(h, out):
-			continue
-		if hm and TownPlan._slope_under(hm, h) > 3.5:
 			continue
 		out.append(h)
 	return out
@@ -283,14 +280,25 @@ static func _face_water(p: Vector2) -> float:
 	var to := w - p
 	return atan2(to.x, to.y)
 
-static var _hole_cache: Array = []
+const HOLE_CELL := 64.0
+static var _hole_cells := {}      # Vector2i -> the holes near that square
 
 ## Whether p is on or just round a hobbit-hole's bank (no tree may grow out of a hole, wherever the
 ## hole is: a rule over every hole, not only those near a village's middle).
 static func near_hole(p: Vector2) -> bool:
-	if _hole_cache.is_empty():
-		_hole_cache = holes()
-	for h: Dictionary in _hole_cache:
+	if _hole_cells.is_empty():
+		var made := {}
+		for h: Dictionary in holes():
+			var reach := Vector2.ONE * (float(h.width) + 10.0)
+			var a := (((h.pos as Vector2) - reach) / HOLE_CELL).floor()
+			var b := (((h.pos as Vector2) + reach) / HOLE_CELL).floor()
+			for y in range(int(a.y), int(b.y) + 1):
+				for x in range(int(a.x), int(b.x) + 1):
+					if not made.has(Vector2i(x, y)):
+						made[Vector2i(x, y)] = []
+					made[Vector2i(x, y)].append(h)
+		_hole_cells = made
+	for h: Dictionary in _hole_cells.get(Vector2i((p / HOLE_CELL).floor()), []):
 		if p.distance_to(h.pos) < float(h.width) + 10.0:
 			return true
 	return false
@@ -304,8 +312,8 @@ static func near_village(p: Vector2) -> bool:
 
 ## Where the Shire's hobbits are (assets/people/shirefolk.json, in order): which village, and whether
 ## they stroll between two doors or stand at one. Same entries as TownsfolkPlan.plan.
-const FOLK := [["hobbiton", "walk"], ["hobbiton", "stand"], ["bywater", "stand"], ["bywater", "walk"],
-	["michel_delving", "stand"], ["bucklebury", "walk"]]
+const FOLK := [["frogmorton", "walk"], ["frogmorton", "stand"], ["tuckborough", "stand"], ["stock", "walk"],
+	["tuckborough", "stand"]]
 const HOBBIT_STROLL := 0.9       # m/s
 
 ## A spot a step in front of each door in a village: [pos, facing (out from the door)]. Not Bag
@@ -339,6 +347,12 @@ static func clear_walk(hm: HeightMap, id: String, a: Vector2, b: Vector2) -> boo
 	for c: Dictionary in cottages(hm, id):
 		var sz: Vector2 = c.size
 		boxes.append([c.pos, float(c.facing), sz.x * 0.5 + 0.5, -sz.y * 0.5 - 0.5, sz.y * 0.5 + 0.5])
+	var place := FarmPlan.place(id)      # and its barns, hedges and walls
+	for c: Dictionary in place.get("works", []):
+		boxes.append([c.pos, float(c.facing), c.size.x * 0.5 + 0.5, -c.size.y * 0.5 - 0.5, c.size.y * 0.5 + 0.5])
+	for f: Array in place.get("fences", []):
+		if Geometry2D.segment_intersects_segment(a, b, f[0], f[1]) != null:
+			return false
 	for k in range(0, n + 1):
 		var p := a.lerp(b, float(k) / n)
 		if WorldLayout.water_closest(p).x < 6.0 or WorldLayout.brandywine_distance(p) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 2.0:
@@ -410,14 +424,9 @@ static func landlord_spot(hm: HeightMap) -> Array:
 	var right := Vector2(cos(f), -sin(f))
 	return [(c.pos as Vector2) + fwd * ((c.size as Vector2).y * 0.5 + 1.4) + right * 2.2, f]
 
-## The landlord's sister's hole across the green: Bywater's hole nearest the inn.
-static func sister_hole(hm: HeightMap) -> Dictionary:
-	var inn: Vector2 = green_dragon(hm).pos
-	var best := {}
-	for h: Dictionary in holes():
-		if h.village == "bywater" and (best.is_empty() or inn.distance_to(h.pos) < inn.distance_to(best.pos)):
-			best = h
-	return best
+## The landlord's sister's hole across the green from the inn.
+static func sister_hole(_hm: HeightMap) -> Dictionary:
+	return holes().filter(func(h): return h.get("id", "") == "sister")[0]
 
 ## A spot in front of a hole's door, `out` metres out and `side` metres to its right.
 static func before_door(h: Dictionary, out: float, side := 0.0) -> Vector2:
@@ -502,11 +511,11 @@ static func journey_end() -> Vector2:
 
 ## The Lockholes: the last hole east in Michel Delving's row under the White Downs (old
 ## store-tunnels; a grating over the door).
+const LOWER_ROW := -270.0      # z: the lower of the two rows lies south of this
 static func lockholes() -> Dictionary:
-	var md := WorldLayout.MICHEL_DELVING
 	var best := {}
 	for h: Dictionary in holes():
-		if h.village == "michel_delving" and h.kind == "hole" and (best.is_empty() or (h.pos as Vector2).x > (best.pos as Vector2).x):
+		if h.village == "michel_delving" and h.kind == "hole" and (h.pos as Vector2).y > LOWER_ROW and (best.is_empty() or (h.pos as Vector2).x > (best.pos as Vector2).x):
 			best = h
 	return best
 
@@ -592,40 +601,8 @@ const SHED_SIZE := Vector2(9.0, 5.0)     # long side along its front, depth
 ## The Chief's Men's shed at Bywater, where the gathered seed corn is kept: a long plank shed on
 ## the bank by the pool, inside the village's tree-free ground, clear of every cottage, hole, the
 ## Road and the Water, and on level ground. {pos, facing (its door faces this way), size}.
-static var _shed_cache := {}
-static func seed_shed(hm: HeightMap) -> Dictionary:
-	if _shed_cache.is_empty() and hm:
-		_shed_cache = _find_seed_shed(hm)
-	return _shed_cache if hm else _find_seed_shed(hm)
-
-static func _find_seed_shed(hm: HeightMap) -> Dictionary:
-	var pool := WorldLayout.BYWATER_POOL
-	var inn: Vector2 = green_dragon(hm).pos
-	var farm := cottages(hm, "bywater")
-	var holes_here := holes().filter(func(hh): return hh.village == "bywater")
-	var toward := (WorldLayout.BYWATER - pool).angle()
-	for ring in 4:
-		var dist := WorldLayout.BYWATER_POOL_RADIUS + 12.0 + ring * 6.0
-		for k in 24:
-			var a := toward + (k / 2) * 0.22 * (1.0 if k % 2 == 0 else -1.0)
-			var p := pool + Vector2(cos(a), sin(a)) * dist
-			var to_pool := pool - p
-			var h := {"pos": p, "size": SHED_SIZE, "facing": atan2(-to_pool.x, -to_pool.y)}
-			if p.distance_to(WorldLayout.BYWATER) > float(VILLAGES.bywater.radius) * CLEAR - 10.0:
-				continue
-			if p.distance_to(inn) < 70.0:
-				continue
-			if WorldLayout.road_distance(p) < 16.0 or WorldLayout.water_closest(p).x < 18.0:
-				continue
-			if farm.any(func(c): return p.distance_to(c.pos) < 10.0 + (c.size as Vector2).length() * 0.5 + SHED_SIZE.length() * 0.5):
-				continue
-			if holes_here.any(func(hh): return p.distance_to(hh.pos) < float(hh.width) + 14.0):
-				continue
-			if hm and TownPlan._slope_under(hm, h) > 1.2:
-				continue
-			return h
-	var p0 := pool + Vector2(cos(toward), sin(toward)) * (WorldLayout.BYWATER_POOL_RADIUS + 12.0)
-	return {"pos": p0, "size": SHED_SIZE, "facing": toward}
+static func seed_shed(_hm: HeightMap) -> Dictionary:
+	return VillagePlan.SEED_SHED
 
 ## A spot in front of the shed's door, `out` metres out and `side` metres to its right.
 static func before_shed(s: Dictionary, out: float, side := 0.0) -> Vector2:
@@ -704,7 +681,6 @@ static func shirriff_house(hm: HeightMap) -> Dictionary:
 	return {}
 
 const MILL_SITE_SIZE := Vector2(12.0, 9.0)   # the new mill's footings: along the Water, depth
-static var _mill_site_cache := {}
 
 ## Hobbiton's old mill by the Water (one of the village's cottages, kind "mill").
 static func old_mill(hm: HeightMap) -> Dictionary:
@@ -723,41 +699,10 @@ static func mill_stage(beat: int) -> int:
 		return 2
 	return 1 if beat >= Tale.MILL else 0
 
-## The Chief's new mill (Tale.MILL): its footings by the Water a little up or down stream of the
-## old mill, as far from the stream as the old one, on level ground clear of the village's houses
-## and holes and off the lanes. {pos, size, facing (towards the Water)}
-static func mill_site(hm: HeightMap) -> Dictionary:
-	if not _mill_site_cache.is_empty() and hm:
-		return _mill_site_cache
-	var mill := old_mill(hm)
-	var p0: Vector2 = mill.pos
-	var to_w := (_water_bank(p0, 0.0) - p0).normalized()
-	var along := Vector2(to_w.y, -to_w.x)
-	var houses := cottages(hm, "hobbiton")
-	var holes_here := holes().filter(func(hh): return hh.village == "hobbiton")
-	var out := {}
-	for d: float in [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0]:
-		for sd: float in [1.0, -1.0]:
-			var p := _water_bank(p0 + along * d * sd, 10.5)
-			var h := {"pos": p, "size": MILL_SITE_SIZE, "facing": _face_water(p)}
-			if TownPlan._overlaps(h, houses):
-				continue
-			if holes_here.any(func(hh): return p.distance_to(hh.pos) < float(hh.width) + 12.0):
-				continue
-			if WorldLayout.road_distance(p) < 14.0:
-				continue
-			if hm and TownPlan._slope_under(hm, h) > 2.5:
-				continue
-			out = h
-			break
-		if not out.is_empty():
-			break
-	if out.is_empty():
-		var p := _water_bank(p0 + along * 20.0, 10.5)
-		out = {"pos": p, "size": MILL_SITE_SIZE, "facing": _face_water(p)}
-	if hm:
-		_mill_site_cache = out
-	return out
+## The Chief's new mill (Tale.MILL): its footings by the Water a little upstream of the old mill.
+## {pos, size, facing (towards the Water)}
+static func mill_site(_hm: HeightMap) -> Dictionary:
+	return {"pos": VillagePlan.NEW_MILL, "size": MILL_SITE_SIZE, "facing": _face_water(VillagePlan.NEW_MILL)}
 
 ## A spot by the site, `out` metres back from its landward side (away from the Water) and `side`
 ## metres to its right.
@@ -774,12 +719,12 @@ static func mill_rubble(s: Dictionary) -> Vector2:
 static func ted_spot(s: Dictionary) -> Vector2:
 	return by_mill_site(s, 4.5, 0.5)
 
-## Bagshot Row: the four humbler holes under Bag End on the Hill's south side.
+## Bagshot Row: the three humbler holes under Bag End on the Hill's south side.
 static func bagshot_row() -> Array:
 	return holes().filter(func(h): return in_bagshot_row(h))
 
 static func in_bagshot_row(h: Dictionary) -> bool:
-	return h.village == "hobbiton" and h.kind == "hole"
+	return String(h.get("id", "")).begins_with("row")
 
 ## Whether Bagshot Row lies dug away into a sand and gravel quarry, as the hobbits find it when
 ## they come home: from the homecoming until it is dug out fresh in the spring of 3020 (but not
@@ -814,16 +759,9 @@ static func row_stakes() -> Array:
 			out.append(before_door(h, 6.0, s))
 	return out
 
-## Farmer Cotton's farm: the Bywater house farthest from the Green Dragon, at the top of the lane.
+## Farmer Cotton's farm, south-west of Bywater, with its yard and barn.
 static func cotton_farm(hm: HeightMap) -> Dictionary:
-	var inn: Vector2 = green_dragon(hm).pos
-	var best := {}
-	for c: Dictionary in cottages(hm, "bywater"):
-		if c.get("name", "") != "" or c.kind != "house":
-			continue
-		if best.is_empty() or inn.distance_to(c.pos) > inn.distance_to(best.pos):
-			best = c
-	return best
+	return cottages(hm, "bywater").filter(func(c): return c.get("id", "") == "11")[0]
 
 ## A spot before a house's door, `out` metres out from its front wall and `side` metres to its right.
 static func before_house(h: Dictionary, out: float, side := 0.0) -> Vector2:
@@ -874,16 +812,15 @@ static func waymeet_men_from() -> Vector2:
 	return WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER) - WAYMEET_FROM)
 
 ## The lane from the Road up into Bywater, where the hobbits take the Men on the battle's morning:
-## a point `t` of the way from the Road (0) to the village's middle (1), and `side` metres to its right.
+## a point `t` of the way from the Road (0) to the village's first houses (1), and `side` metres to
+## its right.
 static func battle_lane(t: float, side := 0.0) -> Vector2:
-	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
-	var up := (WorldLayout.BYWATER - r).normalized()
-	return r.lerp(WorldLayout.BYWATER, t) + Vector2(up.y, -up.x) * side
+	var up := (VillagePlan.LANE_TOP - VillagePlan.LANE_FOOT).normalized()
+	return VillagePlan.LANE_FOOT.lerp(VillagePlan.LANE_TOP, t) + Vector2(up.y, -up.x) * side
 
 ## The two carts dragged across the lane: [spot, yaw across the lane].
 static func battle_carts() -> Array:
-	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
-	var up := WorldLayout.BYWATER - r
+	var up := VillagePlan.LANE_TOP - VillagePlan.LANE_FOOT
 	var across := atan2(up.y, -up.x)
 	return [[battle_lane(0.22), across], [battle_lane(0.58), across + 0.15]]
 
@@ -941,40 +878,14 @@ static func chief_row(hm: HeightMap) -> Dictionary:
 static func chief_row_standing(beat: int) -> bool:
 	return beat >= Tale.HARVEST and beat < Tale.NEW_ROW
 
-## The Old Grange, on the way from Bywater up to Hobbiton: a great old stone barn, pulled down by
+## The Old Grange, by the mill at Hobbiton: a great old stone barn, pulled down by
 ## the Chief's Men from the summer Bagshot Row is emptied and its place taken by rows of tarred
 ## sheds, cleared away in the spring of 3020. {pos, size (the grange's), facing}.
 const GRANGE_SIZE := Vector2(17.0, 8.5)
 const GRANGE_SHEDS := 3              # rows of sheds where it stood
 const GRANGE_SHED_SIZE := Vector2(15.0, 3.6)
-static func old_grange(hm: HeightMap) -> Dictionary:
-	var a := WorldLayout.BYWATER
-	var b := WorldLayout.HOBBITON
-	var dir := (b - a).normalized()
-	var side := Vector2(dir.y, -dir.x)
-	var houses: Array = cottages(hm, "bywater") + cottages(hm, "hobbiton")
-	var site := mill_site(hm)
-	for t: float in [0.55, 0.45, 0.65, 0.35, 0.75]:
-		for off: float in [30.0, -30.0, 45.0, -45.0]:
-			var p := a.lerp(b, t) + side * off
-			var h := {"pos": p, "size": GRANGE_SIZE + Vector2(4.0, 12.0), "facing": atan2(dir.x, dir.y)}
-			var reach := (h.size as Vector2).length() * 0.5
-			if houses.any(func(c): return p.distance_to(c.pos) < reach + (c.size as Vector2).length() * 0.5 + 6.0):
-				continue
-			if holes().any(func(hh): return p.distance_to(hh.pos) < reach + float(hh.width) + 12.0):
-				continue
-			if not site.is_empty() and p.distance_to(site.pos) < reach + 20.0:
-				continue
-			if WorldLayout.road_distance(p) < reach + 10.0 or WorldLayout.water_closest(p).x < reach + 10.0:
-				continue
-			if p.distance_to(WorldLayout.BYWATER_POOL) < WorldLayout.BYWATER_POOL_RADIUS + reach + 10.0:
-				continue
-			if p.distance_to(party_tree()) < reach + 25.0 or p.distance_to(bag_end()) < 80.0:
-				continue
-			if hm and TownPlan._slope_under(hm, h) > 2.5:
-				continue
-			return {"pos": p, "size": GRANGE_SIZE, "facing": atan2(dir.x, dir.y)}
-	return {}
+static func old_grange(_hm: HeightMap) -> Dictionary:
+	return VillagePlan.OLD_GRANGE
 
 ## What stands at the Old Grange at a beat: 0 the grange, 1 rows of tarred sheds, 2 nothing.
 static func grange_stage(beat: int) -> int:
@@ -1002,11 +913,11 @@ static func new_row_things(hm: HeightMap) -> Array:
 const LANE_HEDGE_SIDE := 4.5    # metres from the lane's middle
 static func lane_hedges(hm: HeightMap) -> Array:
 	var houses: Array = cottages(hm, "bywater")
-	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
-	var n := int(r.distance_to(WorldLayout.BYWATER) * 0.75 / 0.6)
+	var long := VillagePlan.LANE_FOOT.distance_to(VillagePlan.LANE_TOP)
+	var n := int(long * 0.9 / 0.6)
 	var out: Array = []
 	for i in n:
-		var t := float(i) * 0.6 / r.distance_to(WorldLayout.BYWATER)
+		var t := float(i) * 0.6 / long
 		for sd: float in [-1.0, 1.0]:
 			var p := battle_lane(t, sd * LANE_HEDGE_SIDE)
 			if WorldLayout.road_distance(p) < WorldLayout.road_half_width(p) + 3.0:
@@ -1103,8 +1014,7 @@ static func harvest_rosie_spot(hm: HeightMap, _talking: bool) -> Vector2:
 ## Bows for Bywater, Jolly Cotton's way: his father's hay-wain loading at the bottom of the lane,
 ## below the Man who searches it, by day in the ARMS beat. [wain spot, yaw along the lane].
 static func hay_wain() -> Array:
-	var r := WorldLayout.road_at(WorldLayout.road_along(WorldLayout.BYWATER))
-	var up := WorldLayout.BYWATER - r
+	var up := VillagePlan.LANE_TOP - VillagePlan.LANE_FOOT
 	return [battle_lane(0.4, 2.2), atan2(up.x, up.y)]
 
 static func jolly_spot() -> Vector2:

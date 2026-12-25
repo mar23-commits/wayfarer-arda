@@ -12,6 +12,22 @@ const DIM := Color(0.79, 0.66, 0.42)
 const PARCHMENT := Color(0.91, 0.85, 0.7)
 const PARCHMENT_INK := Color(0.2, 0.13, 0.07)
 
+const DRAWN_FOR := Vector2(1700.0, 1080.0)      # the least view the HUD and the pages are drawn for
+
+## How much larger or smaller than drawn everything on the glass is, for a window of `size` pixels:
+## the same share of the view on a small laptop, at 1080 lines and on a 4K screen.
+static func scale_for(size: Vector2) -> float:
+	return clampf(minf(size.x / DRAWN_FOR.x, size.y / DRAWN_FOR.y), 0.4, 3.0)
+
+## Keeps a window's HUD and pages to that scale, now and whenever it is resized.
+static func fit(window: Window) -> void:
+	window.content_scale_factor = scale_for(Vector2(window.size))
+	if not window.size_changed.is_connected(_refit):
+		window.size_changed.connect(_refit.bind(window))
+
+static func _refit(window: Window) -> void:
+	window.content_scale_factor = scale_for(Vector2(window.size))
+
 static var _serif: SystemFont
 static var _caps: SystemFont
 
@@ -56,3 +72,46 @@ static func parchment() -> StyleBoxFlat:
 	s.content_margin_top = 20
 	s.content_margin_bottom = 20
 	return s
+
+static var _theme: Theme
+
+## The same wood and brass on every button, slider and list of the pages.
+static func theme() -> Theme:
+	if _theme:
+		return _theme
+	_theme = Theme.new()
+	_theme.default_font = serif()
+	_theme.default_font_size = 18
+	for kind: String in ["Button", "OptionButton"]:
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			var box := wood(6, 1 if state == "normal" else 2)
+			box.shadow_size = 0
+			box.content_margin_left = 16
+			box.content_margin_right = 16
+			box.content_margin_top = 7
+			box.content_margin_bottom = 7
+			if state == "normal":
+				box.border_color = BRASS.darkened(0.45)
+			elif state == "focus":
+				box.draw_center = false
+			_theme.set_stylebox(state, kind, box)
+		_theme.set_color("font_color", kind, INK)
+		for state: String in ["hover", "pressed", "focus", "hover_pressed"]:
+			_theme.set_color("font_%s_color" % state, kind, GOLD)
+	var list := wood(4, 1)
+	list.set_content_margin_all(8)
+	_theme.set_stylebox("panel", "PopupMenu", list)
+	_theme.set_color("font_color", "PopupMenu", INK)
+	var groove := StyleBoxFlat.new()
+	groove.bg_color = Color(0.09, 0.055, 0.03)
+	groove.border_color = BRASS.darkened(0.45)
+	groove.set_border_width_all(1)
+	groove.set_corner_radius_all(4)
+	groove.content_margin_top = 4
+	groove.content_margin_bottom = 4
+	_theme.set_stylebox("slider", "HSlider", groove)
+	for part: String in ["grabber_area", "grabber_area_highlight"]:
+		var full := groove.duplicate() as StyleBoxFlat
+		full.bg_color = BRASS.darkened(0.1 if part == "grabber_area" else 0.0)
+		_theme.set_stylebox(part, "HSlider", full)
+	return _theme
