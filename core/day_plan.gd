@@ -726,6 +726,27 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 			out.append({"kind": kind, "pos": p, "reach": maxf(free, 0.0), "facing": rng.randf() * TAU})
 			g.add_disc(p, r, TownGround.THING)
 			want -= 1
+	return _thinned(out, t)
+
+const BEASTS_TOGETHER := 34      # within 50 metres of any one of them
+## Not so many in one place that they weigh, and none in a wall or on a street: the hens give way first.
+static func _thinned(all_: Array, t: Dictionary) -> Array:
+	var out: Array = []
+	var near: Array[int] = []
+	for a: Dictionary in all_.filter(func(q): return q.kind != "hen") + all_.filter(func(q): return q.kind == "hen"):
+		if t.blocks.any(func(b): return b.pos.distance_squared_to(a.pos) < 900.0 and TownPlan._near_box(b, a.pos) < 0.35) \
+				or t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, a.pos)[0]) < float(w.half)):
+			continue
+		var by: Array[int] = []
+		for i in out.size():
+			if out[i].pos.distance_squared_to(a.pos) < 2500.0:
+				by.append(i)
+		if by.size() >= BEASTS_TOGETHER or by.any(func(i): return near[i] >= BEASTS_TOGETHER):
+			continue
+		for i in by:
+			near[i] += 1
+		near.append(by.size())
+		out.append(a)
 	return out
 
 static func _pairs(meets: Array) -> Array:

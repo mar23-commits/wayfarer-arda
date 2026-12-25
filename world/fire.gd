@@ -11,6 +11,9 @@ var dps := 8.0
 var director: FightDirector
 var _left := 0.0
 var _light: OmniLight3D
+var smokes := true
+var light_reach := 9.0
+var light_at := 0.8
 var logs := false           # charred logs and embers under it (a hearth)
 var _flames: ShaderMaterial
 var _sparks: GPUParticles3D
@@ -36,13 +39,14 @@ func _ready() -> void:
 	_build_flames()
 	_smoke = _particles(Color(0.25, 0.24, 0.23, 0.5), 30, 3.0, 0.7, 0.6, false)
 	_smoke.position.y = 0.8
+	_smoke.visible = smokes
 	add_child(_smoke)
 	Sounds.hum(self, "fire", 22.0)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.6, 0.25)
 	_light.light_energy = 3.0
-	_light.omni_range = 9.0
-	_light.position.y = 0.8
+	_light.omni_range = light_reach
+	_light.position.y = light_at
 	_light.shadow_enabled = true
 	# Its shadows are drawn six ways round: only while one is near enough to see them.
 	_light.distance_fade_enabled = true

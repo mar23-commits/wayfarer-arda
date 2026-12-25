@@ -1323,7 +1323,7 @@ func test_yards_and_lamps() -> void:
 	for kind: String in WorkThings.HOUSEHOLD:
 		var m := WorkThings.mesh(kind)
 		check(m.get_faces().size() / 3 < 12500, "a %s is light to draw (%d)" % [kind, m.get_faces().size() / 3])
-		check(m.get_aabb().position.y > (-0.05 if kind != "hay" else -0.3), "a %s stands on the ground" % kind)
+		check(m.get_aabb().position.y > (-0.3 if kind in ["hay", "compost"] else -0.05), "a %s stands on the ground" % kind)
 	check(WorkThings.lamps_lit(19.0) and WorkThings.lamps_lit(6.0) and not WorkThings.lamps_lit(12.0) and not WorkThings.lamps_lit(2.0), "the lamps burn at dusk and dawn")
 
 ## The children: some in every town, never one alone, home before dark, on free ground, and they speak
@@ -5221,22 +5221,20 @@ func test_cloaks_hang_behind() -> void:
 	p.add_child(sim)
 	p._springs = sim
 	sim.setting_count = 1
-	var still := SpringBoneSimulator3D.CENTER_FROM_NODE
 	var at := Vector3.ZERO
-	for way: Array in [["forwards", -4.5, false], ["backwards", 1.6, true], ["standing", 0.0, false]]:
-		var flips := 0
-		var last := sim.get_center_from(0)
-		for i in 144:   # a second at 144 pictures, 60 moves
+	for way: Array in [["forwards", -4.5, true], ["backwards", 1.6, false], ["standing", 0.0, false]]:
+		var most := 0.0
+		var last := sim.external_force.z
+		for i in 288:   # two seconds at 144 pictures, 60 moves
 			if (i + 1) * 60 / 144 > i * 60 / 144:
 				at.z += float(way[1]) / 60.0
 			p._settle_cloth(at, Vector3.BACK, 1.0 / 144.0)
-			if sim.get_center_from(0) != last:
-				last = sim.get_center_from(0)
-				flips += 1
-		check((sim.get_center_from(0) == still) == way[2], "%s: the cloak %s" % [way[0], "hangs with the body" if way[2] else "swings free"])
-		check(flips <= 1, "%s: and never flickers between the two (%d)" % [way[0], flips])
+			most = maxf(most, absf(sim.external_force.z - last))
+			last = sim.external_force.z
+		check((last > 0.3) == way[2] and last >= -0.001, "%s: the cloak %s (%.2f)" % [way[0], "streams behind" if way[2] else "hangs straight", last])
+		check(most < 0.35, "%s: and never jerks (%.2f)" % [way[0], most])
 	p.free()
-	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP:\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
+	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP):\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
 	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
 		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
 

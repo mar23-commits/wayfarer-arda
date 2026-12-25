@@ -649,9 +649,12 @@ func _build_lights() -> void:
 	fire.burn = 1.0e9
 	fire.dps = 0.0
 	fire.logs = true
+	fire.smokes = false          # (it goes up the chimney)
+	var home: bool = plan.get("style", "") in ["home", "hole"]
+	fire.light_at = 0.5
+	fire.light_reach = 7.0 if home else 11.0
 	add_child(fire)
 	fire.position = Vector3(plan.fire.x, 0.07, plan.fire.y)
-	var home: bool = String(plan.get("style", "")) in ["home", "hole"]
 	if home:
 		fire.scale = Vector3.ONE * 0.8
 	for w: Vector2 in plan.get("windows", []):
@@ -678,9 +681,6 @@ func _build_lights() -> void:
 		add_child(fill)
 		_day_lights.append(fill)
 		_set_day()
-	fire._light.position.y = 0.5
-	fire._light.omni_range = 7.0 if home else 11.0      # a hearth fire in a room: softer than a fire in the open
-	fire._smoke.visible = false          # the smoke goes up the chimney
 	for l: Vector2 in plan.lamps:
 		# A lantern hung from the beam over each table.
 		var lamp := OmniLight3D.new()
