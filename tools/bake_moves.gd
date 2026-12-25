@@ -9,7 +9,7 @@ func _init() -> void:
 	var part := Vector2i(int(a[0].get_slice("/", 0)) - 1, int(a[0].get_slice("/", 1))) if a.size() > 0 else Vector2i(0, 1)
 	var files := Array(DirAccess.get_files_at("res://assets/people")).filter(func(f): return f.ends_with(".glb"))
 	for i in files.size():
-		if i % part.y != part.x:
+		if i % part.y != part.x or OS.get_environment("ONLY") != "" and not files[i].get_basename() in OS.get_environment("ONLY").split(","):
 			continue
 		var model := (load("res://assets/people/" + files[i]) as PackedScene).instantiate()
 		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -20,9 +20,9 @@ func _init() -> void:
 				if k.get_file() == clip:
 					clips[clip] = ap.get_animation(k)
 		var lib := Steady.library(sk, clips)
-		lib.set_meta("cloth", SkirtRoom.measure(model, sk))
+		lib.set_meta("outfit", OutfitForm.measure(model, sk))
 		if OS.get_environment("SAY") != "":
-			print(lib.get_meta("cloth"))
+			print(lib.get_meta("outfit"))
 		ResourceSaver.save(lib, Steady.path_of(files[i]), ResourceSaver.FLAG_COMPRESS)
 		print(files[i], " ", clips.keys())
 		model.free()

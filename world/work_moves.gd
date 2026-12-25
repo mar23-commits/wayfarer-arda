@@ -261,10 +261,6 @@ static func _build(m: Dictionary, sk: Skeleton3D, base: Animation, at_rest := fa
 			bones[sk.find_bone(String(base.track_get_path(i).get_concatenated_subnames()))] = -1
 	for b: String in SPINE + HANDS.L + HANDS.R + LEGS.L + LEGS.R + ["LeftShoulder", "RightShoulder", "Neck", "Neck1", "Head", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"]:
 		bones[sk.find_bone(b)] = -1
-	if m.get("sit", false) or m.keys[0][1].has("toes"):
-		for b in sk.get_bone_count():
-			if sk.get_bone_name(b).begins_with("Skirt"):
-				bones[b] = -1
 	bones.erase(-1)
 	for b: int in bones:
 		bones[b] = out.add_track(Animation.TYPE_ROTATION_3D)
@@ -373,8 +369,6 @@ static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, se
 			var turned: Basis = Basis(Vector3.RIGHT, deg_to_rad(lift)) * (foot_turn[s] as Basis)
 			_limb(sk, local, LEGS[s], feet[s], Vector3(0.0, 0.0, 1.0) + Vector3(0.25 if s == "L" else -0.25, 0, 0), Vector3.RIGHT)
 			_set_global(sk, local, sk.find_bone(LEGS[s][2]), turned)
-		if m.get("sit", false) or m.keys[0][1].has("toes"):
-			_lay_skirt(sk, local)
 	# The back bends a third in each of its joints; the head keeps its own look.
 	var turn := Basis(Vector3.UP, deg_to_rad(float(v.get("twist", 0.0))) / 3.0) * Basis(Vector3.RIGHT, deg_to_rad(float(v.get("bend", 0.0))) / 3.0) * Basis(Vector3.BACK, deg_to_rad(-float(v.get("lean", 0.0))) / 3.0)
 	for b: String in SPINE:
@@ -419,21 +413,6 @@ static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, se
 			step = Quaternion(step.get_axis().normalized(), WRIST_MOST)
 		_set_global(sk, local, i, Basis(step) * now)
 	return local
-
-## A long skirt lies over the lap of whoever sits or kneels, and falls from the knees: its springs
-## (Person.SPRING) rest in this pose.
-static func _lay_skirt(sk: Skeleton3D, local: Array) -> void:
-	for b in sk.get_bone_count():
-		var n := sk.get_bone_name(b)
-		if not n.begins_with("Skirt"):
-			continue
-		var rest := sk.get_bone_global_rest(sk.find_bone(n.left(6) + "1")).origin
-		var front := smoothstep(-0.06, 0.1, rest.z)
-		var down := Vector3(rest.x * 0.8, -1.0, -0.12)
-		var over := Vector3(rest.x * 1.1, 0.02, 1.0) if n.ends_with("1") else Vector3(rest.x * 0.5, -1.0, 0.1)
-		var way := down.lerp(over, front).normalized()
-		var g := sk.get_bone_global_rest(b).basis.orthonormalized()
-		_set_global(sk, local, b, Basis(Quaternion(g.y.normalized(), way)) * g)
 
 static func _grip(sk: Skeleton3D, local: Array, s: String) -> Vector3:
 	return _global(sk, local, sk.find_bone(HANDS[s][2])) * GRIP

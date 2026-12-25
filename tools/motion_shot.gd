@@ -22,6 +22,10 @@ func _init() -> void:
 	sun.light_energy = 2.0
 	sun.shadow_enabled = true
 	root.add_child(sun)
+	var fill := DirectionalLight3D.new()      # (a little light on the other side)
+	fill.rotation_degrees = sun.rotation_degrees + Vector3(0, 180, 0)
+	fill.light_energy = 0.7
+	root.add_child(fill)
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var p := Person.new()
@@ -42,6 +46,7 @@ func _init() -> void:
 	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
 	var t := 0.0
 	var dt := 1.0 / 60.0
+	Outfit.threads = false      # (every moment is worked out before it is drawn; run with --fixed-fps 60)
 	await process_frame
 	if OS.get_environment("HIDE") != "":   # look under a cloak: HIDE=Cloak
 		for m in p.find_children(OS.get_environment("HIDE") + "*", "MeshInstance3D", true, false):
@@ -55,6 +60,11 @@ func _init() -> void:
 			struck = true
 			p.play_action(act.get_slice(":", 0), 1.0, 0.1, true)
 		p.animate(dt, speed, false, true)
+		if OS.get_environment("TURN") != "" and t > secs - 0.35:      # TURN=4: turns so quickly (radians a second) at the end
+			var by := float(OS.get_environment("TURN")) * dt
+			p.rotation.y += by
+			dir = dir.rotated(Vector3.UP, by)
+			yaw += by
 		holder.position += dir * speed * dt
 		await process_frame
 		t += dt
@@ -62,8 +72,9 @@ func _init() -> void:
 	var sheet: Image = null
 	for i in yaws.size():
 		var round_ := yaw - deg_to_rad(float(yaws[i]))
-		cam.position = holder.position + Vector3(sin(round_), 0.22, cos(round_)) * 4.6
-		cam.look_at(holder.position + Vector3(0, 0.95, 0))
+		var near := OS.get_environment("CLOSE").split(",") if OS.get_environment("CLOSE") != "" else PackedStringArray(["4.6", "0.95"])      # how far off, at what height
+		cam.position = holder.position + Vector3(0, float(near[1]) - 0.95, 0) + Vector3(sin(round_), 0.22, cos(round_)) * float(near[0])
+		cam.look_at(holder.position + Vector3(0, float(near[1]), 0))
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var img := get_root().get_texture().get_image()

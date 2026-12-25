@@ -7,6 +7,7 @@ class StillHorse extends Pony:
 		pass
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var who := a[0]
 	var root := Node3D.new()

@@ -116,13 +116,13 @@ func _ready() -> void:
 		_skel = sks[0]
 		_head = _skel.find_bone("Head")
 		_lying = Lying.new(model, _skel)
-		_add_springs(_skel)
 		_hider = HeadHider.new()
 		_hider.active = first_person
 		_skel.add_child(_hider)
 		_fp_arms = FirstPersonArms.new()
 		_fp_arms.active = false
 		_skel.add_child(_fp_arms)
+		_dress(_skel)
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	if found.is_empty():
 		return
@@ -135,62 +135,19 @@ func _ready() -> void:
 			a.loop_mode = Animation.LOOP_NONE if clip in ONE_SHOT else Animation.LOOP_LINEAR
 	_play("idle", 0.0, 1.0)
 
-## Long hair and skirts hang on springs: they bounce, sway and trail behind (bones made by
-## tools/people/make_person.py, named Hair<chain><n> and Skirt<chain><n>).
-const SPRING := {
-	"Hair": {"stiffness": 0.9, "drag": 0.35, "gravity": 0.6, "radius": 0.03},
-	"Skirt": {"stiffness": 4.0, "drag": 0.7, "gravity": 0.8, "radius": 0.05},
-	"Cloak": {"stiffness": 2.5, "drag": 0.6, "gravity": 0.9, "radius": 0.07},
-}
-
-## What a cloak lies over: [bone, radius, length].
-const OVER_CLOAK := [["LeftUpLeg", 0.1, 0.5], ["RightUpLeg", 0.1, 0.5], ["LeftLeg", 0.08, 0.46], ["RightLeg", 0.08, 0.46],
-	["LeftArm", 0.055, 0.28], ["RightArm", 0.055, 0.28], ["LeftForeArm", 0.05, 0.3], ["RightForeArm", 0.05, 0.3], ["Spine1", 0.13, 0.32]]
-
-static func spring_chains(sk: Skeleton3D) -> Array:
-	var out: Array = []   # [prefix, root bone, end bone]
-	for i in sk.get_bone_count():
-		var n := sk.get_bone_name(i)
-		for prefix: String in SPRING:
-			if n.begins_with(prefix) and n.length() == prefix.length() + 2 and n.ends_with("1"):
-				var last := n
-				var k := 2
-				while sk.find_bone(n.left(n.length() - 1) + str(k)) >= 0:
-					last = n.left(n.length() - 1) + str(k)
-					k += 1
-				out.append([prefix, n, last])
+## The locks of long hair, each a row of bones from the head down (tools/people/make_person.py).
+static func hair_chains(sk: Skeleton3D) -> Array:
+	var out: Array = []
+	for letter: String in "ABCDEFGH":
+		var row: Array = []
+		while sk.find_bone("Hair%s%d" % [letter, row.size() + 1]) >= 0:
+			row.append(sk.find_bone("Hair%s%d" % [letter, row.size() + 1]))
+		if not row.is_empty():
+			out.append(row)
 	return out
 
-## Set down somewhere else (a long journey, a new day's place), cloth and hair hang at once as they
-## should: else the cloak flew after its wearer and showed the tunic through its back.
-const JUMP := 3.0   # metres in one frame: no one walks, rides or falls so fast
-var _springs: SpringBoneSimulator3D
-var _was := Vector3.INF
-const SPIN := 0.5   # radians in one frame: set to face another way, not turning
-var _was_behind := Vector3.BACK
-
-## The air of going forward: cloth and hair trail in it a little. They are otherwise carried along with
-## the body; left hanging in the world's space they streamed out level behind a walker, wrapped round one
-## who turned, and showed the legs through every skirt (Marcus, 25 Dec 2026). Going backwards nothing
-## trails, or it would be pushed into the back.
-const TRAIL := 0.26          # pull per metre a second
-const TRAIL_MOST := 6.0      # metres a second
-var _forward := 0.0          # speed forward, evened out (bodies move on physics ticks, not on every frame)
-var _gust := 0.0
-
-func _settle_cloth(now: Vector3, behind: Vector3, dt: float) -> void:
-	var spun := _was_behind.dot(behind) < cos(SPIN)
-	_was_behind = behind
-	if _was != Vector3.INF and (spun or now.distance_squared_to(_was) > JUMP * JUMP):
-		_springs.reset()
-		_forward = 0.0
-	elif _was != Vector3.INF and dt > 0.0:
-		_forward = lerpf(_forward, clampf((_was - now).dot(behind) / dt, 0.0, TRAIL_MOST), 1.0 - exp(-6.0 * dt))
-		_gust += dt * (2.0 + _forward)
-		_springs.external_force = Vector3.BACK * _forward * TRAIL * (1.0 + 0.2 * sin(_gust) + 0.12 * sin(_gust * 2.3 + 1.0))
-	_was = now
-
-var _room: SkirtRoom
+var outfit: Outfit             # loose clothes, as cloth
+var sway: Sway                 # long hair
 var astride: Pony:       # the horse this one is riding (world/reins.gd)
 	set(horse):
 		astride = horse
@@ -200,61 +157,24 @@ var astride: Pony:       # the horse this one is riding (world/reins.gd)
 			legs.rider = self
 			_skel.add_child(legs)
 			_skel.move_child(legs, 0)      # (before the cloth, which hangs from it)
-func _add_springs(sk: Skeleton3D) -> void:
-	var chains := spring_chains(sk)
-	if chains.is_empty():
+## (After the head and arms of the first person's view, which move bones too.)
+func _dress(sk: Skeleton3D) -> void:
+	var cut := OutfitForm.of(model_path)
+	if Sway.moves(sk):
+		sway = Sway.new()
+		sway.name = "Sway"
+		sway.set_up(sk, cut, self)
+		sk.add_child(sway)
+	if cut.is_empty() or not Outfit.wears(sk):
 		return
-	var sim := SpringBoneSimulator3D.new()
-	sim.name = "Springs"
-	sk.add_child(sim)
-	_springs = sim
-	sim.setting_count = chains.size()
-	for i in chains.size():
-		var c: Array = chains[i]
-		var cfg: Dictionary = SPRING[c[0]]
-		sim.set_root_bone_name(i, c[1])
-		sim.set_end_bone_name(i, c[2])
-		sim.set_extend_end_bone(i, true)
-		# (A cloak hangs on a good way below its last joint: swung by a stub there, its hem kicked out.)
-		sim.set_end_bone_length(i, 0.3 if c[0] == "Cloak" else 0.08)
-		sim.set_stiffness(i, cfg.stiffness)
-		sim.set_drag(i, cfg.drag)
-		sim.set_gravity(i, cfg.gravity)
-		sim.set_radius(i, cfg.radius)
-		sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
-		sim.set_center_node(i, sim.get_path_to(self))
-	# What each kind of cloth is kept off. A cloak is worn over the arms and legs. A skirt is kept off the
-	# legs by SkirtRoom, which gives it no more than it needs, and hair was cut to lie on the back: pushed
-	# by the body's capsules, skirts stood out like pumpkins and long hair like a board (seen 25 Dec 2026).
-	if chains.any(func(c): return c[0] == "Cloak"):
-		for c: Array in OVER_CLOAK:
-			if sk.find_bone(c[0]) < 0:
-				continue
-			var cap := SpringBoneCollisionCapsule3D.new()
-			cap.name = "Under_" + String(c[0])
-			cap.bone_name = c[0]
-			cap.radius = c[1]
-			cap.height = c[2]
-			# Capsules lie along the bone (bones point along +Y).
-			cap.position_offset = Vector3(0, c[2] * 0.5, 0)
-			sim.add_child(cap)
-	var cloaked := chains.any(func(c): return c[0] == "Cloak")
-	for i in chains.size():
-		sim.set_enable_all_child_collisions(i, chains[i][0] == "Cloak")
-		if cloaked and chains[i][0] == "Hair":      # long hair is worn under the cloak, not half through it
-			sim.set_gravity_direction(i, Vector3(0.0, -1.0, -0.4).normalized())
-	if chains.any(func(c): return c[0] == "Skirt"):
-		var room := SkirtRoom.new()
-		room.name = "SkirtRoom"
-		room.set_up(sk, Steady.cloth_of(model_path))
-		_room = room
-		sk.add_child(room)
-	if cloaked:
-		var over := CloakRoom.new()
-		over.name = "CloakRoom"
-		over.set_up(sk, _room)
-		over.wearer = self
-		sk.add_child(over)
+	outfit = Outfit.new()
+	outfit.name = "Outfit"
+	outfit.set_up(sk, cut, self)
+	sk.add_child(outfit)
+
+## A part added later throws its shadow as near as the clothes do.
+func casts(g: GeometryInstance3D) -> void:
+	_casters.append([g, SHADOW_WITHIN, true])
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's
 ## animation. `pitch` is the look angle (radians, negative is down).
@@ -396,8 +316,6 @@ var work := "":
 			work = v
 			choice = ""
 			WorkThings.put_down(self)
-			if _room:
-				_room.seated = WorkMoves.lays_skirt(v)
 
 const WORK := "work"
 var work_rate := 1.0       # how briskly it is done
@@ -595,9 +513,7 @@ func _cord(a: Vector3, b: Vector3) -> void:
 			_string_mesh.surface_set_normal(v[1])
 			_string_mesh.surface_add_vertex(v[0] + v[1] * CORD)
 
-func _process(dt: float) -> void:
-	if _springs:
-		_settle_cloth(global_position, global_transform.basis.z.normalized(), dt)   # people face -z
+func _process(_dt: float) -> void:
 	if bow == null:
 		return
 	var up := bow.global_transform * WeaponFactory.bow_tip(true)

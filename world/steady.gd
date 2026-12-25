@@ -162,11 +162,6 @@ static func even(sk: Skeleton3D, old: Animation) -> Animation:
 			out.rotation_track_insert_key(tracks[i], t, (local[bones[i]] as Transform3D).basis.get_rotation_quaternion())
 	return out
 
-## How far the skirt's cloth lies outside its bones (SkirtRoom.measure).
-static func cloth_of(model_path: String) -> Array:
-	var file := path_of(model_path)
-	return (load(file) as AnimationLibrary).get_meta("cloth", []) if ResourceLoader.exists(file) else []
-
 ## In place of the captures, for every person of a model (they share the clips).
 static func put(p: AnimationPlayer, model_path: String) -> void:
 	var file := path_of(model_path)

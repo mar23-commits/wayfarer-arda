@@ -5,6 +5,7 @@ extends SceneTree
 const STAND := {"chop": ["block", 0.95], "hammer": ["anvil", 0.62], "wash": ["tub", 0.62], "wares": ["stall_bread", 0.95]}
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var root := Node3D.new()
 	get_root().add_child(root)
@@ -63,9 +64,9 @@ func _init() -> void:
 	cam.position = Vector3(0, 2.0 + 1.2 * (rows - 1), per * 1.55 + 1.6)
 	cam.look_at(Vector3(0, 0.9, -1.2 * (rows - 1)))
 	if OS.get_environment("CLOSE") != "":
-		cam.position = Vector3(0, 1.3, per * 0.62 + 0.9)
+		cam.position = Vector3(0, 1.3, per * 0.62 + 2.2)
 		cam.look_at(Vector3(0, 0.75, 0))
-	for f in 34:      # (past the blend from standing)
+	for f in (60 if OS.get_environment("LONG") != "" else 34):      # (past the blend from standing)
 		for k in people.size():
 			var p: Person = people[k]
 			p.animate(1.0 / 60.0, 1.1 if WorkMoves.is_walk(moves[k]) else 0.0, false, true)

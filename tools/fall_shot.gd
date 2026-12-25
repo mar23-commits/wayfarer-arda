@@ -3,6 +3,7 @@
 extends SceneTree
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var slope := deg_to_rad(float(a[2]) if a.size() > 2 else 0.0)
 	var root := Node3D.new()

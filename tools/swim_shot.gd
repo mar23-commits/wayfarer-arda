@@ -3,6 +3,7 @@
 extends SceneTree
 
 func _init() -> void:
+	Outfit.threads = false
 	var a := OS.get_cmdline_user_args()
 	var world := Node3D.new()
 	get_root().add_child(world)

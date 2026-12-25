@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_limbs_never_cut_through_clothes", "test_hair_sways_and_bodies_are_soft", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_is_swum", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -123,7 +123,7 @@ func _init() -> void:
 		"test_woods_are_light_to_draw",
 		"test_the_woodland_floor",
 		"test_no_leaf_floats_beside_its_tree",
-		"test_cloaks_hang_behind",
+		"test_nothing_glares",
 		"test_crickhollow_as_the_book_has_it",
 		"test_staddle_has_hobbit_holes",
 		"test_village_lanes_and_combes_brook",
@@ -681,7 +681,7 @@ func test_people_models_are_complete() -> void:
 					check(m.resource_name.contains("high-poly"), "%s: eyes are the detailed ones" % f)
 		# Pass 2 and 3 for everyone: the shirt shows under the tunic, the belt has its buckle, hair
 		# is made of strand cards, every picture is found (shared, not carried), and a cloak, where
-		# the person wears one, hangs on its own springs.
+		# the person wears one, is moving cloth.
 		var mesh_names := {}
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			mesh_names[String(mi.name).get_slice(".", 0).get_slice("_", 0)] = true
@@ -711,7 +711,7 @@ func test_people_models_are_complete() -> void:
 		if spec is Dictionary and spec.get("clothes", {}).has("cloak"):
 			check(mesh_names.has("Cloak"), "%s wears the cloak in its spec" % f)
 			if skel.size() == 1:
-				check(Person.spring_chains(skel[0]).filter(func(c): return c[0] == "Cloak").size() >= 4, "%s: the cloak hangs on springs" % f)
+				check(OutfitForm.of("res://assets/people/" + f).has("cloak"), "%s: the cloak is moving cloth" % f)
 		# Hands and fingers are whole (they were once cut away with the parts under the clothes).
 		if skel.size() == 1:
 			var sk: Skeleton3D = skel[0]
@@ -727,13 +727,11 @@ func test_people_models_are_complete() -> void:
 							if v.distance_to(hp) < 0.2:
 								near += 1
 				check(near > 1200, "%s: %s has its fingers (%d skin points)" % [f, hand, near])
-		# Skirts (and long hair) hang on springs so they swing and bounce.
+		# Skirts are moving cloth, and hair that hangs down is locks of bones.
 		if skel.size() == 1:
-			var chains := Person.spring_chains(skel[0])
-			var skirts := chains.filter(func(c): return c[0] == "Skirt")
-			check(skirts.size() >= 6, "%s: the skirt hangs on springs all round (%d chains)" % [f, skirts.size()])
-			for c: Array in chains:
-				check((skel[0] as Skeleton3D).find_bone(c[2]) > (skel[0] as Skeleton3D).find_bone(c[1]), "%s: spring chain %s runs down to its end" % [f, c[1]])
+			check(OutfitForm.of("res://assets/people/" + f).has("skirt") == (skel[0] as Skeleton3D).has_node("TunicSkirt"), "%s: the skirt is moving cloth (tools/bake_moves.gd)" % f)
+			for c: Array in Person.hair_chains(skel[0]):
+				check(c.size() >= 2 and c[1] > c[0], "%s: a lock of hair runs down to its end" % f)
 		# Standing height of a grown person (MakeHuman metres).
 		var hi := -INF
 		var hat := 0.0
@@ -858,14 +856,14 @@ func test_townsfolk_of_bree() -> void:
 			check(e.tints.has(k), "%s has a %s colour" % [e.name, k])
 	check(models.size() == list.size(), "every townsperson is a different person")
 	check(hobbits >= 2 and hobbits < list.size() / 2, "some hobbits among the Men of Bree")
-	# Long hair swings: every long-haired townsperson has hair springs.
+	# Long hair swings: every long-haired townsperson has locks of bones.
 	for e: Dictionary in list:
 		var spec := JSON.parse_string(FileAccess.get_file_as_string("res://tools/people/specs/%s.json" % e.name)) as Dictionary
 		if spec and spec.hair in ["long01", "ponytail01", "braid01"]:
 			var m := (load(e.model) as PackedScene).instantiate()
 			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
-			var hair := Person.spring_chains(sk).filter(func(c): return c[0] == "Hair")
-			check(hair.size() >= 1, "%s: long hair (%s) swings on springs" % [e.name, spec.hair])
+			var hair := Person.hair_chains(sk)
+			check(hair.size() >= 1, "%s: long hair (%s) swings" % [e.name, spec.hair])
 			m.free()
 	list = TownsfolkPlan.crowd(list, 60)
 	check(list.size() == 60, "a town's crowd (%d)" % list.size())
@@ -971,10 +969,6 @@ func test_loads_and_talk_look_natural() -> void:
 	get_root().add_child(p)
 	if p.skeleton() == null:
 		p._ready()
-	for prefix: String in Person.SPRING:
-		check(Person.spring_chains(p.skeleton()).any(func(c): return c[0] == prefix) or prefix == "Hair", "the hero's %s swings" % prefix)
-	for i in p._springs.setting_count:
-		check(p._springs.get_center_from(i) == SpringBoneSimulator3D.CENTER_FROM_NODE, "cloth goes with the body")
 	var by := Node3D.new()
 	get_root().add_child(by)
 	by.position = Vector3(0, 0, 5)
@@ -992,22 +986,122 @@ func test_loads_and_talk_look_natural() -> void:
 	p.free()
 	by.free()
 
-## No leg comes through a skirt: the chains it hangs on stand clear of both legs at every point of the step.
-func test_skirts_clear_the_legs() -> void:
-	for file: String in DirAccess.get_files_at("res://assets/people"):
-		if not file.ends_with(".glb"):
+## Marcus, 25 Dec: "arms and legs cut through the cloak". No limb is ever inside anyone's skirt or cloak,
+## whatever they do, a cloak stays on the shoulders and behind, and nothing flies about: everyone's own
+## clothes, walked, run, struck in, sat in and set down somewhere else.
+func test_limbs_never_cut_through_clothes() -> void:
+	Outfit.threads = false
+	var files := Array(DirAccess.get_files_at("res://assets/people")).filter(func(f): return f.ends_with(".glb"))
+	for f: String in files:
+		var p := Person.new()
+		p.model_path = "res://assets/people/" + f
+		get_root().add_child(p)
+		if not p.is_node_ready():
+			p._ready()
+		var sk := p.skeleton()
+		check((p.outfit != null) == Outfit.wears(sk), "%s: loose clothes are cloth" % f)
+		if p.outfit == null:
+			p.free()
 			continue
-		var f := FileAccess.open("res://assets/people/" + file, FileAccess.READ)
-		if f == null:
+		for part: String in Outfit.PARTS:
+			check(not sk.has_node(part) or not (sk.get_node(part) as Node3D).visible, "%s: the stiff %s is not drawn" % [f, part])
+		var worst := 0.0
+		var high := -INF
+		var long := 0.0
+		var o := p.outfit
+		for move: Array in [["idle", 0.0], ["walk", 1.6], ["run", 5.0], ["attack_power", 1.0]]:
+			var key := p._anim_key(move[0])
+			if key == "":
+				continue
+			var a := p._player.get_animation(key)
+			var at := 0.0
+			for i in 26:
+				at += 1.0 / 30.0
+				_put_pose(sk, a, fmod(at, a.length))
+				sk.force_update_all_bone_transforms()
+				o._base = Transform3D(Basis(Vector3.UP, i * 0.03), Vector3(0, 0, float(move[1]) * at))
+				o.step(sk, 1.0 / 30.0)
+				if i % 3 > 0:
+					continue
+				worst = maxf(worst, _deepest(o))
+				if o.cloak:
+					var head: Vector3 = o._given.base * sk.get_bone_global_pose(sk.find_bone("Head")).origin
+					for q: Vector3 in o.cloak.at:
+						high = maxf(high, q.y - head.y)
+				if o.skirt:
+					for c in o.skirt.cols:
+						var d := 0.0
+						for r in o.skirt.rows - 1:
+							d += o.skirt.at[r * o.skirt.cols + c].distance_to(o.skirt.at[(r + 1) * o.skirt.cols + c]) / o.skirt.down[r * o.skirt.cols + c] / (o.skirt.rows - 1)
+						long = maxf(long, d)
+		check(worst < 0.004, "%s: no limb inside the clothes (%.3f m)" % [f, worst])
+		check(high < 0.12, "%s: the cloak never over the head (%.2f)" % [f, high])
+		check(long < 1.35, "%s: a skirt is not drawn out (%.2f)" % [f, long])
+		p.free()
+	Outfit.threads = true
+
+## How far the deepest point of these clothes is inside a limb with its sleeve.
+func _deepest(o: Outfit) -> float:
+	var g := o._given
+	var deep := 0.0
+	for l: Array in o.form.limbs:
+		var a: Vector3 = g.ends[o._bones.find(l[0])]
+		var b: Vector3 = g.ends[o._bones.find(l[1])]
+		var arm: bool = not l[0].contains("Leg") and not l[0].contains("Foot")
+		if l[0].ends_with("Arm") and not l[0].ends_with("ForeArm"):
+			a = a.lerp(b, 0.3)
+		for cloth: ClothSim in ([o.cloak] if arm else [o.skirt, o.cloak]):
+			if cloth == null:
+				continue
+			for i in range(cloth.held * cloth.cols, cloth.at.size()):
+				var q := cloth.at[i]
+				var t := clampf((q - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+				if t <= 0.0:      # (above the hip joint it lies on the hips, not on a limb)
+					continue
+				var give := 0.03 * smoothstep(0.85, 1.0, t)      # (the knee's own roundness, where the shin takes over)
+				deep = maxf(deep, lerpf(l[2], l[3], t) * float(g.k) - give - q.distance_to(a.lerp(b, t)))
+	return deep
+
+## Long hair swings and never goes through the back; a grown woman's breast is soft, by a finger's breadth,
+## and nobody else's is anything but part of the chest: no man's and above all no child's.
+func test_hair_sways_and_bodies_are_soft() -> void:
+	var soft := 0
+	for f: String in DirAccess.get_files_at("res://assets/people"):
+		if not f.ends_with(".glb"):
 			continue
-		f.seek(12)
-		var head := f.get_32()
-		f.get_32()
-		var js := f.get_buffer(head).get_string_from_utf8()
-		if js.contains("SkirtA1"):
-			check(js.contains("\"skirts\":\"chains\"") or js.contains("\"skirts\": \"chains\""), "%s: the skirt hangs on its chains (tools/people/skirt_weights.py)" % file)
-		if js.contains("CloakA1"):
-			check(js.contains("\"cloak_hem\":\"folds\""), "%s: the cloak's hem hangs on its folds (tools/people/cloak_weights.py)" % file)
+		var m := (load("res://assets/people/" + f) as PackedScene).instantiate()
+		var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+		var spec_file := "res://tools/people/specs/%s.json" % f.get_basename()
+		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec_file)) if FileAccess.file_exists(spec_file) else {}
+		var woman: bool = float(spec.get("gender", 1.0)) < 0.5 and float(spec.get("age", 0.0)) >= 0.45 and not f.begins_with("child")
+		check((sk.find_bone("BustL") >= 0) == woman and (sk.find_bone("BustR") >= 0) == woman, "%s: soft or not" % f)
+		soft += int(woman)
+		m.free()
+	check(soft >= 10 and Sway.MOST <= 0.02, "the grown women, and only a little")
+	var p := Person.new()
+	p.model_path = "res://assets/people/elf_2.glb"
+	get_root().add_child(p)
+	if not p.is_node_ready():
+		p._ready()
+	var s := p.sway
+	check(s != null and s.locks.size() >= 3, "an Elf's long hair is loose")
+	var a := p._player.get_animation(p._anim_key("run"))
+	var least := INF
+	var most := -INF
+	for i in 120:
+		_put_pose(p.skeleton(), a, fmod(i / 60.0, a.length))
+		p.skeleton().force_update_all_bone_transforms()
+		var turn := smoothstep(60.0, 100.0, i) * 2.0
+		s.step(p.skeleton(), Transform3D(Basis(Vector3.UP, turn), Vector3(0, 0, i * 5.0 / 60.0)), 1.0 / 60.0)
+		for l: Array in s.locks:
+			var tip: Vector3 = l[2][l[2].size() - 1]
+			var back: float = (tip - l[2][0]).dot(Basis(Vector3.UP, turn) * Vector3.BACK)
+			least = minf(least, back)
+			most = maxf(most, back)
+		for b: Array in s.bust:
+			check(b[1].length() <= Sway.MOST * 1.001, "never far")
+	check(most - least > 0.04 and most - least < 0.7, "her hair swings (%.2f m)" % (most - least))
+	p.free()
 
 ## Marcus, 25 Dec: small paths to every house and farm, and the plots behind the houses filled with what
 ## they would have.
@@ -5262,29 +5356,8 @@ func test_hedges_never_bare() -> void:
 			if block.to_lower().contains("hedge") and block.contains("leaf_material("):
 				check(false, "%s builds a hedge with tree leaves: use TreeFactory.hedge_material (%s)" % [f, block.get_slice("(", 0)])
 
-## The tunic never shows through the back of a cloak: cloth settles at once when its wearer is set
-## down somewhere else, and hangs with the body while they step backwards (a drawn sword faces its
-## foe), also on a screen faster than the physics ticks.
-func test_cloaks_hang_behind() -> void:
-	var p := Person.new()
-	var sim := SpringBoneSimulator3D.new()
-	p.add_child(sim)
-	p._springs = sim
-	sim.setting_count = 1
-	var at := Vector3.ZERO
-	for way: Array in [["forwards", -4.5, true], ["backwards", 1.6, false], ["standing", 0.0, false]]:
-		var most := 0.0
-		var last := sim.external_force.z
-		for i in 288:   # two seconds at 144 pictures, 60 moves
-			if (i + 1) * 60 / 144 > i * 60 / 144:
-				at.z += float(way[1]) / 60.0
-			p._settle_cloth(at, Vector3.BACK, 1.0 / 144.0)
-			most = maxf(most, absf(sim.external_force.z - last))
-			last = sim.external_force.z
-		check((last > 0.3) == way[2] and last >= -0.001, "%s: the cloak %s (%.2f)" % [way[0], "streams behind" if way[2] else "hangs straight", last])
-		check(most < 0.35, "%s: and never jerks (%.2f)" % [way[0], most])
-	p.free()
-	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP):\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
+## What people wear and what the trees bear never glares pale.
+func test_nothing_glares() -> void:
 	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
 		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
 	check(not FileAccess.get_file_as_string("res://world/person.gd").contains("SHADING_MODE_UNSHADED"), "nothing on a person shines of itself")
@@ -6282,13 +6355,13 @@ func test_a_horse_of_ones_own() -> void:
 	s.apply(QuestBook.DIALOGUES.brannock.nodes.horse.options[0].effects)
 	check(s.gold == 0 and s.flags.has("own_horse"), "paid for, and the hero's")
 	check(d != null, "Brannock will talk of it")
-	check(CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0, 1.25, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) > 1.2, "a rider's cloak lies out over the horse's back")
-	check(CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0, 0.2, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) == -INF and CloakRoom.over(Vector3(0, 1.5, 0), 0.4, [Vector3(0.6, 1.25, 0.2), 0.25], Vector3.BACK, Vector3.RIGHT) == -INF, "and hangs where there is none")
+	check(ClothUnder.off_limb(Vector3(0, 1.1, 0), Vector3(0, 1.1, 0.4), Vector3(0, 1.1, -0.4), 0.27, 0.27, Vector3.UP, 0.6) > 0.26, "a rider's cloak lies out over the horse's back")
+	check(ClothUnder.off_limb(Vector3(0.5, 1.1, 0), Vector3(0, 1.1, 0.4), Vector3(0, 1.1, -0.4), 0.27, 0.27, Vector3.UP, 0.6) == 0.0, "and hangs where there is none")
 	var horse := Pony.new()
 	var rider := Person.new()
 	horse._ready()
 	var hs: Skeleton3D = horse._model.find_children("*", "Skeleton3D", true, false)[0]
-	for part: Array in CloakRoom.HORSE:
+	for part: Array in Outfit.HORSE:
 		check(hs.find_bone(part[0]) >= 0, "the horse has its %s" % part[0])
 	var tail := hs.find_children("*", "TailCarriage", true, false)
 	check(tail.size() == 1, "its tail is carried low")
