@@ -353,9 +353,19 @@ func _show(one: Dictionary, dt: float, here: Vector2, indoors: bool) -> void:
 			var out_by: float = (one.pos as Vector2).distance_to(q.pos) - 0.95
 			if out_by < 4.0:
 				y = maxf(y, float(q.floor) - maxf(out_by, 0.0) * DOOR_SLOPE)
+	# One on their feet steps out of the hero's way (core/crowd.gd), and back again.
+	var was: Vector2 = one.get("aside", Vector2.ZERO)
+	if dt > 0.0:
+		var step_to := Vector2.ZERO
+		if hero is CharacterBody3D and not WorkMoves.is_seated(p.work):
+			var v: Vector3 = (hero as CharacterBody3D).velocity
+			step_to = Crowd.aside(one.pos, here, Vector2(v.x, v.z), hero is Hero and (hero as Hero).riding)
+		one.aside = was.lerp(step_to, 1.0 - exp(-Crowd.STEP * dt))
+		speed = maxf(speed, (was.distance_to(one.aside) / dt) if was.distance_to(one.aside) > 0.2 * dt else 0.0)
+	var stand: Vector2 = one.pos + one.get("aside", Vector2.ZERO)
 	if not walking and float(s.seat) > 0.0:
 		y += float(s.seat) - WorkMoves.seat_of(p)
-	p.position = p.position.lerp(Vector3(one.pos.x, y, one.pos.y), 1.0 if dt <= 0.0 or p.position.distance_to(Vector3(one.pos.x, y, one.pos.y)) > 1.5 else 1.0 - exp(-9.0 * dt))
+	p.position = p.position.lerp(Vector3(stand.x, y, stand.y), 1.0 if dt <= 0.0 or p.position.distance_to(Vector3(stand.x, y, stand.y)) > 1.5 else 1.0 - exp(-9.0 * dt))
 	var want: float = one.face if walking else float(s.facing) + PI
 	p.rotation.y = HeroMotion.turn_toward(p.rotation.y, want, TURN_RATE, dt) if dt > 0.0 else want
 	p.animate(dt, speed / p.scale.x, false, true)

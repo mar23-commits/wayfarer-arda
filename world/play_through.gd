@@ -12,6 +12,7 @@
 ##   save                      the game saved (as "play"; --take=play:hand starts from it)
 ##   hud on|off                the bars and lines on the glass
 ##   mem                       prints what memory it uses
+##   ride                      up on one's own horse, here
 ##   foe [metres]              turn to the nearest foe, or go and stand that far from it
 class_name PlayThrough
 
@@ -93,12 +94,18 @@ static func run(main: Node, path: String, out: String) -> void:
 						_out(main)
 						var away := (hero.global_position - best.global_position) * Vector3(1, 0, 1)
 						hero.global_position = best.global_position + away.normalized() * float(a) + Vector3.UP * 0.3
+						hero.global_position.y = maxf(hero.global_position.y, main.heights.height(hero.global_position.x, hero.global_position.z) + 0.05)
 						main.terrain.focus = hero.global_position
 						while not main.terrain.near_ready():
 							await tree.process_frame
 					_look(hero, best.global_position)
 					if hero.riding:
 						hero.steed.facing = hero.yaw
+			"ride":      # up on one's own horse, wherever one is
+				main.story.state.flags["own_horse"] = true
+				main.give_horse(Vector2(hero.global_position.x, hero.global_position.z), hero.yaw)
+				await _wait(main, 0.2)
+				hero.get_on(hero.steed)
 			"tale":
 				main.story.state.flags["tale"] = int(a)
 			"flag":

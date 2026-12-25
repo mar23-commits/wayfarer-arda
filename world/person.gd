@@ -100,6 +100,7 @@ func _cast_near() -> void:
 			c[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _ready() -> void:
+	add_to_group("people")
 	var scene := load(model_path) as PackedScene
 	var model := scene.instantiate() as Node3D
 	# MakeHuman faces +Z after export; the game's forward is -Z.
@@ -532,8 +533,8 @@ func give_bow() -> void:
 	_string.mesh = _string_mesh
 	_string.top_level = true
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.85, 0.82, 0.72)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.5, 0.45, 0.35)      # waxed hemp, lit as all else is: it once shone white at night
+	m.roughness = 0.8
 	_string.material_override = m
 	add_child(_string)
 	nocked = WeaponFactory.arrow()
@@ -570,6 +571,18 @@ func string_hand() -> Vector3:
 func bow_grip() -> Vector3:
 	return bow.global_position if bow else global_position + Vector3(0, 1.4, 0)
 
+## A length of the bowstring, three-sided.
+const CORD := 0.0017
+func _cord(a: Vector3, b: Vector3) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
+	for i in 3:
+		var p := side.rotated(along, TAU * i / 3.0)
+		var q := side.rotated(along, TAU * (i + 1) / 3.0)
+		for v: Array in [[a, p], [b, p], [b, q], [a, p], [b, q], [a, q]]:
+			_string_mesh.surface_set_normal(v[1])
+			_string_mesh.surface_add_vertex(v[0] + v[1] * CORD)
+
 func _process(dt: float) -> void:
 	if _springs:
 		_settle_cloth(global_position, global_transform.basis.z.normalized(), dt)   # people face -z
@@ -580,9 +593,9 @@ func _process(dt: float) -> void:
 	var drawing := action == "bow_draw" and is_bow_out()
 	var nock := string_hand() if drawing else (up + down) * 0.5
 	_string_mesh.clear_surfaces()
-	_string_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for p in [up, nock, nock, down]:
-		_string_mesh.surface_add_vertex(p)
+	_string_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in [[up, nock], [nock, down]]:
+		_cord(part[0], part[1])
 	_string_mesh.surface_end()
 	nocked.visible = drawing
 	if drawing:

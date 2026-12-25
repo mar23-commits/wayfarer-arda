@@ -299,6 +299,7 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= HeroMotion.GRAVITY * dt
 	var falling := velocity.y
 	move_and_slide()
+	_go_round_people()
 	if is_on_floor() and falling < -3.0:
 		Sounds.play("land", global_position, clampf(-falling - 6.0, -6.0, 5.0))
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
@@ -314,6 +315,25 @@ func _physics_process(dt: float) -> void:
 	_body.rotation.y = body_yaw
 	_body.animate(dt, ground_speed, sneaking, is_on_floor())
 	_ground_speed = ground_speed
+
+## Nobody is walked or ridden through (core/crowd.gd): those who do not step aside are gone round.
+func _go_round_people() -> void:
+	if Vector2(velocity.x, velocity.z).length() < 0.1:
+		return      # (one who stands still is not shoved about)
+	var others: Array = []
+	for n in get_tree().get_nodes_in_group("people"):
+		var p := n as Person
+		if p == null or p == _body or not p.is_visible_in_tree() or p.stance == "ride" or p.get_parent() is CollisionObject3D:
+			continue
+		var d := p.global_position - global_position
+		if absf(d.y) < 1.2 and d.length_squared() < 4.0:
+			others.append(Vector2(p.global_position.x, p.global_position.z))
+	if others.is_empty():
+		return
+	var at := Vector2(global_position.x, global_position.z)
+	var to := Crowd.clear_of(at, others, riding) - at
+	if to != Vector2.ZERO:
+		move_and_collide(Vector3(to.x, 0.0, to.y))
 
 ## Deep water turns one back (core/waters.gd), unless on a bridge or a boat above it.
 func _wade(v: Vector3) -> Vector3:
@@ -400,6 +420,7 @@ func _ride(dt: float, input: Vector2) -> void:
 	velocity.z = f.z * steed.speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - HeroMotion.GRAVITY * dt
 	move_and_slide()
+	_go_round_people()
 	var went := Vector2(global_position.x - p.x, global_position.z - p.z).length() / maxf(dt, 0.001)
 	if went < absf(steed.speed) * 0.5:      # a wall, a tree: it stops
 		steed.speed = signf(steed.speed) * went

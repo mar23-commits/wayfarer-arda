@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help", "test_fighting_from_the_saddle",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_the_weather", "test_pictures_are_ready_for_the_card", "test_a_day_in_every_town", "test_the_game_is_saved", "test_the_fallen_stay_down", "test_the_map_and_the_way_back", "test_a_horse_of_ones_own", "test_deep_water_turns_back", "test_hints_come_when_they_help", "test_fighting_from_the_saddle", "test_people_make_room",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5244,6 +5244,7 @@ func test_cloaks_hang_behind() -> void:
 	check(FileAccess.get_file_as_string("res://world/person.gd").contains("JUMP * JUMP):\n\t\t_springs.reset()"), "set down far off, cloth settles at once")
 	for f: String in ["leaves", "hedge"]:   # sky glare on leaves turned away made pale grey patches on trees
 		check(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % f).contains("SPECULAR = 0.0;"), "no pale glare on %s" % f)
+	check(not FileAccess.get_file_as_string("res://world/person.gd").contains("SHADING_MODE_UNSHADED"), "nothing on a person shines of itself")
 	check(FileAccess.get_file_as_string("res://shaders/terrain.gdshader").contains("mix(0.03, 0.1,"), "dry turf and earth do not go white towards the sun")
 
 ## No leaf floats beside its tree (Marcus saw them near Bree): in the leaf pictures every leaf hangs
@@ -6255,6 +6256,24 @@ func test_fighting_from_the_saddle() -> void:
 	check(sk.get_bone_pose_rotation(sk.find_bone("RightArm")).is_equal_approx(Quaternion(Vector3.UP, 0.7)), "while the arm strikes")
 	for n: Node in [legs, sk, rider, horse]:
 		n.free()
+
+## Nobody is walked or ridden through: they step aside, and one who sits is gone round.
+func test_people_make_room() -> void:
+	for mounted: bool in [false, true]:
+		var room := Crowd.HORSE_ROOM if mounted else Crowd.ROOM
+		for x: float in [-0.4, 0.0, 0.3]:
+			var at := Vector2(x, -4.0)
+			var off := Crowd.aside(at, Vector2.ZERO, Vector2(0, -4.0), mounted)
+			check(absf((at + off).x) >= room - 0.01, "out of the way of what comes (%s, %.1f)" % [mounted, x])
+			check(x == 0.0 or signf(off.x) == signf(x), "to the nearer side")
+	check(Crowd.aside(Vector2(0, -4), Vector2.ZERO, Vector2.ZERO, true) == Vector2.ZERO, "no one leaps from a horse that stands")
+	check(Crowd.aside(Vector2(0, 3), Vector2.ZERO, Vector2(0, -4), true) == Vector2.ZERO, "nor from one going away")
+	check(Crowd.aside(Vector2(0, -30), Vector2.ZERO, Vector2(0, -6), true) == Vector2.ZERO, "nor far down the street")
+	var h := Vector2(0, 0)
+	for i in 100:      # straight at one who sits a little to the left
+		h = Crowd.clear_of(h + Vector2(0, -0.05), [Vector2(-0.1, -2.5)], false)
+		check(h.distance_to(Vector2(-0.1, -2.5)) >= Crowd.TOUCH - 0.001, "never into them")
+	check(h.y < -3.5, "and past them (%.2f)" % h.y)
 
 ## Nobody walks along the bed of a river: deep water turns the wader back, at every river in the land.
 func test_deep_water_turns_back() -> void:
