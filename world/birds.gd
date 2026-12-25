@@ -114,6 +114,8 @@ func _fly(dt: float, here: Vector2) -> void:
 			if way.length() < 0.001:
 				way = Vector3.FORWARD
 			way.y *= 0.6
+			if Vector2(way.x, way.z).length() < 0.01:      # straight up: its beak still points somewhere
+				way.z -= 0.05
 			var basis := Basis.looking_at(way.normalized(), Vector3.UP)
 			# It leans into its turn.
 			var turn := Vector2(way.x, way.z).angle_to(Vector2(after.x - next.x, after.z - next.z))

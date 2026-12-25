@@ -46,6 +46,7 @@ static func stone_material() -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * 0.9

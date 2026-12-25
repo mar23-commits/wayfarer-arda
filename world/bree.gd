@@ -479,6 +479,7 @@ func _tex_mat(n: String, _scale: float) -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load(p + "_nor.jpg")
 	m.roughness_texture = load(p + "_rough.jpg")
+	m.metallic_specular = 0.2   # earth, stone, wood and thatch do not glare against the sun
 	return m
 
 ## Lit windows from dusk to dawn.

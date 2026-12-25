@@ -12,6 +12,22 @@ const DIM := Color(0.79, 0.66, 0.42)
 const PARCHMENT := Color(0.91, 0.85, 0.7)
 const PARCHMENT_INK := Color(0.2, 0.13, 0.07)
 
+const DRAWN_FOR := Vector2(1700.0, 1080.0)      # the least view the HUD and the pages are drawn for
+
+## How much larger or smaller than drawn everything on the glass is, for a window of `size` pixels:
+## the same share of the view on a small laptop, at 1080 lines and on a 4K screen.
+static func scale_for(size: Vector2) -> float:
+	return clampf(minf(size.x / DRAWN_FOR.x, size.y / DRAWN_FOR.y), 0.4, 3.0)
+
+## Keeps a window's HUD and pages to that scale, now and whenever it is resized.
+static func fit(window: Window) -> void:
+	window.content_scale_factor = scale_for(Vector2(window.size))
+	if not window.size_changed.is_connected(_refit):
+		window.size_changed.connect(_refit.bind(window))
+
+static func _refit(window: Window) -> void:
+	window.content_scale_factor = scale_for(Vector2(window.size))
+
 static var _serif: SystemFont
 static var _caps: SystemFont
 

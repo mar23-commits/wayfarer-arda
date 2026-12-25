@@ -36,6 +36,7 @@ var herds: Herds
 var birds: Birds
 
 func _ready() -> void:
+	HudLook.fit(get_window())
 	_build_ui()
 	print("[main] start")
 	await get_tree().process_frame
@@ -114,6 +115,7 @@ func _ready() -> void:
 	var arrows := Arrows.new()
 	arrows.hm = heights
 	arrows.director = fights
+	arrows.sky = sky
 	add_child(arrows)
 	walker.arrows = arrows
 	walker.hm = heights
@@ -144,6 +146,7 @@ func _ready() -> void:
 	rain.setup(sky)
 	homes = Homes.new()
 	add_child(homes)
+	homes.story = story
 	homes.setup(heights, walker, [townsfolk], fights, sky, story.pony.outdoors)
 	hud = GameHud.new()
 	hud.story = story
@@ -469,6 +472,10 @@ func _maybe_screenshot() -> void:
 		if args.has("art") and i == int(String(args.art).get_slice(",", 1)):   # --art=slot,frame
 			walker._use_art(int(String(args.art).get_slice(",", 0)))
 			print("art note: ", walker.last_art_note, " spirit ", walker.arts.spirit)
+	if args.has("play"):   # --play=steps.txt: the game played from a list of steps (world/play_through.gd)
+		await PlayThrough.run(self, String(args.play), String(args.shot))
+		get_tree().quit()
+		return
 	if args.has("tour"):   # --tour=views.txt: many pictures in one run (one load), see _tour
 		await _tour(String(args.tour), String(args.shot), int(args.get("tour_wait", "40")))
 		get_tree().quit()

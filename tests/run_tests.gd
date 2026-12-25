@@ -1849,6 +1849,11 @@ func test_talk_rules() -> void:
 			check(kind in TalkBook.for_person(i, kind).get("kinds", []), "a %s gets a talk meant for their kind" % kind)
 
 func test_compass_band() -> void:
+	# The HUD keeps its share of the view whatever the screen: the hotkey bar and the compass fit.
+	for v: Vector2 in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 1024), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3440, 1440), Vector2(3840, 2160)]:
+		var room := v / HudLook.scale_for(v)
+		check(room.x > 1690.0 and room.y > 1079.0, "at %dx%d the HUD has the room it is drawn for (%s)" % [v.x, v.y, room])
+	check(HudLook.scale_for(Vector2(1920, 1080)) == 1.0 and HudLook.scale_for(Vector2(3840, 2160)) == 2.0, "drawn for 1080 lines, twice that at 4K")
 	check(is_equal_approx(Compass.facing(0.0), 0.0), "yaw 0 faces north")
 	check(is_equal_approx(Compass.bearing(Vector2(1, 0)), 90.0), "east is 90")
 	check(is_equal_approx(Compass.bearing(Vector2(0, 1)), 180.0), "south (+Z) is 180")
@@ -5881,6 +5886,17 @@ func test_every_home_can_be_entered() -> void:
 			if not bad.is_empty() or seen % 40 == 0:
 				check(bad.is_empty(), "%s: the home at %s is well laid out %s" % [id, h.door, bad])
 		check(lived.size() == days.folk.size(), "%s: each of its folk has a home that opens (%d of %d)" % [id, lived.size(), days.folk.size()])
+	# The inns: a keeper one can get to, room for a company, and each has its own name.
+	var inns := {}
+	for id: String in DayPlan.places():
+		for h: Dictionary in DayPlan.load_days(id).get("homes", []):
+			if h.has("inn"):
+				inns[h.inn] = true
+				var room := HomePlan.plan(h)
+				check(room.seats.size() >= 9 and InsidePlan.reachable(room, room.arrive, room.keeper.at, 0.27), "%s: seats for a company, and a way behind the bar" % h.inn)
+	check(inns.size() == 6 and inns.has("The Green Dragon"), "the inns open their doors %s" % [inns.keys()])
+	check(HomePlan.inn_barred(3.0) and not HomePlan.inn_barred(22.5), "an inn keeps late hours")
+	check(HomePlan.inns_shut(Tale.HOMECOMING) and not HomePlan.inns_shut(Tale.START) and not HomePlan.inns_shut(Tale.NEW_ROW), "the Chief's Men shut the inns, until the Shire is put right")
 	var h: Dictionary = DayPlan.load_days("bree").homes[3]
 	check(str(HomePlan.plan(h)) == str(HomePlan.plan(h)), "a home is the same each time")
 	check(HomePlan.barred(23.0) and HomePlan.barred(4.0) and not HomePlan.barred(8.0) and not HomePlan.barred(20.0), "the doors are barred by night only")
@@ -5959,6 +5975,11 @@ func test_the_weather() -> void:
 		last = now
 	check(most < 0.25, "one weather runs into the next (%.2f)" % most)
 	check(Weather.wetness(268, 0, 16.5) > 0.5 and Weather.wetness(268, 0, 11.0) == 0.0 and Weather.wetness(268, 0, 20.0) == 0.0, "the ground is wet for a while after the rain, and dries")
+	check(Archery.stray(0.0, 0.0) == 0.0 and Archery.stray(1.0, 0.0) > 1.0 and Archery.stray(0.0, 1.0) > 0.5, "rain and mist spoil the aim, fair weather does not")
+	var straight := Vector3(3, 1, -40)
+	for i in 8:
+		var bent := Archery.astray(straight, 1.5, i / 8.0, 1.0)
+		check(absf(rad_to_deg(straight.angle_to(bent)) - 1.5) < 0.05 and absf(bent.length() - straight.length()) < 0.01, "an arrow strays to any side, as fast as before")
 	check(Weather.drives_in("sit_pipe", 0.7) and not Weather.drives_in("hammer", 0.7) and not Weather.drives_in("sit", 0.1), "the idle go in from the rain, the smith works on")
 	# The sky shows it, and the calendar that waits has new weather each day.
 	var sky := SkyRig.new()

@@ -8,14 +8,28 @@ extends RefCounted
 
 const BARRED_FROM := 22.0      # by night the door is barred and the house asleep
 const BARRED_TO := 6.0
+const INN_BARRED_FROM := 24.0  # an inn keeps later hours
 const WIDE := Vector2(5.8, 8.6)     # a Man's room, least and most (m)
 const DEEP := Vector2(5.0, 6.4)
 
 static func barred(hour: float) -> bool:
 	return hour >= BARRED_FROM or hour < BARRED_TO
 
+static func inn_barred(hour: float) -> bool:
+	return hour >= INN_BARRED_FROM or hour < BARRED_TO
+
+## Whether the Chief's Men have shut the Shire's inns (they stood empty when the four came home).
+static func inns_shut(beat: int) -> bool:
+	return beat >= Tale.HOMECOMING and beat < Tale.NEW_ROW
+
+## The taproom is empty in the year of the Chief's Rules.
+static func inns_empty(beat: int) -> bool:
+	return beat >= Tale.RULES and beat < Tale.NEW_ROW
+
 ## The room of home `h` (as DayPlan bakes them: door, facing, floor, size, hobbit, hole).
 static func plan(h: Dictionary) -> Dictionary:
+	if h.has("inn"):
+		return common_room(h)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2i((h.door as Vector2) * 10.0))
 	var hole: bool = h.get("hole", false)
@@ -134,4 +148,75 @@ static func plan(h: Dictionary) -> Dictionary:
 		"lamps": [table], "windows": windows, "window_size": Vector2(win_w, 0.8 if small else 0.95),
 		"rug": [Vector2(minf(hw - 1.9, table.x + 0.2), hz if not hole else -0.9), Vector2(1.5, 2.1) * k, rng.randi() % 6],
 		"seats": seats, "people": {},
+	}
+
+## The common room of an inn or alehouse: the hearth in the back wall with a settle by it, the bar
+## along the right with its keeper behind and the barrels and mugs at hand, and tables with benches.
+static func common_room(h: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i((h.door as Vector2) * 10.0))
+	var small: bool = h.get("hobbit", false)
+	var k := 0.86 if small else 1.0
+	var w := clampf(h.size.x - 1.0, 10.6, 14.0)
+	var d := clampf(h.size.y - 0.7, 7.0, 8.6)
+	var high := 2.5 if small else 2.9
+	var hw := w * 0.5
+	var hd := d * 0.5
+	var things: Array = []
+	var seats: Array = []
+	var bar_x := hw - 2.0
+	var bar_long := d * 0.52
+	var bar_z := -0.35
+	var door := bar_x - 2.1
+	var hearth := Vector2(-hw * 0.36, -hd + 0.45)
+	things.append({"kind": "hearth", "at": hearth, "size": Vector3(2.7 if not small else 2.4, 2.1, 0.9), "pot": true})
+	things.append({"kind": "bar", "at": Vector2(bar_x, bar_z), "size": Vector3(0.65, 0.8 if small else 1.08, bar_long)})
+	for z: float in [bar_z - 1.0, bar_z + 0.55]:
+		things.append({"kind": "bookcase", "at": Vector2(hw - 0.26, z), "size": Vector3(0.42, 1.95 * k, 1.4), "turn": -PI * 0.5, "laid": rng.randi()})
+	for at: Vector2 in [Vector2(hw - 0.48, -hd + 0.5), Vector2(hw - 1.35, -hd + 0.5), Vector2(hw - 0.48, hd - 0.5)]:
+		things.append({"kind": "barrel", "at": at, "size": Vector3(0.78, 1.0, 0.78) * k})
+	var lamps: Array = [Vector2(bar_x, bar_z)]
+	var long := 1.8 * k
+	var table := func(at: Vector2) -> void:
+		things.append({"kind": "table", "at": at, "size": Vector3(long, 0.78 * k, 0.88 * k), "laid": rng.randi() % 1000 + 10})
+		for side: float in [1.0, -1.0]:
+			var bz := at.y + side * (0.44 * k + 0.34)
+			things.append({"kind": "bench", "at": Vector2(at.x, bz), "size": Vector3(long * 0.96, 0.45 * k, 0.33)})
+			for e: float in [-0.25, 0.24]:
+				seats.append({"at": Vector2(at.x + long * e, bz), "facing": PI if side > 0.0 else 0.0, "seat": 0.45 * k, "do": ["sit_drink", "sit_talk", "sit_drink", "sit_pipe"][rng.randi() % 4]})
+		lamps.append(at)
+	# The front row, from the left wall to the way in from the door; and one table by the fire.
+	var from := -hw + 0.45
+	var room := door - 0.95 - from
+	var n := maxi(1, int((room + 0.6) / (long + 0.6)))
+	for i in n:
+		table.call(Vector2(from + long * 0.5 + i * (room - long) / maxf(1.0, n - 1.0) if n > 1 else from + room * 0.5, hd - 0.44 * k - 0.95))
+	table.call(Vector2(minf(door - 0.2, bar_x - 1.35 - long * 0.5), -hd + 0.44 * k + 1.0))
+	# A settle by the fire, and an old one's own chair across from it.
+	things.append({"kind": "settle", "at": Vector2(-hw + 0.32, -hd + 1.75), "size": Vector3(0.48, 0.9 * k, 1.3 * k), "turn": PI * 0.5})
+	var chair := Vector2(hearth.x - 1.35 * k - 0.45, -hd + 1.0)
+	if chair.x > -hw + 1.0:
+		things.append({"kind": "rocking_chair", "at": chair, "size": Vector3(0.62, 1.0, 0.62) * k, "turn": 0.75, "round": true})
+		seats.append({"at": chair, "facing": 0.75, "seat": 0.42 * k, "do": "sit_pipe"})
+	for z: float in [bar_z + bar_long * 0.3, bar_z - bar_long * 0.08]:
+		seats.append({"at": Vector2(bar_x - 0.85, z), "facing": PI * 0.5, "do": "folded"})
+	# They come in by twos and sit about the room, not all along one bench.
+	var spread: Array = []
+	for step in 3:
+		for i in seats.size():
+			if i % 3 == step:
+				spread.append(seats[i])
+	var windows: Array = []
+	var x := -hw + 1.3
+	while x < hw - 0.9:
+		if absf(x - door) > 1.3:
+			windows.append(Vector2(x, 1.3 if small else 1.5))
+		x += 1.75
+	return {
+		"name": h.inn, "style": "inn", "small": small, "seed": rng.randi(),
+		"size": Vector3(w, high, d), "door": Vector2(door, hd), "door_size": Vector2(1.15, 1.85) if small else Vector2(1.25, 2.1),
+		"arrive": Vector2(door, hd - 1.0), "things": things, "fire": hearth + Vector2(0.0, 0.3),
+		"lamps": lamps, "windows": windows, "window_size": Vector2(0.95, 0.85 if small else 1.0),
+		"rug": [Vector2(hearth.x + 0.1, -hd + 2.0), Vector2(2.3, 1.4), rng.randi() % 6],
+		"seats": spread, "keeper": {"at": Vector2(bar_x + 0.78, bar_z + 0.1), "facing": -PI * 0.5}, "people": {},
 	}

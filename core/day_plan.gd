@@ -60,7 +60,10 @@ static func _town(id: String, hm: HeightMap) -> Dictionary:
 	return _village(id, hm)
 
 static func _home(h: Dictionary, hm: HeightMap, hobbit: bool) -> Dictionary:
-	return {"door": TownPlan.door_point(h), "facing": float(h.facing), "floor": TownPlan.floor_height(hm, h), "hobbit": hobbit, "size": h.size}
+	var out := {"door": TownPlan.door_point(h), "facing": float(h.facing), "floor": TownPlan.floor_height(hm, h), "hobbit": hobbit, "size": h.size}
+	if h.kind == "inn_small":      # an inn has its name over the door
+		out["inn"] = String(h.get("name", "the inn")).replace("alehouse", "the alehouse")
+	return out
 
 static func _hole_home(h: Dictionary, hm: HeightMap) -> Dictionary:
 	var fwd := Vector2(sin(h.facing), cos(h.facing))
@@ -534,7 +537,11 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array, children: Arra
 	var animals := _animals(t, g, int(t.seed) * 11 + 5)
 	if not children.is_empty() and t.id != "rivendell":
 		folk.append_array(_children(t.merged({"homes": homes}, true), g, set_out, animals, children))
-	return {"things": set_out.things, "folk": folk, "animals": animals, "homes": homes_of(homes, folk)}
+	return {"things": set_out.things, "folk": folk, "animals": animals, "homes": homes_of(homes, folk) + _inn_door(t)}
+
+## The inn's own door, open to all (the Prancing Pony has its own room in the tale, world/story.gd).
+static func _inn_door(t: Dictionary) -> Array:
+	return [t.inn.merged({"folk": []})] if t.inn.has("inn") and not t.homes.has(t.inn) else []
 
 ## The doors one can knock at (world/homes.gd): each home, and its folk's numbers in the list. (Where
 ## no one of ours lives, no one answers.)

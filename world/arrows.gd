@@ -9,11 +9,14 @@ const SUBSTEPS := 4
 
 var hm: HeightMap
 var director: FightDirector
+var sky: SkyRig      # rain and mist spoil the aim, whoever looses
 var _flying: Array = []      # [node, pos, vel, age, damage, unaware_ok]
 var _stuck: Array = []       # [node, time left]
 
 ## Looses an arrow from `from` with velocity `vel`. `sneak` is true when the hero was sneaking.
 func loose(from: Vector3, vel: Vector3, damage: float, sneak: bool) -> void:
+	if sky:
+		vel = Archery.astray(vel, Archery.stray(sky.rain, sky.mist), randf(), sqrt(randf()))
 	var a := WeaponFactory.arrow()
 	add_child(a)
 	a.global_position = from

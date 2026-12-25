@@ -42,7 +42,6 @@ func _go() -> void:
 			get_root().add_child(homes)
 			homes.hm = hm
 			homes.sky = sky
-			homes.life = life
 			var h: Dictionary = life.homes[int(w[1].get_slice(":", 1).trim_suffix("+")) % life.homes.size()].merged({"life": life})
 			if w[1].ends_with("+"):
 				for i: int in h.folk:

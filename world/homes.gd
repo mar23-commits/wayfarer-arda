@@ -15,6 +15,8 @@ var director: FightDirector
 var hud: GameHud
 var sky: SkyRig
 var outdoors: Array = []
+var story: Story       # whose landlord goes in with one at the Green Dragon
+var _landlord_from := Transform3D()
 var room: Inside
 var folk: Array[Person] = []
 var _doors := {}       # cell -> [home]
@@ -76,7 +78,7 @@ func _process(dt: float) -> void:
 		_door.remove_from_group("usable")
 		return
 	_door.add_to_group("usable")
-	_door.label = "the hole" if h.get("hole", false) else "the house"
+	_door.label = h.get("inn", "the hole" if h.get("hole", false) else "the house")
 	_door.global_position = Vector3(h.door.x, float(h.floor) + (1.0 if h.hobbit else 1.3), h.door.y)
 
 func _knock(by: Node3D) -> void:
@@ -84,6 +86,15 @@ func _knock(by: Node3D) -> void:
 		return
 	if director and director.any_fighting():
 		_say("Not with a fight on your heels.")
+	elif _home.has("inn"):
+		if _in_the_shire(_home) and HomePlan.inns_shut(_beat()):
+			Sounds.play("latch", _door.global_position)
+			_say("Boards are nailed across the door. No inns, by order of the Chief.")
+		elif HomePlan.inn_barred(sky.clock.hour):
+			Sounds.play("latch", _door.global_position)
+			_say("The door is barred, and the last of the lamps is out.")
+		else:
+			open(_home, by)
 	elif _home.folk.is_empty():
 		Sounds.play("latch", _door.global_position)
 		_say("You knock, but no one answers, and the door is locked.")
@@ -112,6 +123,9 @@ func build(h: Dictionary) -> void:
 	room.setup(plan, {"pos": h.door, "facing": h.facing, "out": out_of(h)}, hm)
 	room.went_out.connect(_clear, CONNECT_DEFERRED)
 	folk = []
+	if h.has("inn"):
+		_fill_inn(h, plan)
+		return
 	var here := at_home(h)
 	for i in mini(here.size(), plan.seats.size()):
 		var s: Dictionary = plan.seats[order(plan)[i]]
@@ -125,6 +139,46 @@ func build(h: Dictionary) -> void:
 		p.position = Vector3(s.at.x, float(s.seat) - WorkMoves.seat_of(p) if s.has("seat") else 0.0, s.at.y)
 		p.rotation.y = float(s.facing) + PI
 		folk.append(p)
+
+func _beat() -> int:
+	return Tale.beat(story.state) if story else 0
+
+static func _in_the_shire(h: Dictionary) -> bool:
+	return h.hobbit
+
+## An inn's room: its keeper behind the bar, and those of the town whose hour it is to be there
+## (none, in the year of the Chief's Rules).
+func _fill_inn(h: Dictionary, plan: Dictionary) -> void:
+	var at: Vector2 = plan.keeper.at
+	var landlord: Person = story._people.get("dragon_landlord") if story and h.inn == "The Green Dragon" else null
+	if landlord:
+		_landlord_from = landlord.global_transform
+		landlord.global_transform = Transform3D(Basis(Vector3.UP, room.world_facing(float(plan.keeper.facing)) + PI).scaled(landlord.scale), room.world_point(at))
+	else:
+		var keeper: Person = h.life.make_person(keeper_of(h), room)
+		keeper.position = Vector3(at.x, 0.0, at.y)
+		keeper.rotation.y = float(plan.keeper.facing) + PI
+		folk.append(keeper)
+	if _in_the_shire(h) and HomePlan.inns_empty(_beat()):
+		return
+	var here: Array = h.life.at_inn(h.town)
+	for i in mini(here.size(), plan.seats.size()):
+		folk.append(_seat(h, here[i], plan.seats[i]))
+
+## The keeper of an inn: always the same one, of the town's own kind.
+static func keeper_of(h: Dictionary) -> Dictionary:
+	var grown: Array = h.life.folk.filter(func(o): return o.town == h.town and not o.trade in ["child", "old"] and (String(o.who.get("kind", "man")) == "man") != bool(h.hobbit))
+	if grown.is_empty():
+		grown = h.life.folk
+	var n := absi(hash(h.inn))
+	return {"who": grown[n % grown.size()].who, "nth": n % 9973, "trade": "innkeeper"}
+
+func _seat(h: Dictionary, one: Dictionary, s: Dictionary) -> Person:
+	var p: Person = h.life.make_person(one, room)
+	p.work = s.do
+	p.position = Vector3(s.at.x, float(s.seat) - WorkMoves.seat_of(p) if s.has("seat") else 0.0, s.at.y)
+	p.rotation.y = float(s.facing) + PI
+	return p
 
 ## Which seats fill first: the cook at the pot, the table, then the chair by the fire.
 static func order(plan: Dictionary) -> Array:
@@ -144,6 +198,10 @@ func out_of(h: Dictionary) -> Vector3:
 
 func _clear() -> void:
 	folk = []
+	if _landlord_from != Transform3D():      # back to his door
+		if story and story._people.has("dragon_landlord"):
+			story._people["dragon_landlord"].global_transform = _landlord_from
+		_landlord_from = Transform3D()
 	if room:
 		room.queue_free()
 		room = null

@@ -185,6 +185,7 @@ const ELF_SAYS := {
 
 ## What each trade says when asked what they are about (core/day_plan.gd's trades).
 const TRADE_SAYS := {
+	"innkeeper": "Keeping this house, as my father did, and his. Sit where you like. The beer's drawn cool, the fire's free, and if a song starts, you're not obliged to know the words.",
 	"smith": "Shoeing-nails, today. A hundred of them, and every one goes to a horse that will throw it by Yule. Mind the sparks.",
 	"seller": "Selling, if you're buying. Up before the birds to lay it all out, and home when it's gone, or when my feet are.",
 	"gatekeeper": "Minding the gate. It wants minding more than it used to. In by day, whoever you are, but after dark I'll have your name and your business.",
