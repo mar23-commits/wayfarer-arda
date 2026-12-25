@@ -32,18 +32,18 @@ func setup(heights: HeightMap) -> void:
 	hm = heights
 	_make_materials()
 	# Bree, a quarter at a time, so what is far off or behind the camera costs little.
-	for q: Dictionary in _quarters(TownPlan.houses(hm), TownPlan.works(hm), TownPlan.fences(hm), TownPlan.ricks(hm), TownPlan.beds(hm)):
+	for q: Dictionary in _quarters(TownPlan.houses(hm), TownPlan.works(hm), TownPlan.fences(hm), TownPlan.ricks(hm), TownPlan.beds(hm) + PlotPlan.of("bree").beds):
 		_build(q.houses, q.salt, q)
 	_hedge_and_gates()
-	var trees := TownPlan.trees(hm).duplicate()
+	var trees: Array = TownPlan.trees(hm) + PlotPlan.of("bree").trees
 	# The villages of Bree-land, built the same way: Archet by the Chetwood, Staddle on the hill's
 	# slope, Combe in its dale (core/village_plan.gd).
 	for id: String in VillagePlan.VILLAGES:
-		for q: Dictionary in _quarters(VillagePlan.houses(hm, id), VillagePlan.works(id), VillagePlan.fences(id), VillagePlan.ricks(id), VillagePlan.beds(id)):
+		for q: Dictionary in _quarters(VillagePlan.houses(hm, id), VillagePlan.works(id), VillagePlan.fences(id), VillagePlan.ricks(id), VillagePlan.beds(id) + PlotPlan.of(id).beds):
 			_build(q.houses, q.salt, q)
 		if VillagePlan.well(id) != Vector2.INF:
 			_well(VillagePlan.well(id))
-		trees += VillagePlan.trees(id)
+		trees += VillagePlan.trees(id) + PlotPlan.of(id).trees
 	# Rivendell's gardens and orchard (core/rivendell_plan.gd; the house itself is world/rivendell.gd's).
 	for q: Dictionary in _quarters([], [], [], [], RivendellPlan.beds()):
 		_build(q.houses, q.salt, q)
@@ -51,14 +51,14 @@ func setup(heights: HeightMap) -> void:
 	# The farms, huts and hamlets between the towns (core/farm_plan.gd).
 	for p: Dictionary in FarmPlan.places():
 		var n0 := get_child_count()
-		for q: Dictionary in _quarters(p.houses, p.works, p.fences, p.ricks, p.beds):
+		for q: Dictionary in _quarters(p.houses, p.works, p.fences, p.ricks, p.beds + PlotPlan.of(p.id).beds):
 			_build(q.houses, q.salt, q)
 		if p.well != Vector2.INF:
 			_well(p.well)
 		if p.id == "bridge_inn":      # the Chief's Men pull it down (set_bridge_inn)
 			for i in range(n0, get_child_count()):
 				_bridge_inn.append(get_child(i))
-		trees += p.trees
+		trees += p.trees + PlotPlan.of(p.id).trees
 	_town_trees(trees)
 	var water := VillageWater.new()
 	add_child(water)

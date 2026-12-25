@@ -930,10 +930,10 @@ if skirts:
         bottom = Vector((pel.x, pel.y, z_low)) + d * (0.2 + 0.1 * (z_top - z_low))
         chains.append([top.lerp(bottom, k / 3) for k in range(4)])
     names = add_chains("Skirt", "Hips", chains)
-    # Skirts keep part of their own leg weights, so the legs carry them and the springs add sway.
+    # Below the hips the chains carry it wholly: the game lifts them over the legs (world/skirt_room.gd).
     # The hem band and an apron swing with the skirt.
     for o in [p for p in parts if p.name in ("TunicSkirt", "TunicSkirtTrim", "Apron")]:
-        weight_to_chains(o, chains, names, z_top, z_low, pel.xy, start=0.1, full=0.7, most=0.6)
+        weight_to_chains(o, chains, names, z_top, z_low, pel.xy, start=0.1, full=0.7)
     swing["skirt"] = len(chains)
 # ---------------------------------------------------------------- hair and beards of strands (hair cards)
 # Over MakeHuman's solid hair shell (kept beneath as the darker under-layer) lie hundreds of thin

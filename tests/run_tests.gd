@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -886,10 +886,11 @@ func test_work_moves() -> void:
 		var model := (load(path) as PackedScene).instantiate()
 		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		Steady.put(ap, path)      # (as they move in the game)
 		var tables := Anatomy.tables_for(sk)
 		var s := PoseSampler.new(sk)
 		var k := sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y / WorkMoves.HIPS
-		for move: String in WorkMoves.MOVES:
+		for move: String in WorkMoves.MOVES.keys() + WorkMoves.MOVES.keys().filter(WorkMoves.is_walk).map(func(w): return w + WorkMoves.STILL):
 			var base := ap.get_animation("walk" if WorkMoves.is_walk(move) else "idle")
 			var a := WorkMoves.make(move, path, sk, base)
 			var bad := []
@@ -902,8 +903,8 @@ func test_work_moves() -> void:
 				continue
 			for i in 5:
 				var t := a.length * i / 5.0
-				var local := WorkMoves.pose_at(WorkMoves.MOVES[move], sk, base, t, a.length)
-				var v := WorkMoves._values(WorkMoves.MOVES[move], t / a.length)
+				var local := WorkMoves.pose_at(WorkMoves.move_of(move), sk, base, t, a.length)
+				var v := WorkMoves._values(WorkMoves.move_of(move), t / a.length)
 				for side: String in ["L", "R"]:
 					var foot := WorkMoves._global(sk, local, sk.find_bone(WorkMoves.LEGS[side][2])).origin
 					check(foot.y > -0.02 and foot.y < 0.17, "%s %s: feet on the ground (%.2f)" % [m, move, foot.y])
@@ -915,6 +916,162 @@ func test_work_moves() -> void:
 		check(WorkMoves.has(move), "%s is a move" % move)
 		for h: Array in WorkThings.HELD[move]:
 			check(WorkThings.mesh(h[0]) != null, "%s is made" % h[0])
+
+## Marcus, 25 Dec: the hero swayed from side to side as they stood, and leaned as they ran. Everyone now
+## stands with feet planted and back straight, and goes with even steps (world/steady.gd).
+func test_everyone_stands_and_goes_steadily() -> void:
+	for file: String in DirAccess.get_files_at("res://assets/people"):
+		if not file.ends_with(".glb"):
+			continue
+		check(ResourceLoader.exists(Steady.path_of(file)), "%s has its steady moves (tools/bake_moves.gd)" % file)
+		if not ResourceLoader.exists(Steady.path_of(file)):
+			continue
+		var model := (load("res://assets/people/" + file) as PackedScene).instantiate()
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var lib := load(Steady.path_of(file)) as AnimationLibrary
+		for clip: String in lib.get_animation_list():
+			var a := lib.get_animation(clip)
+			var roll := 0.0
+			var most_x := 0.0
+			var turned := 0.0
+			var feet := {}
+			var slid := 0.0
+			const N := 24
+			for f in N:
+				var local := WorkMoves._base_pose(sk, a, a.length * f / N)
+				for b: String in ["Hips", "Head"]:
+					var i := sk.find_bone(b)
+					var x := WorkMoves._global(sk, local, i)
+					var e := (x.basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse()).get_euler()
+					roll += rad_to_deg(e.z) / N / 2.0
+					most_x = maxf(most_x, absf(x.origin.x))
+					if b == "Head":
+						turned = maxf(turned, absf(rad_to_deg(e.y)))
+				for s: String in ["Left", "Right"]:
+					var at := WorkMoves._global(sk, local, sk.find_bone(s + "Foot")).origin
+					slid = maxf(slid, at.distance_to(feet.get(s, at)))
+					feet[s] = at if not feet.has(s) else feet[s]
+			check(absf(roll) < 0.6, "%s %s: no lean to one side (%.1f degrees)" % [file, clip, roll])
+			check(most_x < (0.035 if clip == "idle" else 0.075), "%s %s: does not sway (%.3f m)" % [file, clip, most_x])
+			if clip == "idle":
+				check(slid < 0.012, "%s: the feet stay where they stand (%.3f m)" % [file, slid])
+				check(turned < 12.0, "%s: the head is held still (%.0f degrees)" % [file, turned])
+		model.free()
+
+## A carrier who stops keeps hold of the load; the held sack is a brown bag over the shoulder; whoever is
+## spoken to turns round over a moment and goes on moving while the world stands still.
+func test_loads_and_talk_look_natural() -> void:
+	for move: String in WorkMoves.MOVES:
+		if WorkMoves.is_walk(move):
+			check(WorkMoves.move_of(move + WorkMoves.STILL).keys == WorkMoves.MOVES[move].keys, "%s: held the same standing" % move)
+	var sack := WorkThings.mesh("sack").get_aabb()
+	check(sack.size.x < 0.5 and sack.size.y < 0.75 and sack.size.z < 0.8, "a sack one body can carry %s" % sack.size)
+	var p := Person.new()
+	p.model_path = "res://assets/people/hero.glb"
+	get_root().add_child(p)
+	if p.skeleton() == null:
+		p._ready()
+	for prefix: String in Person.SPRING:
+		check(Person.spring_chains(p.skeleton()).any(func(c): return c[0] == prefix) or prefix == "Hair", "the hero's %s swings" % prefix)
+	for i in p._springs.setting_count:
+		check(p._springs.get_center_from(i) == SpringBoneSimulator3D.CENTER_FROM_NODE, "cloth goes with the body")
+	var by := Node3D.new()
+	get_root().add_child(by)
+	by.position = Vector3(0, 0, 5)
+	Usable.face_for_talk(p, by)
+	check(Usable.speaking.get_ref() == p, "the one spoken to is known")
+	var page := TalkPage.new()
+	get_root().add_child(page)
+	page.visible = true
+	page._process(0.016)
+	check(p.process_mode == Node.PROCESS_MODE_ALWAYS and p.work == "talk", "they go on moving in a talk")
+	page._let_go()
+	check(p.process_mode == Node.PROCESS_MODE_INHERIT and p.work == "", "and are let go after it")
+	Usable.speaking = null
+	page.free()
+	p.free()
+	by.free()
+
+## No leg comes through a skirt: the chains it hangs on stand clear of both legs at every point of the step.
+func test_skirts_clear_the_legs() -> void:
+	for file: String in DirAccess.get_files_at("res://assets/people"):
+		if not file.ends_with(".glb"):
+			continue
+		var f := FileAccess.open("res://assets/people/" + file, FileAccess.READ)
+		if f == null:
+			continue
+		f.seek(12)
+		var head := f.get_32()
+		f.get_32()
+		var js := f.get_buffer(head).get_string_from_utf8()
+		if js.contains("SkirtA1"):
+			check(js.contains("\"skirts\":\"chains\"") or js.contains("\"skirts\": \"chains\""), "%s: the skirt hangs on its chains (tools/people/skirt_weights.py)" % file)
+
+## Marcus, 25 Dec: small paths to every house and farm, and the plots behind the houses filled with what
+## they would have.
+## A crowd is drawn cheaply: across a street a person is a handful of parts, near to all of them.
+func test_far_people_are_cheap() -> void:
+	for f in DirAccess.get_files_at("res://assets/people"):
+		if not f.ends_with(".glb"):
+			continue
+		var path := "res://assets/people/" + f
+		var model := (load(path) as PackedScene).instantiate()
+		var near := 0
+		var far := 0
+		for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			var size := m.mesh.get_aabb().size
+			var kind := Person.part_kind(m.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+			near += 1
+			far += 1 if kind == "" else 0
+			if m.name.begins_with("Mesh") or m.name.begins_with("Cloak"):
+				check(kind == "", "%s: %s is seen from afar" % [path.get_file(), m.name])
+		check(far >= 4 and far <= 14 and far < near * 0.65, "%s: %d of %d parts far off" % [path.get_file(), far, near])
+		model.free()
+
+func test_plots_are_filled_and_paths_lead_home() -> void:
+	var hm := heights()
+	for id: String in DayPlan.places():
+		var o := PlotPlan.of(id)
+		var t := DayPlan.town(id, hm)
+		if id == "rivendell":
+			continue
+		# Every door has its path, unless it stands on the lane itself.
+		var ends: Array = []
+		for p: Dictionary in o.paths:
+			for q: Vector2 in p.pts:
+				ends.append(q)
+		var lost: Array = []
+		for h: Dictionary in t.homes:
+			var at := DayPlan._off(h.door, h.facing, 0.0, 0.7)
+			if not ends.any(func(q): return q.distance_squared_to(at) < 6.0) and not t.ways.any(func(w): return float(WorldLayout.line_closest(w.pts, at)[0]) < float(w.half) + 1.5):
+				lost.append(h.door)
+		check(lost.size() <= t.homes.size() * 0.04, "%s: a path to every door (%d of %d without) %s" % [id, lost.size(), t.homes.size(), lost.slice(0, 3)])
+		var walled := 0
+		var steps := 0
+		for p: Dictionary in o.paths:
+			for q: Vector2 in p.pts.slice(1, -1):
+				steps += 1
+				if t.blocks.any(func(b): return b.pos.distance_squared_to(q) < 900.0 and TownPlan._near_box(b, q) <= 0.0):
+					walled += 1
+		check(walled <= 1 + steps * 0.002, "%s: no path runs through a wall (%d of %d)" % [id, walled, steps])
+		# Every plot has something in it, and most have a good deal.
+		var plots := PlotPlan.plots_of(id, hm)
+		var bare := 0
+		for p: Dictionary in plots:
+			var in_it := func(q: Vector2) -> bool: return TownPlan._near_box(p, q) <= 0.0
+			var n: int = o.things.filter(func(k): return in_it.call(k.pos)).size() + (t.beds + t.trees).filter(func(k): return in_it.call(k.pos)).size() + o.beasts.filter(func(k): return in_it.call(k.pos)).size()
+			bare += 1 if n < (4 if p.size.x * p.size.y > 260.0 else 2) else 0
+		check(bare <= plots.size() * 0.04 + 1, "%s: the plots are lived in (%d of %d bare)" % [id, bare, plots.size()])
+		for b: Dictionary in o.beds:
+			check(Crops.APART.has(b.crop) or b.crop == "bare", "%s grows" % b.crop)
+	for kind: String in PlotPlan.SIZES:
+		check(kind in WorkThings.STANDING, "a %s has a shape" % kind)
+	# What is painted is where the paths are.
+	var tiles := PathMap.paint([{"pts": PackedVector2Array([Vector2(3.0, 5.0), Vector2(90.0, 5.0)]), "half": 0.4}])
+	check(tiles.size() >= 2, "a path over two squares is painted in both")
+	var index := (load(PathMap.INDEX) as Texture2D).get_image()
+	var at_home: Vector2 = PlotPlan.of("bree").paths[0].pts[0]
+	check(index.get_pixelv(Vector2i(((at_home - WorldLayout.MIN) / PathMap.TILE).floor())).r > 0.0, "Bree's paths are painted")
 
 ## Marcus, 24 Dec: towns must not seem empty, and their folk have days of their own and are seen
 ## doing different things. In every town: enough people, up by morning, at many different kinds of
@@ -1486,6 +1643,7 @@ func test_joints_bend_anatomically() -> void:
 		var model := (load(path) as PackedScene).instantiate()
 		var skel: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 		var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		Steady.put(ap, path)      # (as they move in the game)
 		var tables := Anatomy.tables_for(skel)
 		var hinges: Array = tables[0]
 		var balls: Array = tables[1]

@@ -51,18 +51,50 @@ const NECK_BEND := 0.2
 ## shadow is drawn only near by, since each is drawn again for every one of the sun's shadow maps.
 const SEEN_WITHIN := 220.0
 const SHADOW_WITHIN := 30.0
-var _casters: Array[GeometryInstance3D] = []
-var _casting := true
+## The small parts of a person (some twenty in all) stop sooner: at these distances each is a pixel or two.
+## The hair cards lie over a plain head of hair, which is what is seen further off.
+const PART_SEEN := {"teeth": 10.0, "lashes": 22.0, "small": 30.0, "eyes": 40.0, "trim": 45.0, "cards": 45.0}
+## The parts too small to throw a shadow of their own, and how far hair cards do.
+const CARDS_SHADOW := 10.0
+var _casters: Array = []        # [part, how near its shadow is drawn, whether it is drawn now]
+
+## Which of PART_SEEN a part of a person is ("" for the body, the clothes and the hair itself).
+static func part_kind(material_name: String, longest: float) -> String:
+	if material_name.to_lower().begins_with("hair_cards"):
+		return "cards"
+	var kind := PersonLook.kind_of(material_name)
+	if kind in ["teeth", "lashes", "eyes"]:
+		return kind
+	if PersonLook.garment_of(material_name) == "trim":
+		return "trim"
+	return "small" if kind == "metal" or longest < 0.22 and kind == "cloth" else ""
+
+func _share_out(model: Node) -> void:
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		g.visibility_range_end = SEEN_WITHIN
+		var kind := ""
+		if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 and g.mesh.surface_get_material(0):
+			var size: Vector3 = g.mesh.get_aabb().size
+			kind = part_kind(g.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+		if kind != "":
+			g.visibility_range_end = PART_SEEN[kind]
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		if kind == "" or kind == "cards":
+			_casters.append([g, SHADOW_WITHIN if kind == "" else CARDS_SHADOW, true])
+		else:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _cast_near() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null:
 		return
-	var near := cam.global_position.distance_to(global_position) < SHADOW_WITHIN + (2.0 if _casting else 0.0)
-	if near != _casting:
-		_casting = near
-		for g in _casters:
-			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var d := cam.global_position.distance_to(global_position)
+	for c: Array in _casters:
+		var near: bool = d < float(c[1]) + (2.0 if c[2] else 0.0)
+		if near != c[2]:
+			c[2] = near
+			c[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _ready() -> void:
 	var scene := load(model_path) as PackedScene
@@ -74,11 +106,7 @@ func _ready() -> void:
 	if not unknown.is_empty():
 		push_warning("Person %s: no material rule for %s" % [model_path, unknown])
 	speeds = read_speeds(model_path)
-	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			_casters.append(g)
-	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-		g.visibility_range_end = SEEN_WITHIN
+	_share_out(model)
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		_skel = sks[0]
@@ -94,6 +122,7 @@ func _ready() -> void:
 	if found.is_empty():
 		return
 	_player = found[0]
+	Steady.put(_player, model_path)
 	for clip: String in speeds:
 		var key := _anim_key(clip)
 		if key != "":
@@ -128,27 +157,31 @@ static func spring_chains(sk: Skeleton3D) -> Array:
 const JUMP := 3.0   # metres in one frame: no one walks, rides or falls so fast
 var _springs: SpringBoneSimulator3D
 var _was := Vector3.INF
+const SPIN := 0.5   # radians in one frame: set to face another way, not turning
+var _was_behind := Vector3.BACK
 
-var _backing := false
-var _backward := 0.0     # speed backwards, evened out (bodies move on physics ticks, not on every frame)
+## The air of going forward: cloth and hair trail in it a little. They are otherwise carried along with
+## the body; left hanging in the world's space they streamed out level behind a walker, wrapped round one
+## who turned, and showed the legs through every skirt (Marcus, 25 Dec 2026). Going backwards nothing
+## trails, or it would be pushed into the back.
+const TRAIL := 0.26          # pull per metre a second
+const TRAIL_MOST := 6.0      # metres a second
+var _forward := 0.0          # speed forward, evened out (bodies move on physics ticks, not on every frame)
+var _gust := 0.0
 
 func _settle_cloth(now: Vector3, behind: Vector3, dt: float) -> void:
-	if _was != Vector3.INF and now.distance_squared_to(_was) > JUMP * JUMP:
+	var spun := _was_behind.dot(behind) < cos(SPIN)
+	_was_behind = behind
+	if _was != Vector3.INF and (spun or now.distance_squared_to(_was) > JUMP * JUMP):
 		_springs.reset()
-		_backward = 0.0
+		_forward = 0.0
 	elif _was != Vector3.INF and dt > 0.0:
-		# Stepping backwards (a drawn sword faces its foe), cloth left behind would be pushed into the
-		# back: it hangs with the body then, as if standing.
-		_backward = lerpf(_backward, (now - _was).dot(behind) / dt, 1.0 - exp(-10.0 * dt))
-		var backing := _backward > (0.15 if _backing else 0.4)
-		if backing != _backing:
-			_backing = backing
-			for i in _springs.setting_count:
-				_springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE if backing else SpringBoneSimulator3D.CENTER_FROM_WORLD_ORIGIN)
-				if backing:
-					_springs.set_center_node(i, _springs.get_path_to(self))
+		_forward = lerpf(_forward, clampf((_was - now).dot(behind) / dt, 0.0, TRAIL_MOST), 1.0 - exp(-6.0 * dt))
+		_gust += dt * (2.0 + _forward)
+		_springs.external_force = Vector3.BACK * _forward * TRAIL * (1.0 + 0.2 * sin(_gust) + 0.12 * sin(_gust * 2.3 + 1.0))
 	_was = now
 
+var _room: SkirtRoom
 func _add_springs(sk: Skeleton3D) -> void:
 	var chains := spring_chains(sk)
 	if chains.is_empty():
@@ -170,10 +203,14 @@ func _add_springs(sk: Skeleton3D) -> void:
 		sim.set_drag(i, cfg.drag)
 		sim.set_gravity(i, cfg.gravity)
 		sim.set_radius(i, cfg.radius)
+		sim.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+		sim.set_center_node(i, sim.get_path_to(self))
 		if c[0] == "Skirt" or c[0] == "Cloak":
 			has_skirt = true
 	# The legs push the skirt and the cloak; the head and shoulders keep hair outside the body.
-	var colliders := [["LeftUpLeg", 0.085, 0.42], ["RightUpLeg", 0.085, 0.42], ["LeftLeg", 0.065, 0.42], ["RightLeg", 0.065, 0.42]] if has_skirt else []
+	var colliders := [["LeftUpLeg", 0.12, 0.5], ["RightUpLeg", 0.12, 0.5], ["LeftLeg", 0.1, 0.46], ["RightLeg", 0.1, 0.46]] if has_skirt else []
+	if chains.any(func(c): return c[0] == "Cloak"):      # and the arms are under it, not through it
+		colliders += [["LeftArm", 0.055, 0.28], ["RightArm", 0.055, 0.28]]
 	colliders += [["Spine1", 0.13, 0.32], ["Head", 0.1, 0.12]]
 	for c: Array in colliders:
 		if sk.find_bone(c[0]) < 0:
@@ -187,6 +224,12 @@ func _add_springs(sk: Skeleton3D) -> void:
 		sim.add_child(cap)
 	for i in chains.size():
 		sim.set_enable_all_child_collisions(i, true)
+	if chains.any(func(c): return c[0] == "Skirt"):
+		var room := SkirtRoom.new()
+		room.name = "SkirtRoom"
+		room.set_up(sk)
+		_room = room
+		sk.add_child(room)
 
 ## Where the eyes are, relative to this person's parent (the hero body), after this frame's
 ## animation. `pitch` is the look angle (radians, negative is down).
@@ -277,7 +320,7 @@ func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	if stance == "ride":   # on horseback: the seat, rocking with the horse's stride (speed: its rate)
 		_play("ride", BLEND, maxf(speed, 0.05))
 		return
-	if work != "" and WorkMoves.is_walk(work) == (speed > 0.1):
+	if work != "" and (speed <= 0.1 or WorkMoves.is_walk(work)):
 		_play_work(speed)
 		return
 	var c := Gait.pick(speed, sneaking, _air, choice, speeds)
@@ -297,19 +340,22 @@ var work := "":
 			work = v
 			choice = ""
 			WorkThings.put_down(self)
+			if _room:
+				_room.seated = WorkMoves.lays_skirt(v)
 
 const WORK := "work"
 
 func _play_work(speed: float) -> void:
-	var walk := WorkMoves.is_walk(work)
-	var key := WORK + "/" + work
+	var walk := speed > 0.1
+	var move := work + (WorkMoves.STILL if WorkMoves.is_walk(work) and not walk else "")
+	var key := WORK + "/" + move
 	if not _player.has_animation(key):
 		if not _player.has_animation_library(WORK):
 			_player.add_animation_library(WORK, AnimationLibrary.new())
-		_player.get_animation_library(WORK).add_animation(work, WorkMoves.make(work, model_path, _skel, _player.get_animation(_anim_key("walk" if walk else "idle"))))
+		_player.get_animation_library(WORK).add_animation(move, WorkMoves.make(move, model_path, _skel, _player.get_animation(_anim_key("walk" if walk else "idle"))))
 	if _player.current_animation != key:
 		_player.play(key, 0.45)
-		WorkThings.hold(self, work, WorkMoves.grip(work, model_path))
+		WorkThings.hold(self, work, WorkMoves.grip(move, model_path))
 		if not walk:      # no two people hoe in step
 			_player.seek(fposmod(float(get_instance_id() % 977) * 0.37, _player.get_animation(key).length), true)
 	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else 1.0

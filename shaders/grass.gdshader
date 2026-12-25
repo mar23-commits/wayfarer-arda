@@ -9,6 +9,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;   // the ground's own (terrain.gdshader)
 uniform sampler2D height_map : filter_linear;
 uniform sampler2D ground_mask : filter_linear, repeat_disable;
+#include "res://shaders/paths.gdshaderinc"
 uniform sampler2D wind_noise : filter_linear_mipmap, repeat_enable;
 uniform vec2 world_min = vec2(-2048.0);
 uniform vec2 world_extent = vec2(4096.0);
@@ -90,6 +91,7 @@ void vertex() {
 		float across = (m.a - 0.5) * 16.0;
 		float strip = (1.0 - smoothstep(0.2, 0.45, abs(across))) * (1.0 - smoothstep(0.55, 0.85, m.r / 0.82));
 		keep *= mix(1.0 - smoothstep(0.2, 0.5, m.r), 0.55 * step(0.35, r), strip);
+		keep *= 1.0 - smoothstep(0.12, 0.5, path_at(p, world_min) + (fract(r * 3.7) - 0.5) * 0.2);       // nor on the small paths
 		keep *= 1.0 - smoothstep(0.55, 0.9, slope);       // none on rock faces
 		keep *= mix(1.0, step(0.55, r) * 0.6, m.g);       // trodden town ground: patchy and short
 #ifdef FERNS

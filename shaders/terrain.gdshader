@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/meadow.gdshaderinc"
+#include "res://shaders/paths.gdshaderinc"
 
 uniform sampler2D grass_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -120,6 +121,15 @@ void fragment() {
 		float creep = road_w * (1.0 - wear) * smoothstep(0.55, 0.8, n3) * 0.7;
 		float g = clamp(max(crown, creep) * 1.4 - (1.0 - dot(ga.rgb, vec3(0.33))) * 0.3, 0.0, 1.0);
 		alb = mix(alb, ga.rgb * 0.92, g); nrm = mix(nrm, gn.rgb, g); rough = mix(rough, 0.92, g);
+	}
+	// The small paths: earth trodden bare by feet, with grass and dust along its ragged edge.
+	float path = path_at(p, world_min);
+	if (path > 0.0 && dist < 420.0) {
+		float path_w = smoothstep(0.3, 0.75, path + (n3 - 0.5) * 0.45) * (1.0 - road_w) * (1.0 - smoothstep(300.0, 420.0, dist));
+		vec3 pa = textureGrad(road_alb, p * 0.31, gx * 0.31, gz * 0.31).rgb;
+		pa = mix(vec3(dot(pa, vec3(0.3, 0.5, 0.2))), pa, 0.35) * vec3(3.1, 3.45, 2.75);
+		h = clamp(path_w * 1.5 - (1.0 - dot(pa, vec3(0.33))) * 0.45, 0.0, 1.0);
+		alb = mix(alb, pa, h * 0.94); nrm = mix(nrm, textureGrad(road_nrm, p * 0.31, gx * 0.31, gz * 0.31).rgb, h); rough = mix(rough, 0.9, h);
 	}
 	if (rock_w > 0.0) {
 		alb = mix(alb, tri(rock_alb, wpos, wnrm, 0.12, wx, wz).rgb, rock_w);

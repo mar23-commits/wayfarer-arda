@@ -8,9 +8,10 @@ extends RefCounted
 
 const CELL := 1.0
 const ROOM := 0.5              # a body keeps this far off walls
-enum {OPEN = 0, SOLID = 1, WAY = 2, BED = 4, THING = 8, KEPT = 16}      # (kept: someone works here, so nothing is set down on it)
+enum {OPEN = 0, SOLID = 1, WAY = 2, BED = 4, THING = 8, KEPT = 16, PATH = 32}      # (path: trodden, PlotPlan's; kept: someone works here, so nothing is set down on it)
 const STREET_COST := 1.0
 const OPEN_COST := 2.4
+const PATH_COST := 1.25
 const BED_COST := 9.0
 const STEEP := 0.75            # rise over run no one walks up
 
@@ -46,6 +47,8 @@ func _mark(c: Vector2i, what: int) -> void:
 		kind[i] = kind[i] | what
 		if _netted and what & (SOLID | THING):
 			net.set_point_solid(c, true)
+		elif _netted and what & PATH and not kind[i] & WAY:
+			net.set_point_weight_scale(c, PATH_COST)
 
 ## A turned box on the ground ({pos, size, facing}), grown by `room`.
 func add_box(h: Dictionary, what: int, room := ROOM) -> void:
@@ -133,7 +136,7 @@ func make_net() -> void:
 				var rise := maxf(absf(hm.height(p.x + CELL, p.y) - h), absf(hm.height(p.x, p.y + CELL) - h)) / CELL
 				if rise > STEEP:
 					net.set_point_solid(c, true)
-				net.set_point_weight_scale(c, (BED_COST if k & BED else OPEN_COST) + rise * 6.0)
+				net.set_point_weight_scale(c, (BED_COST if k & BED else PATH_COST if k & PATH else OPEN_COST) + rise * 6.0)
 	_netted = true
 
 func _free_cell(p: Vector2) -> Vector2i:

@@ -65,6 +65,7 @@ func _add_field(htex: Texture2D, mask: Texture2D, wind: Texture2D, size: float, 
 	mat.set_shader_parameter("macro_noise", _tone)
 	mat.set_shader_parameter("height_map", htex)
 	mat.set_shader_parameter("ground_mask", mask)
+	PathMap.give(mat)
 	mat.set_shader_parameter("wind_noise", wind)
 	mat.set_shader_parameter("world_min", WorldLayout.MIN)
 	mat.set_shader_parameter("world_extent", WorldLayout.EXTENT)

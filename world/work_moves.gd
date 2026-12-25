@@ -67,7 +67,7 @@ const MOVES := {
 		[0.0, {"L": Vector3(0.13, 0.66, 0.4), "R": Vector3(-0.13, 0.78, 0.36), "bend": 52.0, "look": -34.0, "hips": Vector3(0, -0.08, -0.1), "FL": Vector3(0.16, 0.08, 0.06), "FR": Vector3(-0.16, 0.08, -0.08)}],
 		[0.5, {"L": Vector3(0.13, 0.78, 0.36), "R": Vector3(-0.13, 0.66, 0.4), "bend": 54.0}],
 		[1.0, {}]]},
-	"draw_water": {"secs": 2.4, "keys": [
+	"draw_water": {"fist": true, "secs": 2.4, "keys": [
 		[0.0, {"L": Vector3(0.05, 1.36, 0.36), "R": Vector3(-0.05, 0.98, 0.32), "bend": 12.0, "look": -30.0, "FL": Vector3(0.14, 0.08, 0.1), "FR": Vector3(-0.15, 0.08, -0.1)}],
 		[0.5, {"L": Vector3(0.05, 0.98, 0.32), "R": Vector3(-0.05, 1.36, 0.36), "bend": 14.0}],
 		[1.0, {}]]},
@@ -141,10 +141,10 @@ const MOVES := {
 		[0.9, {"turn": -24.0}],
 		[1.0, {}]]},
 	"pipe": {"secs": 2.4, "keys": [        # playing a wooden pipe
-		[0.0, {"L": Vector3(0.07, 1.22, 0.22), "R": Vector3(-0.07, 1.12, 0.29), "tool": Vector3(0.0, -0.75, 0.6), "bend": 2.0, "look": -8.0, "elbow": 0.6}],
-		[0.25, {"look": -12.0, "lean": 3.0}],
-		[0.5, {"look": -6.0, "bend": 4.0}],
-		[0.75, {"look": -12.0, "lean": -3.0}],
+		[0.0, {"L": Vector3(0.03, 1.42, 0.25), "R": Vector3(-0.035, 1.33, 0.33), "tool": Vector3(0.0, -0.75, 0.6), "bend": 1.0, "look": -8.0, "elbow": 0.45}],
+		[0.25, {"look": -9.0, "lean": 0.8}],
+		[0.5, {"look": -7.0, "bend": 1.6}],
+		[0.75, {"look": -9.0, "lean": -0.8}],
 		[1.0, {}]]},
 	"sing": {"secs": 7.0, "keys": [
 		[0.0, {"L": Vector3(0.12, 1.0, 0.24), "R": Vector3(-0.12, 1.0, 0.24), "look": 10.0, "elbow": 0.35}],
@@ -152,15 +152,27 @@ const MOVES := {
 		[0.7, {"L": Vector3(0.2, 1.06, 0.3), "R": Vector3(-0.05, 1.16, 0.2), "bend": 0.0, "look": 12.0, "turn": 10.0}],
 		[1.0, {}]]},
 	# On the move: the arms hold something while the legs walk. A tool's way is the body's.
-	"carry_pails": {"base": "walk", "keys": [[0.0, {"L": Vector3(0.36, 0.76, 0.06), "R": Vector3(-0.36, 0.76, 0.06), "tool": Vector3(0.0, 0.0, 1.0), "elbow": 0.4}]]},
+	"carry_pails": {"base": "walk", "fist": true, "keys": [[0.0, {"L": Vector3(0.36, 0.76, 0.06), "R": Vector3(-0.36, 0.76, 0.06), "tool": Vector3(0.0, 0.0, 1.0), "elbow": 0.4}]]},
 	"carry_basket": {"base": "walk", "keys": [[0.0, {"L": Vector3(0.17, 0.98, 0.3), "R": Vector3(-0.17, 0.98, 0.3), "elbow": 0.4}]]},
-	"carry_sack": {"base": "walk", "keys": [[0.0, {"R": Vector3(-0.2, 1.23, 0.26), "bend": 12.0, "lean": 3.0, "elbow": 0.4}]]},
-	"carry_tool": {"base": "walk", "keys": [[0.0, {"R": Vector3(-0.2, 1.14, 0.24), "tool": Vector3(0.0, 0.75, -0.66), "elbow": 0.25}]]},
+	"carry_sack": {"base": "walk", "fist": true, "keys": [[0.0, {"R": Vector3(-0.155, 1.2, 0.2), "bend": 11.0, "lean": 2.0, "elbow": 0.3}]]},
+	"carry_tool": {"base": "walk", "fist": true, "keys": [[0.0, {"R": Vector3(-0.18, 1.13, 0.22), "tool": Vector3(-0.1, 0.7, -0.7), "elbow": 0.25}]]},
 	"carry_light": {"base": "walk", "keys": [[0.0, {"R": Vector3(-0.27, 1.12, 0.34), "tool": Vector3(0.0, 0.0, 1.0), "elbow": 0.35}]]},
 }
 
 static func has(move: String) -> bool:
 	return MOVES.has(move)
+
+## Whether the skirt lies over the lap in it: sitting, kneeling and crouching.
+static func lays_skirt(move: String) -> bool:
+	return MOVES.has(move) and (MOVES[move].get("sit", false) or MOVES[move].keys[0][1].has("toes"))
+
+## Someone who stops with a load keeps hold of it: "carry_sack" standing is "carry_sack_still".
+const STILL := "_still"
+
+static func move_of(move: String) -> Dictionary:
+	if not move.ends_with(STILL):
+		return MOVES[move]
+	return {"secs": 8.0, "breath": 0.8, "fist": MOVES[move.trim_suffix(STILL)].get("fist", false), "keys": MOVES[move.trim_suffix(STILL)].keys.duplicate(true)}
 
 static func is_walk(move: String) -> bool:
 	return MOVES.has(move) and MOVES[move].get("base", "idle") == "walk"
@@ -181,8 +193,8 @@ static var _made := {}
 static func make(move: String, key: String, sk: Skeleton3D, base: Animation) -> Animation:
 	var id := key + ":" + move
 	if not _made.has(id):
-		_made[id] = _build(MOVES[move], sk, base)
-		_grips[id] = _tool_in_hand(MOVES[move], sk, base)
+		_made[id] = _build(move_of(move), sk, base)
+		_grips[id] = _tool_in_hand(move_of(move), sk, base)
 	return _made[id]
 
 ## How a tool lies in the right hand's own space, for a move already made: +Y along it to its
@@ -196,11 +208,18 @@ static func _tool_in_hand(m: Dictionary, sk: Skeleton3D, base: Animation) -> Tra
 	var secs: float = m.get("secs", base.length)
 	var hand := _global(sk, pose_at(m, sk, base, secs * share, secs), sk.find_bone("RightHand")).basis.orthonormalized()
 	var y := Vector3.RIGHT
+	var way: Variant = _values(m, share).get("tool")
+	if way is Vector3:      # (however little the wrist can turn, a staff stands upright and a hoe lies over the shoulder)
+		y = (hand.inverse() * (way as Vector3)).normalized()
 	var blade := hand.inverse() * Vector3(0.0, -1.0, -0.5)
 	var z := (blade - y * blade.dot(y)).normalized()
 	return Transform3D(Basis(y.cross(z), y, z), GRIP)
 
-static func _build(m: Dictionary, sk: Skeleton3D, base: Animation) -> Animation:
+## `at_rest`: from the model's own rest pose, and only the names of the bones from the base.
+static func build(m: Dictionary, sk: Skeleton3D, base: Animation, at_rest: bool) -> Animation:
+	return _build(m, sk, base, at_rest)
+
+static func _build(m: Dictionary, sk: Skeleton3D, base: Animation, at_rest := false) -> Animation:
 	var walk: bool = m.get("base", "idle") == "walk"
 	var secs: float = base.length if walk else float(m.secs)
 	var n := maxi(2, int(round(secs * FPS)))
@@ -219,7 +238,7 @@ static func _build(m: Dictionary, sk: Skeleton3D, base: Animation) -> Animation:
 	for i in base.get_track_count():
 		if base.track_get_type(i) == Animation.TYPE_ROTATION_3D:
 			bones[sk.find_bone(String(base.track_get_path(i).get_concatenated_subnames()))] = -1
-	for b: String in SPINE + HANDS.L + HANDS.R + LEGS.L + LEGS.R + ["Neck", "Neck1", "Head", "LeftFingerBase", "RightFingerBase"]:
+	for b: String in SPINE + HANDS.L + HANDS.R + LEGS.L + LEGS.R + ["Neck", "Neck1", "Head", "LeftFingerBase", "RightFingerBase", "LeftHandFinger1", "RightHandFinger1", "LThumb", "RThumb"]:
 		bones[sk.find_bone(b)] = -1
 	if m.get("sit", false) or m.keys[0][1].has("toes"):
 		for b in sk.get_bone_count():
@@ -231,9 +250,10 @@ static func _build(m: Dictionary, sk: Skeleton3D, base: Animation) -> Animation:
 		out.track_set_path(bones[b], NodePath("%s:%s" % [prefix, sk.get_bone_name(b)]))
 	var at := out.add_track(Animation.TYPE_POSITION_3D)
 	out.track_set_path(at, NodePath("%s:Hips" % prefix))
+	var from := Animation.new() if at_rest else base
 	for f in n + 1:
 		var t := secs * f / n
-		var local := pose_at(m, sk, base, t, secs)
+		var local := pose_at(m, sk, from, t, secs)
 		for b: int in bones:
 			out.rotation_track_insert_key(bones[b], t, (local[b] as Transform3D).basis.get_rotation_quaternion())
 		out.position_track_insert_key(at, t, (local[hips] as Transform3D).origin)
@@ -292,6 +312,8 @@ static func _values(m: Dictionary, u: float) -> Dictionary:
 static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, secs: float) -> Array:
 	var walk: bool = m.get("base", "idle") == "walk"
 	var v := _values(m, clampf(t / secs, 0.0, 1.0))
+	if m.has("breath"):      # in and out, some four seconds each
+		v["bend"] = float(v.get("bend", 0.0)) - float(m.breath) * sin(TAU * t / (secs / roundf(secs / 4.0)))
 	# A move is not as long as the idle it lies over: the idle is held still, so nothing jumps.
 	var local := _base_pose(sk, base, t if walk else 0.0)
 	var hips := sk.find_bone("Hips")
@@ -352,7 +374,7 @@ static func pose_at(m: Dictionary, sk: Skeleton3D, base: Animation, t: float, se
 		_limb(sk, local, HANDS[s], target, Vector3(0.0, -1.0, -0.35) + out_by * 2.0, Vector3.ZERO)
 	for s: String in HANDS:
 		if v.has(s):
-			_curl(sk, local, s, 1.0 if v.has("tool") and s == "R" or v.get("tool") is String else 0.45)
+			_curl(sk, local, s, 1.0 if v.has("tool") and s == "R" or v.get("tool") is String or m.get("fist", false) else float(m.get("open", 0.3)))
 	if v.has("tool"):
 		var i := sk.find_bone("RightHand")
 		var way: Vector3
@@ -378,7 +400,7 @@ static func _lay_skirt(sk: Skeleton3D, local: Array) -> void:
 		var rest := sk.get_bone_global_rest(sk.find_bone(n.left(6) + "1")).origin
 		var front := smoothstep(-0.06, 0.1, rest.z)
 		var down := Vector3(rest.x * 0.8, -1.0, -0.12)
-		var over := Vector3(rest.x * 1.1, 0.04, 1.0) if not n.ends_with("3") else Vector3(rest.x * 0.6, -1.0, 0.12)
+		var over := Vector3(rest.x * 1.1, 0.02, 1.0) if n.ends_with("1") else Vector3(rest.x * 0.5, -1.0, 0.1)
 		var way := down.lerp(over, front).normalized()
 		var g := sk.get_bone_global_rest(b).basis.orthonormalized()
 		_set_global(sk, local, b, Basis(Quaternion(g.y.normalized(), way)) * g)
@@ -386,11 +408,14 @@ static func _lay_skirt(sk: Skeleton3D, local: Array) -> void:
 static func _grip(sk: Skeleton3D, local: Array, s: String) -> Vector3:
 	return _global(sk, local, sk.find_bone(HANDS[s][2])) * GRIP
 
-## Fingers round what they hold.
+## The fingers and thumb closed round what they hold (much 1), or only a little, as a hand at ease is.
+const CURLS := {"FingerBase": Vector2(12.0, 58.0), "HandFinger1": Vector2(20.0, 84.0), "Thumb": Vector2(8.0, 34.0)}
 static func _curl(sk: Skeleton3D, local: Array, s: String, much: float) -> void:
-	var i := sk.find_bone("LeftFingerBase" if s == "L" else "RightFingerBase")
-	if i >= 0:
-		local[i] = Transform3D((local[i] as Transform3D).basis * Basis(Vector3.RIGHT, deg_to_rad(80.0) * much), (local[i] as Transform3D).origin)
+	for part: String in CURLS:
+		var i := sk.find_bone((s if part == "Thumb" else "Left" if s == "L" else "Right") + part)
+		if i >= 0:
+			var rest := sk.get_bone_rest(i)
+			local[i] = Transform3D(rest.basis * Basis(Vector3.RIGHT, deg_to_rad(lerpf(CURLS[part].x, CURLS[part].y, much))), rest.origin)
 
 ## Two bones and what hangs from them: the end goes to `target` (as near as it reaches), the middle
 ## joint toward `pole`. Both turn about one hinge. `axis0` is that hinge at rest (zero: found from the

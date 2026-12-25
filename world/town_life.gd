@@ -82,27 +82,58 @@ func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 		for a: Dictionary in days.get("animals", []):
 			animals.append(a.merged({"town": id, "body": null}))
 
-## The stalls, anvils, benches: each a mesh and a plain solid box.
+## The stalls, anvils, benches, coops and woodstacks: the like things of each square of ground are drawn
+## together (a town has hundreds), and each has a plain solid box.
+const SQUARE := 48.0
+const THINGS_SHADE := 45.0
 func _stand(things: Array) -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
+	var squares := {}      # [kind, square] -> [Transform3D]
 	for t: Dictionary in things:
-		var n := WorkThings.thing_node(t.kind)
-		n.position = Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y) - 0.02, t.pos.y)
-		n.rotation.y = t.facing
-		n.scale = Vector3.ONE * float(t.scale)
-		add_child(n)
+		var at := Transform3D(Basis(Vector3.UP, float(t.facing)).scaled(Vector3.ONE * float(t.scale)), Vector3(t.pos.x, hm.height(t.pos.x, t.pos.y) - 0.02, t.pos.y))
+		var key := [t.kind, Vector2i((t.pos / SQUARE).floor())]
+		if not squares.has(key):
+			squares[key] = []
+		squares[key].append(at)
 		if t.kind == "lamp_post":
-			_lamps.append(n.get_node("Light"))
+			var light := WorkThings.lamp_light(true)
+			light.transform = at * light.transform
+			add_child(light)
+			_lamps.append(light)
 		var bounds := WorkThings.mesh(t.kind).get_aabb()
 		var shape := BoxShape3D.new()
 		# (a stall's roof is over one's head: only its board is solid)
-		shape.size = Vector3(bounds.size.x, minf(bounds.size.y, 1.0), minf(bounds.size.z, 1.0)) * float(t.scale)
+		shape.size = Vector3(bounds.size.x, minf(bounds.size.y, 1.0 if String(t.kind).begins_with("stall") else 2.1), minf(bounds.size.z, 1.0 if String(t.kind).begins_with("stall") else 9.0)) * float(t.scale)
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
-		cs.position = n.position + Vector3.UP * shape.size.y * 0.5
+		cs.position = at.origin + Vector3.UP * shape.size.y * 0.5
 		cs.rotation.y = t.facing
 		body.add_child(cs)
+	for key: Array in squares:
+		var list: Array = squares[key]
+		var middle := Vector3.ZERO
+		for at: Transform3D in list:
+			middle += at.origin / list.size()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = WorkThings.mesh(key[0])
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, (list[i] as Transform3D).translated(-middle))
+		var n := MultiMeshInstance3D.new()
+		n.name = "%s_%d_%d" % [key[0], key[1].x, key[1].y]
+		n.multimesh = mm
+		n.position = middle
+		n.visibility_range_end = WorkThings.seen(key[0]) + SQUARE * 0.5
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		# (its shadow is drawn only near by: each of the sun's shadow maps draws it again)
+		var shade := n.duplicate() as MultiMeshInstance3D
+		shade.name = n.name + "_shade"
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_end = minf(n.visibility_range_end, THINGS_SHADE + SQUARE * 0.5)
+		add_child(shade)
 
 func _hero_at() -> Vector3:
 	return (hero.global_position if hero.is_inside_tree() else hero.position) if hero else Vector3(INF, 0, INF)
@@ -279,6 +310,7 @@ func make_person(one: Dictionary, under: Node3D) -> Person:
 		if not WorkMoves.is_seated(p.work):
 			Usable.face_for_talk(p, by)
 		elif by.has_method("frame_talk"):      # one who sits stays sitting
+			Usable.speaks(p)
 			by.frame_talk(p.global_position + Vector3.UP * 1.1 * p.scale.y)
 		talk_requested.emit(Talk.new(talk_data))
 	p.add_child(u)

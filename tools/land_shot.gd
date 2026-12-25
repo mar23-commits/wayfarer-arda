@@ -139,5 +139,18 @@ func _init() -> void:
 		for i in 8:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s_%s.png" % [a[1], w[0]])
-		print("saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		print("saved ", w[0], ", triangles drawn: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			", draws: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ", objects: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
+		if OS.get_environment("COUNT") != "":      # what each part of the world costs here
+			for part in root.get_children():
+				if not part is Node3D or part is Camera3D or not part.visible:
+					continue
+				var was := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+				part.visible = false
+				for i in 3:
+					await process_frame
+				print("    ", part.get_script().get_global_name() if part.get_script() else part.name, ": ", int(was[0]) - RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " draws, ", int(was[1]) - RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " triangles")
+				part.visible = true
+				for i in 3:
+					await process_frame
 	quit()

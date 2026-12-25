@@ -1,5 +1,6 @@
 ## Renders a Person moving (to check springs on hair and skirts, and the animation in motion).
-## godot --path . --script res://tools/motion_shot.gd -- res://assets/people/x.glb out.png speed seconds [yaw]
+## godot --path . --script res://tools/motion_shot.gd -- res://assets/people/x.glb out.png speed seconds [yaw,yaw,...] [work]
+## (Only the last moment is drawn, once from each side.)
 extends SceneTree
 
 func _init() -> void:
@@ -30,7 +31,9 @@ func _init() -> void:
 	holder.add_child(p)
 	var speed := float(a[2])
 	var secs := float(a[3])
-	var yaw := deg_to_rad(float(a[4])) if a.size() > 4 else PI * 0.5
+	var yaws := Array((a[4] if a.size() > 4 else "90").split(","))
+	var yaw := deg_to_rad(float(yaws[0]))
+	p.work = a[5] if a.size() > 5 else ""
 	p.rotation.y = yaw
 	var cam := Camera3D.new()
 	cam.fov = 30.0
@@ -39,13 +42,24 @@ func _init() -> void:
 	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
 	var t := 0.0
 	var dt := 1.0 / 60.0
+	RenderingServer.render_loop_enabled = false
 	while t < secs:
 		p.animate(dt, speed, false, true)
 		holder.position += dir * speed * dt
-		cam.position = holder.position + Vector3(0, 1.0, 4.6)
-		cam.look_at(holder.position + Vector3(0, 0.95, 0))
 		await process_frame
 		t += dt
-	get_root().get_texture().get_image().save_png(a[1])
+	RenderingServer.render_loop_enabled = true
+	var sheet: Image = null
+	for i in yaws.size():
+		var round_ := yaw - deg_to_rad(float(yaws[i]))
+		cam.position = holder.position + Vector3(sin(round_), 0.22, cos(round_)) * 4.6
+		cam.look_at(holder.position + Vector3(0, 0.95, 0))
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var img := get_root().get_texture().get_image()
+		if sheet == null:
+			sheet = Image.create(img.get_width() * yaws.size(), img.get_height(), false, img.get_format())
+		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(i * img.get_width(), 0))
+	sheet.save_png(a[1])
 	print("saved ", a[1])
 	quit()

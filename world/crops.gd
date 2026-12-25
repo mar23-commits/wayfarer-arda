@@ -5,8 +5,8 @@ class_name Crops
 extends RefCounted
 
 const KINDS := ["cabbage", "leek", "carrot", "cabbage", "bean", "bare"]
-const APART := {"cabbage": 0.46, "leek": 0.2, "carrot": 0.24, "bean": 0.62}
-const ROWS := {"cabbage": 2, "leek": 3, "carrot": 3, "bean": 1}
+const APART := {"cabbage": 0.46, "leek": 0.2, "carrot": 0.24, "bean": 0.62, "kale": 0.5, "onion": 0.2, "herb": 0.34, "flower": 0.3}
+const ROWS := {"cabbage": 2, "leek": 3, "carrot": 3, "bean": 1, "kale": 2, "onion": 3, "herb": 2, "flower": 2}
 const RIDGE := 0.15            # how high the earth is heaped
 const SLICE := 0.6
 const SEEN := 90.0
@@ -29,7 +29,7 @@ static func lay(parent: Node3D, hm: HeightMap, beds: Array, earth: Material, ear
 		var half: float = b.size.x * 0.5
 		var long: float = b.size.y
 		_ridge(st, hm, b.pos, fwd, side, half, long)
-		var kind: String = KINDS[rng.randi() % KINDS.size()]
+		var kind: String = b.get("crop", KINDS[rng.randi() % KINDS.size()])
 		if kind == "bare":
 			continue
 		if not plants.has(kind):
@@ -114,6 +114,36 @@ static func mesh(kind: String) -> ArrayMesh:
 				var out := Vector3(cos(a), 0, sin(a))
 				var h := rng.randf_range(0.26, 0.42)
 				_leaf(st, [Vector3.ZERO, out * 0.03 + Vector3.UP * h * 0.6, out * 0.1 + Vector3.UP * h, out * 0.19 + Vector3.UP * h * 0.86], [0.014, 0.017, 0.013, 0.002], Color(0.27, 0.4, 0.27))
+		"kale":          # tall and curled, blue-green
+			for i in 15:
+				var a := TAU * i * 0.382 + rng.randf_range(-0.2, 0.2)
+				var out := Vector3(cos(a), 0, sin(a))
+				var h := 0.1 + 0.027 * i
+				var r := lerpf(0.2, 0.09, i / 15.0)
+				_leaf(st, [Vector3.UP * h * 0.7, out * r * 0.6 + Vector3.UP * (h + 0.05), out * r + Vector3.UP * (h + 0.07), out * r * 1.4 + Vector3.UP * (h - 0.01)], [0.012, 0.05, 0.075, 0.03], Color(0.17, 0.27, 0.2).lerp(Color(0.33, 0.44, 0.3), i / 15.0))
+		"onion":
+			for i in 5:
+				var a := TAU * i / 5.0 + rng.randf_range(-0.4, 0.4)
+				var out := Vector3(cos(a), 0, sin(a))
+				var h := rng.randf_range(0.2, 0.34)
+				_leaf(st, [Vector3.ZERO, out * 0.02 + Vector3.UP * h * 0.55, out * 0.06 + Vector3.UP * h, out * 0.16 + Vector3.UP * h * 0.72], [0.008, 0.009, 0.007, 0.002], Color(0.38, 0.46, 0.24))
+		"herb":          # sage, thyme and mint in cushions
+			for i in 22:
+				var a := TAU * i * 0.382
+				var out := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.4, 1.0)
+				var h := rng.randf_range(0.12, 0.3)
+				_leaf(st, [Vector3.ZERO, out * 0.07 + Vector3.UP * h * 0.6, out * 0.12 + Vector3.UP * h, out * 0.17 + Vector3.UP * h * 0.95], [0.004, 0.022, 0.026, 0.004], Color(0.33, 0.41, 0.27).lerp(Color(0.46, 0.5, 0.4), rng.randf()))
+		"flower":        # marigolds and daisies, that the bees come to
+			for i in 9:
+				var a := TAU * i * 0.382 + rng.randf()
+				var out := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.3, 1.0)
+				var h := rng.randf_range(0.2, 0.42)
+				var top := out * 0.11 + Vector3.UP * h
+				_leaf(st, [Vector3.ZERO, out * 0.05 + Vector3.UP * h * 0.4, out * 0.09 + Vector3.UP * h * 0.8, top], [0.02, 0.026, 0.012, 0.003], Color(0.28, 0.4, 0.2))
+				var petal: Color = [Color(0.75, 0.42, 0.08), Color(0.78, 0.74, 0.64), Color(0.72, 0.56, 0.14)][i % 3]
+				for k in 6:
+					var o := Vector3(cos(TAU * k / 6.0), 0.12, sin(TAU * k / 6.0))
+					_leaf(st, [top, top + o * 0.018, top + o * 0.032, top + o * 0.04], [0.006, 0.013, 0.013, 0.004], petal)
 		"carrot":
 			for i in 11:
 				var a := TAU * i / 11.0 + rng.randf_range(-0.3, 0.3)

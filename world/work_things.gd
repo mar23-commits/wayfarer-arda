@@ -39,12 +39,13 @@ static func hold(p: Person, move: String, grip: Transform3D) -> void:
 		held.append(at)
 		var thing := thing_node(h[0])
 		if h[1] == "grip":
-			thing.transform = grip
+			# (tools are made to the measure of those who use them)
+			thing.transform = grip * Transform3D(Basis.from_scale(Vector3.ONE * clampf(sk.get_bone_global_rest(sk.find_bone("Hips")).origin.y / 0.976, 0.6, 1.05)), Vector3.ZERO)
 			at.add_child(thing)
 		else:
 			var up := Upright.new()
 			up.who = p
-			up.offset = {"hug": Vector3(0.0, 0.05, -0.3), "back": Vector3(0.1, 0.12, 0.2)}.get(h[1], Vector3(0.0, -0.08, 0.0))
+			up.offset = {"hug": Vector3(0.0, 0.05, -0.3), "back": Vector3(0.15, -0.06, 0.17)}.get(h[1], Vector3(0.0, -0.08, 0.0))
 			at.add_child(up)
 			up.add_child(thing)
 	p.set_meta("held", held)
@@ -66,24 +67,31 @@ static func thing_node(kind: String) -> Node3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh(kind)
 	n.name = kind
-	n.visibility_range_end = 60.0 if not kind in STANDING else 90.0 if kind in HOUSEHOLD and kind != "lamp_post" else 160.0
+	n.visibility_range_end = seen(kind)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if kind in ["lantern", "lamp_post"]:
-		var lamp := OmniLight3D.new()
-		lamp.name = "Light"
-		lamp.light_color = Color(1.0, 0.72, 0.4)
-		lamp.light_energy = 1.6
-		lamp.omni_range = 9.0 if kind == "lantern" else 11.0
-		lamp.position = Vector3(0, -0.18, 0) if kind == "lantern" else Vector3(0, 2.02, 0.42)
-		lamp.distance_fade_enabled = true
-		lamp.distance_fade_begin = 60.0
-		lamp.distance_fade_length = 20.0
-		n.add_child(lamp)
+		n.add_child(lamp_light(kind == "lamp_post"))
 	return n
+
+## How far off a thing is drawn.
+static func seen(kind: String) -> float:
+	return 60.0 if not kind in STANDING else 90.0 if kind in HOUSEHOLD and not kind in ["lamp_post", "privy", "sty"] else 160.0
+
+static func lamp_light(on_post: bool) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.name = "Light"
+	lamp.light_color = Color(1.0, 0.72, 0.4)
+	lamp.light_energy = 1.6
+	lamp.omni_range = 11.0 if on_post else 9.0
+	lamp.position = Vector3(0, 2.02, 0.42) if on_post else Vector3(0, -0.18, 0)
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 60.0
+	lamp.distance_fade_length = 20.0
+	return lamp
 
 const STANDING := ["anvil", "forge", "block", "tub", "bench", "table", "stool", "stall_bread", "stall_greens", "stall_pots", "stall_cloth", "crate_apples", "logs", "washing", "cart"] + HOUSEHOLD
 ## What stands about by the houses (core/day_plan.gd sets it out).
-const HOUSEHOLD := ["barrel", "flowerpots", "sacks", "barrow", "skeps", "coop", "grindstone", "pumpkins", "hay", "woodstack", "lamp_post"]
+const HOUSEHOLD := ["privy", "sty", "compost", "sawhorse", "trough", "hurdle", "barrel", "flowerpots", "sacks", "barrow", "skeps", "coop", "grindstone", "pumpkins", "hay", "woodstack", "lamp_post"]
 ## The lamps on posts are lit at dusk (world/town_life.gd): their glass is one material.
 const LAMP_HOURS := [Vector2(16.8, 23.6), Vector2(5.4, 7.2)]
 static var lamp_glass: StandardMaterial3D
@@ -118,6 +126,28 @@ static func _mat(c: Color, rough := 0.9, metal := 0.0, glow := 0.0) -> StandardM
 ## A thing is made of parts, each a shape with a material, gathered into one mesh.
 class Parts:
 	var by := {}       # material -> SurfaceTool
+	static var _shades := []
+	static func shades(planks: bool) -> StandardMaterial3D:
+		if _shades.is_empty():
+			for k in 2:
+				var m := StandardMaterial3D.new()
+				m.vertex_color_use_as_albedo = true
+				m.vertex_color_is_srgb = true
+				m.roughness = 0.9
+				if k == 1:
+					m.albedo_texture = load("res://assets/textures/oak_wood_planks/oak_wood_planks_diff.jpg")
+					m.albedo_color = Color(1.9, 1.9, 1.9)
+					m.uv1_triplanar = true
+					m.uv1_scale = Vector3.ONE * 0.9
+				_shades.append(m)
+		return _shades[1 if planks else 0]
+	static func shade_of(m: Material) -> StandardMaterial3D:
+		var s := m as StandardMaterial3D
+		if s == null or s.emission_enabled or s.normal_enabled or s.metallic > 0.0 or s.roughness < 0.6 or s.vertex_color_use_as_albedo:
+			return null
+		if s.albedo_texture == null:
+			return shades(false)
+		return shades(true) if s.albedo_texture.resource_path.contains("oak_wood_planks") and s.uv1_scale == Vector3.ONE * 0.9 else null
 	func put(shape: Mesh, m: Material, xf: Transform3D) -> void:
 		if not by.has(m):
 			by[m] = SurfaceTool.new()
@@ -161,8 +191,30 @@ class Parts:
 				for v: int in [k * sides + i, k * sides + j, (k + 1) * sides + i, k * sides + j, (k + 1) * sides + j, (k + 1) * sides + i]:
 					st.add_index(v)
 		put(MeshKit.finish(st), m, Transform3D())
+	## One surface of plain colours and one of planks, whatever their shades (each shade is in the vertex
+	## colours), and one for each other material: so a yard full of things takes few draws.
 	func done() -> ArrayMesh:
 		var out: ArrayMesh = null
+		for shared: Material in [shades(false), shades(true)]:
+			var st := SurfaceTool.new()
+			var some := false
+			for m: Material in by.keys():
+				if shade_of(m) != shared:
+					continue
+				var a := (by[m] as SurfaceTool).commit_to_arrays()
+				var c := PackedColorArray()
+				c.resize((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+				c.fill((m as StandardMaterial3D).albedo_color * (1.0 / 1.9 if m.albedo_texture else 1.0))
+				a[Mesh.ARRAY_COLOR] = c
+				var one := ArrayMesh.new()
+				one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				if not some:
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				some = true
+				st.append_from(one, 0, Transform3D())
+				by.erase(m)
+			if some:
+				by[shared] = st
 		for m: Material in by:
 			out = MeshKit.finish(by[m], out)
 			out.surface_set_material(out.get_surface_count() - 1, m)
@@ -227,7 +279,7 @@ static func _shape(kind: String, p: Parts) -> void:
 			p.box(linen, Vector3(0.03, 0.0, 0.0), Vector3(0.16, 0.23, 0.025), Vector3(0, 8, 0))
 			p.box(linen, Vector3(0.21, 0.0, 0.0), Vector3(0.16, 0.23, 0.025), Vector3(0, -8, 0))
 		"whistle":
-			p.rod(wood, Vector3(0, -0.16, 0), Vector3(0, 0.2, 0), 0.009, 0.011)
+			p.rod(wood, Vector3(0, -0.2, 0), Vector3(0, 0.24, 0), 0.009, 0.012)
 		"pail":
 			p.rod(iron, Vector3(-0.13, -0.24, 0), Vector3(0, 0.0, 0), 0.005, 0.005, 5)
 			p.rod(iron, Vector3(0.13, -0.24, 0), Vector3(0, 0.0, 0), 0.005, 0.005, 5)
@@ -247,8 +299,13 @@ static func _shape(kind: String, p: Parts) -> void:
 				p.rod(old, Vector3(cos(a) * 0.152, -0.1, sin(a) * 0.152), Vector3(cos(a) * 0.214, 0.11, sin(a) * 0.214), 0.006, 0.006, 4)
 			_heap(p, rng, Vector3(0, 0.1, 0), 0.14, 12, 0.075, [Color(0.55, 0.16, 0.08), Color(0.6, 0.5, 0.16)])
 		"sack":
-			p.ball(linen, Vector3(0, 0.0, 0.02), Vector3(0.42, 0.62, 0.34), 14)
-			p.rod(linen, Vector3(0.0, 0.26, -0.02), Vector3(0.02, 0.42, -0.2), 0.09, 0.05)
+			# Slung over a shoulder: the mouth twisted shut in the fist before it, the bag down the back.
+			var hemp := _mat(Color(0.42, 0.34, 0.23), 1.0)
+			var bag := [Vector2(0.02, 0.0), Vector2(0.12, 0.015), Vector2(0.18, 0.07), Vector2(0.2, 0.17), Vector2(0.185, 0.29), Vector2(0.15, 0.4), Vector2(0.095, 0.49), Vector2(0.055, 0.55), Vector2(0.045, 0.6)]
+			p.turned(hemp, Vector3(0, -0.42, 0.06), bag, Vector3(1.0, 1.0, 0.72), Vector3(0, 0, -0.11), 2)
+			p.rod(hemp, Vector3(0, 0.16, -0.055), Vector3(0, 0.2, -0.15), 0.05, 0.038, 10)
+			p.rod(hemp, Vector3(0, 0.2, -0.15), Vector3(0.0, 0.12, -0.31), 0.038, 0.03, 10)
+			p.rod(hemp, Vector3(0, 0.12, -0.31), Vector3(0.0, 0.03, -0.35), 0.03, 0.05, 10)
 		"anvil":
 			p.rod(old, Vector3(0, 0, 0), Vector3(0, 0.5, 0), 0.27, 0.25, 12)
 			p.box(iron, Vector3(0, 0.54, 0), Vector3(0.36, 0.08, 0.2))
@@ -425,6 +482,94 @@ static func _shape(kind: String, p: Parts) -> void:
 			p.box(wood, Vector3(0.36, 0.14, 0.66), Vector3(0.2, 0.025, 0.72), Vector3(24, 0, 0))
 			for i in 5:
 				p.box(old, Vector3(0.36, 0.05 + i * 0.05, 0.86 - i * 0.12), Vector3(0.2, 0.02, 0.025), Vector3(24, 0, 0))
+		"privy":         # a narrow boarded closet with a lean-to roof, a gap over its door
+			var grey := [_mat(Color(0.33, 0.29, 0.25)), _mat(Color(0.28, 0.24, 0.2)), _mat(Color(0.37, 0.32, 0.26))]
+			for i in 7:      # upright boards, weathered each in its own way
+				for x: float in [-0.5, 0.5]:
+					p.box(grey[(i * 2 + int(x > 0.0)) % 3], Vector3(x, 0.98 - (i % 3) * 0.008, -0.44 + i * 0.147), Vector3(0.03 + (i % 2) * 0.012, 1.94, 0.138))
+				p.box(grey[(i + 1) % 3], Vector3(-0.44 + i * 0.147, 0.9 - (i % 2) * 0.01, -0.5), Vector3(0.138, 1.8, 0.03 + (i % 2) * 0.012))
+			for x: float in [-0.52, 0.52]:
+				p.box(grey[1], Vector3(x, 0.5, 0), Vector3(0.05, 0.1, 1.0))
+				p.box(grey[1], Vector3(x, 1.5, 0), Vector3(0.05, 0.1, 1.0))
+			for x: float in [-0.43, 0.43]:
+				p.box(grey[0], Vector3(x, 1.02, 0.5), Vector3(0.14, 2.04, 0.05))
+			for i in 5:
+				p.box(grey[(i * 2) % 3], Vector3(-0.285 + i * 0.142, 0.9, 0.51), Vector3(0.136, 1.66, 0.03))
+			for y: float in [0.35, 1.4]:
+				p.box(grey[0], Vector3(0, y, 0.535), Vector3(0.68, 0.09, 0.02))
+			p.box(grey[0], Vector3(0, 1.98, 0.5), Vector3(0.74, 0.12, 0.05))
+			p.rod(iron, Vector3(0.26, 0.95, 0.53), Vector3(0.26, 0.95, 0.58), 0.018)
+			for i in 6:
+				p.box(grey[i % 3], Vector3(-0.55 + i * 0.22, 2.08, 0.0), Vector3(0.215, 0.03, 1.34), Vector3(9, 0, 0))
+			p.box(_mat(Color(0.3, 0.29, 0.26)), Vector3(0, 0.03, 0.72), Vector3(0.7, 0.07, 0.4))
+		"sty":           # a low boarded pen, a thatched shelter across its back, mud and straw
+			var hw := 1.65
+			var hd := 1.95
+			for y: float in [0.22, 0.46, 0.7]:
+				for x: float in [-hw, hw]:
+					p.box(old, Vector3(x, y, 0.0), Vector3(0.04, 0.17, hd * 2.0))
+				p.box(old, Vector3(0, y, -hd), Vector3(hw * 2.0, 0.17, 0.04))
+				p.box(old, Vector3(-0.95, y, hd), Vector3(hw * 2.0 - 1.9, 0.17, 0.04))
+				p.box(old, Vector3(1.32, y, hd), Vector3(0.66, 0.17, 0.04))
+				p.box(wood, Vector3(0.4, y, hd + 0.05), Vector3(1.2, 0.12, 0.035))
+			p.box(wood, Vector3(0.4, 0.46, hd + 0.08), Vector3(1.24, 0.09, 0.03), Vector3(0, 0, 24))
+			for x: float in [-hw, -0.25, 1.0, hw]:
+				p.rod(old, Vector3(x, 0, hd), Vector3(x, 0.95, hd), 0.05)
+			for x: float in [-hw, hw]:
+				p.rod(old, Vector3(x, 0, -0.35), Vector3(x, 1.3, -0.35), 0.055)
+				p.rod(old, Vector3(x, 0, -hd), Vector3(x, 0.95, -hd), 0.055)
+				p.box(old, Vector3(x, 0.8, -1.15), Vector3(0.035, 0.6, 1.6))
+			p.box(old, Vector3(0, 0.75, -hd), Vector3(hw * 2.0, 0.5, 0.03))
+			p.box(Roofing.thatch(Roofing.NEW * 1.2, 0.9), Vector3(0, 1.21, -1.15), Vector3(hw * 2.0 + 0.4, 0.17, 1.95), Vector3(12, 0, 0))
+			p.box(_mat(Color(0.17, 0.13, 0.1)), Vector3(0, 0.02, 0.7), Vector3(hw * 1.95, 0.05, 2.4))
+			p.box(straw, Vector3(0, 0.05, -1.15), Vector3(hw * 1.9, 0.08, 1.45))
+			for i in 26:
+				var at := Vector3(rng.randf_range(-1.4, 1.4), 0.06, rng.randf_range(-0.3, 1.7))
+				var way := Vector3(cos(i * 2.4), 0.1, sin(i * 2.4)) * 0.11
+				p.rod(straw, at - way, at + way, 0.008, 0.005, 3)
+		"compost":       # three sides of split boards, and the heap that feeds the beds
+			for y: float in [0.14, 0.38, 0.62]:
+				p.box(old, Vector3(0, y, -0.68), Vector3(1.8, 0.18, 0.035))
+				for x: float in [-0.9, 0.9]:
+					p.box(old, Vector3(x, y, -0.05), Vector3(0.035, 0.18, 1.28))
+			for x: float in [-0.9, 0.9]:
+				for z: float in [-0.68, 0.58]:
+					p.rod(old, Vector3(x, 0, z), Vector3(x, 0.82, z), 0.045)
+			for i in 7:
+				p.ball(_mat([Color(0.16, 0.12, 0.08), Color(0.21, 0.16, 0.1), Color(0.25, 0.22, 0.11)][i % 3], 1.0), Vector3([0.0, -0.45, 0.42, 0.1, -0.2, 0.55, -0.6][i], [0.16, 0.1, 0.12, 0.04, 0.3, 0.0, 0.02][i], [-0.2, 0.0, -0.15, 0.4, -0.3, 0.35, 0.4][i]), Vector3(1.0, [0.9, 0.7, 0.75, 0.42, 0.6, 0.3, 0.32][i], 0.9), 12)
+			for i in 40:
+				var a := rng.randf() * TAU
+				var at := Vector3(cos(a) * 0.7 * rng.randf(), 0.46, sin(a) * 0.45 * rng.randf() - 0.15)
+				p.box(_mat([Color(0.3, 0.36, 0.16), Color(0.5, 0.42, 0.2), Color(0.36, 0.24, 0.12)][i % 3]), at, Vector3(0.1, 0.012, 0.05), Vector3(rng.randf() * 50, rng.randf() * 360, rng.randf() * 50))
+		"sawhorse":      # two crossed pairs of legs, a log lying in them half sawn through
+			for x: float in [-0.38, 0.38]:
+				for z: float in [-1.0, 1.0]:
+					p.rod(old, Vector3(x, 0, z * 0.32), Vector3(x, 0.86, -z * 0.16), 0.032)
+			p.rod(old, Vector3(-0.38, 0.3, 0.2), Vector3(0.38, 0.3, 0.2), 0.02)
+			p.rod(_mat(Color(0.33, 0.25, 0.18)), Vector3(-0.85, 0.71, 0), Vector3(0.75, 0.73, 0), 0.1, 0.09, 10)
+			p.rod(_mat(Color(0.62, 0.47, 0.3)), Vector3(-0.853, 0.71, 0), Vector3(-0.84, 0.71, 0), 0.088, 0.088, 10)
+			p.rod(_mat(Color(0.62, 0.47, 0.3)), Vector3(0.74, 0.73, 0), Vector3(0.753, 0.73, 0), 0.08, 0.08, 10)
+			p.box(iron, Vector3(0.12, 0.85, 0.05), Vector3(0.004, 0.13, 0.7), Vector3(8, 0, 0))
+			p.rod(wood, Vector3(0.12, 0.84, 0.38), Vector3(0.12, 0.98, 0.42), 0.018)
+			for i in 14:
+				var at := Vector3(rng.randf_range(-0.6, 0.6), 0.015, rng.randf_range(-0.4, 0.4))
+				p.box(_mat(Color(0.66, 0.52, 0.34)), at, Vector3(0.12, 0.012, 0.07), Vector3(0, rng.randf() * 360, 0))
+		"trough":        # hollowed from one log
+			p.box(old, Vector3(0, 0.17, 0), Vector3(1.5, 0.06, 0.4))
+			for z: float in [-0.21, 0.21]:
+				p.box(old, Vector3(0, 0.29, z), Vector3(1.6, 0.26, 0.06))
+			for x: float in [-0.76, 0.76]:
+				p.box(old, Vector3(x, 0.27, 0), Vector3(0.07, 0.26, 0.4))
+				p.box(old, Vector3(x * 0.7, 0.07, 0), Vector3(0.14, 0.14, 0.5))
+			p.box(_mat(Color(0.09, 0.1, 0.09), 0.08), Vector3(0, 0.34, 0), Vector3(1.45, 0.01, 0.37))
+		"hurdle":        # a length of split-hazel fence between two stakes
+			for x: float in [-0.95, 0.95]:
+				p.rod(old, Vector3(x, 0, 0), Vector3(x, 1.02, 0), 0.03)
+			for i in 6:
+				p.rod(old, Vector3(-0.98, 0.14 + i * 0.145, 0.018 * (1 if i % 2 else -1)), Vector3(0.98, 0.15 + i * 0.145, -0.018 * (1 if i % 2 else -1)), 0.017, 0.013, 5)
+			for x: float in [-0.48, 0.0, 0.48]:
+				p.rod(old, Vector3(x, 0.05, 0.0), Vector3(x, 0.95, 0.0), 0.018)
+			p.rod(old, Vector3(-0.9, 0.15, 0.03), Vector3(0.9, 0.85, 0.03), 0.014, 0.012, 5)
 		"grindstone":
 			for x: float in [-0.17, 0.17]:
 				for z: float in [-1.0, 1.0]:

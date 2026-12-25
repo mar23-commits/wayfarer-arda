@@ -33,8 +33,14 @@ static func save_days(id: String, days: Dictionary) -> void:
 # ---- the towns --------------------------------------------------------------------------------
 
 ## What a town is to those who live in it. `trades`: how many of each (see _trade).
-static func town(id: String, hm: HeightMap) -> Dictionary:
+## (`bare`: without what PlotPlan adds to it, for PlotPlan itself.)
+static func town(id: String, hm: HeightMap, bare := false) -> Dictionary:
 	var t := _town(id, hm)
+	if not bare and not t.is_empty():
+		var more := PlotPlan.of(id)
+		t.beds = t.beds + more.beds
+		t.trees = t.trees + more.trees
+		t["plots"] = more
 	if id != "bree" and not t.is_empty():      # the great Road is a street too, where it passes a place
 		var on := PackedVector2Array()
 		for p: Vector2 in WorldLayout.road_samples(6.0):
@@ -188,6 +194,14 @@ static func ground(t: Dictionary, hm: HeightMap) -> TownGround:
 		g.add_disc(tr.pos, 0.9, TownGround.SOLID)
 	if t.well != Vector2.INF:
 		g.add_disc(t.well, 1.3, TownGround.SOLID)
+	var more: Dictionary = t.get("plots", PlotPlan.EMPTY)
+	for k: Dictionary in more.things:
+		g.add_box({"pos": k.pos, "size": (PlotPlan.SIZES[k.kind] as Vector2) * float(k.scale), "facing": k.facing}, TownGround.THING, 0.1)
+	for b: Dictionary in more.beasts:
+		g.add_disc(b.pos, maxf(b.reach, 0.8), TownGround.KEPT)
+	for p: Dictionary in more.paths:
+		for i in p.pts.size() - 1:
+			g.add_line(p.pts[i], p.pts[i + 1], 0.0, TownGround.PATH)
 	return g
 
 static func _off(at: Vector2, facing: float, x: float, z: float) -> Vector2:
@@ -208,14 +222,14 @@ static func inside(h: Dictionary, secs: float, by := "") -> Dictionary:
 
 ## Sets the town's things out on free ground and gathers the places to work, sit and meet.
 static func _set_out(t: Dictionary, g: TownGround, rng: RandomNumberGenerator) -> Dictionary:
-	var things: Array = []
+	var things: Array = t.get("plots", PlotPlan.EMPTY).things.duplicate(true)
 	var k: float = t.scale
 	var out := {"things": things, "stalls": [], "anvils": [], "blocks": [], "tubs": [], "seats": [], "meets": [], "wells": [], "fish": [], "steps": []}
 	# Doors and the walk up to them stay free of everything.
 	for h: Dictionary in t.homes + ([t.inn] if not t.inn.is_empty() else []):
 		for i in 3:
 			g.add_disc(_off(h.door, h.facing, 0.0, 0.6 + i), 0.9, TownGround.WAY)
-	var put := func(kind: String, near: Vector2, facing: float, r: float, reach: float, not_on := TownGround.SOLID | TownGround.THING | TownGround.WAY | TownGround.BED | TownGround.KEPT) -> Vector2:
+	var put := func(kind: String, near: Vector2, facing: float, r: float, reach: float, not_on := TownGround.SOLID | TownGround.THING | TownGround.WAY | TownGround.BED | TownGround.KEPT | TownGround.PATH) -> Vector2:
 		var p := g.find(near, r, reach, not_on)
 		if p != Vector2.INF:
 			things.append({"kind": kind, "pos": p, "facing": facing, "scale": k})
@@ -614,9 +628,10 @@ static func _animals(t: Dictionary, g: TownGround, seed_no: int) -> Array:
 	var out: Array = []
 	if t.id == "rivendell":
 		return out
+	out.append_array(t.get("plots", PlotPlan.EMPTY).beasts)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_no
-	const TAKEN := TownGround.SOLID | TownGround.THING | TownGround.WAY | TownGround.BED | TownGround.KEPT
+	const TAKEN := TownGround.SOLID | TownGround.THING | TownGround.WAY | TownGround.BED | TownGround.KEPT | TownGround.PATH
 	var put := func(kind: String, near: Vector2, room: float, search: float) -> Vector2:
 		var p := g.find(near, room, search, TAKEN)
 		if p == Vector2.INF or not g.is_level(p, minf(room, 1.5), 0.4):

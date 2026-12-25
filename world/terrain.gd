@@ -48,6 +48,7 @@ func _make_material() -> ShaderMaterial:
 		m.set_shader_parameter(key + "_alb", load(t + n + "/" + n + "_diff.jpg"))
 		m.set_shader_parameter(key + "_nrm", load(t + n + "/" + n + "_nor.jpg"))
 	m.set_shader_parameter("ground_mask", load(GroundMask.PATH))
+	PathMap.give(m)
 	var nt := NoiseTexture2D.new()
 	nt.width = 512
 	nt.height = 512

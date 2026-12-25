@@ -65,12 +65,12 @@ func _init() -> void:
 	if OS.get_environment("CLOSE") != "":
 		cam.position = Vector3(0, 1.3, per * 0.62 + 0.9)
 		cam.look_at(Vector3(0, 0.75, 0))
-	for f in 14:
+	for f in 34:      # (past the blend from standing)
 		for k in people.size():
 			var p: Person = people[k]
 			p.animate(1.0 / 60.0, 1.1 if WorkMoves.is_walk(moves[k]) else 0.0, false, true)
 			var pl: AnimationPlayer = p._player
-			if f > 6 and pl.current_animation != "":
+			if f > 24 and pl.current_animation != "":
 				pl.seek(pl.current_animation_length * share, true)
 				pl.speed_scale = 0.0
 		await process_frame

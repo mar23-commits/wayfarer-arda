@@ -403,6 +403,7 @@ static func town(id: String, hm: HeightMap) -> Dictionary:
 		kept.append({"pos": s[0], "size": Vector2.ONE * float(s[1]) * 2.0, "facing": 0.0, "open": true})
 	return {"id": id, "box": box, "ways": ways_, "homes": homes, "blocks": p.houses + p.works + (hay_boxes() if id == "hay_gate" else []), "holes": holes, "fences": p.fences, "beds": p.beds, "trees": p.trees, "ricks": p.ricks, "pastures": p.fields.filter(func(f): return f[0] == "pasture").map(func(f): return f[1]) + ([p.fold] if p.has("fold") else []),
 		"wet": func(q: Vector2) -> bool: return WorldLayout.brandywine_distance(q) < WorldLayout.BRANDYWINE_WIDTH * 0.5 + 2.0 or WorldLayout.water_closest(q).x < 6.0,
+		"grounds": p.fields.filter(func(f): return f[0] != "pasture").map(func(f): return f[1]),
 		"kept": kept, "green": p.well if p.well != Vector2.INF else ways_[0].pts[0], "well": p.well, "inn": inn, "gates": [], "smithy": smithy,
 		"barns": p.works.filter(func(w): return w.kind in ["barn", "stable", "byre"]), "fish": [], "wares": ["greens"] if p.folk.has("seller") else [],
 		"scale": 0.82 if p.hobbits else 1.0, "trades": p.folk, "hobbits": 1.0 if p.hobbits else 0.0, "seed": p.seed}
