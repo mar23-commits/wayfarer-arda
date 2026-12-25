@@ -69,3 +69,9 @@ rigged "Red Deer Stag" and "Wild Boar" (CC0 1.0), with their own skeletons and m
 thinned and some moves dropped by `tools/creatures/make_beast.py`. CC0 asks for no credit; it is
 given here with thanks. Grab3D says its models are AI-assisted (image-to-3D, then cleaned up in
 Blender), so these count as AI-assisted too.
+
+## Sounds
+- Steps, blows, blades, doors, coins, pages and leather: Kenney (kenney.nl), "Impact Sounds" and "RPG Audio", CC0,
+  taken from the Godot ports github.com/Boyquotes/kenney-impact-sounds-for-godot and kenney-rpg-audio-for-godot (CC0).
+- Wind, rain, water, fire, crickets, birds, wolves, hooves, the bowstring and the blade in the air: made in
+  `tools/sounds/make_sounds.py`.

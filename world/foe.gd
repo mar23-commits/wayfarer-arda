@@ -223,6 +223,7 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 	if hero_fighter.act == Fighter.Act.BLOCK and dist < Fighter.KICK_REACH + 0.2 and rng.randf() < KICK_CHANCE:
 		if fighter.start_blow(Fighter.Blow.KICK):
 			person.stance = "guard"
+			Sounds.play("cloth", global_position + Vector3.UP, 6.0)
 			person.play_action("kick", 0.42 / float(fighter.timing(Fighter.Blow.KICK)[0]))
 			return
 	var great := rng.randf() < GREAT_CHANCE
@@ -237,6 +238,7 @@ func _fight(dt: float, hero_fighter: Fighter, dist: float) -> void:
 ## What happens when the hero's blow reaches this foe.
 func react(r: Dictionary) -> void:
 	alerted = true
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 1.2)
 	if not person.is_drawn():
 		person.set_drawn(true)
 	if is_down():

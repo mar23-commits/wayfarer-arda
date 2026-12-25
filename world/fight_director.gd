@@ -198,6 +198,7 @@ func _physics_process(dt: float) -> void:
 				hero.on_received(gr)
 	# The hero's blade.
 	if hero.fighter.strike_ready():
+		Sounds.play("swing", hero.global_position + Vector3.UP * 1.3, 3.0 if hero.fighter.blow != Fighter.Blow.QUICK else 0.0)
 		var fwd := Vector2(-sin(hero.body_yaw), -cos(hero.body_yaw))
 		for f in foes:
 			if f.is_down() or not f.visible:
@@ -227,7 +228,10 @@ func _physics_process(dt: float) -> void:
 					f.stagger()
 				hero.on_received(b)
 			continue
-		if f.fighter.strike_ready() and Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
+		if not f.fighter.strike_ready():
+			continue
+		Sounds.play("swing", f.global_position + Vector3.UP * 1.3)
+		if Fighter.in_arc(f.ground_pos(), f.forward(), hp, f.fighter.reach_for(f.fighter.blow)):
 			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
 			if r.attacker_staggers:
 				f.stagger()

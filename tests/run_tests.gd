@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -1027,6 +1027,37 @@ func test_far_people_are_cheap() -> void:
 				check(kind == "", "%s: %s is seen from afar" % [path.get_file(), m.name])
 		check(far >= 4 and far <= 14 and far < near * 0.65, "%s: %d of %d parts far off" % [path.get_file(), far, near])
 		model.free()
+
+## Marcus chose sounds for fighting and movement: every kind has its recordings, steps answer to the
+## ground, and each blow is heard once.
+func test_the_sounds() -> void:
+	for kind: String in Hearing.KINDS:
+		for i in int(Hearing.KINDS[kind][0]):
+			check(ResourceLoader.exists(Hearing.file(kind, i)), "%s %d is there" % [kind, i])
+		check(not ResourceLoader.exists(Hearing.file(kind, int(Hearing.KINDS[kind][0]))), "every %s is used" % kind)
+	for kind: String in Hearing.LOOPS:
+		check(Sounds.loop(kind).get_length() > 5.0, "%s goes on" % kind)
+	check(Hearing.ground(Color(0, 0, 0), 0.0, false, false) == "step_grass", "grass")
+	check(Hearing.ground(Color(0.9, 0, 0), 0.0, false, false) == "step_hard", "the Road is hard")
+	check(Hearing.ground(Color(0, 0, 0), 0.0, true, false) == "step_hard", "a trodden path is hard")
+	check(Hearing.ground(Color(0, 0, 0.9), 0.0, false, false) == "step_leaves", "leaves in the wood")
+	check(Hearing.ground(Color(0.9, 0, 0), 0.2, true, false) == "step_water", "water over all")
+	check(Hearing.step("step_wood", true) == "step_bare" and Hearing.step("step_grass", true) == "step_grass", "a hobbit's bare feet are soft on boards")
+	check(Hearing.step_loudness(1.0, true) < Hearing.step_loudness(1.4, false) and Hearing.step_loudness(1.4, false) < Hearing.step_loudness(6.0, false), "a creeping foot is quiet, a running one loud")
+	check(PathMap.on_path(PlotPlan.of("bree").paths[0].pts[0]) and not PathMap.on_path(Vector2(-3000, 900)), "paths are found underfoot")
+	for hour in 24:
+		for month in range(1, 13):
+			for c: Array in Hearing.callers(hour, month, 0.5, false):
+				check(Hearing.KINDS.has(c[0]) and (c[0] == "owl") == (hour < 5.0 or hour > 20.5), "%s at %d" % [c[0], hour])
+	for move: String in Hearing.WORK_BLOWS:
+		var n := 0
+		for i in 30:
+			n += int(Hearing.struck(move, i / 30.0, (i + 1) / 30.0))
+		check(n == 1 and WorkMoves.MOVES.has(move), "%s is heard once a stroke (%d)" % [move, n])
+	check(Hearing.blow({"timed": true, "blocked": true}) == "clash" and Hearing.blow({"hit": true}) == "hit_body" and Hearing.blow({}) == "", "blows")
+	for bus: String in Sounds.BUSES:
+		Sounds.make_buses()
+		check(AudioServer.get_bus_index(bus) >= 0, "bus " + bus)
 
 ## Nothing drawn claims to fill the whole land: the sun's shadow maps take in all that the seen boxes
 ## cover, so one box as wide as the map cost Bree 700 draws.

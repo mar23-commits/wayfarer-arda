@@ -200,6 +200,7 @@ func gore_ready(hero_pos: Vector2) -> bool:
 ## The hero's arrow or blade reached it.
 func react(r: Dictionary) -> void:
 	alerted = true
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 0.6)
 	awareness = Awareness.SEEN
 	if is_down() or not r.get("hit", false):
 		return

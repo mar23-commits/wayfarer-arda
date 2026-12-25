@@ -170,6 +170,7 @@ func think(dt: float, hero: Node3D, hero_fighter: Fighter, sneaking: bool, turns
 						stalking = true
 					elif fighter.start_blow(Fighter.Blow.QUICK):
 						_leap_dir = to_hero.normalized()
+						Sounds.play("growl", global_position + Vector3.UP * 0.6)
 				else:
 					var spot := WolfPack.ring_point(hp, index, pack.size(), time)
 					var to_spot := spot - ground_pos()
@@ -238,6 +239,9 @@ func _act_once(clip: String, rate := 1.0) -> void:
 ## What happens when the hero's blow reaches this wolf.
 func react(r: Dictionary) -> void:
 	alerted = true
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 0.6)
+	if r.hit:
+		Sounds.play("yelp", global_position + Vector3.UP * 0.6)
 	if is_down() or not r.hit:
 		return
 	fighter.stagger()

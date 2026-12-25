@@ -93,6 +93,10 @@ func _ready() -> void:
 	solids.focus = walker
 	add_child(solids)
 	# The folk of Bree and its villages, each with a home, a trade and a day of their own.
+	# Before anything that hums or crackles.
+	var sounds := Sounds.new()
+	add_child(sounds)
+	sounds.setup(heights, walker, sky, mask_tex)
 	townsfolk = TownLife.new()
 	add_child(townsfolk)
 	townsfolk.setup(heights, walker, DayPlan.places())
@@ -119,6 +123,7 @@ func _ready() -> void:
 	add_child(story)
 	story.arrows = arrows
 	story.setup(heights, walker, fights)
+	sounds.state = story.state
 	story.sky = sky
 	story.pony.sky = sky
 	# The small places in the wilds: ruins, huts, cairns, milestones.

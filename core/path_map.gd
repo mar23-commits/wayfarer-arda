@@ -64,6 +64,24 @@ static func bake(all: Dictionary) -> void:
 	index.save_png(INDEX)
 	print("paths: %d squares, %d x %d" % [keys.size(), img.get_width(), img.get_height()])
 
+static var _atlas: Image
+static var _where: Image
+
+## Whether a trodden path runs at p.
+static func on_path(p: Vector2) -> bool:
+	if _atlas == null:
+		_atlas = (load(PATH) as Texture2D).get_image()
+		_where = (load(INDEX) as Texture2D).get_image()
+	var q := (p - WorldLayout.MIN) / TILE
+	var key := Vector2i(q.floor())
+	if key.x < 0 or key.y < 0 or key.x >= _where.get_width() or key.y >= _where.get_height():
+		return false
+	var c := _where.get_pixelv(key)
+	if c.r8 == 0:
+		return false
+	var at := Vector2i(((q - Vector2(key)) * TILE * PER_M).floor()) + Vector2i.ONE + Vector2i(c.r8 - 1, c.g8 - 1) * SIDE
+	return _atlas.get_pixelv(at).r > 0.5
+
 ## Gives a shader what shaders/paths.gdshaderinc reads.
 static func give(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("path_atlas", load(PATH))

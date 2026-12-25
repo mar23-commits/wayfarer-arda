@@ -51,6 +51,8 @@ func outside_point() -> Vector3:
 func enter(hero: Hero) -> void:
 	if is_in:
 		return
+	if not barrow():
+		Sounds.play("door_open", hero.global_position + Vector3.UP)
 	await _fade_to(1.0)
 	set_in(true)
 	var a := world_point(plan.arrive, 0.05)
@@ -61,11 +63,15 @@ func enter(hero: Hero) -> void:
 	hero.yaw = yaw + PI
 	hero.body_yaw = hero.yaw
 	went_in.emit()
+	if not barrow():
+		Sounds.play("door_close", hero.global_position + Vector3.UP)
 	await _fade_to(0.0)
 
 func leave(hero: Hero) -> void:
 	if not is_in:
 		return
+	if not barrow():
+		Sounds.play("door_open", hero.global_position + Vector3.UP)
 	await _fade_to(1.0)
 	set_in(false)
 	hero.global_position = outside_point() + Vector3(0, 0.05, 0)
@@ -73,6 +79,8 @@ func leave(hero: Hero) -> void:
 	hero.yaw = float(house.facing) + PI      # facing out, away from the door (house facing: +Z out)
 	hero.body_yaw = hero.yaw
 	went_out.emit()
+	if not barrow():
+		Sounds.play("door_close", hero.global_position + Vector3.UP)
 	await _fade_to(0.0)
 
 ## Switches between the room and the land at once (no fade, no moving the hero).

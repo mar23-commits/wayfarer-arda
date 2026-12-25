@@ -80,6 +80,17 @@ func _ready() -> void:
 	_sens.value_changed.connect(func(x): sensitivity_changed.emit(x))
 	v.add_child(_row("Mouse sensitivity", _sens))
 
+	for one: Array in [["Sounds of deeds", "sound"], ["Wind, water and birds", "land_sound"]]:
+		var s := HSlider.new()
+		s.max_value = 1.0
+		s.step = 0.05
+		s.custom_minimum_size = Vector2(200, 0)
+		s.value = float(SettingsStore.get_value(one[1], 0.8))
+		s.value_changed.connect(func(x):
+			Sounds.set_volume(one[1], x)
+			SettingsStore.set_value(one[1], x))
+		v.add_child(_row(one[0], s))
+
 	_full = CheckBox.new()
 	_full.toggled.connect(func(on):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)

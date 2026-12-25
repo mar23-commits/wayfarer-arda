@@ -70,12 +70,15 @@ static func part_kind(material_name: String, longest: float) -> String:
 	return "small" if kind == "metal" or longest < 0.22 and kind == "cloth" else ""
 
 func _share_out(model: Node) -> void:
+	bare_feet = true
 	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		g.visibility_range_end = SEEN_WITHIN
 		var kind := ""
 		if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 and g.mesh.surface_get_material(0):
 			var size: Vector3 = g.mesh.get_aabb().size
 			kind = part_kind(g.mesh.surface_get_material(0).resource_name, maxf(size.x, maxf(size.y, size.z)))
+			if PersonLook.garment_of(g.mesh.surface_get_material(0).resource_name) in ["boots", "shoes"]:
+				bare_feet = false
 		if kind != "":
 			g.visibility_range_end = PART_SEEN[kind]
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -304,8 +307,36 @@ func play_action(n: String, rate := 1.0, blend := 0.1, hold_last := false) -> fl
 func is_acting() -> bool:
 	return action != ""
 
+## Each foot as it comes down is heard (world/sounds.gd), wherever the move sets it down.
+var bare_feet := false
+var _feet := []                # [bone, its height at rest, lifted]
+const LIFT := 0.055
+func _steps(speed: float, sneaking: bool, grounded: bool) -> void:
+	if Sounds.now == null or _skel == null or not visible:
+		return
+	if Sounds.now.hero and global_position.distance_to(Sounds.now.hero.global_position) > Sounds.NEAR_STEPS:
+		return
+	if _feet.is_empty():
+		for b: String in ["LeftFoot", "RightFoot"]:
+			var i := _skel.find_bone(b)
+			_feet.append([i, _skel.get_bone_global_rest(i).origin.y, false])
+	for f: Array in _feet:
+		if f[0] < 0:
+			continue
+		var up: float = _skel.get_bone_global_pose(f[0]).origin.y - float(f[1])
+		if not grounded or up > LIFT:
+			f[2] = true
+		elif f[2] and up < LIFT * 0.55:
+			f[2] = false
+			if speed > 0.3 and stance != "ride":
+				Sounds.step(global_position, speed, sneaking, bare_feet, 0.0 if self == _hero_body() else -5.0)
+
+static func _hero_body() -> Node:
+	return Sounds.now.hero.get("_body") if Sounds.now.hero else null
+
 func animate(dt: float, speed: float, sneaking: bool, grounded: bool) -> void:
 	_cast_near()
+	_steps(speed, sneaking, grounded)
 	if _player == null:
 		return
 	_air = 0.0 if grounded else _air + dt
@@ -360,6 +391,13 @@ func _play_work(speed: float) -> void:
 			_player.seek(fposmod(float(get_instance_id() % 977) * 0.37, _player.get_animation(key).length), true)
 	_player.speed_scale = speed / maxf(float(speeds.get("walk", 1.1)), 0.1) if walk else 1.0
 	choice = work
+	if Sounds.now and Hearing.WORK_BLOWS.has(work):
+		var share := _player.current_animation_position / _player.current_animation_length
+		if Hearing.struck(work, _share, share):
+			Sounds.play(Hearing.WORK_BLOWS[work][1], global_position + global_basis.z * -0.6 + Vector3.UP * 0.8)
+		_share = share
+
+var _share := 0.0      # how far through the piece of work
 
 func skeleton() -> Skeleton3D:
 	return _skel
@@ -386,6 +424,8 @@ func give_sword() -> void:
 func set_drawn(drawn: bool) -> void:
 	if sword == null:
 		return
+	if drawn != is_drawn() and is_inside_tree():
+		Sounds.play("draw" if drawn else "sheathe", global_position + Vector3.UP)
 	sword.get_parent().remove_child(sword)
 	if drawn:
 		_hand.add_child(sword)
@@ -484,6 +524,8 @@ func give_bow() -> void:
 func set_bow_out(out: bool) -> void:
 	if bow == null:
 		return
+	if out != is_bow_out() and is_inside_tree():
+		Sounds.play("cloth", global_position + Vector3.UP, 4.0)
 	bow.get_parent().remove_child(bow)
 	if out:
 		_left_hand.add_child(bow)

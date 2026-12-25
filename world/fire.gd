@@ -36,6 +36,7 @@ func _ready() -> void:
 	_smoke = _particles(Color(0.25, 0.24, 0.23, 0.5), 30, 3.0, 0.7, 0.6, false)
 	_smoke.position.y = 0.8
 	add_child(_smoke)
+	Sounds.hum(self, "fire", 22.0)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.6, 0.25)
 	_light.light_energy = 3.0

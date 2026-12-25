@@ -277,7 +277,10 @@ func _physics_process(dt: float) -> void:
 			velocity.y = HeroMotion.JUMP_SPEED
 	else:
 		velocity.y -= HeroMotion.GRAVITY * dt
+	var falling := velocity.y
 	move_and_slide()
+	if is_on_floor() and falling < -3.0:
+		Sounds.play("land", global_position, clampf(-falling - 6.0, -6.0, 5.0))
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
 	_walked += ground_speed * dt
 	# The body turns toward where it walks; in first person it faces where you look.
@@ -330,6 +333,7 @@ func _press_bow() -> void:
 	_draw_time = 0.0
 	draw_amount = 0.0
 	body_yaw = yaw
+	Sounds.play("bow_draw", global_position + Vector3.UP * 1.4)
 	_body.play_action("bow_draw", 1.0, 0.12, true)
 
 func _release_bow() -> void:
@@ -378,6 +382,7 @@ func _dodge() -> void:
 	var side := Input.get_axis("move_left", "move_right")
 	var basis := Basis(Vector3.UP, yaw)
 	_roll_dir = (basis * (Vector3(signf(side), 0, 0) if absf(side) > 0.3 else Vector3(0, 0, 1))).normalized()
+	Sounds.play("cloth", global_position + Vector3.UP, 5.0)
 	_body.play_action("dodge", 1.0, 0.06)
 
 ## While talking, a still camera frames the person's face from beside the hero's shoulder.
@@ -463,6 +468,7 @@ func _fight_step(dt: float) -> void:
 
 ## A foe's blow reached the hero.
 func on_received(r: Dictionary) -> void:
+	Sounds.play(Hearing.blow(r), global_position + Vector3.UP * 1.2)
 	if not r.hit:
 		return
 	if fighter.act == Fighter.Act.DOWN:
@@ -475,6 +481,7 @@ func on_received(r: Dictionary) -> void:
 
 ## A foe's timed block threw the hero's blow back.
 func on_staggered() -> void:
+	Sounds.play("clash", global_position + Vector3.UP * 1.2)
 	fighter.stagger()
 	_body.play_action("stagger", 1.2)
 

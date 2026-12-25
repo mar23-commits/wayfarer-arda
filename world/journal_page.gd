@@ -35,6 +35,8 @@ func is_open() -> bool:
 	return visible
 
 func toggle() -> void:
+	if Sounds.now and Sounds.now.hero:
+		Sounds.play("page", Sounds.now.hero.global_position + Vector3.UP * 1.5)
 	if visible:
 		visible = false
 		get_tree().paused = false

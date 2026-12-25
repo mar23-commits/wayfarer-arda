@@ -18,6 +18,7 @@ func loose(from: Vector3, vel: Vector3, damage: float, sneak: bool) -> void:
 	add_child(a)
 	a.global_position = from
 	a.look_at(from + vel, Vector3.UP)
+	Sounds.play("bow_loose", from)
 	_flying.append([a, from, vel, 0.0, damage, sneak])
 
 func _physics_process(dt: float) -> void:
@@ -90,6 +91,7 @@ func _stick(node: Node3D, at: Vector3, vel: Vector3, into: Node3D) -> void:
 	var dir := vel.normalized()
 	node.global_position = at + dir * 0.12
 	node.look_at(node.global_position + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
+	Sounds.play("arrow_earth" if into or hm and at.y < hm.height(at.x, at.z) + 0.1 else "arrow_wood", at)
 	if into:
 		var xf := node.global_transform
 		node.get_parent().remove_child(node)
@@ -106,6 +108,7 @@ func _stick(node: Node3D, at: Vector3, vel: Vector3, into: Node3D) -> void:
 		u.global_position = at + Vector3.UP * 0.15
 		u.on_use = func(by: Node) -> void:
 			if "quiver" in by:
+				Sounds.play("take", at)
 				by.quiver = mini(Archery.QUIVER, int(by.quiver) + 1)
 			node.queue_free()
 	_stuck.append([node, STUCK_FOR])
