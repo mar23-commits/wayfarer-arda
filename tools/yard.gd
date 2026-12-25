@@ -44,6 +44,7 @@ func _ready() -> void:
 	fights = FightDirector.new()
 	add_child(fights)
 	fights.hero = walker
+	fights.sky = sky
 	fights.hm = heights
 	var arrows := Arrows.new()
 	arrows.hm = heights

@@ -144,6 +144,7 @@ func _ready() -> void:
 	fights = FightDirector.new()
 	add_child(fights)
 	fights.hero = walker
+	fights.sky = sky
 	fights.add_pack(self, WOLF_MODEL, WOLVES, WorldLayout.wolf_den(), heights)
 	var arrows := Arrows.new()
 	arrows.hm = heights

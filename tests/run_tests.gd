@@ -705,6 +705,8 @@ func test_people_models_are_complete() -> void:
 				if kind in ["hair", "lashes", "eyes", "teeth"] or (kind == "cloth" and not mm.resource_name.ends_with("~plain")):
 					check(look.albedo_texture != null, "%s: %s finds its picture" % [f, mm.resource_name])
 		for part in ["ShirtCollar", "ShirtCuffs", "TunicBinding", "Buckle", "HairCards"]:
+			if part == "HairCards" and f.begins_with("orc_") and (_specs()[f.get_basename()] as Dictionary).get("hair", "") in ["", "none"]:
+				continue      # (a bald orc)
 			check(mesh_names.has(part), "%s has its %s" % [f, part])
 		# Strands are lit like the head they lie on: their normals point away from it, not each its own way.
 		for mi: MeshInstance3D in model.find_children("HairCards*", "MeshInstance3D", true, false):
@@ -3279,13 +3281,14 @@ func test_everyone_looks_different() -> void:
 			for k: String in b:
 				if not a.has(k):
 					d += absf(float(b[k]))
-			check(d > 12.0, "%s and %s have different faces (%.1f)" % [names[i], names[j], d])
+			var breed: bool = names[i].begins_with("orc_") and names[j].begins_with("orc_")      # (orcs are one ugly breed: a man must differ more from a man)
+			check(d > (5.0 if breed else 12.0), "%s and %s have different faces (%.1f)" % [names[i], names[j], d])
 			var fa: Array = feat.call(names[i])
 			var fb: Array = feat.call(names[j])
 			var same := 0
 			for k in fa.size():
 				same += 1 if fa[k] == fb[k] else 0
-			check(same <= 4, "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
+			check(same <= (5 if breed else 4), "%s and %s differ at a glance (%d alike)" % [names[i], names[j], same])
 
 ## Faces are plain and believable, never a heap of extremes: drawn wide on sixty axes at once, nearly
 ## everyone came out a caricature (23 Dec 2026). Each keeps a modest measure of every feature; only
@@ -3294,7 +3297,7 @@ func test_faces_are_believable() -> void:
 	var specs := _specs()
 	var fair := ["glorfindel", "elf_1", "elf_2", "elf_3", "elrond", "legolas", "boromir", "frodo"]
 	for n: String in specs:
-		if n in ["troll", "heroine"]:      # (she is nearly the plain shape itself: too few features to measure)
+		if n.begins_with("orc_") or n in ["troll", "heroine"]:      # (no Man's face is asked of orcs and trolls; she is nearly the plain shape itself: too few features to measure)
 			continue
 		var sum := 0.0
 		var count := 0

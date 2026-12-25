@@ -290,7 +290,7 @@ static func talks() -> Dictionary:
 				"asked": {"onEnter": [{"setFlag": "sorrel_asked"}], "text": "\"I have been thinking,\" says Sorrel, \"that there are other hills with other herbs on them. I can shoot a coney at sixty paces, I eat very little for a hobbit, and nobody hears me coming.\" She waits a moment. \"This is me asking.\"",
 					"options": _join("sorrel") + [{"text": "I walk alone for now."}]},
 				"gran": {"text": "\"My gran taught me. Leaves by day, roots by night, and never the whole plant. She used to say that anybody can find a thing, but it takes manners to find it again next year.\"", "options": [{"text": "I should have liked her.", "next": "gran_2"}, {"text": "Let us go on."}]},
-				"gran_2": {"text": "\"She would have looked at your boots,\" says Sorrel, \"and sighed. And then given you soup.\"", "options": [{"text": "Let us go on."}]},
+				"gran_2": {"text": "\"She would have looked at the mud on you,\" says Sorrel, \"and sighed. And then given you soup.\"", "options": [{"text": "Let us go on."}]},
 				"perrin": {"text": "\"He was a sweet baby,\" she says. \"One forgets that they go on being people afterwards, and have debts.\" She thinks. \"I was so angry that I alphabetised my jars.\"", "options": [{"text": "Let us go on."}]},
 			},
 			[{"text": "Who taught you herbs?", "next": "gran"}, {"text": "How do you feel about Perrin?", "cond": {"quest": THINGS, "done": true}, "next": "perrin"}])},

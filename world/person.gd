@@ -407,6 +407,16 @@ static func hip_xform() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(194), 0, deg_to_rad(-8))), Vector3(0.17, 0.05, 0.07))
 
 
+## Bent forward, as orcs and trolls go (world/kin_shape.gd).
+func stoop(by: float) -> void:
+	if _skel == null:
+		return
+	if _frame == null:
+		_frame = KinShape.new()
+		_skel.add_child(_frame)
+		_skel.move_child(_frame, 0)
+	_frame.stoop = by
+
 func give_sword(shape := "sword") -> void:
 	if _skel == null or sword != null:
 		return

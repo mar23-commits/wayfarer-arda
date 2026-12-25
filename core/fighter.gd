@@ -45,6 +45,7 @@ var guard_cost := 1.0
 var timed_block := TIMED_BLOCK
 var holds_great := false          # great blows do not break this guard while there is Breath behind it
 var breath_own := 1.0
+var steady := false               # so heavy that only a great blow, or its own turned aside, makes it reel
 var breath_regen := 1.0           # a meal leaves you fed: breath comes back faster (core/quarry.gd)
 var breath_env := 1.0             # where you are: midges in the Midgewater slow it (core/marsh.gd)
 var act := Act.IDLE
@@ -203,7 +204,7 @@ func receive(b: int, attacker_damage: float, unaware := false) -> Dictionary:
 	if health <= 0.0:
 		act = Act.DOWN
 		t = 0.0
-	elif b != Blow.QUICK and act != Act.STAGGER:
+	elif b != Blow.QUICK and act != Act.STAGGER and (not steady or b == Blow.GREAT):
 		# Heavy blows interrupt what the fighter was doing.
 		act = Act.STAGGER
 		t = 0.0
@@ -223,7 +224,7 @@ func receive_missile(dmg: float, unaware := false) -> Dictionary:
 	if health <= 0.0:
 		act = Act.DOWN
 		t = 0.0
-	elif dmg >= MISSILE_STAGGER and act != Act.STAGGER:
+	elif dmg >= MISSILE_STAGGER and act != Act.STAGGER and not steady:
 		act = Act.STAGGER
 		t = 0.0
 		block_since = -1.0
@@ -241,9 +242,9 @@ func reach_for(b: int) -> float:
 
 ## Does a blow from `from` facing `facing` (unit, on the ground plane) reach a target at `to`?
 ## Blows land where the blade goes: in front, within the weapon's reach and swing arc.
-static func in_arc(from: Vector2, facing: Vector2, to: Vector2, weapon_reach: float, half_angle_deg := 55.0) -> bool:
+static func in_arc(from: Vector2, facing: Vector2, to: Vector2, weapon_reach: float, half_angle_deg := 55.0, girth := 0.0) -> bool:
 	var d := to - from
-	if d.length() > weapon_reach:
+	if d.length() > weapon_reach + girth:
 		return false
 	if d.length() < 0.3:
 		return true

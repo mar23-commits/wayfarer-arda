@@ -549,3 +549,9 @@ What was decided and why. Newest first.
 - **Trading**: prices are by one rule (`core/traders.gd`), asked for and given are both shown, and no one can earn by buying and selling back. Speech betters prices; its third rung opens what is under the board.
 - **The fallen can be searched** once; wolves are skinned. The same foe always has the same things.
 - **Talks that ask Speech** show the number they ask, greyed until it is reached.
+- **Friends who walk along** (25 Dec 2026, asked for by Marcus): five invented people (`core/fellows.gd`): Nat Rushlight, Sorrel Brockhouse,
+  Hannar, Saerwen and Thavrel. At most two at once, so that a fight can still be read. Each has an errand of their own
+  (`core/fellows_book.gd`) with two or three ends; their company is worth a small gain, twice that once the errand is done. They never die:
+  struck down, they get up when the fight is over. They harden with the hero and wear what you give them. None takes part in the great tale.
+- **G** sends friends at the foe you look at; with no foe about it bids them wait or come. Everything else is said by talking to them.
+- **Wolves lose heart by their own pack's losses** and a rush is over when each is down or has run off (one that ran off used to hold up the tale).

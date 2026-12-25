@@ -22,6 +22,10 @@ var daylight := 1.0
 var _look_up := 0.0
 var moon_phase := 0.62   # waxing gibbous: in the books the moon was growing when the hobbits reached Bree
 
+## The sun shines on the land: it is up, and not behind rain or storm.
+func is_day() -> bool:
+	return clock.sun_direction().y > 0.04 and rain < 0.15
+
 func _ready() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")

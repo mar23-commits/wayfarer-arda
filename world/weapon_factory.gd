@@ -34,6 +34,14 @@ static func blade(shape: String) -> Node3D:
 			out = axe(true)
 		"club":
 			out = club()
+		"tree":
+			out = tree()
+		"orc_short":
+			out = orc_blade(0.46, 0.055)
+		"orc_blade":
+			out = orc_blade(0.66, 0.07)
+		"orc_great":
+			out = orc_blade(0.84, 0.085)
 		_:
 			out = sword()
 	out.set_meta("shape", shape)
@@ -104,6 +112,57 @@ static func axe(dwarf_made: bool) -> Node3D:
 			ring.height = 0.016
 			_part(root, ring, brass, Vector3(0, at, 0.006))
 	root.set_meta("tip", long)
+	return root
+
+## A young tree with the roots hacked off, for a troll.
+static func tree() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Tree"
+	var pts: Array = []
+	var radii: Array = []
+	for i in 17:
+		var t := i / 16.0
+		pts.append(Vector3(0.02 * sin(t * 7.0), lerpf(-0.18, 1.0, t), 0.018 * cos(t * 5.0)))
+		radii.append(lerpf(0.02, 0.062, pow(t, 1.4)) * (0.55 if i == 16 else 1.0 + 0.08 * sin(t * 31.0)))
+	var bark := _mat(Color(0.27, 0.21, 0.15), 0.0, 0.95)
+	_part(root, _tube(pts, radii, 9), bark)
+	for one: Array in [[0.62, 0.4, 0.1], [0.74, 2.6, 0.13], [0.85, 4.4, 0.11], [0.93, 1.4, 0.09]]:      # the stumps of the boughs
+		var d := Vector3(cos(one[1]), 0.5, sin(one[1])).normalized()
+		var from := Vector3(0, one[0], 0) + d * 0.03
+		_part(root, _tube([from, from + d * one[2] * 0.6, from + d * one[2]], [0.018, 0.014, 0.008], 6), bark)
+	root.set_meta("tip", 0.98)
+	return root
+
+## Orc-work: one edge, a crooked back, notches where it has met better steel, and no more polish than need be.
+static func orc_blade(long: float, wide: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "OrcBlade"
+	var line: Array = []
+	const N := 14
+	for i in N + 1:
+		var t := i / float(N)
+		var bend := 0.09 * long * t * t
+		var w := wide * (0.62 + 0.5 * t) * (1.0 if t < 0.8 else lerpf(1.0, 0.06, (t - 0.8) / 0.2))
+		var bite := 0.12 * wide if i in [5, 9] else 0.0
+		var y := GRIP * 0.5 + 0.02 + long * t
+		line.append([Vector3(bend - w * 0.42, y, 0.0), Vector3(bend, y, 0.0045 * (1.0 - 0.5 * t)), Vector3(bend + w * 0.58 - bite, y, 0.0004)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in N:
+		for side: float in [1.0, -1.0]:
+			for c in 2:
+				var q := [line[i][c], line[i][c + 1], line[i + 1][c + 1], line[i + 1][c]].map(func(p: Vector3) -> Vector3: return Vector3(p.x, p.y, (p.z + 0.0015 if c == 0 else p.z) * side))
+				for k: int in ([0, 1, 2, 0, 2, 3] if side > 0.0 else [0, 2, 1, 0, 3, 2]):
+					st.add_vertex(q[k])
+	st.generate_normals()
+	var iron := _mat(Color(0.27, 0.25, 0.23), 0.9, 0.55)
+	iron.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_part(root, MeshKit.finish(st), iron)
+	_part(root, _tube([Vector3(0, -GRIP * 0.55, 0), Vector3(0.004, 0, 0), Vector3(0, GRIP * 0.6, 0)], [0.017, 0.014, 0.016], 8), _mat(Color(0.2, 0.14, 0.1), 0.0, 0.9))
+	var bar := BoxMesh.new()
+	bar.size = Vector3(wide * 1.5, 0.014, 0.02)
+	_part(root, bar, iron, Vector3(0.01, GRIP * 0.5 + 0.012, 0), Vector3(0, 0, 0.12))
+	root.set_meta("tip", GRIP * 0.5 + long * 0.9)
 	return root
 
 static func club() -> Node3D:

@@ -11,6 +11,9 @@ var turns := FightTurns.new()
 var pack: Array = []            # wolves
 var wolf_turns := FightTurns.new()
 var time := 0.0
+var _next_id := 1000            # (each foe a name of its own among the turns, however many have come and gone)
+var sky: SkyRig
+var _heart_t := 0.0
 
 func _init() -> void:
 	wolf_turns.max_pressing = 1   # one wolf springs at a time
@@ -64,7 +67,8 @@ func add_band(parent: Node, model_list: Array, centre: Vector2, heights: HeightM
 		var a := TAU * i / model_list.size()
 		var p := centre + Vector2(cos(a), sin(a)) * 2.5
 		parent.add_child(f)
-		f.setup(info.model, Townsfolk.to_tints(info.tints), heights, Vector3(p.x, heights.height(p.x, p.y), p.y), foes.size())
+		f.setup(info.model, Townsfolk.to_tints(info.tints), heights, Vector3(p.x, heights.height(p.x, p.y), p.y), _next_id, info.get("foe", "man"))
+		_next_id += 1
 		f.facing = a + PI
 		f.group = group
 		f.nth = i
@@ -248,9 +252,38 @@ func _prey_of(f: Node3D) -> Dictionary:
 	var p: int = f.get_meta("prey", Prey.HERO)
 	return allies[p] if p >= 0 and p < allies.size() else {}
 
+static func _girth(f: Node3D) -> float:
+	return float(f.k.girth) if f is Foe else 0.0
+
+## Daylight, bands that lose heart, and trolls caught by the dawn (core/foe_kinds.gd).
+func _hearts_and_sun() -> void:
+	var sun: bool = sky != null and not sky.indoors and sky.is_day()
+	var bands := {}
+	for f in foes.duplicate():
+		if not f is Foe or f.kind == "man":
+			continue
+		f.in_sun = sun and f.hm == hm
+		if f.in_sun and f.k.sun == "stone" and not f.is_down():
+			turns.release(f.id)
+			foes.erase(f)
+			f.turn_to_stone()
+			foe_fell.emit(f.quest_key)
+			continue
+		if f.group != "":
+			if not bands.has(f.group):
+				bands[f.group] = []
+			bands[f.group].append(f)
+	for g: String in bands:
+		var down: int = bands[g].filter(func(f: Foe) -> bool: return f.is_down()).size()
+		var chief: bool = bands[g].any(func(f: Foe) -> bool: return f.k.get("chief", false) and f.is_down())
+		for f: Foe in bands[g]:
+			if down > 0 and f.alerted and not f.is_down() and not f.fleeing and FoeKinds.breaks(f.kind, down, bands[g].size(), chief):
+				f.fleeing = true
+				turns.release(f.id)
+
 ## A blow that reaches a friend.
 func _on_friend(al: Dictionary, f: Node3D, blow: int) -> void:
-	var r: Dictionary = (al.fighter as Fighter).receive(blow, f.fighter.weapon_damage)
+	var r: Dictionary = (al.fighter as Fighter).receive(blow, f.fighter.weapon_damage * (float(FoeKinds.in_sun(f.kind, f.in_sun)[0]) if f is Foe else 1.0))
 	if r.attacker_staggers:
 		f.stagger()
 	if al.node.has_method("on_blow"):
@@ -265,7 +298,7 @@ func _friends_blade(al: Dictionary) -> void:
 	var f: Fighter = al.fighter
 	Sounds.play("swing", al.node.global_position + Vector3.UP * 1.3)
 	for foe in foes:
-		if foe.is_down() or not foe.visible or foe is Foe and foe.parley or not Fighter.in_arc(_ally_pos(al), al.node.forward(), foe.ground_pos(), f.reach):
+		if foe.is_down() or not foe.visible or foe is Foe and foe.parley or not Fighter.in_arc(_ally_pos(al), al.node.forward(), foe.ground_pos(), f.reach, 55.0, _girth(foe)):
 			continue
 		var r: Dictionary = foe.fighter.receive(f.blow, f.weapon_damage)
 		foe.react(r)
@@ -279,6 +312,10 @@ func _physics_process(dt: float) -> void:
 	turns.update(dt)
 	wolf_turns.update(dt)
 	time += dt
+	_heart_t -= dt
+	if _heart_t <= 0.0:
+		_heart_t = 0.4
+		_hearts_and_sun()
 	var band: Array = foes.filter(func(f): return f is Foe)
 	for a in allies:
 		(a.fighter as Fighter).update(dt)
@@ -324,7 +361,7 @@ func _physics_process(dt: float) -> void:
 			if f.is_down() or not f.visible:
 				continue
 			var mounted: bool = hero.riding
-			if Riding.strikes(hp, fwd, f.ground_pos()) if mounted else Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach):
+			if Riding.strikes(hp, fwd, f.ground_pos()) if mounted else Fighter.in_arc(hp, fwd, f.ground_pos(), hero.fighter.reach, 55.0, _girth(f)):
 				var unseen: bool = not f.alerted and hero.sneaking
 				var heavy: bool = hero.fighter.blow != Fighter.Blow.QUICK
 				var harm := hero.fighter.weapon_damage * (Riding.weight(hero.steed.speed) if mounted else 1.0) * (hero.prowess.unseen_blow() if unseen else 1.0)
@@ -369,11 +406,12 @@ func _physics_process(dt: float) -> void:
 			continue
 		Sounds.play("swing", f.global_position + Vector3.UP * 1.3)
 		var long: float = f.fighter.reach_for(f.fighter.blow)
-		if not al.is_empty():
-			if Fighter.in_arc(f.ground_pos(), f.forward(), _ally_pos(al), long):
-				_on_friend(al, f, f.fighter.blow)
-		elif Fighter.in_arc(f.ground_pos(), f.forward(), hp, long):
-			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage)
+		var sweeps: bool = f.k.get("sweeps", false)      # (a troll does not choose whom he hits)
+		for other: Dictionary in allies if sweeps else [] if al.is_empty() else [al]:
+			if Fighter.in_arc(f.ground_pos(), f.forward(), _ally_pos(other), long, 75.0 if sweeps else 55.0):
+				_on_friend(other, f, f.fighter.blow)
+		if (al.is_empty() or sweeps) and Fighter.in_arc(f.ground_pos(), f.forward(), hp, long, 75.0 if sweeps else 55.0):
+			var r: Dictionary = hero.fighter.receive(f.fighter.blow, f.fighter.weapon_damage * float(FoeKinds.in_sun(f.kind, f.in_sun)[0]))
 			if r.attacker_staggers:
 				f.stagger()
 			hero.on_received(r)
