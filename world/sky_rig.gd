@@ -187,7 +187,7 @@ func update_now() -> void:
 		env.tonemap_exposure = 1.25
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		# A part of the light in the shade comes back from grass, earth and walls: shade is not blue.
 		env.ambient_light_sky_contribution = 0.72
 		# With the sun gone the eye opens to what is left: dusk is dim and violet, a night of stars alone is
