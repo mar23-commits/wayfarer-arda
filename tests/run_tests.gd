@@ -44,7 +44,7 @@ func _init() -> void:
 		"test_grey_hair_is_grey",
 		"test_townsfolk_of_bree",
 		"test_work_moves",
-		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_a_day_in_every_town",
+		"test_everyone_stands_and_goes_steadily", "test_loads_and_talk_look_natural", "test_skirts_clear_the_legs", "test_plots_are_filled_and_paths_lead_home", "test_far_people_are_cheap", "test_no_box_as_wide_as_the_land", "test_the_sounds", "test_every_home_can_be_entered", "test_a_day_in_every_town",
 		"test_yards_and_lamps",
 		"test_the_children_play",
 		"test_the_birds_of_the_land",
@@ -5861,3 +5861,74 @@ func test_houses_are_built_for_their_folk() -> void:
 				if s_ == 0:
 					check(absf(x - float(h.size.x) * TownPlan.DOOR_X) >= 1.2, "no window over the door (%s)" % v)
 		check(any > 0, "every front has a window (%s)" % v)
+
+
+## Every house and hobbit-hole of the towns, villages and farms has a room behind its door: always
+## the same one, furnished with nothing standing in anything else, with a way from the door to the
+## hearth and to everyone standing about; and its own folk are in it when they are at home.
+func test_every_home_can_be_entered() -> void:
+	var seen := 0
+	for id: String in DayPlan.places():
+		var days := DayPlan.load_days(id)
+		if id == "rivendell":
+			continue
+		check(not days.get("homes", []).is_empty(), "%s: has doors to knock at" % id)
+		var lived := {}
+		for h: Dictionary in days.get("homes", []):
+			for i: int in h.folk:
+				lived[i] = true
+			var plan := HomePlan.plan(h)
+			var bad := _home_faults(plan)
+			seen += 1
+			if not bad.is_empty() or seen % 40 == 0:
+				check(bad.is_empty(), "%s: the home at %s is well laid out %s" % [id, h.door, bad])
+		check(lived.size() == days.folk.size(), "%s: each of its folk has a home that opens (%d of %d)" % [id, lived.size(), days.folk.size()])
+	var h: Dictionary = DayPlan.load_days("bree").homes[3]
+	check(str(HomePlan.plan(h)) == str(HomePlan.plan(h)), "a home is the same each time")
+	check(HomePlan.barred(23.0) and HomePlan.barred(4.0) and not HomePlan.barred(8.0) and not HomePlan.barred(20.0), "the doors are barred by night only")
+	# One built, with its folk in it in the evening.
+	var hm := HeightMap.new()
+	hm.load_baked()
+	var life := TownLife.new()
+	root.add_child(life)
+	life.setup(hm, null, ["archet"])
+	life.hour = 21.5
+	for one: Dictionary in life.folk:
+		life._settle(one)
+	var homes := Homes.new()
+	root.add_child(homes)
+	homes.hm = hm
+	homes.life = life
+	homes.sky = SkyRig.new()
+	root.add_child(homes.sky)
+	var full: Array = life.homes.filter(func(q): return q.folk.size() > 1 and homes.at_home(q.merged({"life": life})).size() > 1)
+	check(not full.is_empty(), "families are at home in the evening")
+	if not full.is_empty():
+		var one: Dictionary = full[0].merged({"life": life})
+		homes.build(one)
+		check(homes.folk.size() == homes.at_home(one).size() and homes.folk.size() > 1, "those at home are in the room")
+		for p: Person in homes.folk:
+			check(absf(p.position.x) < homes.room.plan.size.x * 0.5 and absf(p.position.z) < homes.room.plan.size.z * 0.5, "within its walls")
+		check(homes.room.position.y < -500.0, "the room is its own place, away from the land")
+	homes.sky.queue_free()
+	homes.queue_free()
+	life.queue_free()
+
+func _home_faults(plan: Dictionary) -> Array:
+	var bad: Array = []
+	var half := Vector2(plan.size.x, plan.size.z) * 0.5
+	if InsidePlan.blocked(plan, plan.arrive, 0.3):
+		bad.append("the door is blocked")
+	for i in plan.things.size():
+		var a: Dictionary = plan.things[i]
+		var ra := Rect2(a.at - Vector2(a.size.x, a.size.z) * 0.5, Vector2(a.size.x, a.size.z)).grow(-0.03)
+		if ra.position.x < -half.x - 0.02 or ra.end.x > half.x + 0.02 or ra.position.y < -half.y - 0.02 or ra.end.y > half.y + 0.02:
+			bad.append("%s in the wall" % a.kind)
+		for j in i:
+			var b: Dictionary = plan.things[j]
+			if ra.intersects(Rect2(b.at - Vector2(b.size.x, b.size.z) * 0.5, Vector2(b.size.x, b.size.z)).grow(-0.03)):
+				bad.append("%s in %s" % [a.kind, b.kind])
+	for s: Dictionary in plan.seats:
+		if not s.has("seat") and not InsidePlan.reachable(plan, plan.arrive, s.at, 0.27):
+			bad.append("no way to the %s" % s.do)
+	return bad

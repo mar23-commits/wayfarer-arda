@@ -30,6 +30,7 @@ var menu: GameMenu
 var hud: GameHud
 var talk_page: TalkPage
 var story: Story
+var homes: Homes
 var journal: JournalPage
 var herds: Herds
 var birds: Birds
@@ -138,6 +139,9 @@ func _ready() -> void:
 	var guests := InnGuests.new()
 	add_child(guests)
 	guests.setup(story.pony, townsfolk, "bree")
+	homes = Homes.new()
+	add_child(homes)
+	homes.setup(heights, walker, [townsfolk], fights, sky, story.pony.outdoors)
 	hud = GameHud.new()
 	hud.story = story
 	hud.director = fights
@@ -152,6 +156,7 @@ func _ready() -> void:
 			hud.visible = false     # a page hides the HUD
 			talk_page.open(t))
 	story.hud = hud
+	homes.hud = hud
 	story.talk_page = talk_page
 	# Hunting and the hearth: deer and boar on the land, cooking at fires, Q to eat.
 	herds = Herds.new()
@@ -355,6 +360,14 @@ func _maybe_screenshot() -> void:
 		room.set_in(true)
 		walker.global_position = room.world_point(room.plan.arrive, 0.05)
 		walker.yaw = room.world_facing(0.0)
+		walker.body_yaw = walker.yaw
+	if args.has("home"):   # --home=x,z: just inside the home whose door is nearest there
+		var by: PackedStringArray = String(args.home).split(",")
+		var h := homes.nearest(Vector2(float(by[0]), float(by[1])), 40.0)
+		homes.build(h)
+		homes.room.set_in(true)
+		walker.global_position = homes.room.world_point(homes.room.plan.arrive, 0.05)
+		walker.yaw = homes.room.world_facing(0.0)
 		walker.body_yaw = walker.yaw
 	if args.has("dread"):   # --dread=seconds: the black shapes at Weathertop start this far on (pictures)
 		WeathertopNight.start_at = float(args.dread)

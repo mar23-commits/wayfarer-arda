@@ -13,6 +13,13 @@ Models (`assets/models/`): nettle_plant, boulder_01,
 rock_moss_set_01, rock_moss_set_02, tree_stump_01, dead_tree_trunk, wooden_barrels_01,
 barrel_03, wooden_crate_01, stone_fire_pit. (The stones, stump and log are thinned: `tools/bake_light_models.gd`.)
 
+Furniture and household things for the insides (`world/furniture.gd`; stained, and the finest thinned): WoodenTable_01,
+painted_wooden_table, round_wooden_table_01, painted_wooden_bench, painted_wooden_chair_01, wooden_stool_01,
+Rockingchair_01, GothicBed_01, painted_wooden_cabinet, painted_wooden_cabinet_02, GothicCommode_01, wooden_bookshelf_worn,
+spinning_wheel_01, wine_barrel_01, painted_wooden_shelves, ceramic_pot, ceramic_vase_02, wooden_bowl_01, wooden_bowl_02,
+carved_wooden_plate, wooden_spoon, wooden_cutting_board, wooden_candlestick, wicker_basket_01, wicker_basket_02,
+wooden_bucket_01, brass_pot_01, brass_pan_01, wooden_lantern_01, food_apple_01, food_pears_asian_01, yellow_onion.
+
 Fabric and leather textures for clothes (`assets/textures/`): rough_linen, poly_wool_herringbone,
 wool_boucle, brown_leather, fabric_leather_02.
 

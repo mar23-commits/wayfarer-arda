@@ -39,6 +39,12 @@ const MOVES := {
 		[0.0, {"L": Vector3(0.14, 1.12, 0.2), "R": Vector3(-0.14, 0.86, 0.34), "tool": "shaft", "bend": 16.0, "twist": -14.0, "look": -36.0}],
 		[0.45, {"L": Vector3(0.04, 1.12, 0.26), "R": Vector3(0.0, 0.85, 0.4), "bend": 18.0, "twist": 12.0}],
 		[1.0, {}]]},
+	"stir": {"secs": 3.0, "keys": [        # a ladle round in the pot over the fire
+		[0.0, {"L": Vector3(0.2, 0.92, 0.2), "R": Vector3(-0.16, 0.98, 0.4), "tool": Vector3(0.1, -0.85, 0.5), "bend": 14.0, "look": -28.0}],
+		[0.25, {"R": Vector3(-0.08, 0.99, 0.46), "bend": 16.0, "twist": 3.0}],
+		[0.5, {"R": Vector3(-0.02, 0.98, 0.4), "twist": 5.0}],
+		[0.75, {"R": Vector3(-0.09, 0.98, 0.35), "bend": 13.0, "twist": 1.0}],
+		[1.0, {}]]},
 	"chop": {"secs": 3.2, "keys": [
 		[0.0, {"L": Vector3(0.1, 0.92, 0.24), "R": Vector3(-0.14, 0.88, 0.36), "tool": "shaft", "bend": 10.0, "look": -26.0, "FL": Vector3(0.17, 0.08, 0.06), "FR": Vector3(-0.17, 0.08, -0.06), "elbow": 0.5}],
 		[0.3, {"L": Vector3(0.05, 1.42, 0.24), "R": Vector3(-0.1, 1.62, 0.12), "bend": -4.0, "twist": -10.0, "look": -10.0}],

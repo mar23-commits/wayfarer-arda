@@ -5,7 +5,7 @@
 ## between, laid along the streets by TownGround. Made once by tools/bake_days.gd into
 ## world/data/days_<town>.bin and played by world/town_life.gd. Node-free and deterministic.
 ##
-## The plan: {things: [{kind, pos, facing, scale}], folk: [{who: {model, tints, scale, kind, female},
+## The plan: {homes: [see homes_of], things: [{kind, pos, facing, scale}], folk: [{who: {model, tints, scale, kind, female},
 ##   trade, slots: [{from: hour, stops: [stop], enter: [way from each stop of the slot before]}]}]}
 ## A stop: {do: a WorkMoves move or "inside", pos, facing, secs, by: how it is walked to (a carrying
 ##   move or ""), seat: the seat's height, floor: the doorsill's height, way: the way to the next stop}.
@@ -60,12 +60,12 @@ static func _town(id: String, hm: HeightMap) -> Dictionary:
 	return _village(id, hm)
 
 static func _home(h: Dictionary, hm: HeightMap, hobbit: bool) -> Dictionary:
-	return {"door": TownPlan.door_point(h), "facing": float(h.facing), "floor": TownPlan.floor_height(hm, h), "hobbit": hobbit}
+	return {"door": TownPlan.door_point(h), "facing": float(h.facing), "floor": TownPlan.floor_height(hm, h), "hobbit": hobbit, "size": h.size}
 
 static func _hole_home(h: Dictionary, hm: HeightMap) -> Dictionary:
 	var fwd := Vector2(sin(h.facing), cos(h.facing))
 	var door: Vector2 = h.pos + fwd * 0.3
-	return {"door": door, "facing": float(h.facing), "floor": hm.height(door.x + fwd.x, door.y + fwd.y), "hobbit": true}
+	return {"door": door, "facing": float(h.facing), "floor": hm.height(door.x + fwd.x, door.y + fwd.y), "hobbit": true, "hole": true, "size": Vector2(float(h.width), 6.4)}
 
 static func _bree(hm: HeightMap) -> Dictionary:
 	var road := {"pts": TownsfolkPlan.town_road(), "half": WorldLayout.ROAD_WIDTH * 0.5}
@@ -534,7 +534,22 @@ static func make_for(t: Dictionary, hm: HeightMap, people: Array, children: Arra
 	var animals := _animals(t, g, int(t.seed) * 11 + 5)
 	if not children.is_empty() and t.id != "rivendell":
 		folk.append_array(_children(t.merged({"homes": homes}, true), g, set_out, animals, children))
-	return {"things": set_out.things, "folk": folk, "animals": animals}
+	return {"things": set_out.things, "folk": folk, "animals": animals, "homes": homes_of(homes, folk)}
+
+## The doors one can knock at (world/homes.gd): each home, and its folk's numbers in the list. (Where
+## no one of ours lives, no one answers.)
+static func homes_of(homes: Array, folk: Array) -> Array:
+	var out: Array = []
+	for h: Dictionary in homes:
+		if not h.has("size"):
+			continue      # (the halls of Rivendell are the tale's)
+		var at: Vector2 = inside(h, 1.0).pos
+		var who: Array = []
+		for i in folk.size():
+			if folk[i].slots.any(func(s): return not s.inn and s.stops.any(func(q): return q.do == "inside" and q.pos == at)):
+				who.append(i)
+		out.append(h.merged({"folk": who}))
+	return out
 
 ## The children: they play in twos to fours on the grass near their homes, running from one to the
 ## next round a ring, go in to eat at noon, watch the smith or hang about the stalls, play again, and

@@ -26,6 +26,7 @@ var hero: Node3D
 var folk: Array = []
 var gone: Array = []           # places that are not there now, nor their people (the Bridge Inn, for a while)
 var animals: Array = []        # {kind, pos, reach, facing, town, body} (core/day_plan.gd)
+var homes: Array = []          # the doors that open (core/day_plan.gd, homes_of), their folk by number in `folk`
 var _models := {}
 var _lamps: Array = []         # the lights on the lamp-posts
 var _lit := -1
@@ -68,6 +69,8 @@ func setup(heights: HeightMap, the_hero: Node3D, places: Array) -> void:
 	for id: String in places:
 		var days := DayPlan.load_days(id)
 		_stand(days.get("things", []))
+		for h: Dictionary in days.get("homes", []):
+			homes.append(h.merged({"town": id, "folk": h.folk.map(func(i): return i + folk.size())}, true))
 		var nth := {}   # how many of each kind so far, so no two of a town share a name
 		for one: Dictionary in days.get("folk", []):
 			if not _models.has(one.who.model):      # read now, so meeting someone never halts the game

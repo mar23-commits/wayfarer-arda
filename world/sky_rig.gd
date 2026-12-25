@@ -126,7 +126,7 @@ func update_now() -> void:
 		moon.visible = false
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.4, 0.36, 0.32)
-		env.ambient_light_energy = 0.35
+		env.ambient_light_energy = 0.55
 		env.fog_density = 0.0
 		env.volumetric_fog_density = 0.0
 		env.tonemap_exposure = 1.25

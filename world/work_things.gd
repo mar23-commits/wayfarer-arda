@@ -15,7 +15,7 @@ const PEWTER := Color(0.42, 0.42, 0.42)
 ## What each move holds: [thing, where]: "grip" in the right hand as the move holds it, "hang"
 ## upright under a hand, "hug" before the belly, "back" over the shoulder.
 const HELD := {
-	"hoe": [["hoe", "grip"]], "rake": [["rake", "grip"]], "sweep": [["broom", "grip"]],
+	"hoe": [["hoe", "grip"]], "rake": [["rake", "grip"]], "sweep": [["broom", "grip"]], "stir": [["ladle", "grip"]],
 	"chop": [["axe", "grip"]], "hammer": [["hammer", "grip"]], "watch": [["staff", "grip"]],
 	"sit_drink": [["mug", "grip"]], "sit_pipe": [["clay_pipe", "grip"]], "sit_fish": [["rod", "grip"]],
 	"sit_read": [["book", "grip"]], "pipe": [["whistle", "grip"]], "carry_tool": [["hoe", "grip"]],
@@ -252,6 +252,9 @@ static func _shape(kind: String, p: Parts) -> void:
 				var a := TAU * i / 26.0
 				var r := 0.07 + 0.03 * rng.randf()
 				p.rod(straw, Vector3(cos(a) * 0.022, 0.58, sin(a) * 0.022), Vector3(cos(a) * r, 0.98 + rng.randf() * 0.05, sin(a) * r * 0.7), 0.007, 0.003, 4)
+		"ladle":
+			p.rod(wood, Vector3(0, -0.1, 0), Vector3(0, 0.36, 0), 0.009, 0.011)
+			p.ball(wood, Vector3(0, 0.38, 0.0), Vector3(0.07, 0.05, 0.07))
 		"axe":
 			p.rod(wood, Vector3(0, -0.42, 0), Vector3(0, 0.36, 0), 0.017, 0.016)
 			p.box(iron, Vector3(0, 0.32, 0.03), Vector3(0.035, 0.09, 0.12))
